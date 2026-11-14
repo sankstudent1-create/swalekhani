@@ -3,8 +3,12 @@
 // ─────────────────────────────────────────────
 import React from 'react';
 import Link from 'next/link';
-import { PenTool } from 'lucide-react';
+import { PenTool, Sparkles } from 'lucide-react';
 import styles from './Appbar.module.css';
+
+// New-design preview (redesign/from-scratch, commit 7eabf24) — linked from the
+// live Studio so users can try the new design before it goes live.
+const NEW_DESIGN_URL = 'https://swalekhani-7e8n3o36b-sankstudent1-creates-projects.vercel.app/tools/letterpad-generator';
 
 interface AppbarProps {
   onPrint: () => void;
@@ -42,6 +46,15 @@ export default function Appbar({ onPrint, onPDF, onPNG, onToggleEndorse, onToggl
       </div>
 
       <div className={styles.right}>
+        <a
+          className={`${styles.btn} ${styles.btnNewDesign}`}
+          href={NEW_DESIGN_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Try the new Swalekhani design (preview)"
+        >
+          <Sparkles size={13} strokeWidth={2.5} /> New design
+        </a>
         <button className={`${styles.btn} ${styles.btnGhost}`} onClick={onToggleEndorse}>+ Endorse</button>
         <button className={`${styles.btn} ${styles.btnGhost}`} onClick={onToggleCopy}>+ Copy To</button>
         <button className={`${styles.btn} ${styles.btnGhost} ${styles.btnPrint}`} onClick={onPrint}>🖨 Print</button>

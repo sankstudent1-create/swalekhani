@@ -105,6 +105,15 @@
 .btnSaffron { background: #FF6600; color: #fff; }
 .btnSaffron:hover { background: #d45500; }
 
+/* New-design preview link — kept visible on mobile, unlike the ghost buttons */
+.btnNewDesign {
+  background: rgba(255,255,255,.08);
+  color: #fff;
+  border: 1.5px solid rgba(255,255,255,.35);
+  text-decoration: none;
+}
+.btnNewDesign:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.6); }
+
 /* ── Responsive: hide non-essential items ───────────────────── */
 
 /* Tablet: hide "Back to Tools" text label, keep icon */
@@ -122,6 +131,6 @@
 
   /* On mobile hide Endorse/Copy buttons — they're in the Edit tab sidebar */
   .btnGhost { display: none; }
-  /* But keep Print and PDF */
-  .btnPrint, .btnSaffron { display: inline-flex !important; }
+  /* But keep Print, PDF and the New design link */
+  .btnPrint, .btnSaffron, .btnNewDesign { display: inline-flex !important; }
 }

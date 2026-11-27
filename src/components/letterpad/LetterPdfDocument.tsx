@@ -271,7 +271,7 @@ const styles = StyleSheet.create({
   // row, so its header block started shorter than the preview's.
   headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
   headerTopFno: { fontSize: 9, fontFamily: 'Courier' },
-  headerCenter: { alignItems: 'center', textAlign: 'center', lineHeight: 1.6, marginBottom: 6 },
+  headerCenter: { alignItems: 'center', textAlign: 'center', lineHeight: 1.5, marginBottom: 6 },
   headerHi: { fontSize: 10.5, fontWeight: 700, marginBottom: 1 },
   headerHiC: { fontSize: 14.25, fontWeight: 700, color: BLUE, marginBottom: 1 },
   headerHiD: { fontSize: 16.5, fontWeight: 700, color: BLUE, marginBottom: 1 },
@@ -281,17 +281,28 @@ const styles = StyleSheet.create({
   headerDept: { fontSize: 10, fontWeight: 700, marginBottom: 1 },
   headerSub: { fontSize: 9, marginBottom: 1 },
   headerSubC: { fontSize: 8.25, color: '#444444', marginBottom: 1 },
-  headerAddrRight: { fontSize: 9, color: '#444444', textAlign: 'right', lineHeight: 1.8, marginTop: 3 },
+  // Header address rhythm (live 2026-11-27): the old 1.8 line-height
+  // + 3pt top margin, stacked on the centred header's 1.6, opened
+  // an 18.8pt hole between the department line and the address in
+  // the exported PDF. 1.5 / 2pt matches the paper's tightened stack.
+  headerAddrRight: { fontSize: 9, color: '#444444', textAlign: 'right', lineHeight: 1.5, marginTop: 2 },
   headerAddrB: { fontSize: 8.5, color: '#333333', textAlign: 'right', lineHeight: 1.8 },
   headerLogoCenter: { width: 54, height: 54, marginBottom: 4 },
   headerLogoSide: { width: 52, height: 52 },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6 },
-  headerRowD: { flexDirection: 'row', alignItems: 'flex-start', marginBottom: 6 },
+  headerRowD: { flexDirection: 'row', marginBottom: 6 },
   headerMidC: { flex: 1, textAlign: 'center', lineHeight: 1.4 },
-  headerNamesD: { flex: 1, lineHeight: 1.4 },
+  // Type-D names column centres vertically against the address
+  // column (paper rule, live 2026-11-27): the old top alignment left
+  // a big empty gap under the shorter left column.
+  headerNamesD: { flex: 1, lineHeight: 1.4, justifyContent: 'center' },
   headerAddrD: { textAlign: 'right', fontSize: 8, color: '#444444', lineHeight: 1.75, minWidth: 130 },
   headerAddrDDept: { fontSize: 9.75, fontWeight: 700, color: '#222222' },
-  circularBadge: { backgroundColor: BLUE, color: '#ffffff', fontSize: 7, paddingHorizontal: 5, paddingVertical: 1, marginLeft: 8 },
+  // CIRCULAR badge (Type-F): a fixed-height box, so its background
+  // paints a small badge like the paper's instead of the whole line
+  // box (live 2026-11-27).
+  circularBadgeBox: { backgroundColor: BLUE, marginLeft: 8, height: 10, paddingHorizontal: 5, borderRadius: 2, justifyContent: 'center' },
+  circularBadgeText: { color: '#ffffff', fontSize: 7, fontWeight: 700 },
   // ── Dividers ──
   dblLine: { borderTopWidth: 2, borderTopColor: BLUE, marginHorizontal: 27 },
   // Paper dividers carry NO bottom margin — the meta row / body
@@ -417,14 +428,15 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   // header only; form values stay intact.
   const hiLine = dedupeHeaderLines([form.h1, form.h2]).join(' / ');
   const e1e2Dup = headerLinesEqual(form.e1, form.e2);
-  const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2]);
+  const e3Dup = headerLinesEqual(form.e3, form.e1) || headerLinesEqual(form.e3, form.e2);
+  const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3]);
   const addrParts = [form.ofc?.trim(), form.city?.trim()].filter(Boolean) as string[];
   if (addrParts.length === 2 && addrParts[0].toLowerCase() === addrParts[1].toLowerCase()) addrParts.pop();
   const addr = addrParts.join(', ') + (form.pin?.trim() ? (addrParts.length ? ` – ${form.pin.trim()}` : form.pin.trim()) : '');
   const contact = [form.ph?.trim() ? `Phone: ${form.ph.trim()}` : '', form.em?.trim(), form.wb?.trim()]
     .filter(Boolean).join('  ·  ');
   const hasHeader = Boolean(
-    logo || hiLine || form.e1?.trim() || form.e2?.trim() || form.dept?.trim()
+    logo || hiLine || form.e1?.trim() || form.e2?.trim() || form.e3?.trim() || form.dept?.trim()
     || form.divn?.trim() || form.enrolmentNo?.trim() || form.sn?.trim() || form.sh?.trim()
     || form.sd?.trim() || addr || contact,
   );
@@ -513,6 +525,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
             <>
               {form.e1?.trim() ? <SegText fonts={fonts} text={form.e1.trim()} style={styles.headerEn} /> : null}
               {form.e2?.trim() && !e1e2Dup ? <SegText fonts={fonts} text={form.e2.trim()} style={styles.headerSub} /> : null}
+              {form.e3?.trim() && !e3Dup ? <SegText fonts={fonts} text={form.e3.trim()} style={styles.headerSub} /> : null}
               {deptDiffers && !deptDupCompany ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerSub} /> : null}
             </>
           )}
@@ -540,16 +553,33 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
       {hiLine ? <SegText fonts={fonts} text={hiLine} style={styles.headerHi} /> : null}
       {form.e1?.trim() ? <SegText fonts={fonts} text={form.e1.trim()} style={styles.headerEn} /> : null}
       {form.e2?.trim() && !e1e2Dup ? <SegText fonts={fonts} text={form.e2.trim()} style={styles.headerSub} /> : null}
+      {form.e3?.trim() && !e3Dup ? <SegText fonts={fonts} text={form.e3.trim()} style={styles.headerSub} /> : null}
       {form.dept?.trim() && !deptDupCompany ? (
-        <Text style={styles.headerDept}>
-          <SegText fonts={fonts} text={form.dept.trim()} />
-          {tpl === 'F' ? <Text style={styles.circularBadge}> CIRCULAR </Text> : null}
-        </Text>
+        tpl === 'F' ? (
+          // CIRCULAR badge as its own fixed-height box in a centred
+          // row (live 2026-11-27): a nested <Text> badge painted its
+          // background over the whole line box, so the PDF showed a
+          // big blue block instead of the paper's small badge.
+          <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 1 }}>
+            <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} />
+            <View style={styles.circularBadgeBox}>
+              <Text style={styles.circularBadgeText}>CIRCULAR</Text>
+            </View>
+          </View>
+        ) : (
+          <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} />
+        )
       ) : null}
       {form.divn?.trim() ? <SegText fonts={fonts} text={form.divn.trim()} style={styles.headerSub} /> : null}
       {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSub} /> : null}
       {addr || contact ? (
-        <SegText fonts={fonts} text={`${addr}${addr && contact ? '\n' : ''}${contact}`} style={styles.headerAddrRight} />
+        // Full-width wrapper: the address must right-align like the
+        // paper's hAAddr, but inside the centred headerCenter a bare
+        // <Text> shrinks to its content and textAlign has nothing to
+        // align against — so the PDF centred it (live 2026-11-27).
+        <View style={{ width: '100%' }}>
+          <SegText fonts={fonts} text={`${addr}${addr && contact ? '\n' : ''}${contact}`} style={styles.headerAddrRight} />
+        </View>
       ) : null}
     </View>
     </View>

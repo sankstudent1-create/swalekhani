@@ -129,7 +129,7 @@ export default function Sidebar({
  // currentContext.form — previously Full mode sent currentContext={}
  // and the route lost all profession/office context.
  const contextForm = aiMode === 'full'
- ? { ...form, dept: '', divn: '', ofc: '', city: '', pin: '', ph: '', em: '', wb: '', h1: '', h2: '', e1: '', e2: '' }
+ ? { ...form, dept: '', divn: '', ofc: '', city: '', pin: '', ph: '', em: '', wb: '', h1: '', h2: '', e1: '', e2: '', e3: '' }
  : form;
 
  const briefText = aiPrompt.trim() || form.sub || 'Draft a complete formal letter';
@@ -391,6 +391,7 @@ export default function Sidebar({
  <Field label="Hindi Line 2">{inp(form.h2,'h2')}</Field>
  <Field label="English Line 1">{inp(form.e1,'e1')}</Field>
  <Field label="English Line 2">{inp(form.e2,'e2')}</Field>
+ <Field label="English Line 3">{inp(form.e3,'e3')}</Field>
  <Field label="Department">{inp(form.dept,'dept')}</Field>
  <Field label="Division / Section">{inp(form.divn,'divn')}</Field>
  <Field label="Office / Building">{inp(form.ofc,'ofc')}</Field>

@@ -17,17 +17,17 @@ export function svgToDataUri(key: string): string {
 
 // ── Office Presets ────────────────────────────
 export const OFFICE_PRESETS: Record<string, OfficePreset> = {
-  corporate: { h1:'Your Company Name', h2:'', e1:'Tagline / Pvt. Ltd.', e2:'', dept:'', divn:'', ofc:'Registered Office Address', city:'Mumbai', pin:'400 001', ph:'+91-22-0000 0000', em:'info@company.com', wb:'www.company.com', ll:null, lr:null, t:'A' },
-  startup:   { h1:'Your Startup Name', h2:'', e1:'Tagline / Pvt. Ltd.', e2:'', dept:'', divn:'', ofc:'Office Address', city:'Bengaluru', pin:'560 001', ph:'+91-80-0000 0000', em:'hello@startup.com', wb:'www.startup.com', ll:null, lr:null, t:'B' },
-  personal:  { h1:'Your Full Name', h2:'', e1:'', e2:'', dept:'', divn:'', ofc:'Residential Address', city:'', pin:'', ph:'+91-00000 00000', em:'you@email.com', wb:'', ll:null, lr:null, t:'B' },
-  legal:     { h1:'Advocate Name', h2:'', e1:'Advocate & Legal Consultant', e2:'', dept:'', divn:'', ofc:'Chamber Address', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
-  healthcare:{ h1:'Clinic / Hospital Name', h2:'', e1:'Multi-Speciality Clinic', e2:'', dept:'', divn:'', ofc:'Hospital Address', city:'', pin:'', ph:'+91-00000 00000', em:'', wb:'', ll:null, lr:null, t:'B' },
-  complaint: { h1:'', h2:'', e1:'', e2:'', dept:'', divn:'', ofc:'', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
-  rti:       { h1:'', h2:'', e1:'', e2:'', dept:'', divn:'', ofc:'', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
-  company:  { h1:'', h2:'', e1:'Apex Enterprise Solutions Pvt. Ltd.', e2:'Technology & Corporate Consulting', dept:'Headquarters', divn:'(Operations & Strategy)', ofc:'Level 5, Cyber Park', city:'Bengaluru', pin:'560 100', ph:'+91-80-4000 0000', em:'contact@apexsolutions.in', wb:'www.apexsolutions.in', ll:null, lr:null, t:'B' },
-  school:   { h1:'विद्या ददाति विनयं', h2:'ज्ञानं परमं बलम्', e1:'Delhi Model Public Academy', e2:'Affiliated to CBSE, New Delhi', dept:'Office of the Principal', divn:'(Academic Administration)', ofc:'Sector 12, Institutional Area', city:'New Delhi', pin:'110 075', ph:'011-4000 0000', em:'principal@delhimodel.edu.in', wb:'www.delhimodel.edu.in', ll:null, lr:null, t:'A' },
-  doctor:   { h1:'', h2:'', e1:'Dr. Neha Patil, MBBS, MD (Med)', e2:'Consultant Physician & Cardiologist', dept:'CareWell Medical Clinic', divn:'(Outpatient Dept)', ofc:'Plot 42, Health Plaza, Ring Road', city:'Mumbai', pin:'400 053', ph:'+91-98765 43210', em:'dr.neha@carewellclinic.in', wb:'Reg No: MMC-0000-00-0000', ll:null, lr:null, t:'B' },
-  shop:     { h1:'', h2:'', e1:'Shree Ganesh Commercial Trading Co.', e2:'Wholesale & Retail Distributors', dept:'Commercial Sales Department', divn:'', ofc:'Shop No. 18, Central Market', city:'Pune', pin:'411 002', ph:'+91-20-4000 0000', em:'orders@shreeganeshtraders.in', wb:'GSTIN: 27AAAAA0000A1Z5', ll:null, lr:null, t:'A' },
+  corporate: { h1:'Your Company Name', h2:'', e1:'Tagline / Pvt. Ltd.', e2:'', e3:'', dept:'', divn:'', ofc:'Registered Office Address', city:'Mumbai', pin:'400 001', ph:'+91-22-0000 0000', em:'info@company.com', wb:'www.company.com', ll:null, lr:null, t:'A' },
+  startup:   { h1:'Your Startup Name', h2:'', e1:'Tagline / Pvt. Ltd.', e2:'', e3:'', dept:'', divn:'', ofc:'Office Address', city:'Bengaluru', pin:'560 001', ph:'+91-80-0000 0000', em:'hello@startup.com', wb:'www.startup.com', ll:null, lr:null, t:'B' },
+  personal:  { h1:'Your Full Name', h2:'', e1:'', e2:'', e3:'', dept:'', divn:'', ofc:'Residential Address', city:'', pin:'', ph:'+91-00000 00000', em:'you@email.com', wb:'', ll:null, lr:null, t:'B' },
+  legal:     { h1:'Advocate Name', h2:'', e1:'Advocate & Legal Consultant', e2:'', e3:'', dept:'', divn:'', ofc:'Chamber Address', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
+  healthcare:{ h1:'Clinic / Hospital Name', h2:'', e1:'Multi-Speciality Clinic', e2:'', e3:'', dept:'', divn:'', ofc:'Hospital Address', city:'', pin:'', ph:'+91-00000 00000', em:'', wb:'', ll:null, lr:null, t:'B' },
+  complaint: { h1:'', h2:'', e1:'', e2:'', e3:'', dept:'', divn:'', ofc:'', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
+  rti:       { h1:'', h2:'', e1:'', e2:'', e3:'', dept:'', divn:'', ofc:'', city:'', pin:'', ph:'', em:'', wb:'', ll:null, lr:null, t:'B' },
+  company:  { h1:'', h2:'', e1:'Apex Enterprise Solutions Pvt. Ltd.', e2:'Technology & Corporate Consulting', e3:'', dept:'Headquarters', divn:'(Operations & Strategy)', ofc:'Level 5, Cyber Park', city:'Bengaluru', pin:'560 100', ph:'+91-80-4000 0000', em:'contact@apexsolutions.in', wb:'www.apexsolutions.in', ll:null, lr:null, t:'B' },
+  school:   { h1:'विद्या ददाति विनयं', h2:'ज्ञानं परमं बलम्', e1:'Delhi Model Public Academy', e2:'Affiliated to CBSE, New Delhi', e3:'', dept:'Office of the Principal', divn:'(Academic Administration)', ofc:'Sector 12, Institutional Area', city:'New Delhi', pin:'110 075', ph:'011-4000 0000', em:'principal@delhimodel.edu.in', wb:'www.delhimodel.edu.in', ll:null, lr:null, t:'A' },
+  doctor:   { h1:'', h2:'', e1:'Dr. Neha Patil, MBBS, MD (Med)', e2:'Consultant Physician & Cardiologist', e3:'', dept:'CareWell Medical Clinic', divn:'(Outpatient Dept)', ofc:'Plot 42, Health Plaza, Ring Road', city:'Mumbai', pin:'400 053', ph:'+91-98765 43210', em:'dr.neha@carewellclinic.in', wb:'Reg No: MMC-0000-00-0000', ll:null, lr:null, t:'B' },
+  shop:     { h1:'', h2:'', e1:'Shree Ganesh Commercial Trading Co.', e2:'Wholesale & Retail Distributors', e3:'', dept:'Commercial Sales Department', divn:'', ofc:'Shop No. 18, Central Market', city:'Pune', pin:'411 002', ph:'+91-20-4000 0000', em:'orders@shreeganeshtraders.in', wb:'GSTIN: 27AAAAA0000A1Z5', ll:null, lr:null, t:'A' },
 };
 
 // ── Default form values ───────────────────────
@@ -36,6 +36,7 @@ export const DEFAULT_FORM: LetterForm = {
   h2: '',
   e1: '',
   e2: '',
+  e3: '',
   dept: '',
   divn: '',
   ofc: '',

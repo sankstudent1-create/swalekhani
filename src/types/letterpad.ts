@@ -28,6 +28,7 @@ export interface LetterForm {
   h2: string;       // Hindi line 2
   e1: string;       // English line 1
   e2: string;       // English line 2
+  e3: string;       // English line 3 (e.g. Ministry of Communications under Department of Posts / Government of India)
   dept: string;
   divn: string;
   ofc: string;
@@ -132,6 +133,8 @@ export interface AILetterData {
   e1?: string;
   dept_english_2?: string;
   e2?: string;
+  dept_english_3?: string;
+  e3?: string;
   department?: string;
   dept?: string;
   division?: string;
@@ -181,7 +184,7 @@ export interface AILetterData {
 // ── Office preset data ──────────────────────────────────
 export interface OfficePreset {
   h1: string; h2: string;
-  e1: string; e2: string;
+  e1: string; e2: string; e3: string;
   dept: string; divn: string;
   ofc: string; city: string; pin: string;
   ph: string; em: string; wb: string;

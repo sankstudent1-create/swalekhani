@@ -626,6 +626,8 @@ export interface BriefSender {
   sd?: string;
   dept?: string;
   e1?: string;
+  e2?: string;
+  e3?: string;
   /** Person name when the brief names one ("Shri Sanket S Wanve"). */
   sn?: string;
   /** Office name when the brief names one ("Gangamasla Branch Post Office"). */
@@ -713,6 +715,14 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   // name twice ("Gangamasla Branch Post Office" as heading AND in
   // the address line). Only a government name heads the letter.
   const ofc = office ? titleCaseDesignation(office) : undefined;
+  // Department of Posts branding (live 2026-11-27 ask): a letter
+  // from a post office / postmaster carries the full DOP letterhead
+  // — Department of Posts / Government of India / Ministry of
+  // Communications — as three stacked heading lines (e1/e2/e3). The
+  // ministry line needs its own field: e1/e2 only hold two lines.
+  // DOP wins the e1 slot over a state government name; the state
+  // government, when the brief names one, still rides on sd.
+  const isDop = /post\s*office|postmaster|india post|department of posts|\bpostal\b/i.test(`${designation} ${office}`);
   // Try the "Branch Post Office" form first: the place name is the
   // word(s) before "Branch", not "Gangamasla Branch" — a greedy
   // capture would swallow "Branch" into the city.
@@ -721,7 +731,9 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   return {
     sd,
     dept: `Office of the ${designation.split(',')[0].trim()}`,
-    e1: govName || undefined,
+    e1: isDop ? 'Department of Posts' : (govName || undefined),
+    e2: isDop ? 'Government of India' : undefined,
+    e3: isDop ? 'Ministry of Communications' : undefined,
     sn: name || undefined,
     ofc,
     city: cityMatch ? titleCaseDesignation(cityMatch[1]) : undefined,

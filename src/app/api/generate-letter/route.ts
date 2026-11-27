@@ -367,6 +367,7 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
   "h2": "Hindi heading line 2 (or empty)",
   "e1": "English heading line 1 (or empty)",
   "e2": "English heading line 2 (or empty)",
+  "e3": "English heading line 3, e.g. the parent ministry when line 1 is a department and line 2 is the government (or empty)",
   "dept": "Department / office line (e.g. Office of the …) — never repeat the government/organisation name from e1, and never repeat the bare signatory designation from sd (or empty)",
   "divn": "Division / Section (or empty)",
   "ofc": "Office / Building (or empty)",
@@ -404,7 +405,7 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
     // truth, as its promise requires. (dt is system-seeded today, not
     // a previous letter's value, so it is always shown.)
     const AI_OWNED_CTX_FIELDS = [
-      'h1', 'h2', 'e1', 'e2', 'dept', 'divn', 'ofc', 'city', 'pin',
+      'h1', 'h2', 'e1', 'e2', 'e3', 'dept', 'divn', 'ofc', 'city', 'pin',
       'ph', 'em', 'wb', 'enrolmentNo', 'sn', 'sd', 'sp', 'sh', 'sc',
       'fno', 'ref',
     ];
@@ -438,6 +439,7 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
       `Hindi Line 2 (h2): "${ctx.h2 || ''}"`,
       `English Line 1 (e1): "${ctx.e1 || ''}"`,
       `English Line 2 (e2): "${ctx.e2 || ''}"`,
+      `English Line 3 (e3): "${ctx.e3 || ''}"`,
       `Department (dept): "${ctx.dept || ''}"`,
       `Division / Section (divn): "${ctx.divn || ''}"`,
       `Office / Building (ofc): "${ctx.ofc || ''}"`,
@@ -829,14 +831,15 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       ? (userEdited.has('sd') ? gt.sd : (sdCopy ? (briefSender.sd || (presetFields.has('sd') ? gt.sd : '')) : (modelSd || briefSender.sd || (presetFields.has('sd') ? gt.sd : ''))))
       : (gt.sd ? gt.sd : (modelSd || briefSender.sd || ''));
     const e1Val = pickHeader('e1', letterData.e1, gt.e1, false, briefSender.e1);
-    const e2Val = pickHeader('e2', letterData.e2, gt.e2, false);
+    const e2Val = pickHeader('e2', letterData.e2, gt.e2, false, briefSender.e2);
+    const e3Val = pickHeader('e3', letterData.e3, gt.e3, false, briefSender.e3);
     const h1Val = pickHeader('h1', letterData.h1, gt.h1, false);
     const h2Val = pickHeader('h2', letterData.h2, gt.h2, false);
     const deptRaw = pickHeader('dept', letterData.dept, gt.dept, false, briefSender.dept);
     let deptVal = deptRaw;
     if (generationMode === 'full' && deptRaw) {
       const designationOnly = sdVal.split(',')[0].trim();
-      const duplicates = [e1Val, e2Val, h1Val, h2Val, sdVal, designationOnly, briefSender.e1 || '']
+      const duplicates = [e1Val, e2Val, e3Val, h1Val, h2Val, sdVal, designationOnly, briefSender.e1 || '']
         .some((other) => other.trim() && normDup(deptRaw) === normDup(other));
       if (duplicates) {
         deptVal = (briefSender.dept
@@ -956,6 +959,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       h2: h2Val,
       e1: e1Val,
       e2: e2Val,
+      e3: e3Val,
       dept: deptVal,
       divn: pickHeader('divn', letterData.divn, gt.divn, false),
       ofc: pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc),

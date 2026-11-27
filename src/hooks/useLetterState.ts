@@ -226,7 +226,7 @@ export function useLetterState() {
     // as a preset field. (The live case: restoring a header by
     // clicking Corporate overwrote a typed Hindi Line 1 with
     // "Your Company Name" while the un-preset regional name survived.)
-    const headerKeys = (['h1', 'h2', 'e1', 'e2', 'dept', 'divn', 'ofc', 'city', 'pin', 'ph', 'em', 'wb'] as const)
+    const headerKeys = (['h1', 'h2', 'e1', 'e2', 'e3', 'dept', 'divn', 'ofc', 'city', 'pin', 'ph', 'em', 'wb'] as const)
       .filter((k) => Boolean(preset[k]));
 
     setState(s => {
@@ -394,7 +394,7 @@ export function useLetterState() {
       // consumes (see the single-use note above). dt is excluded:
       // it is system-seeded today, not a previous letter's value.
       // body is excluded: it uses keep(), not the replace rule.
-      const CONSUMED_KEYS = ['h1', 'h2', 'e1', 'e2', 'dept', 'divn', 'ofc', 'city', 'pin', 'ph', 'em', 'wb', 'fno', 'ref', 'toD', 'toA', 'sub', 'sal', 'cls', 'sn', 'sh', 'sd', 'sp', 'sc', 'encl', 'copyTo'];
+      const CONSUMED_KEYS = ['h1', 'h2', 'e1', 'e2', 'e3', 'dept', 'divn', 'ofc', 'city', 'pin', 'ph', 'em', 'wb', 'fno', 'ref', 'toD', 'toA', 'sub', 'sal', 'cls', 'sn', 'sh', 'sd', 'sp', 'sc', 'encl', 'copyTo'];
 
       // Client-side final-state scrub (the 48cfd0b lesson): the
       // route guards alone did not hold live — a model value equal
@@ -414,6 +414,7 @@ export function useLetterState() {
           h2: personalVal('h2', data.h2 ?? data.dept_hindi_2, s.form.h2),
           e1: personalVal('e1', data.e1 ?? data.dept_english_1, s.form.e1),
           e2: personalVal('e2', data.e2 ?? data.dept_english_2, s.form.e2),
+          e3: personalVal('e3', data.e3 ?? data.dept_english_3, s.form.e3),
           dept: personalVal('dept', data.dept ?? data.department, s.form.dept),
           divn: personalVal('divn', data.divn ?? data.division, s.form.divn),
           ofc:  personalVal('ofc', data.ofc ?? data.office, s.form.ofc),

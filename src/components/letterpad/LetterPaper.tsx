@@ -361,7 +361,7 @@ export default function LetterPaper({
    const [small, big] = a.size <= b.size ? [a, b] : [b, a];
    return [...small].every((t) => big.has(t));
  })();
- const showOrgHeaderB = Boolean(form.e1?.trim() || form.e2?.trim() || form.dept?.trim());
+ const showOrgHeaderB = Boolean(form.e1?.trim() || form.e2?.trim() || form.e3?.trim() || form.dept?.trim());
  const deptDiffersFromSdB = Boolean(form.dept?.trim())
    && form.dept.trim().toLowerCase() !== (form.sd?.trim().toLowerCase() || '');
  const headerCityDuplicatesOffice = Boolean(form.ofc?.trim() && form.city?.trim() && form.ofc.trim().toLowerCase() === form.city.trim().toLowerCase());
@@ -374,7 +374,8 @@ export default function LetterPaper({
  // appear in the signature block / footer where they belong).
  const h1h2Dup = headerLinesEqual(form.h1, form.h2);
  const e1e2Dup = headerLinesEqual(form.e1, form.e2);
- const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2]);
+ const e3Dup = headerLinesEqual(form.e3, form.e1) || headerLinesEqual(form.e3, form.e2);
+ const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3]);
  const fontFamily = FONT_MAP[font] || FONT_MAP[''];
 
  // Helper: Editable with correct aiTick wired in
@@ -415,10 +416,25 @@ export default function LetterPaper({
  {form.h2 && !h1h2Dup && <> / {E('h2', '', 'span', 'Hindi Heading 2')}</>}
  </div>
  )}
- {(form.e1 || form.e2) && (
+ {/* Organisation lines stack one per line (live 2026-11-27):
+     the old code joined e1/e2 with " / " on a single line, so a
+     three-line government letterhead (Department of Posts /
+     Government of India / Ministry of Communications) had nowhere
+     to go. e2/e3 render one step smaller than e1, each on its own
+     line with the same rhythm as the dept line below. */}
+ {form.e1?.trim() && (
  <div className={styles.hAEn}>
  {E('e1', '', 'span', 'Heading 1')}
- {form.e2 && !e1e2Dup && <> / {E('e2', '', 'span', 'Heading 2')}</>}
+ </div>
+ )}
+ {form.e2?.trim() && !e1e2Dup && (
+ <div className={styles.hAEn2}>
+ {E('e2', '', 'span', 'Heading 2')}
+ </div>
+ )}
+ {form.e3?.trim() && !e3Dup && (
+ <div className={styles.hAEn2}>
+ {E('e3', '', 'span', 'Heading 3')}
  </div>
  )}
  {/* Dept / division lines are only rendered when filled (or when no
@@ -426,7 +442,7 @@ export default function LetterPaper({
      on a blank letter). Otherwise their grey placeholders showed
      under a filled organisation name — the minor Type-E defect. The
      sidebar Department / Division fields still edit them. */}
- {((form.dept?.trim() && !deptDupCompany) || !(form.e1?.trim() || form.e2?.trim())) && (
+ {((form.dept?.trim() && !deptDupCompany) || !(form.e1?.trim() || form.e2?.trim() || form.e3?.trim())) && (
  <div className={styles.hADept}>
  {E('dept', '', 'span', L.titlePh)}
  {tpl === 'F' && <span className={styles.circularBadge}>CIRCULAR</span>}
@@ -455,10 +471,13 @@ export default function LetterPaper({
      phone + email + website for the same letter. */}
  {(form.ofc?.trim() || form.city?.trim() || form.pin?.trim() || form.ph?.trim() || form.em?.trim() || form.wb?.trim()) && (
  <div className={styles.hAAddr}>
- {E('ofc', '', 'span', 'Office')}
- {/* Separators are print-hidden when a neighbour is empty, so print
-     never shows a dangling ', ' or ' – ' for a blank field. */}
- <span className={(!form.ofc?.trim() || !form.city?.trim() || headerCityDuplicatesOffice) ? styles.hideIfEmptyPrint : ''}>{(!headerCityDuplicatesOffice && form.ofc?.trim() && form.city?.trim()) ? ', ' : ''}</span>
+ {/* No whitespace between the office span and the comma separator:
+     a JSX line break here renders as a space, so the address used
+     to print "Gangamasla Branch Post Office , Gangamasla" with a
+     space before the comma (live 2026-11-27). The ' – ' separator
+     keeps its own spaces by design, so only the comma join is
+     whitespace-sensitive. */}
+ {E('ofc', '', 'span', 'Office')}<span className={(!form.ofc?.trim() || !form.city?.trim() || headerCityDuplicatesOffice) ? styles.hideIfEmptyPrint : ''}>{(!headerCityDuplicatesOffice && form.ofc?.trim() && form.city?.trim()) ? ', ' : ''}</span>
  {!headerCityDuplicatesOffice && E('city', '', 'span', 'City')}
  <span className={!(form.ofc?.trim() || form.city?.trim()) || !form.pin?.trim() ? styles.hideIfEmptyPrint : ''}>{(form.ofc?.trim() || form.city?.trim()) && form.pin?.trim() ? ' – ' : ''}</span>
  {E('pin', '', 'span', 'PIN')}<br/>
@@ -486,6 +505,7 @@ export default function LetterPaper({
  <>
  {form.e1?.trim() && (<div className={styles.hBEn}>{E('e1', '', 'div', 'Organisation')}</div>)}
  {form.e2?.trim() && !e1e2Dup && (<div className={styles.hBDg}>{E('e2', '', 'div', 'Organisation Line 2')}</div>)}
+ {form.e3?.trim() && !e3Dup && (<div className={styles.hBDg}>{E('e3', '', 'div', 'Organisation Line 3')}</div>)}
  {deptDiffersFromSdB && !deptDupCompany && (<div className={styles.hBDg}>{E('dept', '', 'div', 'Department')}</div>)}
  </>
  )}
@@ -498,7 +518,11 @@ export default function LetterPaper({
  )}
  </div>
  <div className={styles.hBAddr}>
- {E('ofc', '', 'div', 'Office / Chamber')}<br/>
+ {/* No <br/> after the office div: a block div already breaks the
+     line, so the <br/> printed a whole blank line after the office
+     and the right column read uneven (live 2026-11-27). The city
+     line below is inline spans, so its <br/> stays. */}
+ {E('ofc', '', 'div', 'Office / Chamber')}
  {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{E('pin', '', 'span', 'PIN')}<br/>
  <span className={!form.ph?.trim() ? styles.hideIfEmptyPrint : ''}>Tel: {E('ph', '', 'span', 'Phone')}<br/></span>
  <span className={!form.em?.trim() ? styles.hideIfEmptyPrint : ''}>{E('em', '', 'span', 'Email')}<br/></span>
@@ -543,8 +567,12 @@ export default function LetterPaper({
  )}
  </div>
  <div className={styles.hDAddr}>
- {!deptDupCompany && (<>{E('dept', styles.hDEn, 'div', 'Department')}<br/></>)}
- {E('ofc', '', 'div', 'Office')}<br/>
+ {/* No <br/> after the dept/office divs: block divs already break
+     the line, so the <br/>s printed blank lines inside the address
+     column (live 2026-11-27). The city line is inline spans, so
+     its <br/> stays. */}
+ {!deptDupCompany && (<>{E('dept', styles.hDEn, 'div', 'Department')}</>)}
+ {E('ofc', '', 'div', 'Office')}
  {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{E('pin', '', 'span', 'PIN')}<br/>
  <div className={styles.hideIfEmptyPrint}>{E('ph', '', 'div', 'Phone')}</div>
  <div className={styles.hideIfEmptyPrint}>{E('em', '', 'div', 'email')}</div>

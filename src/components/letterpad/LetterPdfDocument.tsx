@@ -272,7 +272,12 @@ const styles = StyleSheet.create({
   // Paper top rows: Type-A/E/F show the File No. at the top-left
   // (hATop, 12px mono + 5px margin) — the PDF used to drop that
   // row, so its header block started shorter than the preview's.
-  headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: 4 },
+  // The row is 72px (54pt) tall on paper: the .hARslot spacer
+  // reserves the right-logo space whether or not a logo is
+  // attached, so with fno filled the org block drops 72px + 5px
+  // (audit A1, 2026-11-28). The fixed height reproduces that drop
+  // (54 + 4pt margin = 58pt vs the paper's 57.75pt).
+  headerTopRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', height: 54, marginBottom: 4 },
   headerTopFno: { fontSize: 9, fontFamily: 'Courier' },
   // Header rhythm (live 2026-11-27, measured): a lineHeight number
   // in react-pdf MULTIPLIES the font's natural line height instead
@@ -552,7 +557,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
     // here too; the centred block flows below it like the paper's
     // min-height header. Organisation header first when filled,
     // personal name skipped only when it duplicates e1 (paper rule).
-    const showOrg = Boolean(form.e1?.trim() || form.e2?.trim() || form.dept?.trim());
+    const showOrg = Boolean(form.e1?.trim() || form.e2?.trim() || form.e3?.trim() || form.dept?.trim());
     const skipSn = showOrg && form.sn?.trim() && form.e1?.trim() && snSameAsE1(form.sn, form.e1);
     const deptDiffers = Boolean(form.dept?.trim())
       && form.dept.trim().toLowerCase() !== (form.sd?.trim().toLowerCase() || '');

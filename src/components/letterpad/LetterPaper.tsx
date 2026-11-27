@@ -502,7 +502,13 @@ export default function LetterPaper({
  <AdvocateScalesEmblem />
  </div>
  )}
- <div className={!form.sh?.trim() ? styles.hideIfEmptyPrint : ''}>{E('sh', styles.hBHi, 'div', 'हिन्दी / मराठी नाव')}</div>
+ {/* Hindi/Marathi name only when filled (live 2026-11-28): the
+     unconditional div showed an empty placeholder line on screen
+     and pushed the org block one line below the address column,
+     while the PDF renders this line only when filled — the same
+     omit-empty rule template A already uses for its Hindi
+     heading. The Sidebar Hindi-name field is the edit path. */}
+ {form.sh?.trim() && <div>{E('sh', styles.hBHi, 'div', 'हिन्दी / मराठी नाव')}</div>}
  {/* Organisation header first when one is filled (Defect 6): the
      company name/department that Type-B used to drop. The personal
      name line is skipped only when it duplicates the organisation
@@ -544,7 +550,7 @@ export default function LetterPaper({
  <div className={styles.hCRow}>
  <div className={styles.hCLogo} />
  <div className={styles.hCMid}>
- <div className={!form.sh?.trim() ? styles.hideIfEmptyPrint : ''}>{E('sh', styles.hCHi, 'div', 'हिन्दी / मराठी नाव')}</div>
+ {form.sh?.trim() && <div>{E('sh', styles.hCHi, 'div', 'हिन्दी / मराठी नाव')}</div>}
  {E('sn', styles.hCEn, 'div', 'Name')}
  {E('sd', styles.hCDg, 'div', 'Designation')}
  {E('dept', styles.hCSub, 'div', 'Department')}
@@ -564,7 +570,7 @@ export default function LetterPaper({
  <div className={styles.hDRow}>
  <div className={styles.hDLogo} />
  <div className={styles.hDNames}>
- <div className={!form.sh?.trim() ? styles.hideIfEmptyPrint : ''}>{E('sh', styles.hDHi, 'div', 'हिन्दी / मराठी नाव')}</div>
+ {form.sh?.trim() && <div>{E('sh', styles.hDHi, 'div', 'हिन्दी / मराठी नाव')}</div>}
  {E('sn', styles.hDEn, 'div', 'Name')}
  {E('sd', styles.hDDg, 'div', 'Designation')}
  <div className={!form.sc?.trim() ? styles.hideIfEmptyPrint : ''}>{E('sc', styles.hDCn, 'div', 'Constituency / Circle')}</div>

@@ -638,8 +638,12 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
     : styles.footerClassic;
 
   // Meta row content per layout (paper rules, see LetterPaper):
-  // A/E/F: fno | addr | date. B: fno | station (date is in the
-  // header). C: fno | station, date. D: fno | date (no station).
+  // A/E/F: fno | station (city) | date — the header already prints
+  // the full office address, so the meta row showing it again
+  // printed it twice (live 2026-11-27); the full address survives
+  // here only when there is no city to show as the place. B: fno |
+  // station (date is in the header). C: fno | station, date. D:
+  // fno | date (no station).
   // Personal: date only (label only for Devanagari letters on
   // C/D; bare date otherwise, like the paper). Doctor: no meta row.
   const metaParts: { left: string; mid: string; right: string } | null = (() => {
@@ -658,7 +662,7 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
       return { left: fno, mid: '', right: station && dt ? `${station}, ${dt}` : (station || dt) };
     }
     if (tpl === 'D') return { left: fno, mid: '', right: dt };
-    return { left: fno, mid: addr, right: dt };
+    return { left: fno, mid: station || addr, right: dt };
   })();
   const showMeta = metaParts !== null && Boolean(metaParts.left || metaParts.mid || metaParts.right);
 

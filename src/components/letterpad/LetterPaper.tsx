@@ -656,14 +656,17 @@ export default function LetterPaper({
  {E('fno', '', 'span', L.fno)}
  </span>
  )}
- <span className={!addr?.trim() ? styles.hideIfEmptyPrint : ''}>{addr}</span>
+ <span className={!(station || addr)?.trim() ? styles.hideIfEmptyPrint : ''}>{station || addr}</span>
  </>
  )}
  <span className={!form.dt?.trim() ? styles.hideIfEmptyPrint : ''}>
- {/* No station prefix here (Defect 10): the address span in this
-     same row already shows the city, so "Mumbai, Dated:" repeated
-     it. The Place line survives where the header has no city
-     (Type-C below); Type-D drops it for the same reason. */}
+ {/* Place beside the date is the station (city) only: the header
+     above already prints the full office address, so the meta row
+     showing it again printed "Gangamasla Branch Post Office,
+     Gangamasla – 431131" twice (live 2026-11-27). The full address
+     survives here only when there is no city to show as the place —
+     nothing is invented and no letter loses its address. The B/C/D
+     meta row below already uses the station for the same reason. */}
  {state.officeType === 'personal' && !isDevLetter ? '' : dateLabel}
  {E('dt', '', 'span', L.date)}
  </span>

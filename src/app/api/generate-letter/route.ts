@@ -766,15 +766,25 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       && !userEdited.has('toD') && !presetFields.has('toD') && !groundedInBrief(aiToDRaw, description))
       ? '' : aiToDRaw;
     const topicChanged = Boolean(gt.sub) && !briefMatchesSubject(description, gt.sub);
+    // The recipient fallback is the previous letter's recipient
+    // whenever one exists (inferRecipient returns ctx.toD first) —
+    // so a new topic inherits the old recipient unless the guard
+    // below replaces it: the Apex catalogue letter got the Chief
+    // Minister as its To through this fallback even though the
+    // aiToD guard had caught the model's copy. On a topic change
+    // the fallback is blank (the user fills the To, or the model
+    // supplies one grounded in the new brief); a follow-up on the
+    // same topic keeps the previous recipient, which is correct.
+    const recipientFallbackSafe = topicChanged ? '' : recipientFallback;
     const toDVal = generationMode === 'full'
       ? (userEdited.has('toD') ? gt.toD
         : (aiToD && !(topicChanged && (valuesIdentical(aiToD, gt.toD) || !groundedInBrief(aiToD, description))) ? aiToD
-          : (presetFields.has('toD') && gt.toD ? gt.toD : recipientFallback)))
+          : (presetFields.has('toD') && gt.toD ? gt.toD : recipientFallbackSafe)))
       : (aiToD && !(topicChanged && (valuesIdentical(aiToD, gt.toD) || !groundedInBrief(aiToD, description)))
         ? aiToD
         : topicChanged
-          ? recipientFallback
-          : aiToD || gt.toD || recipientFallback);
+          ? recipientFallbackSafe
+          : aiToD || gt.toD || recipientFallbackSafe);
     // Recipient address follows the same topic rule as the recipient:
     // a changed topic never inherits the previous letter's address.
     const aiToARaw = str(letterData.toA).trim();

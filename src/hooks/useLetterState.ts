@@ -368,8 +368,24 @@ export function useLetterState() {
       // set stays replaceable, as before.)
       const edited = (k: string) => (s.userEditedFields || []).includes(k);
       const preset = (k: string) => (s.presetFields || []).includes(k);
+      // Route-authoritative identity fields (live 2026-11-27 retest):
+      // in content mode the route already decided typed/preset vs
+      // stale — a blank route value means "this field does not belong
+      // to the new letter" (e.g. no DOP lines for an Apex sender, no
+      // CM recipient for a catalogue letter), and keep() restoring
+      // the previous letter's value undid that blanking entirely:
+      // the Apex test kept the whole DOP header and the Chief
+      // Minister as its To, even though the route had blanked them.
+      // For these fields the route's value wins even when empty;
+      // every other field keeps the old keep() behaviour (notably
+      // body: an empty AI body must never wipe the letter, and
+      // contact fields persist by design). A field the route never
+      // supplied (undefined) still keeps the current value.
+      const ROUTE_IDENTITY_KEYS = new Set(['e1', 'e2', 'e3', 'dept', 'divn', 'ofc', 'city', 'pin', 'sn', 'sd', 'sh', 'toD', 'toA']);
       const fullVal = (key: string, ai: string | undefined, cur: string) =>
-        !isFull ? keep(ai, cur) : edited(key) ? cur : (has(ai) ? (ai as string) : (preset(key) && cur && !isPlaceholderValue(cur) ? cur : ''));
+        !isFull
+          ? (ROUTE_IDENTITY_KEYS.has(key) ? (ai === undefined ? cur : ai) : keep(ai, cur))
+          : edited(key) ? cur : (has(ai) ? (ai as string) : (preset(key) && cur && !isPlaceholderValue(cur) ? cur : ''));
       // Personal-type detection must not blank a value the user
       // explicitly typed. The 48cfd0b live failure's second half is
       // this: a Fully-AI regeneration run while Letter Type was

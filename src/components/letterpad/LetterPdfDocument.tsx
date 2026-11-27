@@ -251,7 +251,10 @@ const SAFFRON = '#FF6600';
 
 const styles = StyleSheet.create({
   page: {
-    paddingTop: 40,
+    // No paddingTop here: the Page sets it inline (28pt official,
+    // 30pt personal) — a value here would be dead code shadowed by
+    // that override (live 2026-11-28 audit: paddingTop 40 sat here
+    // unused while line 743 set 12).
     paddingBottom: 56,
     paddingHorizontal: 36,
     backgroundColor: '#ffffff',

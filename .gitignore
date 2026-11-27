@@ -43,3 +43,6 @@ next-env.d.ts
 # GDS source folder — exclude its node_modules and build cache
 gds-nextjs/
 gds-leave-nextjs.zip
+
+# PDF render harness (local verification tool)
+scripts/.pdf-harness.bundle.mjs

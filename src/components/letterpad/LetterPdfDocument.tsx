@@ -325,7 +325,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     paddingVertical: 5,
-    paddingHorizontal: 8,
     fontSize: 8.5,
     color: '#333333',
     backgroundColor: '#FAFAF5',
@@ -379,17 +378,18 @@ const styles = StyleSheet.create({
   sigDept: { fontSize: 9, color: '#444444', textAlign: 'center', marginTop: 1 },
   sigContact: { fontSize: 8.5, color: '#666666', textAlign: 'center', marginTop: 2 },
   medicoNote: { fontSize: 9, color: '#0891b2', textAlign: 'center', marginTop: 14 },
-  listHead: { fontSize: 10, fontWeight: 700, textDecoration: 'underline', marginTop: 14, marginBottom: 4 },
+  listHead: { fontSize: 10, fontWeight: 700, textDecoration: 'underline', marginTop: 5, marginBottom: 4 },
   listItem: { fontSize: 10, lineHeight: 1.9, marginBottom: 1, paddingLeft: 14 },
-  enclBlock: { fontSize: 10, lineHeight: 1.9, marginTop: 14 },
+  enclBlock: { fontSize: 10, lineHeight: 1.9, marginTop: 5 },
   endorseBox: {
-    marginTop: 14, borderWidth: 1, borderColor: '#bbbbbb',
+    marginTop: 5, borderWidth: 1, borderColor: '#bbbbbb',
     backgroundColor: '#f9f8f4', paddingHorizontal: 9, paddingVertical: 6,
   },
   endorseHead: { fontSize: 7.5, fontWeight: 700, textTransform: 'uppercase', borderBottomWidth: 1, borderBottomColor: '#dddddd', paddingBottom: 3, marginBottom: 3 },
   endorseText: { fontSize: 9.5, lineHeight: 1.6 },
   // ── Footer (NO brand — Issue 1). Content mirrors the paper's
-  // footer grid (dept • city–PIN • contact), plus page numbers.
+  // footer grid (dept • city–PIN • contact). No page number: the
+  // paper never shows one (audit S15, 2026-11-28).
   footer: {
     position: 'absolute',
     bottom: 28,
@@ -408,14 +408,12 @@ const styles = StyleSheet.create({
   footerTricolorGreen: { height: 2, backgroundColor: '#046A38' },
   footerExecutive: { borderTopWidth: 2, borderTopColor: '#1e293b', backgroundColor: '#f8fafc' },
   footerText: { fontSize: 8.5, color: '#475569' },
-  footerPage: { fontSize: 8.5, color: '#666666' },
-  // Footer anti-collision (2026-10-28 NOC letter): the old row
-  // gave the page number no reserved space, so a long footer
-  // line wrapped straight into "Page 1 of 1". The text cell now
-  // flexes and wraps INSIDE its own cell, and the page number
-  // lives in a fixed-width cell that can never be overlapped.
-  footerTextCell: { flex: 1, flexShrink: 1, marginRight: 10 },
-  footerPageCell: { width: 74, flexShrink: 0, alignItems: 'flex-end' },
+  // The footer text cell flexes and wraps inside its own cell.
+  // (An earlier design reserved a fixed 74pt cell for a "Page X
+  // of Y" number; the paper never shows page numbers, so the
+  // number and its cell were removed 2026-11-28, audit S15/S19 —
+  // which also fixed the minimal footer sitting ~37pt off-centre.)
+  footerTextCell: { flex: 1, flexShrink: 1 },
 });
 
 function Header({ state, fonts }: { state: AppState; fonts: { latin: string; deva: string } }) {
@@ -672,7 +670,8 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   const sig = usableImage(state.sigUrl);
   const romantic = isRomanticPersonal(state);
   const dateLabel = lang === 'mr' || lang === 'hi' ? 'दिनांक: ' : 'Dated: ';
-  const fileLabel = lang === 'mr' ? 'पत्र क्र.: ' : lang === 'hi' ? 'पत्रांक: ' : 'File No.: ';
+  // No "File No.:" label (audit S14): the paper renders the raw
+  // fno, and a user-typed label would otherwise print doubled.
   const toLabel = lang !== 'en' ? 'प्रति' : 'To';
   // Subject label matches the paper ("Sub:" in English, "विषय:"
   // in Devanagari) — the old PDF label "Subject:" was one of the
@@ -721,7 +720,7 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   // C/D; bare date otherwise, like the paper). Doctor: no meta row.
   const metaParts: { left: string; mid: string; right: string } | null = (() => {
     if (isDoctor) return null;
-    const fno = !isPersonal && form.fno?.trim() ? `${fileLabel}${form.fno.trim()}` : '';
+    const fno = !isPersonal && form.fno?.trim() ? form.fno.trim() : '';
     const dt = form.dt?.trim() ? `${dateLabel}${form.dt.trim()}` : '';
     const dtBare = form.dt?.trim() ? form.dt.trim() : '';
     if (isPersonal) {
@@ -868,6 +867,14 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           <Text style={styles.medicoNote}>* NOT FOR MEDICO-LEGAL PURPOSE · VALID FOR 7 DAYS *</Text>
         )}
 
+        {/* Enclosures — before Copy-To, like the paper (audit S9:
+            the PDF had Copy-To first, the paper Enclosures first). */}
+        {showEncl ? (
+          <View style={styles.enclBlock}>
+            <SegText fonts={scriptFonts} text={`${enclHead}${form.encl.trim()}`} />
+          </View>
+        ) : null}
+
         {/* Copy-To */}
         {showCopy ? (
           <View>
@@ -875,13 +882,6 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
             {copyList.map((c, i) => (
               <SegText key={i} fonts={scriptFonts} text={`${i + 1}. ${c}`} style={styles.listItem} />
             ))}
-          </View>
-        ) : null}
-
-        {/* Enclosures */}
-        {showEncl ? (
-          <View style={styles.enclBlock}>
-            <SegText fonts={scriptFonts} text={`${enclHead}${form.encl.trim()}`} />
           </View>
         ) : null}
 
@@ -894,8 +894,8 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
         ) : null}
 
         {/* Footer — NO brand text (Issue 1). Paper footer content
-            (dept • city–PIN • contact) + page numbers, every page,
-            in the letter's own font. */}
+            (dept • city–PIN • contact), every page, in the letter's
+            own font. No page number (audit S15). */}
         {showFooter ? (
           fDesign === 'tricolor' ? (
             <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 0, paddingTop: 0 }]}>
@@ -903,12 +903,6 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, paddingHorizontal: 8 }}>
                 <View style={styles.footerTextCell}>
                   <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily }]} />
-                </View>
-                <View style={styles.footerPageCell}>
-                  <Text
-                    style={[styles.footerPage, { fontFamily }]}
-                    render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
-                  />
                 </View>
               </View>
             </View>
@@ -929,12 +923,6 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
                   <View style={{ flexShrink: 0, marginRight: 10 }}>
                     <SegText fonts={scriptFonts} text={form.wb?.trim() || ''} style={[styles.footerText, { fontFamily }]} />
                   </View>
-                  <View style={styles.footerPageCell}>
-                    <Text
-                      style={[styles.footerPage, { fontFamily }]}
-                      render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
-                    />
-                  </View>
                 </View>
               </View>
             ) : fDesign === 'minimal' ? (
@@ -942,20 +930,11 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
                 <View style={styles.footerTextCell}>
                   <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily, textAlign: 'center' }]} />
                 </View>
-                <View style={styles.footerPageCell}>
-                  <Text style={[styles.footerPage, { fontFamily }]} render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`} />
-                </View>
               </View>
             ) : (
               <View fixed style={[styles.footer, footerStyle, { fontFamily }]}>
                 <View style={styles.footerTextCell}>
                   <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily }]} />
-                </View>
-                <View style={styles.footerPageCell}>
-                  <Text
-                    style={[styles.footerPage, { fontFamily }]}
-                    render={({ pageNumber, totalPages }) => `Page ${pageNumber} of ${totalPages}`}
-                  />
                 </View>
               </View>
             )

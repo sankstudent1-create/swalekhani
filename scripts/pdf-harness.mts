@@ -229,11 +229,53 @@ const scenarios: Record<string, () => AppState> = {
   'd-logo': () => baseState({
     tpl: 'D',
     logoL: LOGO_DATA_URI,
-    form: { ...DEFAULT_FORM, sn: 'Sanket Wanve', sd: 'Branch Postmaster', dept: 'Office of the Branch Postmaster', ofc: 'Gangamasla Branch Post Office', city: 'Gangamasla', pin: '431131', dt: '28 November 2026', toD: 'Hon Shri Devendra Fadnavis', sub: 'Invitation', body: DOP_BODY },
+    form: { ...DEFAULT_FORM, sn: 'Sanket Wanve', sd: 'Branch Postmaster', sc: 'Beed Constituency', dept: 'Office of the Branch Postmaster', ofc: 'Gangamasla Branch Post Office', city: 'Gangamasla', pin: '431131', dt: '28 November 2026', toD: 'Hon Shri Devendra Fadnavis', sub: 'Invitation', body: DOP_BODY },
   }),
   'f-empty-dept': () => baseState({
     tpl: 'F',
     form: { ...DOP_FORM, dept: '' },
+  }),
+  // A3: dept filled, dept == ofc (dup), no org lines at all — the
+  // paper still renders the dept line; the PDF used to hide it.
+  'a3-dept': () => baseState({
+    form: {
+      ...DEFAULT_FORM,
+      dept: 'Office of the Manager', ofc: 'Office of the Manager',
+      city: 'Bengaluru', pin: '560001',
+      sn: 'Rahul Sharma', sd: 'Manager',
+      dt: '28 November 2026', toD: 'The Supplier', sub: 'Order',
+      sal: 'Dear Sir', cls: 'Yours faithfully', body: 'Please supply the items listed below.',
+    },
+  }),
+  // F1: blank F letter (no org lines, dept empty) — the paper still
+  // renders the dept div with its CIRCULAR badge.
+  'f-blank': () => baseState({
+    tpl: 'F',
+    form: {
+      ...DEFAULT_FORM,
+      sn: 'Rahul Sharma', sd: 'Manager',
+      dt: '28 November 2026', toD: 'The Supplier', sub: 'Order',
+      sal: 'Dear Sir', cls: 'Yours faithfully', body: 'Please supply the items listed below.',
+    },
+  }),
+  // B2: advocate letter on template B — the scales emblem in its
+  // 54pt slot at the top of the centred block.
+  'b-advocate': () => baseState({
+    tpl: 'B',
+    officeType: 'advocate',
+    form: {
+      ...DEFAULT_FORM,
+      e1: 'Sharma & Associates', e2: 'Advocates & Legal Consultants',
+      dept: 'Office of the Advocate',
+      ofc: 'Sharma & Associates', city: 'Mumbai', pin: '400001',
+      enrolmentNo: 'MAH/1234/2015',
+      sn: 'Adv. R. K. Sharma', sd: 'Advocate',
+      dt: '28 November 2026',
+      toD: 'The Registrar', toA: 'Bombay High Court\nMumbai',
+      sub: 'Legal Notice',
+      sal: 'Respected Sir', cls: 'Yours faithfully',
+      body: 'On behalf of my client, I hereby serve upon you this legal notice.',
+    },
   }),
   'exec-footer': () => baseState({ footerDesign: 'executive' }),
   'minimal-footer': () => baseState({ footerDesign: 'minimal' }),

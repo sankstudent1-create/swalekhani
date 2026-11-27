@@ -78,6 +78,9 @@ import {
   Image,
   Font,
   StyleSheet,
+  Svg,
+  Path,
+  Circle,
   pdf,
 } from '@react-pdf/renderer';
 import type { AppState, LetterForm, TemplateType } from '@/types/letterpad';
@@ -304,13 +307,17 @@ const styles = StyleSheet.create({
   headerRowD: { flexDirection: 'row', marginBottom: 6, position: 'relative' },
   headerMidC: { flex: 1, textAlign: 'center' },
   headerNamesD: { flex: 1, justifyContent: 'center' },
+  headerScD: { fontSize: 7.875, color: '#666666', marginBottom: 1 },
   headerAddrD: { textAlign: 'right', fontSize: 8, color: '#444444', minWidth: 130 },
   headerAddrDDept: { fontSize: 9.75, fontWeight: 700, color: '#222222' },
   // CIRCULAR badge (Type-F): a fixed-height box, so its background
   // paints a small badge like the paper's instead of the whole line
-  // box (live 2026-11-27).
-  circularBadgeBox: { backgroundColor: BLUE, marginLeft: 8, height: 10, paddingHorizontal: 5, borderRadius: 2, justifyContent: 'center' },
-  circularBadgeText: { color: '#ffffff', fontSize: 7, fontWeight: 700 },
+  // box (live 2026-11-27). No fixed height: a 10pt box clipped the
+  // 7pt text to zero width (the box rendered as a bare 10pt square
+  // with no CIRCULAR text, live 2026-11-28 harness). The text's
+  // lineHeight 1 keeps the box tight around the glyphs.
+  circularBadgeBox: { backgroundColor: BLUE, marginLeft: 8, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 2, justifyContent: 'center', alignSelf: 'center' },
+  circularBadgeText: { color: '#ffffff', fontSize: 7, fontWeight: 700, lineHeight: 1 },
   // ── Dividers ──
   dblLine: { borderTopWidth: 2, borderTopColor: BLUE, marginHorizontal: 27 },
   // Paper dividers carry NO bottom margin — the meta row / body
@@ -435,12 +442,30 @@ const styles = StyleSheet.create({
   footerTextCell: { flex: 1, flexShrink: 1 },
 });
 
+// ── Advocate scales emblem (Type-B, audit B2) ────────────────
+// The paper's AdvocateScalesEmblem is an inline SVG (48px, #d97706)
+// in a 72px slot at the top of the centred block; the PDF had
+// neither. Replicated with react-pdf's Svg primitives, same paths.
+function AdvocateScalesSvg() {
+  const c = '#d97706';
+  return (
+    <Svg width={36} height={36} viewBox="0 0 64 64">
+      <Path d="M32 6 L32 54 M20 54 L44 54 M16 16 L48 16" stroke={c} strokeWidth={2.5} strokeLinecap="round" fill="none" />
+      <Circle cx={32} cy={10} r={3} fill={c} />
+      <Path d="M16 16 L10 32 M16 16 L22 32 M10 32 Q16 38 22 32 Z" stroke={c} strokeWidth={1.8} fill="none" />
+      <Path d="M48 16 L42 32 M48 16 L54 32 M42 32 Q48 38 54 32 Z" stroke={c} strokeWidth={1.8} fill="none" />
+      <Path d="M8 48 Q4 32 14 20 M56 48 Q60 32 50 20" stroke={c} strokeWidth={1.5} strokeDasharray="2,2" fill="none" />
+    </Svg>
+  );
+}
+
 function Header({ state, fonts }: { state: AppState; fonts: { latin: string; deva: string } }) {
   const form = state.form;
   const tpl = state.tpl as TemplateType;
   const logoL = usableImage(state.logoL);
   const logoR = usableImage(state.logoR);
   const logo = logoL || logoR;
+  const isAdvocate = state.officeType === 'advocate';
   // Header dedupe, shared with the paper (headerLines.ts): an AI
   // that fills Line 1 AND Line 2 identically used to print the
   // company name twice, and a dept line repeating the company
@@ -505,7 +530,11 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
       {form.sh?.trim() ? <SegText fonts={fonts} text={form.sh.trim()} style={styles.headerHiC} /> : null}
       {form.sn?.trim() ? <SegText fonts={fonts} text={form.sn.trim()} style={styles.headerEnC} /> : null}
       {form.sd?.trim() ? <SegText fonts={fonts} text={form.sd.trim()} style={styles.headerSubC} /> : null}
-      {form.dept?.trim() && !deptDupCompany ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerSubC} /> : null}
+      {/* C renders the dept line unconditionally (audit C1): the
+          paper's C never shows e1/e2/ofc separately, so the dept
+          line IS the org line — the A/E/F dup guard hid it when
+          dept == e1, leaving the org name out of the header. */}
+      {form.dept?.trim() ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerSubC} /> : null}
       {form.sc?.trim() ? <SegText fonts={fonts} text={form.sc.trim()} style={styles.headerSubC} /> : null}
       {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSubC} /> : null}
     </View>
@@ -515,7 +544,10 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
       {form.sh?.trim() ? <SegText fonts={fonts} text={form.sh.trim()} style={styles.headerHiD} /> : null}
       {form.sn?.trim() ? <SegText fonts={fonts} text={form.sn.trim()} style={styles.headerEnD} /> : null}
       {form.sd?.trim() ? <SegText fonts={fonts} text={form.sd.trim()} style={styles.headerSubC} /> : null}
-      {form.sc?.trim() ? <SegText fonts={fonts} text={form.sc.trim()} style={[styles.headerSubC, { color: '#666666' }]} /> : null}
+      {/* Constituency uses its own style (audit D2): the paper's
+          .hDCn is 10.5px (7.875pt) #666, not the #444 8.25pt of
+          headerSubC. */}
+      {form.sc?.trim() ? <SegText fonts={fonts} text={form.sc.trim()} style={styles.headerScD} /> : null}
       {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSubC} /> : null}
     </View>
   );
@@ -535,7 +567,12 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   }
   if (tpl === 'D') {
     return (
-      <View style={styles.headerRowD}>
+      <View style={[styles.headerRowD, { gap: 9 }]}>
+        {/* Left logo slot (audit D1): the paper's .hDLogo reserves
+            70px (52.5pt) whether or not a logo is attached; without
+            it the names started at the content edge and an attached
+            logo painted over them. */}
+        <View style={styles.headerLogoSide} />
         {personLinesD}
         <View style={styles.headerAddrD}>
           {form.dept?.trim() && !deptDupCompany ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerAddrDDept} /> : null}
@@ -579,6 +616,15 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
           </View>
         </View>
         <View style={[styles.headerCenter, { alignItems: 'center' }]}>
+          {/* Advocate scales emblem in its 72px (54pt) slot (audit
+              B2): the paper's B header starts with the emblem for
+              advocate letters; the PDF had neither the slot nor the
+              emblem. */}
+          {isAdvocate ? (
+            <View style={{ width: 54, height: 54, alignItems: 'center', justifyContent: 'center' }}>
+              <AdvocateScalesSvg />
+            </View>
+          ) : null}
           {form.sh?.trim() ? <SegText fonts={fonts} text={form.sh.trim()} style={[styles.headerHi, { fontSize: 13.5 }]} /> : null}
           {showOrg && (
             <>
@@ -613,20 +659,23 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
       {form.e1?.trim() ? <SegText fonts={fonts} text={form.e1.trim()} style={styles.headerEn} /> : null}
       {form.e2?.trim() && !e1e2Dup ? <SegText fonts={fonts} text={form.e2.trim()} style={styles.headerSub} /> : null}
       {form.e3?.trim() && !e3Dup ? <SegText fonts={fonts} text={form.e3.trim()} style={styles.headerSub} /> : null}
-      {form.dept?.trim() && !deptDupCompany ? (
+      {/* Dept line under the paper's exact condition (audit A3/F1):
+          it renders when filled and not a duplicate, OR when no
+          org lines exist at all (a blank letter keeps the field
+          editable). The F CIRCULAR badge rides on the same div, so
+          it shows in the blank-letter case too — the old code hid
+          the badge whenever dept was empty. The dept text itself
+          renders only when filled. */}
+      {((form.dept?.trim() && !deptDupCompany) || !(form.e1?.trim() || form.e2?.trim() || form.e3?.trim())) ? (
         tpl === 'F' ? (
-          // CIRCULAR badge as its own fixed-height box in a centred
-          // row (live 2026-11-27): a nested <Text> badge painted its
-          // background over the whole line box, so the PDF showed a
-          // big blue block instead of the paper's small badge.
           <View style={{ flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginBottom: 1 }}>
-            <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} />
+            {form.dept?.trim() ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} /> : null}
             <View style={styles.circularBadgeBox}>
               <Text style={styles.circularBadgeText}>CIRCULAR</Text>
             </View>
           </View>
         ) : (
-          <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} />
+          form.dept?.trim() ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerDept} /> : null
         )
       ) : null}
       {form.divn?.trim() ? <SegText fonts={fonts} text={form.divn.trim()} style={styles.headerSub} /> : null}
@@ -665,10 +714,13 @@ function Divider({ state, isAdvocate }: { state: AppState; isAdvocate: boolean }
   }
   if (tpl === 'D') return <View style={styles.saffronLine} />;
   if (tpl === 'B') return <View style={styles.solidLine} />;
-  // A / E / F: double line + single line, like the paper.
+  // A / E / F: double line + single line, like the paper. react-pdf
+  // has no double border style, so the double line is two 1pt rules
+  // 2pt apart (audit A4); the paper's is 3px double #06038D.
   return (
     <View>
-      <View style={styles.dblLine} />
+      <View style={[styles.dblLine, { borderTopWidth: 1 }]} />
+      <View style={[styles.dblLine, { borderTopWidth: 1, marginTop: 2 }]} />
       <View style={styles.singleLine} />
     </View>
   );

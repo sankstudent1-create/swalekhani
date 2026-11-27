@@ -601,6 +601,18 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       // header. Contact fields (phone/email/website) are not
       // identity fields — the user's own contact persists.
       const gtStale = IDENTITY_HEADER_FIELDS.has(field) && staleGt(field);
+      // The model copies too (live 2026-11-27 retest, round 5b):
+      // the route hands the old form to the model as ground truth,
+      // so for a new sender the model returns the old header as its
+      // own value — the Apex letter kept "Department of Posts /
+      // Gangamasla / Shri Sanket S Wanve" through ai, not through
+      // gt, and the round-5 gt guard never saw it. When the sender
+      // changed, a model value that is just the old value again, or
+      // is not grounded in the new brief at all, is dropped the
+      // same way gt is: the brief sender / blank fills it.
+      // (groundedInBrief is defined below but called only after it
+      // is initialised — the same closure pattern as normDup.)
+      if (gtStale && ai && (valuesIdentical(ai, gtVal) || !groundedInBrief(ai, description))) ai = '';
       if (isContact && gtVal && !gtStale) return gtVal;
       if (ai && !isPlaceholderValue(ai)) return ai;
       if (gtVal && !gtStale) return gtVal;
@@ -759,6 +771,13 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       const briefToks = new Set(tokensOf(brief).filter((t) => t.length >= 3 && !GROUND_STOPWORDS.has(t)));
       return tokensOf(value).filter((t) => t.length >= 3 && !GROUND_STOPWORDS.has(t)).some((t) => briefToks.has(t));
     };
+    // Same stale-copy guard for the inline sn/sd/sh computations
+    // below (they bypass pickHeader): when the sender changed, a
+    // model value that copies the previous letter's value, or is
+    // not grounded in the new brief, is dropped so the brief
+    // sender / blank fills it.
+    const staleModelVal = (ai: string | undefined, gtVal: string, field: string): boolean =>
+      Boolean(ai) && staleGt(field) && (valuesIdentical(ai as string, gtVal) || !groundedInBrief(ai as string, description));
     const aiToDRaw = str(letterData.toD).trim();
     // Normalised (not byte) equality: a case/punctuation/whitespace
     // variant of the previous recipient is the same copy.
@@ -865,7 +884,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       && !userEdited.has('sd') && !presetFields.has('sd') && !guardsGroundedInBrief(modelSd, description);
     let sdVal = generationMode === 'full'
       ? (userEdited.has('sd') ? gt.sd : (sdCopy ? (briefSender.sd || (presetFields.has('sd') ? gt.sd : '')) : (modelSd || briefSender.sd || (presetFields.has('sd') ? gt.sd : ''))))
-      : ((gt.sd && !staleGt('sd')) ? gt.sd : (modelSd || briefSender.sd || ''));
+      : ((gt.sd && !staleGt('sd')) ? gt.sd : ((modelSd && !staleModelVal(modelSd, gt.sd, 'sd')) ? modelSd : (briefSender.sd || '')));
     const e1Val = pickHeader('e1', letterData.e1, gt.e1, false, briefSender.e1);
     const e2Val = pickHeader('e2', letterData.e2, gt.e2, false, briefSender.e2);
     const e3Val = pickHeader('e3', letterData.e3, gt.e3, false, briefSender.e3);
@@ -908,10 +927,10 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       ? (userEdited.has('sn') ? gt.sn
         : (snCopy ? (briefSender.sn || (presetFields.has('sn') ? gt.sn : ''))
           : (modelSn && !isPlaceholderValue(modelSn) ? modelSn : (briefSender.sn || (presetFields.has('sn') ? gt.sn : '')))))
-      : ((gt.sn && !staleGt('sn')) ? gt.sn : ((modelSn && !isPlaceholderValue(modelSn) ? modelSn : '') || briefSender.sn || ''));
+      : ((gt.sn && !staleGt('sn')) ? gt.sn : (((modelSn && !isPlaceholderValue(modelSn) && !staleModelVal(modelSn, gt.sn, 'sn')) ? modelSn : '') || briefSender.sn || ''));
     const shVal = generationMode === 'full'
       ? (userEdited.has('sh') ? gt.sh : str(letterData.sh))
-      : (str(letterData.sh) || (staleGt('sh') ? '' : gt.sh));
+      : (staleModelVal(str(letterData.sh), gt.sh, 'sh') ? '' : (str(letterData.sh) || (staleGt('sh') ? '' : gt.sh)));
     const fnoVal = generationMode === 'full'
       ? (userEdited.has('fno') ? gt.fno : str(letterData.fno))
       : (str(letterData.fno) || gt.fno);

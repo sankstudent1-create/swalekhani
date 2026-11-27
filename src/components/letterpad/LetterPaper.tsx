@@ -491,9 +491,17 @@ export default function LetterPaper({
  case 'B': return (
  <div className={styles.hB}>
  <div className={styles.hBCenter}>
+ {/* Logo slot only when it has content (live 2026-11-28): the
+     72px slot rendered empty for every non-advocate letter and
+     pushed the whole org block ~72px below the address column,
+     while the PDF has no such slot — paper and export disagreed
+     on where the header starts. The attached logo is a separate
+     draggable element; this slot is only the advocate emblem. */}
+ {isAdvocate && (
  <div className={styles.hBLogoSlot}>
- {isAdvocate && <AdvocateScalesEmblem />}
+ <AdvocateScalesEmblem />
  </div>
+ )}
  <div className={!form.sh?.trim() ? styles.hideIfEmptyPrint : ''}>{E('sh', styles.hBHi, 'div', 'हिन्दी / मराठी नाव')}</div>
  {/* Organisation header first when one is filled (Defect 6): the
      company name/department that Type-B used to drop. The personal

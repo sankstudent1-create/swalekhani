@@ -176,6 +176,13 @@ export default function Sidebar({
  // the previous letter's is dropped unless typed/preset/named in
  // the brief) — the route guards alone did not hold live.
  onFillAI(result.data, aiMode === 'full', result.model, briefText);
+ // Sync the Letter Type dropdown to what the route actually resolved
+ // — the same sync the AI modal already does. A generation under the
+ // generic Corporate default that the brief resolves as an Invitation
+ // must show "Official Invitation Letter" afterwards, not keep
+ // saying Corporate while the paper is an invitation.
+ const detectedSync = (result.data.detected_type || result.data.letter_type || '') as string;
+ if (onAiType && AI_LETTER_TYPES.some(t => t.value === detectedSync)) onAiType(detectedSync);
  // Show the exact model the server returned — no lossy shortening
  // (the old code turned e.g. llama-3.3-70b-versatile into "L-3.3-70b").
  // Surface missing fields as a warning, not a silent partial letter.

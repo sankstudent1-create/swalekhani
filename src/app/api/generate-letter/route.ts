@@ -13,6 +13,7 @@ import {
   protocolPrompt,
   stripPlaceholders,
   extractSenderFromBrief,
+  extractRecipientFromBrief,
   isPlaceholderValue,
   looksLikeDateFragment,
   localiseRecipient,
@@ -761,6 +762,13 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
         : topicChanged
           ? ''
           : aiToA || gt.toA);
+    // Recipient-address backstop (live 2026-11-27 retest): the model
+    // put the whole recipient into toD and left toA empty, so
+    // "Mantralay Mumbai" vanished from the letter entirely. When
+    // neither the model nor the form gives an address, recover it
+    // from the brief's own "to <recipient>" segment — lowest tier
+    // only, never overwriting a model/form address.
+    const toAValResolved = toAVal || extractRecipientFromBrief(description).toA || '';
     // Whether the recipient is a specific person/office (legal-notice
     // branch of salutation enforcement) as opposed to a group address.
     const GENERIC_RECIPIENTS = new Set([
@@ -937,7 +945,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       if (parts.length === 2) return parts.join('\n');
       return [...parts.slice(0, -2), parts.slice(-2).join(', ')].join('\n');
     };
-    const toAOut = multilineAddress(toAVal);
+    const toAOut = multilineAddress(toAValResolved);
 
     const finalData = {
       ...letterData,

@@ -62,7 +62,7 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     recipientFallback: 'The Honourable Chief Guest',
     structure: ['Warm invitation and the occasion / event', 'Date, time and venue exactly as given in the brief', 'Why the recipient is invited / what their presence means', 'Request to grace the occasion and confirm participation'],
     required: ['event / occasion', 'date, time and venue exactly as given in the brief'],
-    mustNot: [...COMMON_MUST_NOT, 'a date, time, or venue other than the one in the brief'],
+    mustNot: [...COMMON_MUST_NOT, 'a date, time, or venue other than the one in the brief', 'an RSVP / reply-by date the brief does not give (ask for confirmation "at your earliest convenience", never "preferably by ______")'],
     subjectPrefix: 'Invitation to',
     salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
     closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
@@ -342,12 +342,17 @@ export function resolveLetterType(
     // student_app. A personal type the brief contradicts is not an
     // explicit choice: when the brief strongly matches a specific
     // official type (invitation, RTI, complaint, …), that detection
-    // wins. A generic corporate detection never overrides — a vague
-    // brief under an explicitly chosen student type stays a student
+    // wins. The same holds for 'corporate': it is the generic
+    // default/first dropdown option, so most prompts arrive under
+    // it without the user ever choosing it — a specific detection
+    // (invitation, RTI, …) wins over it too. 'custom' is never
+    // overridden: picking Custom is a deliberate choice. A generic
+    // corporate detection never overrides anything — a vague brief
+    // under an explicitly chosen student type stays a student
     // application.
-    const PERSONAL_TYPES = ['personal', 'romantic', 'student_app', 'heritage_personal'];
+    const OVERRIDABLE_TYPES = ['personal', 'romantic', 'student_app', 'heritage_personal', 'corporate'];
     const STRONG_OFFICIAL = ['invitation', 'rti', 'rti_reply', 'scn', 'noc', 'complaint', 'reminder', 'circular', 'notice', 'advisory', 'forwarding', 'appreciation'];
-    if (PERSONAL_TYPES.includes(req)) {
+    if (OVERRIDABLE_TYPES.includes(req)) {
       const detected = detectLetterType(brief, officeType);
       if (STRONG_OFFICIAL.includes(detected)) {
         return { resolved: detected, detected };
@@ -703,10 +708,10 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   if (!DESIGNATION_WORDS.test(designation) && designation.split(' ').length > 4) return {};
   const govName = govPlace ? `Government of ${titleCaseDesignation(govPlace)}` : '';
   const sd = govName ? `${designation}, ${govName}` : designation;
-  // Office name doubles as the letterhead line when no government
-  // name is given ("Gangamasla Branch Post Office" as e1); the
-  // department line is the office OF the designation, never the
-  // person's name.
+  // Office name is NOT the letterhead line: the header already
+  // prints ofc in its address block, so e1 = ofc printed the office
+  // name twice ("Gangamasla Branch Post Office" as heading AND in
+  // the address line). Only a government name heads the letter.
   const ofc = office ? titleCaseDesignation(office) : undefined;
   // Try the "Branch Post Office" form first: the place name is the
   // word(s) before "Branch", not "Gangamasla Branch" — a greedy
@@ -716,12 +721,66 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   return {
     sd,
     dept: `Office of the ${designation.split(',')[0].trim()}`,
-    e1: govName || ofc || undefined,
+    e1: govName || undefined,
     sn: name || undefined,
     ofc,
     city: cityMatch ? titleCaseDesignation(cityMatch[1]) : undefined,
     pin,
   };
+}
+
+// ── Recipient address extraction from the brief ──
+// The model routinely crams the whole recipient into toD ("Hon Shri
+// Devendra Fadnavis, Chief Minister, Maharashtra") and leaves toA
+// empty — so "Mantralay Mumbai" from the brief vanished entirely
+// (live 2026-11-27 retest). This deterministic fallback recovers the
+// address from the brief's own "to <recipient>" segment: its last
+// comma-part is the address (office + city); earlier parts are
+// name/designation/state and stay in toD. Used only when the model
+// (and the form) give no toA at all, so it never overwrites a real
+// address — and it returns lines, never a comma-joined one-liner.
+const RECIPIENT_OFFICE_WORDS =
+  /(mantralay|mantralaya|secretariat|vidhan|bhavan|bhawan|office|nagar|road|marg|chamber|headquarters|niwas|house)/i;
+const RECIPIENT_CITIES = [
+  'mumbai', 'delhi', 'new delhi', 'pune', 'nagpur', 'nashik',
+  'chhatrapati sambhajinagar', 'aurangabad', 'kolhapur', 'satara',
+  'beed', 'latur', 'thane', 'kalyan', 'jalgaon', 'amravati',
+  'solapur', 'sangli', 'ahmednagar', 'ahilyanagar',
+];
+
+export function extractRecipientFromBrief(brief: string): { toA?: string } {
+  const text = (brief || '').trim();
+  if (!text) return {};
+  const m = text.match(/to\s+(.+?)\s+and\s+(?:invite|request|inform|ask|write|send|convey)/i)
+    || text.match(/to\s+(.+?)\s+for\s+/i)
+    || text.match(/to\s+(.+?)\s*$/i);
+  const segment = (m?.[1] || '').trim();
+  if (!segment) return {};
+  const parts = segment.split(',').map((p) => p.trim()).filter(Boolean);
+  if (parts.length < 2) return {};
+  const last = parts[parts.length - 1];
+  const secondLast = parts.length >= 3 ? parts[parts.length - 2] : '';
+  // The address is the last part when it looks like a place/office —
+  // never a designation ("Chief Minister") or a bare state that the
+  // model already put in toD.
+  const looksAddress = (p: string) =>
+    RECIPIENT_OFFICE_WORDS.test(p) ||
+    RECIPIENT_CITIES.some((c) => p.toLowerCase() === c || p.toLowerCase().endsWith(` ${c}`));
+  if (!looksAddress(last)) return {};
+  // "Mantralay, Mumbai": office part + city part, one line each.
+  if (secondLast && RECIPIENT_OFFICE_WORDS.test(secondLast) && !DESIGNATION_WORDS.test(secondLast)) {
+    return { toA: `${secondLast}\n${last}` };
+  }
+  // "Mantralay Mumbai" (two place words, no comma): split into two
+  // lines when the first word is an office/building word or the
+  // second is a known city — but never split "New Delhi" (one city).
+  const toks = last.split(/\s+/).filter(Boolean);
+  if (toks.length === 2 && last.toLowerCase() !== 'new delhi'
+    && (/^(mantralay|mantralaya|secretariat|vidhan|raj|rashtrapati)$/i.test(toks[0])
+      || RECIPIENT_CITIES.includes(toks[1].toLowerCase()))) {
+    return { toA: toks.join('\n') };
+  }
+  return { toA: last };
 }
 
 // ── Placeholder preset values (not real data) ──
@@ -1012,7 +1071,7 @@ export const MISSING_FIELD_LABELS: Record<string, string> = {
   sd: 'signatory designation',
   sal: 'salutation',
   body: 'letter body',
-  details: 'dates / amounts / reference details (your prompt was very short)',
+  details: 'dates / amounts / reference details (some details are still blank)',
 };
 
 export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 'mr' | 'hi'): string {

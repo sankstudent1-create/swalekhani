@@ -162,7 +162,12 @@ div.editable { display: block; }
    address line, while the address hugged the divider rule. The
    stack now breathes evenly (~9px between lines) and the address
    gets its space below, before the rule. */
-.hA { padding: 10px 44px 0; }
+/* Header top space (live 2026-11-28, his ask: space before the
+   header starts — the header was flush at the sheet edge). The
+   header containers carry 35px top padding so the first header
+   line starts ~37px down (≈28pt, matching the PDF's 28pt top
+   padding); the old 10–14px left ~3mm of air. */
+.hA { padding: 35px 44px 0; }
 .hATop { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 5px; }
 .hAFno { font-size: 12px; font-family: 'DM Mono', monospace; padding-top: 4px; }
 .hARslot { width: 72px; height: 72px; }
@@ -189,7 +194,7 @@ div.editable { display: block; }
 }
 
 /* ── Type-B Header ───────────────────────────── */
-.hB { padding: 14px 44px 10px; display: flex; justify-content: center; position: relative; min-height: 115px; }
+.hB { padding: 35px 44px 10px; display: flex; justify-content: center; position: relative; min-height: 115px; }
 .hBCenter { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 3px; }
 .hBLogoSlot { width: 72px; height: 72px; }
 .hBHi { font-family: var(--font-poppins), 'Noto Sans Devanagari', sans-serif; font-size: 18px; font-weight: 700; color: #111; margin-top: 3px; }
@@ -198,7 +203,7 @@ div.editable { display: block; }
 .hBAddr { position: absolute; top: 14px; right: 44px; text-align: right; font-size: 11.5px; line-height: 1.8; color: #333; }
 
 /* ── Type-C Header ───────────────────────────── */
-.hC { padding: 11px 32px 13px; }
+.hC { padding: 35px 32px 13px; }
 .hCRow { display: flex; align-items: center; gap: 10px; }
 .hCLogo { width: 70px; height: 70px; flex-shrink: 0; }
 .hCMid { flex: 1; text-align: center; line-height: 1.4; }
@@ -207,7 +212,7 @@ div.editable { display: block; }
 .hCDg, .hCSub, .hCContact { font-size: 11px; color: #444; margin-top: 2px; }
 
 /* ── Type-D Header ───────────────────────────── */
-.hD { padding: 10px 32px 9px; }
+.hD { padding: 35px 32px 9px; }
 .hDRow { display: flex; align-items: stretch; gap: 12px; }
 .hDLogo { width: 70px; height: 70px; flex-shrink: 0; }
 .hDNames { flex: 1; display: flex; flex-direction: column; justify-content: center; }

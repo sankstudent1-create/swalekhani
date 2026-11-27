@@ -441,7 +441,10 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   // a second attached logo vanished from the PDF entirely). Paper
   // is 794px wide (A4 @ 96dpi), the PDF page 595.28pt, so paper
   // px × 0.75 = pt; the header starts at the page padding (36pt
-  // left, 12pt top), subtracted below. Rendered last in each
+  // left, 28pt top), subtracted below — the logo's `top` is
+  // relative to the header's outer View, whose top sits at the
+  // page padding, so the subtracted value must track paddingTop
+  // (it was 12 when paddingTop was 12). Rendered last in each
   // header so they paint over the text, like the paper's
   // draggable logos. Dragged positions reproduce too — the PDF
   // reads the same posL/posR the paper drags.
@@ -457,7 +460,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
       <Image key={side} src={src} style={{
         position: 'absolute',
         left: p.x * LOGO_SCALE - 36,
-        top: p.y * LOGO_SCALE - 12,
+        top: p.y * LOGO_SCALE - 28,
         width: p.w * LOGO_SCALE,
         height: p.w * LOGO_SCALE,
       }} />
@@ -735,12 +738,15 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
 
   return (
     <Document>
-      {/* Page top padding now matches the paper: the paper's
-          headers start 10–14px (8–11pt) from the sheet edge, while
-          the old 40pt PDF top padding pushed every header ~30pt
-          lower than the preview. Personal letters keep the
-          paperPersonal 40px (30pt) top. */}
-      <Page size="A4" style={[styles.page, { fontFamily, paddingTop: isPersonal ? 30 : 12 }]}>
+      {/* Page top padding matches the paper (live 2026-11-28, his
+          ask: space before the header starts — the header was
+          flush at the sheet edge). Both give the first header line
+          ~28pt / ~37px of air: paper .hA/.hB/.hC/.hD carry 35px
+          top padding (+2px inner), the PDF 28pt here. The old 12pt
+          matched the old 10px paper padding; the old 40pt pushed
+          every header ~30pt lower than the preview. Personal
+          letters keep the paperPersonal 40px (30pt) top. */}
+      <Page size="A4" style={[styles.page, { fontFamily, paddingTop: isPersonal ? 30 : 28 }]}>
         {!isPersonal && (
           <>
             <Header state={state} fonts={scriptFonts} />

@@ -170,6 +170,13 @@ export async function generateLetterWithAI(
     e1:                    (d.e1   || d.dept_english_1 || '') as string,
     dept_english_2:        (d.e2   || d.dept_english_2 || '') as string,
     e2:                    (d.e2   || d.dept_english_2 || '') as string,
+    // English Line 3 (live 2026-11-27): the route returns e3 (the
+    // Ministry line for a DOP letter), but this mapping had no e3
+    // row — so the value died here and the sidebar's Line 3 stayed
+    // blank on every Sidebar generation (the chat modal passes the
+    // raw response through, which is why e3 could appear there).
+    dept_english_3:        (d.e3   || d.dept_english_3 || '') as string,
+    e3:                    (d.e3   || d.dept_english_3 || '') as string,
     department:            (d.dept || d.department || '') as string,
     dept:                  (d.dept || d.department || '') as string,
     division:              (d.divn || d.division || '') as string,

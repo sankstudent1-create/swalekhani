@@ -72,6 +72,16 @@ export default function Sidebar({
  const aiLang: string = state.aiLang || 'en';
  const setAiLang = (l: string) => { if (onAiLang) onAiLang(l); };
  const [aiPrompt, setAiPrompt] = useState('');
+ // Whether the user explicitly picked the Letter Type since the
+ // last generation (live 2026-11-27 retest): the dropdown syncs to
+ // the resolved type after every generation, so sending the
+ // dropdown value verbatim makes the NEXT letter inherit the
+ // previous letter's type — an Apex catalogue letter generated as
+ // an "Official Invitation Letter" to the Chief Minister. Only an
+ // explicit pick since the last generation counts as the user's
+ // choice; otherwise the route auto-detects from the new brief,
+ // like the AI modal already does.
+ const [typeTouched, setTypeTouched] = useState(false);
  const aiMode: 'content' | 'full' = state.aiMode || 'content';
  const setAiMode = (m: 'content' | 'full') => { if (onAiMode) onAiMode(m); };
  const [aiLoading, setAiLoading] = useState(false);
@@ -141,7 +151,7 @@ export default function Sidebar({
    try {
      result = await generateLetterWithAI(
        briefText,
-       aiType,
+       typeTouched ? aiType : 'auto',
        aiLang,
        {
          department: form.dept, office: form.ofc, city: form.city,
@@ -183,6 +193,9 @@ export default function Sidebar({
  // saying Corporate while the paper is an invitation.
  const detectedSync = (result.data.detected_type || result.data.letter_type || '') as string;
  if (onAiType && AI_LETTER_TYPES.some(t => t.value === detectedSync)) onAiType(detectedSync);
+ // The synced type is the route's choice, not the user's — the
+ // next generation auto-detects again unless the user picks a type.
+ setTypeTouched(false);
  // Show the exact model the server returned — no lossy shortening
  // (the old code turned e.g. llama-3.3-70b-versatile into "L-3.3-70b").
  // Surface missing fields as a warning, not a silent partial letter.
@@ -234,7 +247,7 @@ export default function Sidebar({
  </div>
 
  <Field label="Letter Type">
- <select className={styles.select} value={aiType} onChange={e => setAiType(e.target.value)}>
+ <select className={styles.select} value={aiType} onChange={e => { setAiType(e.target.value); setTypeTouched(true); }}>
  {AI_LETTER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
  </select>
  </Field>

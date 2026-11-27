@@ -375,7 +375,7 @@ export default function LetterPaper({
  const h1h2Dup = headerLinesEqual(form.h1, form.h2);
  const e1e2Dup = headerLinesEqual(form.e1, form.e2);
  const e3Dup = headerLinesEqual(form.e3, form.e1) || headerLinesEqual(form.e3, form.e2);
- const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3]);
+ const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3, form.ofc]);
  const fontFamily = FONT_MAP[font] || FONT_MAP[''];
 
  // Helper: Editable with correct aiTick wired in

@@ -553,6 +553,26 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // never overwrites anything the user or the model supplied.
     // Phone/email are never brief-derived.
     const briefSender = extractSenderFromBrief(description);
+    // Sender-change rule (live 2026-11-27 retest): a new letter
+    // from a DIFFERENT sender must not inherit the previous
+    // letter's identity header — the Apex test kept "Department of
+    // Posts / Government of India / Gangamasla Branch Post Office /
+    // Gangamasla / 431131 / Shri Sanket S. Wanve" because content
+    // mode returned the form (gt) for every header field. A value
+    // the user typed or a preset set still wins; anything else
+    // drops when the brief names a different sender, and the new
+    // brief's sender (or blank) fills it. A brief naming no sender,
+    // or the same sender, changes nothing.
+    const normId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const senderChanged = Boolean(
+      (briefSender.sn && gt.sn && normId(briefSender.sn) !== normId(gt.sn))
+      || (briefSender.ofc && gt.ofc && normId(briefSender.ofc) !== normId(gt.ofc)),
+    );
+    const IDENTITY_HEADER_FIELDS = new Set(['e1', 'e2', 'e3', 'dept', 'divn', 'ofc', 'city', 'pin', 'sn', 'sd', 'sh']);
+    // A draft value is stale when the sender changed and the user
+    // neither typed it nor got it from a preset (pickHeader and the
+    // inline sn/sd/sh computations below share this one check).
+    const staleGt = (field: string) => senderChanged && !userEdited.has(field) && !presetFields.has(field);
     const pickHeader = (field: string, aiVal: unknown, gtVal: string, isContact: boolean, senderVal?: string): string => {
       let ai = str(aiVal).trim();
       if (generationMode === 'full') {
@@ -575,9 +595,15 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
           sender: senderVal, isContact, brief: description,
         });
       }
-      if (isContact && gtVal) return gtVal;
+      // A stale draft identity never wins over a new sender (see
+      // senderChanged above): fall through to the model / brief
+      // sender / blank instead of returning the previous letter's
+      // header. Contact fields (phone/email/website) are not
+      // identity fields — the user's own contact persists.
+      const gtStale = IDENTITY_HEADER_FIELDS.has(field) && staleGt(field);
+      if (isContact && gtVal && !gtStale) return gtVal;
       if (ai && !isPlaceholderValue(ai)) return ai;
-      if (gtVal) return gtVal;
+      if (gtVal && !gtStale) return gtVal;
       // Blank form + a sender named in the brief: the brief-derived
       // value fills the gap (see briefSender note above). A typed or
       // model value above always wins, so this never overwrites.
@@ -742,9 +768,9 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     const topicChanged = Boolean(gt.sub) && !briefMatchesSubject(description, gt.sub);
     const toDVal = generationMode === 'full'
       ? (userEdited.has('toD') ? gt.toD
-        : (aiToD && !(topicChanged && aiToD === gt.toD) ? aiToD
+        : (aiToD && !(topicChanged && (valuesIdentical(aiToD, gt.toD) || !groundedInBrief(aiToD, description))) ? aiToD
           : (presetFields.has('toD') && gt.toD ? gt.toD : recipientFallback)))
-      : (aiToD && !(topicChanged && aiToD === gt.toD)
+      : (aiToD && !(topicChanged && (valuesIdentical(aiToD, gt.toD) || !groundedInBrief(aiToD, description)))
         ? aiToD
         : topicChanged
           ? recipientFallback
@@ -757,9 +783,9 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       ? '' : aiToARaw;
     const toAVal = generationMode === 'full'
       ? (userEdited.has('toA') ? gt.toA
-        : (aiToA && !(topicChanged && aiToA === gt.toA) ? aiToA
+        : (aiToA && !(topicChanged && (valuesIdentical(aiToA, gt.toA) || !groundedInBrief(aiToA, description))) ? aiToA
           : (presetFields.has('toA') && gt.toA ? gt.toA : '')))
-      : (aiToA && !(topicChanged && aiToA === gt.toA)
+      : (aiToA && !(topicChanged && (valuesIdentical(aiToA, gt.toA) || !groundedInBrief(aiToA, description)))
         ? aiToA
         : topicChanged
           ? ''
@@ -829,7 +855,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       && !userEdited.has('sd') && !presetFields.has('sd') && !guardsGroundedInBrief(modelSd, description);
     let sdVal = generationMode === 'full'
       ? (userEdited.has('sd') ? gt.sd : (sdCopy ? (briefSender.sd || (presetFields.has('sd') ? gt.sd : '')) : (modelSd || briefSender.sd || (presetFields.has('sd') ? gt.sd : ''))))
-      : (gt.sd ? gt.sd : (modelSd || briefSender.sd || ''));
+      : ((gt.sd && !staleGt('sd')) ? gt.sd : (modelSd || briefSender.sd || ''));
     const e1Val = pickHeader('e1', letterData.e1, gt.e1, false, briefSender.e1);
     const e2Val = pickHeader('e2', letterData.e2, gt.e2, false, briefSender.e2);
     const e3Val = pickHeader('e3', letterData.e3, gt.e3, false, briefSender.e3);
@@ -872,10 +898,10 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       ? (userEdited.has('sn') ? gt.sn
         : (snCopy ? (briefSender.sn || (presetFields.has('sn') ? gt.sn : ''))
           : (modelSn && !isPlaceholderValue(modelSn) ? modelSn : (briefSender.sn || (presetFields.has('sn') ? gt.sn : '')))))
-      : (gt.sn ? gt.sn : ((modelSn && !isPlaceholderValue(modelSn) ? modelSn : '') || briefSender.sn || ''));
+      : ((gt.sn && !staleGt('sn')) ? gt.sn : ((modelSn && !isPlaceholderValue(modelSn) ? modelSn : '') || briefSender.sn || ''));
     const shVal = generationMode === 'full'
       ? (userEdited.has('sh') ? gt.sh : str(letterData.sh))
-      : (str(letterData.sh) || gt.sh);
+      : (str(letterData.sh) || (staleGt('sh') ? '' : gt.sh));
     const fnoVal = generationMode === 'full'
       ? (userEdited.has('fno') ? gt.fno : str(letterData.fno))
       : (str(letterData.fno) || gt.fno);
@@ -921,6 +947,20 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
         && isUngroundedValue(sdVal, allowed)) {
         sdVal = briefSender.sd || '';
       }
+    }
+    // sd is the designation only: the model pads it with the office
+    // name and PIN ("Branch Postmaster, Gangamasla Branch Post
+    // Office, 431131") — every word is in the brief, so the
+    // ungrounded guard above cannot catch it. Cut at the office
+    // name, and strip a trailing PIN. A user-typed sd is never
+    // touched.
+    if (!userEdited.has('sd') && sdVal) {
+      const ofcCore = (briefSender.ofc || str(letterData.ofc).trim() || '').trim();
+      if (ofcCore) {
+        const idx = sdVal.toLowerCase().indexOf(ofcCore.toLowerCase());
+        if (idx > 0) sdVal = sdVal.slice(0, idx).replace(/,\s*$/, '');
+      }
+      sdVal = sdVal.replace(/,?\s*\b\d{6}\b\s*$/, '');
     }
     // Duplicated closing (Defect 3): the paper always renders the
     // Closing field, so a body ending in a closing phrase printed

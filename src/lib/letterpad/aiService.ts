@@ -15,6 +15,7 @@ export function buildPrompt(
 ): string {
   const tMap: Record<string, string> = {
     corporate:         'Corporate Business Letter',
+    invitation:        'Official Invitation Letter',
     complaint:         'Complaint Letter',
     rti:               'RTI Application',
     rti_reply:         'RTI Reply / PIO Response',
@@ -55,6 +56,8 @@ export function buildPrompt(
     styleNote = 'RTI Reply / PIO Response (RTI Act, 2005): Formal reply from the Public Information Officer to the applicant. Number the points to match the application. State what information is enclosed (with page count in the enclosure list) under Section 7. Cite a Section 8 exemption ONLY when the brief states a ground for withholding — never invent one, and never invent facts, dates, or page counts the brief does not give. Always close with first-appeal information under Section 19(1): appeal within 30 days of receipt of this reply, with the First Appellate Authority named by designation. Sign as Public Information Officer with designation and office.';
   } else if (type === 'corporate') {
     styleNote = 'Professional Corporate Business Letter: Formal business tone on company letterhead. Clear subject line, structured numbered paragraphs, and professional closing "Yours faithfully" or "Best regards" as appropriate.';
+  } else if (type === 'invitation') {
+    styleNote = 'Official Invitation Letter: Warm, formal invitation from an office-holder to a dignitary. State the occasion/event, the date, time and venue EXACTLY as given in the brief, say why the recipient is invited and what their presence means, and ask them to grace the occasion and confirm participation. Salutation "Respected Sir", closing "Yours faithfully". Never a student-application tone.';
   } else if (type === 'student_app') {
     styleNote = 'Academic Student Application: Respectful, humble tone addressed to Principal/Dean. Salutation: "Respected Sir / Madam" or "Respected Principal". Closing: "Yours obediently". Mention Class, Roll No., and reason clearly. DO NOT use govt headers.';
   } else if (type === 'heritage_personal') {

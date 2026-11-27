@@ -14,7 +14,7 @@ export type FontClass = '' | 'fg' | 'fs' | 'fd2' | 'ft' | 'fn';
 export type SigMode = 'draw' | 'type' | 'upload';
 export type LogoSide = 'L' | 'R';
 export type AILetterType =
-  | 'corporate' | 'complaint' | 'rti' | 'rti_reply' | 'circular' | 'reminder'
+  | 'corporate' | 'invitation' | 'complaint' | 'rti' | 'rti_reply' | 'circular' | 'reminder'
   | 'forwarding' | 'scn' | 'noc' | 'appreciation' | 'notice'
   | 'advisory' | 'student_app'
   | 'heritage_personal' | 'romantic' | 'citizen_app' | 'personal'

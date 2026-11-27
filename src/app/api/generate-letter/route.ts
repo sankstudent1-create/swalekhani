@@ -379,8 +379,8 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
   "dt": "Date (or empty)",
   "enrolmentNo": "Statutory / enrolment number (or empty)",
   "fno": "File or Reference Number (or empty)",
-  "toD": "Recipient Designation & Organization (always infer, never empty for formal letters)",
-  "toA": "Recipient Address (or empty)",
+  "toD": "Recipient Name & Designation ONLY, one line (e.g. 'Hon Shri Devendra Fadnavis, Chief Minister of Maharashtra') — do NOT put the office address here",
+  "toA": "Recipient Address, ONE PART PER LINE separated by \\n (e.g. 'Mantralaya\\nMumbai, Maharashtra') — never the whole address as one comma-joined line (or empty)",
   "sub": "Clear formal subject line (ALWAYS generate, never empty)",
   "ref": "Reference line if applicable (or empty)",
   "sal": "Salutation matching language and type",
@@ -537,15 +537,19 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // preset); otherwise BLANK — never the previous letter's value.
     // Body-Only mode is unchanged: ground truth wins exactly,
     // because its promise is "keep my headers".
-    // Brief-derived sender (Full mode only, see extractSenderFromBrief):
-    // if neither the model nor a typed form value gives a header or
-    // designation, the sender named in the brief itself fills it —
-    // that is how Entire Letterhead mode keeps its promise without
-    // inventing anything. Phone/email/address/city/PIN are never
-    // brief-derived.
-    const briefSender = generationMode === 'full'
-      ? extractSenderFromBrief(description)
-      : {};
+    // Brief-derived sender (see extractSenderFromBrief): if neither
+    // the model nor a typed form value gives a header, designation,
+    // signatory name, office, city or PIN, the sender named in the
+    // brief itself fills it — that is how Entire Letterhead mode
+    // keeps its promise without inventing anything, and how a
+    // Body-Only generation from a blank form still gets a signature
+    // ("Write letter from Shri Sanket S Wanve, Branch Postmaster,
+    // Gangamasla Branch Post Office 431131 …" used to leave sn/sd
+    // blank and the paper showed "Your Name"). It is used only as
+    // the lowest tier, after a typed value and a model value, so it
+    // never overwrites anything the user or the model supplied.
+    // Phone/email are never brief-derived.
+    const briefSender = extractSenderFromBrief(description);
     const pickHeader = (field: string, aiVal: unknown, gtVal: string, isContact: boolean, senderVal?: string): string => {
       let ai = str(aiVal).trim();
       if (generationMode === 'full') {
@@ -570,7 +574,11 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       }
       if (isContact && gtVal) return gtVal;
       if (ai && !isPlaceholderValue(ai)) return ai;
-      return gtVal;
+      if (gtVal) return gtVal;
+      // Blank form + a sender named in the brief: the brief-derived
+      // value fills the gap (see briefSender note above). A typed or
+      // model value above always wins, so this never overwrites.
+      return senderVal || '';
     };
 
     // Strip trailing commas from sal/cls — the paper renderer appends its own comma
@@ -811,7 +819,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       && !userEdited.has('sd') && !presetFields.has('sd') && !guardsGroundedInBrief(modelSd, description);
     let sdVal = generationMode === 'full'
       ? (userEdited.has('sd') ? gt.sd : (sdCopy ? (briefSender.sd || (presetFields.has('sd') ? gt.sd : '')) : (modelSd || briefSender.sd || (presetFields.has('sd') ? gt.sd : ''))))
-      : (gt.sd ? gt.sd : modelSd);
+      : (gt.sd ? gt.sd : (modelSd || briefSender.sd || ''));
     const e1Val = pickHeader('e1', letterData.e1, gt.e1, false, briefSender.e1);
     const e2Val = pickHeader('e2', letterData.e2, gt.e2, false);
     const h1Val = pickHeader('h1', letterData.h1, gt.h1, false);
@@ -851,9 +859,9 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       && !userEdited.has('sn') && !presetFields.has('sn') && !guardsGroundedInBrief(modelSn, description);
     const snVal = generationMode === 'full'
       ? (userEdited.has('sn') ? gt.sn
-        : (snCopy ? (presetFields.has('sn') ? gt.sn : '')
-          : (modelSn && !isPlaceholderValue(modelSn) ? modelSn : (presetFields.has('sn') ? gt.sn : ''))))
-      : (gt.sn ? gt.sn : modelSn);
+        : (snCopy ? (briefSender.sn || (presetFields.has('sn') ? gt.sn : ''))
+          : (modelSn && !isPlaceholderValue(modelSn) ? modelSn : (briefSender.sn || (presetFields.has('sn') ? gt.sn : '')))))
+      : (gt.sn ? gt.sn : ((modelSn && !isPlaceholderValue(modelSn) ? modelSn : '') || briefSender.sn || ''));
     const shVal = generationMode === 'full'
       ? (userEdited.has('sh') ? gt.sh : str(letterData.sh))
       : (str(letterData.sh) || gt.sh);
@@ -863,7 +871,14 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     const refVal = generationMode === 'full'
       ? (userEdited.has('ref') ? gt.ref : str(letterData.ref))
       : (str(letterData.ref) || gt.ref);
-    const dtVal = localiseDate(str(letterData.dt) || gt.dt, targetLang);
+    // Date: a model date wins; a date the user typed wins; otherwise
+    // TODAY wins — never a stale date restored from an old draft
+    // (live 2026-11-27 case: a 28 October draft date survived a
+    // 27 November generation because the model returned no date and
+    // the code fell back to the form's date). The brief's own date
+    // (e.g. an event date) is the event's date, never the letter's.
+    const todayStr = new Date().toLocaleDateString('en-IN', { day: '2-digit', month: 'long', year: 'numeric' });
+    const dtVal = localiseDate(str(letterData.dt) || (userEdited.has('dt') ? gt.dt : todayStr), targetLang);
     // Ungrounded dept/designation guard (Defect 7): a model-supplied
     // dept/sd whose substantive words appear nowhere in the brief,
     // in typed fields, or in preset fields is dropped (or replaced
@@ -904,6 +919,26 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // all types. A closing inside the body is untouched.
     bodyVal = stripTrailingClosing(bodyVal, [snVal, sdVal]);
 
+    // Recipient address, one part per line (live 2026-11-27 case):
+    // the model returns "Mantralaya, Mumbai" as one comma-joined
+    // line and both renderers only break on \n, so the whole
+    // address printed on a single line. The prompt now asks for \n,
+    // and this deterministic backstop splits a comma-joined address
+    // into lines when the model still returns one line. A value
+    // that already has newlines, or has only one part, is left
+    // untouched. With three or more parts, the final line keeps
+    // city + state/PIN together ("Mumbai, Maharashtra" stays one
+    // line); with exactly two parts each part gets its own line.
+    const multilineAddress = (v: string): string => {
+      const t = (v || '').trim();
+      if (!t || t.includes('\n')) return t;
+      const parts = t.split(',').map((p) => p.trim()).filter(Boolean);
+      if (parts.length < 2) return t;
+      if (parts.length === 2) return parts.join('\n');
+      return [...parts.slice(0, -2), parts.slice(-2).join(', ')].join('\n');
+    };
+    const toAOut = multilineAddress(toAVal);
+
     const finalData = {
       ...letterData,
       detected_type: detected,
@@ -915,9 +950,9 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       e2: e2Val,
       dept: deptVal,
       divn: pickHeader('divn', letterData.divn, gt.divn, false),
-      ofc: pickHeader('ofc', letterData.ofc, gt.ofc, false),
-      city: pickHeader('city', letterData.city, gt.city, false),
-      pin: pickHeader('pin', letterData.pin, gt.pin, false),
+      ofc: pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc),
+      city: pickHeader('city', letterData.city, gt.city, false, briefSender.city),
+      pin: pickHeader('pin', letterData.pin, gt.pin, false, briefSender.pin),
       ph: pickHeader('ph', letterData.ph, gt.ph, true),
       em: pickHeader('em', letterData.em, gt.em, true),
       wb: pickHeader('wb', letterData.wb, gt.wb, false),
@@ -939,7 +974,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       sd: sdVal,
       sh: shVal,
       toD: localiseRecipient(toDVal, targetLang),
-      toA: toAVal,
+      toA: toAOut,
       fno: fnoVal,
       ref: refVal,
       body: bodyVal,

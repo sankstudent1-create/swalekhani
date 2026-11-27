@@ -101,6 +101,7 @@ export const CLOSING_OPTIONS = [
 
 export const AI_LETTER_TYPES: Array<{ value: string; label: string }> = [
   { value: 'corporate',          label: 'Corporate Business Letter' },
+  { value: 'invitation',         label: 'Official Invitation Letter' },
   { value: 'complaint',          label: 'Complaint Letter' },
   { value: 'rti',                label: 'RTI Application' },
   { value: 'rti_reply',          label: 'RTI Reply / PIO Response' },

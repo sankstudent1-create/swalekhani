@@ -246,6 +246,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType }
           noc: 'No Objection Certificate (NOC)',
           circular: 'Administrative Circular',
           corporate: 'Corporate Business Letter',
+          invitation: 'Official Invitation Letter',
           complaint: 'Complaint Letter',
           rti: 'RTI Application',
           rti_reply: 'RTI Reply / PIO Response',

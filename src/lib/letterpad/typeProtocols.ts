@@ -9,7 +9,7 @@
 export type AILang = 'en' | 'mr' | 'hi' | 'bi';
 
 export const KNOWN_LETTER_TYPES = [
-  'corporate', 'complaint', 'rti', 'rti_reply', 'notice', 'circular',
+  'corporate', 'invitation', 'complaint', 'rti', 'rti_reply', 'notice', 'circular',
   'reminder', 'scn', 'noc', 'appreciation', 'advisory', 'forwarding',
   'student_app', 'heritage_personal', 'romantic', 'personal', 'custom',
 ] as const;
@@ -55,6 +55,17 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Request',
     salutation: {}, closing: {},
+  },
+  invitation: {
+    label: 'Official Invitation Letter',
+    isPersonal: false,
+    recipientFallback: 'The Honourable Chief Guest',
+    structure: ['Warm invitation and the occasion / event', 'Date, time and venue exactly as given in the brief', 'Why the recipient is invited / what their presence means', 'Request to grace the occasion and confirm participation'],
+    required: ['event / occasion', 'date, time and venue exactly as given in the brief'],
+    mustNot: [...COMMON_MUST_NOT, 'a date, time, or venue other than the one in the brief'],
+    subjectPrefix: 'Invitation to',
+    salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   complaint: {
     label: 'Complaint Letter',
@@ -272,7 +283,25 @@ export function detectLetterType(
   if (has(/\brti\b/, /right to information/, /माहिती.*अधिकार/, /सूचना.*अधिकार/)) return 'rti';
   if (has(/show cause/, /\bscn\b/, /कारण.*दाखवा/)) return 'scn';
   if (has(/\bnoc\b/, /no objection/, /ना-हरकत/)) return 'noc';
-  if (has(/student/, /principal/, /school/, /college/, /class\b/, /roll/, /प्राचार्य/, /विद्यार्थी/, /शाळा/, /महाविद्यालय/)) return 'student_app';
+  // An invitation is an official letter, not a student application —
+  // even when the venue is a college/school ("invite him to the
+  // conclave in Gangamasla Arts College"). This must run BEFORE the
+  // student check below, or the venue word hijacks the type. The
+  // trigger needs an event word, so a reminder's stock phrase
+  // "invite your attention to our earlier letter" does NOT match.
+  if (has(/chief guest/, /grace the (occasion|event|function|ceremony)/,
+    /invit\w*\s+(him|her|them|you|shri|hon|the)\b[^.]{0,60}(conclave|function|event|ceremony|programme|program|celebration|inauguration|seminar|conference|exhibition|festival|wedding|reception|occasion)/,
+    /invitation to (a|an|the)?\s*(conclave|function|event|ceremony|programme|program|celebration|inauguration|seminar|conference|exhibition|festival|occasion)/,
+    /निमंत्रण/, /आमंत्रण/)) return 'invitation';
+  // Student application ONLY when the brief is actually a student's
+  // application: a student/principal/roll-number/admission/leave
+  // request. A bare "school" or "college" word must NOT trigger it —
+  // it is usually the venue ("conclave in Gangamasla Arts College")
+  // or the recipient's institution, not the sender being a student.
+  if (has(/student/, /roll\s*(no\.?|number)/, /admission/, /bonafide/, /transfer certificate/,
+    /class\s+\d{1,2}/, /principal/, /headmaster/, /प्राचार्य/, /विद्यार्थी/, /शाळा/, /महाविद्यालय/)
+    && has(/leave/, /application/, /request/, /permission/, /certificate/, /admission/, /bonafide/, /transfer/, /class/, /रजा/, /अर्ज/)) return 'student_app';
+  if (has(/sick leave/, /leave application/)) return 'student_app';
   if (has(/complaint/, /defective/, /refund/, /तक्रार/, /शिकायत/)) return 'complaint';
   if (has(/reminder/, /follow[- ]?up/, /pending.*(payment|invoice|reply)/, /अनुस्मरण/)) return 'reminder';
   if (has(/circular/, /all department/, /all staff/, /परिपत्रक/)) return 'circular';
@@ -305,6 +334,25 @@ export function resolveLetterType(
 ): { resolved: KnownLetterType; detected: string } {
   const req = (requested || '').toLowerCase().trim();
   if ((KNOWN_LETTER_TYPES as readonly string[]).includes(req)) {
+    // Stale-type override (live 2026-11-27 case): the sidebar's Letter
+    // Type is restored from the previous letter's draft, so a new
+    // prompt can arrive under the OLD type — an invitation to the
+    // Chief Minister generated as a Student Application ("Yours
+    // obediently", no header) because the draft still said
+    // student_app. A personal type the brief contradicts is not an
+    // explicit choice: when the brief strongly matches a specific
+    // official type (invitation, RTI, complaint, …), that detection
+    // wins. A generic corporate detection never overrides — a vague
+    // brief under an explicitly chosen student type stays a student
+    // application.
+    const PERSONAL_TYPES = ['personal', 'romantic', 'student_app', 'heritage_personal'];
+    const STRONG_OFFICIAL = ['invitation', 'rti', 'rti_reply', 'scn', 'noc', 'complaint', 'reminder', 'circular', 'notice', 'advisory', 'forwarding', 'appreciation'];
+    if (PERSONAL_TYPES.includes(req)) {
+      const detected = detectLetterType(brief, officeType);
+      if (STRONG_OFFICIAL.includes(detected)) {
+        return { resolved: detected, detected };
+      }
+    }
     return { resolved: req as KnownLetterType, detected: req };
   }
   if (req === 'citizen_app') {
@@ -573,7 +621,18 @@ export interface BriefSender {
   sd?: string;
   dept?: string;
   e1?: string;
+  /** Person name when the brief names one ("Shri Sanket S Wanve"). */
+  sn?: string;
+  /** Office name when the brief names one ("Gangamasla Branch Post Office"). */
+  ofc?: string;
+  /** Town/city derived from the office name, when it carries one. */
+  city?: string;
+  /** 6-digit PIN when the brief gives one. */
+  pin?: string;
 }
+
+const DESIGNATION_WORDS =
+  /(chief minister|prime minister|minister|governor|collector|postmaster|manager|principal|secretary|director|mayor|chairman|chairperson|president|commissioner|officer|head|clerk|inspector|superintendent)/i;
 
 export function extractSenderFromBrief(brief: string): BriefSender {
   const text = (brief || '').trim();
@@ -583,8 +642,14 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   const fromTo = text.match(/from\s+(.+?)\s+to\s+/i);
   const fromFor = text.match(/from\s+(.+?)\s+for\s+/i);
   const fromEnd = text.match(/from\s+(.+?)\s*$/i);
-  const segmentRaw = (fromTo?.[1] || fromFor?.[1] || fromEnd?.[1] || '').trim();
+  let segmentRaw = (fromTo?.[1] || fromFor?.[1] || fromEnd?.[1] || '').trim();
   if (!segmentRaw || segmentRaw.length > 80) return {};
+  // A PIN in the sender segment ("…Post Office 431131") is an
+  // address field, not part of the designation — pull it out first,
+  // or the whole segment title-cases into one long designation line.
+  const pinMatch = segmentRaw.match(/\b(\d{6})\b/);
+  const pin = pinMatch ? pinMatch[1] : undefined;
+  if (pinMatch) segmentRaw = segmentRaw.replace(/\b\d{6}\b/, '').replace(/,\s*,/g, ',').replace(/,\s*$/, '').trim();
   // Date-fragment guard: a "from <date>" phrase ("from 1st November")
   // is a date, never a sender office. Without this, title-casing
   // turns "1st November" into the fake designation "St November".
@@ -607,28 +672,55 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   designationRaw = designationRaw.replace(/^the\s+/i, '').trim();
   govPlace = govPlace.replace(/,+$/, '').trim();
   if (!designationRaw) return {};
-  // A comma inside the sender segment ("Collector, Pune District")
-  // separates designation from place — keep it as a comma, not a
-  // run-together phrase, and keep the office name designation-only.
+  // A comma inside the sender segment separates NAME, DESIGNATION
+  // and OFFICE — keep them as separate fields, never run together
+  // into one designation line. "Shri Sanket S Wanve, Branch
+  // Postmaster, Gangamasla Branch Post Office" is a name + a
+  // designation + an office; the old code joined them into a single
+  // sd ("…Wanve, Branch Postmaster Gangamasla Branch Post Office")
+  // and a dept of "Office of the Shri Sanket S Wanve", and the PIN
+  // never became a pin field at all.
   const commaParts = designationRaw.split(',').map((p) => p.trim()).filter(Boolean);
-  const designation = commaParts.length > 1 && !govPlace
-    ? `${titleCaseDesignation(commaParts[0])}, ${titleCaseDesignation(commaParts.slice(1).join(' '))}`
-    : titleCaseDesignation(designationRaw);
+  let name = '';
+  let designation = '';
+  let office = '';
+  if (commaParts.length > 1 && !DESIGNATION_WORDS.test(commaParts[0]) && DESIGNATION_WORDS.test(commaParts[1])) {
+    name = titleCaseDesignation(commaParts[0]);
+    designation = titleCaseDesignation(commaParts[1]);
+    office = commaParts.slice(2).join(', ');
+  } else if (commaParts.length > 1 && DESIGNATION_WORDS.test(commaParts[0])) {
+    designation = titleCaseDesignation(commaParts[0]);
+    office = commaParts.slice(1).join(', ');
+  } else {
+    designation = commaParts.length > 1 && !govPlace
+      ? `${titleCaseDesignation(commaParts[0])}, ${titleCaseDesignation(commaParts.slice(1).join(' '))}`
+      : titleCaseDesignation(designationRaw);
+  }
   if (!designation) return {};
   // Only trust the segment if it looks like a designation/office:
   // a known designation word, or a short office phrase. Anything
   // longer or vaguer is left blank rather than guessed.
-  const known = /(chief minister|prime minister|minister|governor|collector|postmaster|manager|principal|secretary|director|mayor|chairman|chairperson|president|commissioner|officer|head)/i;
-  if (!known.test(designation) && designation.split(' ').length > 4) return {};
+  if (!DESIGNATION_WORDS.test(designation) && designation.split(' ').length > 4) return {};
   const govName = govPlace ? `Government of ${titleCaseDesignation(govPlace)}` : '';
   const sd = govName ? `${designation}, ${govName}` : designation;
-  const officeName = commaParts.length > 1 && !govPlace
-    ? titleCaseDesignation(commaParts[0])
-    : designation;
+  // Office name doubles as the letterhead line when no government
+  // name is given ("Gangamasla Branch Post Office" as e1); the
+  // department line is the office OF the designation, never the
+  // person's name.
+  const ofc = office ? titleCaseDesignation(office) : undefined;
+  // Try the "Branch Post Office" form first: the place name is the
+  // word(s) before "Branch", not "Gangamasla Branch" — a greedy
+  // capture would swallow "Branch" into the city.
+  const cityMatch = ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Branch\s+Post Office$/i)
+    || ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Post Office$/i);
   return {
     sd,
-    dept: `Office of the ${officeName}`,
-    e1: govName || undefined,
+    dept: `Office of the ${designation.split(',')[0].trim()}`,
+    e1: govName || ofc || undefined,
+    sn: name || undefined,
+    ofc,
+    city: cityMatch ? titleCaseDesignation(cityMatch[1]) : undefined,
+    pin,
   };
 }
 
@@ -782,9 +874,15 @@ export function synthesizeSubject(type: KnownLetterType, brief: string, existing
   }
   let b = (brief || '').trim().replace(/\s+/g, ' ');
   b = b.replace(/^(please\s+)?(write|draft|generate|prepare)\s+(a\s+)?(formal\s+)?(letter\s+)?(about|for|regarding|on)\s+/i, '');
+  // "Write letter from <sender> to <recipient> and <topic>" — the
+  // from/to routing is not the topic. Strip it so a fallback subject
+  // reads "Invitation to — Invite him to … conclave …" instead of
+  // dumping the whole sender/recipient preamble into the subject.
+  b = b.replace(/^(write|draft|generate|prepare)\s+(a\s+)?(formal\s+)?letter\s+from\s+.+?\s+to\s+.+?\s+and\s+/i, '');
   // Avoid "Complaint Regarding — Complaint defective…" duplication:
   // strip a leading type word the user already typed.
   const stripLead: Partial<Record<KnownLetterType, RegExp>> = {
+    invitation: /^invitation\s+(to\s+)?/i,
     rti: /^rti\s+/i,
     rti_reply: /^rti\s+(reply|response)\s+/i,
     scn: /^show\s+cause\s+notice\s+/i,
@@ -886,7 +984,7 @@ export function computeMissingFields(
   }
   if (!sn.trim()) missing.push('sn');
   if (!TYPE_PROTOCOLS[type].isPersonal &&
-    ['corporate', 'complaint', 'circular', 'notice', 'advisory', 'forwarding', 'scn', 'noc', 'appreciation', 'reminder', 'rti_reply'].includes(type) &&
+    ['corporate', 'invitation', 'complaint', 'circular', 'notice', 'advisory', 'forwarding', 'scn', 'noc', 'appreciation', 'reminder', 'rti_reply'].includes(type) &&
     !sd.trim()) {
     missing.push('sd');
   }
@@ -931,6 +1029,7 @@ export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 
 ${langNote}${rtiReplyMust}
 PREFERRED SALUTATION (use this unless the brief or the user explicitly chose another): ${salutationFor(type, lang)}.
 PREFERRED CLOSING (use this unless the brief or the user explicitly chose another): ${closingFor(type, lang)}.
+ADDRESS FORMAT: "toA" (recipient address) must put each address part on its own line, separated by a newline (\\n) — e.g. "Mantralaya\\nMumbai, Maharashtra" — NEVER return the whole recipient address as one comma-joined line. The sender's office, city and PIN stay in their separate fields (ofc / city / pin), never crammed into one field.
 BODY STRUCTURE (follow in order): ${p.structure.join(' → ')}.
 REQUIRED IN THIS LETTER: ${p.required.length ? p.required.join('; ') : 'none beyond a complete body'}.
 NEVER INVENT: ${p.mustNot.join('; ')}.

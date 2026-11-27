@@ -468,7 +468,14 @@ export function useLetterState() {
         userEditedFields: isFull
           ? (s.userEditedFields || []).filter((k) => !CONSUMED_KEYS.includes(k))
           : s.userEditedFields,
-        officeType: isPersonal ? 'personal' : (isFull ? 'corporate' : s.officeType),
+        // Stale-personal fix (live 2026-11-27 case): a draft restored
+        // from a previous student/personal letter carries
+        // officeType 'personal', which hides the header entirely —
+        // so an official generation in Body-Only mode filled the
+        // header fields but the paper still showed no header. A
+        // non-personal generation flips a stale 'personal' back to
+        // corporate; an explicitly non-personal officeType is kept.
+        officeType: isPersonal ? 'personal' : (isFull ? 'corporate' : (s.officeType === 'personal' ? 'corporate' : s.officeType)),
         logoL: newLogoL,
         logoR: newLogoR,
         showEncl: isPersonal ? false : (enclVal.trim().length > 0 || s.showEncl),

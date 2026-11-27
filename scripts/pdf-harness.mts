@@ -235,6 +235,10 @@ const scenarios: Record<string, () => AppState> = {
     tpl: 'F',
     form: { ...DOP_FORM, dept: '' },
   }),
+  'exec-footer': () => baseState({ footerDesign: 'executive' }),
+  'minimal-footer': () => baseState({ footerDesign: 'minimal' }),
+  'tricolor-footer': () => baseState({ footerDesign: 'tricolor' }),
+  'modern-footer': () => baseState({ footerDesign: 'modern' }),
 };
 
 for (const tpl of ['B', 'C', 'D', 'E', 'F'] as const) {

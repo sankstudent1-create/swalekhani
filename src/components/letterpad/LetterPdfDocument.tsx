@@ -359,11 +359,22 @@ const styles = StyleSheet.create({
     paddingBottom: 4,
     marginBottom: 10,
   },
-  subLabel: { fontSize: 10, fontWeight: 700, marginRight: 6 },
-  subText: { fontSize: 10, fontWeight: 700, textTransform: 'uppercase', flex: 1 },
+  subLabel: { fontSize: 10, fontWeight: 700 },
+  subText: { fontSize: 10, fontWeight: 700, textTransform: 'uppercase' },
   refBlock: { fontSize: 9, color: '#444444', marginBottom: 10 },
   salBlock: { fontSize: 10.5, fontWeight: 700, marginBottom: 8 },
-  para: { textAlign: 'justify', marginBottom: 8 },
+  para: {
+    textAlign: 'justify',
+    // Paragraph gap (audit S7, measured 2026-11-28): the paper's
+    // paragraphs are separated by a full blank line — one line box
+    // of 28.35px (13.5px x 2.1) = 42.5pt from the last line of one
+    // paragraph to the first line of the next. The PDF's line box
+    // is 22.05pt (10.5pt x 2.1), so marginBottom is 42.5 - 22.05
+    // = ~20pt. (The audit's draft value of 13pt left the gap ~7pt
+    // short; verified against the harness render: 22.05 + 20 =
+    // 42pt, matching the paper's blank line.)
+    marginBottom: 20,
+  },
   closingWrap: { alignSelf: 'flex-end', width: 200, alignItems: 'center', marginTop: 12 },
   closingBlock: { fontSize: 10.5, fontWeight: 700, textAlign: 'center', marginBottom: 4 },
   // Paper reserves a fixed 60px (45pt) signature space whether or
@@ -382,7 +393,10 @@ const styles = StyleSheet.create({
   listItem: { fontSize: 10, lineHeight: 1.9, marginBottom: 1, paddingLeft: 14 },
   enclBlock: { fontSize: 10, lineHeight: 1.9, marginTop: 5 },
   endorseBox: {
-    marginTop: 5, borderWidth: 1, borderColor: '#bbbbbb',
+    // Paper .endorseBlock sits 42px (31.5pt) from the page edge,
+    // 4.5pt left of this page's 36pt content edge (audit S11) —
+    // the negative horizontal margin reproduces that inset.
+    marginTop: 5, marginHorizontal: -4.5, borderWidth: 1, borderColor: '#bbbbbb',
     backgroundColor: '#f9f8f4', paddingHorizontal: 9, paddingVertical: 6,
   },
   endorseHead: { fontSize: 7.5, fontWeight: 700, textTransform: 'uppercase', borderBottomWidth: 1, borderBottomColor: '#dddddd', paddingBottom: 3, marginBottom: 3 },
@@ -799,17 +813,25 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           </View>
         )}
 
-        {/* Subject — ONE paragraph Text (label + text flow inline,
-            like the paper's inline label + subject row). The old
-            flex-row split label and text into separate Text nodes,
-            which react-pdf laid out on different lines for long
-            subjects ("Subject:" on its own line, subject indented
-            below) — the mismatch in the 2026-10-28 NOC letter. */}
+        {/* Subject — flex row (audit S12): the label is a fixed cell
+            and the subject text flexes, so a long subject's wrapped
+            lines align under the text start, like the paper's
+            .subBlock (flex, gap 8px). Each text is wrapped in a View:
+            bare <Text> children of a flex row mis-lay-out in
+            react-pdf (the label rendered at the foot of the text
+            block, 2026-11-28) — the View wrapper is what makes the
+            row behave. flexWrap is explicit: yoga defaults to wrap. */}
         {form.sub?.trim() ? (
-          <Text style={styles.subPara}>
-            {!romantic && <Text style={styles.subLabel}>{subLabel}</Text>}
-            <SegText fonts={scriptFonts} text={form.sub.trim()} style={styles.subText} />
-          </Text>
+          <View style={[styles.subPara, { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, alignItems: 'flex-start' }]}>
+            {!romantic && (
+              <View style={{ flexShrink: 0 }}>
+                <Text style={styles.subLabel}>{subLabel}</Text>
+              </View>
+            )}
+            <View style={{ flex: 1 }}>
+              <SegText fonts={scriptFonts} text={form.sub.trim()} style={styles.subText} />
+            </View>
+          </View>
         ) : null}
 
         {/* Reference (not for doctor — ref is Age/Sex in vitals) */}
@@ -827,15 +849,20 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
         ) : null}
 
         {/* Body — paragraphs verbatim: numbering preserved exactly,
-            prose stays prose. Justified, like the paper. */}
-        {paragraphs.map((p, i) => (
-          <SegText
-            key={i}
-            fonts={scriptFonts}
-            text={p}
-            style={[styles.para, { fontSize: font.bodySize, lineHeight: font.bodyLineHeight }]}
-          />
-        ))}
+            prose stays prose. Justified, like the paper. The wrapper
+            carries the paper's .bodyText min-height (220px = 165pt,
+            audit S8): without it a short letter's signature follows
+            the body immediately instead of sitting lower on the page. */}
+        <View style={{ minHeight: 165 }}>
+          {paragraphs.map((p, i) => (
+            <SegText
+              key={i}
+              fonts={scriptFonts}
+              text={p}
+              style={[styles.para, { fontSize: font.bodySize, lineHeight: font.bodyLineHeight }]}
+            />
+          ))}
+        </View>
 
         {/* Closing + signature — right block, centred within itself,
             like the paper's closingAndSig. Personal: name only.
@@ -875,12 +902,19 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           </View>
         ) : null}
 
-        {/* Copy-To */}
+        {/* Copy-To — two-cell rows (audit S26): the number lives in
+            its own fixed cell, so a wrapped recipient aligns under
+            the text, like the paper's decimal list with hanging
+            indent (paper .copyList margin-left 20px = 15pt). The old
+            inline "1. text" put wrapped lines under the number. */}
         {showCopy ? (
           <View>
             <Text style={styles.listHead}>{copyHead}</Text>
             {copyList.map((c, i) => (
-              <SegText key={i} fonts={scriptFonts} text={`${i + 1}. ${c}`} style={styles.listItem} />
+              <View key={i} style={{ flexDirection: 'row' }}>
+                <Text style={[styles.listItem, { width: 15, flexShrink: 0, paddingLeft: 0 }]}>{`${i + 1}.`}</Text>
+                <SegText fonts={scriptFonts} text={c} style={[styles.listItem, { flex: 1, paddingLeft: 0 }]} />
+              </View>
             ))}
           </View>
         ) : null}
@@ -910,7 +944,9 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
               <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch' }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: '#e2e8f0', paddingBottom: 3 }}>
                   <View style={styles.footerTextCell}>
-                    <SegText fonts={scriptFonts} text={form.dept?.trim() || ''} style={[styles.footerText, { fontFamily, fontWeight: 700 }]} />
+                    {/* Executive dept is uppercased on the paper
+                        (.footerDeptBold, audit S18). */}
+                    <SegText fonts={scriptFonts} text={form.dept?.trim() || ''} style={[styles.footerText, { fontFamily, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.04 }]} />
                   </View>
                   <View style={{ flexShrink: 0 }}>
                     <SegText fonts={scriptFonts} text={[form.city?.trim(), form.pin?.trim() ? `PIN: ${form.pin.trim()}` : ''].filter(Boolean).join(' – ')} style={[styles.footerText, { fontFamily }]} />

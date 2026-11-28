@@ -1172,6 +1172,36 @@ export function buildFallbackBody(
   return en;
 }
 
+// ── Offline letter (audit F6) ──────────────────────────────
+// A complete letter built without any model — subject, recipient,
+// salutation, closing and body, all from the type protocol and
+// the brief. The route returns this when every Groq model fails
+// (network down, all models exhausted), so the user still gets a
+// usable letter instead of an error. It is labelled offline by
+// the caller (model 'offline-template'); the body itself is the
+// same deterministic text buildFallbackBody already produced.
+export function buildOfflineLetter(
+  type: KnownLetterType,
+  brief: string,
+  lang: AILang,
+  secondLang: 'mr' | 'hi',
+  recipientFallback: string
+): { sub: string; toD: string; sal: string; cls: string; body: string } {
+  const topic = (brief || 'this matter').trim().replace(/\s+/g, ' ');
+  // Subject: the brief's topic, shortened and uppercased for a
+  // formal letter. Bilingual/Marathi/Hindi keep the topic as-is
+  // (uppercasing Devanagari is meaningless).
+  const shortTopic = topic.length > 80 ? topic.slice(0, 80).replace(/\s+\S*$/, '') + '…' : topic;
+  const sub = lang === 'en' ? shortTopic.toUpperCase() : shortTopic;
+  return {
+    sub,
+    toD: recipientFallback,
+    sal: salutationFor(type, lang),
+    cls: closingFor(type, lang),
+    body: buildFallbackBody(type, brief, lang, secondLang),
+  };
+}
+
 // ── Missing fields (for the UI warning) ────────
 export function computeMissingFields(
   args: {

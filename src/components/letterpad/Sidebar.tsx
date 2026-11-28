@@ -104,6 +104,22 @@ export default function Sidebar({
  // survives a status clear (the modal gates its equivalent on
  // hasGenerated the same way).
  const [hasGenerated, setHasGenerated] = useState(false);
+ // Audit F8: a prompt that failed because the network was down is
+ // queued in localStorage, so it is not lost on reload and can be
+ // retried when the connection returns.
+ const QUEUED_PROMPT_KEY = 'swalekhani-ai-queued-prompt';
+ const [queuedPrompt, setQueuedPrompt] = useState<{ brief: string; type: string; lang: string; mode: 'content' | 'full' } | null>(null);
+ useEffect(() => {
+   const load = () => {
+     try {
+       const raw = localStorage.getItem(QUEUED_PROMPT_KEY);
+       if (raw) setQueuedPrompt(JSON.parse(raw));
+     } catch { /* corrupt queue — ignore */ }
+   };
+   load();
+   window.addEventListener('online', load);
+   return () => window.removeEventListener('online', load);
+ }, []);
 
  // Defect 8: the "Describe what you need" box lives in this
  // component's local state, so resetLetter ("New") in the page
@@ -238,6 +254,9 @@ export default function Sidebar({
    ? `✓ Generated via ${result.model} — please fill: ${missing.map(f => MISSING_FIELD_LABELS[f] || f).join(', ')}`
    : `✓ Generated via ${result.model}`);
  setHasGenerated(true);
+ // Audit F8: a successful generation clears any queued prompt.
+ try { localStorage.removeItem(QUEUED_PROMPT_KEY); } catch { /* ignore */ }
+ setQueuedPrompt(null);
  } catch (err) {
  const msg = err instanceof Error ? err.message : String(err);
  // Audit M11: friendly text, never a raw server message cut
@@ -246,6 +265,13 @@ export default function Sidebar({
  setAiStatus('✗ ' + plainErrorText(msg));
  setRetrySnapshot({ brief: briefText, type: snapshot?.type ?? (typeTouched ? aiType : 'auto'), lang: snapshot?.lang ?? aiLang, mode });
  setAiFailed(true);
+ // Audit F8: a network failure queues the prompt, so it survives
+ // a reload and can be retried when the connection returns.
+ if (/failed to fetch|network|load failed|timed? ?out/i.test(msg)) {
+   const queued = { brief: briefText, type: snapshot?.type ?? (typeTouched ? aiType : 'auto'), lang: snapshot?.lang ?? aiLang, mode };
+   try { localStorage.setItem(QUEUED_PROMPT_KEY, JSON.stringify(queued)); } catch { /* storage full — ignore */ }
+   setQueuedPrompt(queued);
+ }
  } finally {
  setAiLoading(false);
  }
@@ -340,6 +366,15 @@ export default function Sidebar({
  <button type="button" className={styles.aiRetryBtn} onClick={() => handleGenerate(retrySnapshot ?? undefined)} disabled={aiLoading}>
  ↻ Retry last prompt
  </button>
+ )}
+ {/* Audit F8: a prompt queued while offline. It survives a
+     reload; Retry runs it, Dismiss drops it. */}
+ {queuedPrompt && !aiFailed && (
+ <div className={styles.aiStatus} aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+ <span style={{ flex: 1 }}>📥 Queued while offline: “{queuedPrompt.brief.length > 60 ? queuedPrompt.brief.slice(0, 60) + '…' : queuedPrompt.brief}”</span>
+ <button type="button" className={styles.aiRetryBtn} onClick={() => handleGenerate(queuedPrompt)} disabled={aiLoading} style={{ flexShrink: 0 }}>↻ Retry</button>
+ <button type="button" className={styles.aiRetryBtn} onClick={() => { try { localStorage.removeItem(QUEUED_PROMPT_KEY); } catch { /* ignore */ } setQueuedPrompt(null); }} disabled={aiLoading} style={{ flexShrink: 0 }}>✕</button>
+ </div>
  )}
  {/* Live missing-fields line (FAIL 2): the generation-time
      status above is a frozen snapshot — it can never clear when

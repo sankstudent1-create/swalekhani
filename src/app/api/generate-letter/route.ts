@@ -9,6 +9,7 @@ import {
   briefMatchesSubject,
   isDevanagari,
   buildFallbackBody,
+  buildOfflineLetter,
   computeMissingFields,
   protocolPrompt,
   stripPlaceholders,
@@ -69,6 +70,11 @@ const GROQ_FALLBACK_MODELS = [
   'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant',
 ];
+// Audit F1: a hung Groq call used to hang until the Vercel
+// function timeout killed it. Each model attempt now has its own
+// 40s timeout, and the timeout error says so (the client's retry
+// matcher already treats 'timed out' as retryable).
+const GROQ_MODEL_TIMEOUT_MS = 40_000;
 
 async function callGroqModel(
   messages: GroqMessage[],
@@ -76,20 +82,33 @@ async function callGroqModel(
   maxTokens: number,
   apiKey: string
 ): Promise<{ content: string; model: string }> {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      max_tokens: maxTokens,
-      temperature: 0.4,
-      top_p: 0.95,
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GROQ_MODEL_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        max_tokens: maxTokens,
+        temperature: 0.4,
+        top_p: 0.95,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    if (controller.signal.aborted) {
+      throw new Error(`Request to ${model} timed out after ${GROQ_MODEL_TIMEOUT_MS / 1000}s`);
+    }
+    throw err;
+  }
+  clearTimeout(timer);
 
   if (!response.ok) {
     const errorText = await response.text();
@@ -133,6 +152,10 @@ async function callGroqWithFallback(
       : GROQ_FALLBACK_MODELS;
 
   let lastError: Error | null = null;
+  // Audit F3: after the chain fails, only the last error used to
+  // survive. Keep every model's failure, so the final error can
+  // say which models failed and how.
+  const modelFailures: { model: string; error: string }[] = [];
 
   for (const model of models) {
     try {
@@ -141,6 +164,7 @@ async function callGroqWithFallback(
     } catch (err) {
       const e = err as Error & { isAuth?: boolean };
       lastError = e;
+      modelFailures.push({ model, error: e.message });
       // Auth / config errors stop immediately; every other failure
       // (429, 5xx, model-not-found, network) moves to the next model,
       // and only throws after the whole chain is exhausted.
@@ -149,7 +173,10 @@ async function callGroqWithFallback(
     }
   }
 
-  throw lastError ?? new Error('All Groq models exhausted or unavailable');
+  const summary = modelFailures.map(f => `${f.model.split('/').pop()} (${f.error})`).join('; ');
+  const err = new Error(`All Groq models failed: ${summary}`) as Error & { modelFailures?: { model: string; error: string }[] };
+  err.modelFailures = modelFailures;
+  throw err;
 }
 
 // ── Repair non-JSON model output ─────────────────────────
@@ -218,9 +245,14 @@ export async function POST(request: NextRequest) {
 
     if (!process.env.GROQ_API_KEY) {
       console.error('[letterpad] GROQ_API_KEY is not set in environment variables');
+      // Audit F2: a missing API key used to return a plain 500,
+      // which the clients auto-retry once even though it can never
+      // succeed. It now carries a distinct code and a message the
+      // retry matcher recognises as non-retryable (see
+      // isRetryableAiError in generationGuards.ts).
       return NextResponse.json(
-        { error: 'Server configuration error: GROQ_API_KEY is not set. Please add it to your Vercel environment variables.' },
-        { status: 500 }
+        { error: 'AI_NOT_CONFIGURED: The AI service is not configured (GROQ_API_KEY is not set). Please add it to your Vercel environment variables.', code: 'AI_NOT_CONFIGURED' },
+        { status: 503 }
       );
     }
 
@@ -478,7 +510,19 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
               content: 'REPAIR: Your previous reply was not usable as a complete letter (it was not valid JSON, or its body was too short). Return ONLY a valid JSON object matching the schema above, with a complete body of several paragraphs, a subject, a recipient, a salutation, and a closing. Do not invent names, companies, phone numbers, emails, dates, amounts, or page counts; use ______ for unknown details.',
             },
           ];
-      const result = await callGroqWithFallback(messages, 3500);
+      const result = await (async () => {
+        try {
+          return await callGroqWithFallback(messages, 3500);
+        } catch (err) {
+          // Audit F6: every Groq model failed (network down, all
+          // models exhausted). Return a complete offline letter
+          // built from the type protocol instead of a 500 — the
+          // post-processing below runs on it exactly like a model
+          // reply, and the caller labels it offline-template.
+          const offline = buildOfflineLetter(resolved, description, targetLang, secondLang, recipientFallback);
+          return { content: JSON.stringify(offline), model: 'offline-template' };
+        }
+      })();
       resultModel = result.model;
       lastContent = result.content;
       try {

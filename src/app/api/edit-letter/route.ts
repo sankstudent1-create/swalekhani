@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 interface GroqMessage {
-  role: 'user' | 'system';
+  role: 'user' | 'system' | 'assistant';
   content: string;
 }
 
@@ -18,30 +18,51 @@ const GROQ_FALLBACK_MODELS = [
   'llama-3.1-8b-instant',
 ];
 
+// Audit F1: a hung Groq call used to hang until the Vercel
+// function timeout killed it. Each model attempt now has its own
+// 40s timeout.
+const GROQ_MODEL_TIMEOUT_MS = 40_000;
+
 async function callGroqModel(
   messages: GroqMessage[],
   model: string,
   maxTokens: number,
   apiKey: string
 ): Promise<{ content: string; model: string }> {
-  const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
-    method: 'POST',
-    headers: {
-      'Authorization': `Bearer ${apiKey}`,
-      'Content-Type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      messages,
-      max_tokens: maxTokens,
-      temperature: 0.3, // Lower temperature for more precise edits
-      top_p: 0.95,
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), GROQ_MODEL_TIMEOUT_MS);
+  let response: Response;
+  try {
+    response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Authorization': `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        max_tokens: maxTokens,
+        temperature: 0.3, // Lower temperature for more precise edits
+        top_p: 0.95,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    if (controller.signal.aborted) {
+      throw new Error(`Request to ${model} timed out after ${GROQ_MODEL_TIMEOUT_MS / 1000}s`);
+    }
+    throw err;
+  }
+  clearTimeout(timer);
 
   if (!response.ok) {
     const errorText = await response.text();
-    throw new Error(`HTTP ${response.status}: ${errorText}`);
+    const err = new Error(`HTTP ${response.status}: ${errorText}`) as Error & { isAuth?: boolean; statusCode?: number };
+    err.isAuth = response.status === 401 || response.status === 403;
+    err.statusCode = response.status;
+    throw err;
   }
 
   const data = await response.json();
@@ -56,26 +77,37 @@ async function callGroqWithFallback(
 ): Promise<{ content: string; model: string }> {
   const apiKey = process.env.GROQ_API_KEY!;
   let lastError: Error | null = null;
+  // Audit F3: keep every model's failure, so the final error can
+  // say which models failed and how.
+  const modelFailures: { model: string; error: string }[] = [];
 
   for (const model of GROQ_FALLBACK_MODELS) {
     try {
       return await callGroqModel(messages, model, maxTokens, apiKey);
     } catch (err: any) {
       lastError = err;
-      if (err.message.includes('429')) {
-        continue;
-      }
-      throw err;
+      modelFailures.push({ model, error: err.message });
+      // Auth / config errors stop immediately; every other failure
+      // moves to the next model (the old code only continued on 429
+      // and threw on everything else, so a single 5xx killed the
+      // whole chain).
+      if (err.isAuth) throw err;
+      continue;
     }
   }
-  throw lastError ?? new Error('All Groq models exhausted or unavailable');
+  const summary = modelFailures.map(f => `${f.model.split('/').pop()} (${f.error})`).join('; ');
+  const err = new Error(`All Groq models failed: ${summary}`) as Error & { modelFailures?: { model: string; error: string }[] };
+  err.modelFailures = modelFailures;
+  throw err;
 }
 
 export async function POST(request: NextRequest) {
   if (!process.env.GROQ_API_KEY) {
+    // Audit F2: a missing API key carries a distinct code and a
+    // message the retry matcher recognises as non-retryable.
     return NextResponse.json(
-      { error: 'Server configuration error: GROQ_API_KEY is not set.' },
-      { status: 500 }
+      { error: 'AI_NOT_CONFIGURED: The AI service is not configured (GROQ_API_KEY is not set). Please add it to your Vercel environment variables.', code: 'AI_NOT_CONFIGURED' },
+      { status: 503 }
     );
   }
 
@@ -141,10 +173,50 @@ USER INSTRUCTION:
 
 Return ONLY the JSON object with the modified fields based on the instruction.`;
 
-    const result = await callGroqWithFallback([
-      { role: 'system', content: systemPrompt },
-      { role: 'user', content: userPrompt }
-    ]);
+    // Audit F4: one repair retry on a non-JSON reply (the
+    // generate route has this; the edit route did not), and an
+    // offline fallback when every model fails — the current form
+    // is returned unchanged with fallback:true, so the modal shows
+    // a 0-change edit (M16) instead of an error.
+    let result: { content: string; model: string } | null = null;
+    let lastErr: Error | null = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const messages: GroqMessage[] = attempt === 0
+        ? [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+          ]
+        : [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+            { role: 'assistant', content: result?.content || '' },
+            { role: 'user', content: 'REPAIR: Your previous reply was not a valid JSON object. Return ONLY a valid JSON object with the modified fields, no markdown, no explanations.' },
+          ];
+      try {
+        result = await callGroqWithFallback(messages);
+        break;
+      } catch (err) {
+        lastErr = err instanceof Error ? err : new Error(String(err));
+        if (attempt === 1) {
+          return NextResponse.json({
+            success: true,
+            data: {},
+            model: 'offline-template',
+            fallback: true,
+            note: 'The AI server could not be reached, so the letter was left unchanged.',
+          });
+        }
+      }
+    }
+    if (!result) {
+      return NextResponse.json({
+        success: true,
+        data: {},
+        model: 'offline-template',
+        fallback: true,
+        note: 'The AI server could not be reached, so the letter was left unchanged.',
+      });
+    }
 
     let cleanedResponse = result.content.trim();
     cleanedResponse = cleanedResponse

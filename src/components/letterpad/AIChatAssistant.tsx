@@ -216,6 +216,9 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     // not an error, and onFillAI never fires for it.
     const controller = new AbortController();
     abortRef.current = controller;
+    // Audit F1: a hung request aborts after 60s (the same bound as
+    // the Sidebar's route fetch), so it never hangs forever.
+    const timeoutId = setTimeout(() => controller.abort(), 60_000);
     try {
       const { json } = await postAi('/api/edit-letter', {
         instruction: userText,
@@ -282,6 +285,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         setMessages(prev => [...prev, { role: 'error', text: plainErrorText(raw), retryPrompt: userText, retryKind: 'edit' }]);
       }
     } finally {
+      clearTimeout(timeoutId);
       if (abortRef.current === controller) abortRef.current = null;
       setIsLoading(false);
     }
@@ -305,6 +309,9 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     // not an error, and onFillAI never fires for it.
     const controller = new AbortController();
     abortRef.current = controller;
+    // Audit F1: a hung request aborts after 60s (the same bound as
+    // the Sidebar's route fetch), so it never hangs forever.
+    const timeoutId = setTimeout(() => controller.abort(), 60_000);
     try {
       const { json } = await postAi('/api/generate-letter', {
         description: brief,
@@ -459,6 +466,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
       // user can retry the same answer (Retry button) or answer
       // again, instead of losing the question.
     } finally {
+      clearTimeout(timeoutId);
       if (abortRef.current === controller) abortRef.current = null;
       setIsLoading(false);
     }

@@ -188,6 +188,9 @@ export const AI_AUTO_RETRY_DELAY_MS = 900;
 export const AI_MAX_ATTEMPTS = 2;
 
 export function isRetryableAiError(message: string, status?: number): boolean {
+  // Audit F2: a missing API key (AI_NOT_CONFIGURED) can never
+  // succeed on retry — never auto-retry it, whatever the status.
+  if (/AI_NOT_CONFIGURED|not configured/i.test(message || '')) return false;
   if (status === 429 || (status !== undefined && status >= 500)) return true;
   if (status !== undefined && status >= 400 && status < 500) return false;
   return /load failed|failed to fetch|fetch failed|network|does not exist|do not have access|not have access|unavailable|timed? ?out|temporar|econnreset|socket hang up/i.test(message || '');

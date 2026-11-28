@@ -9,6 +9,7 @@ import Sidebar from '@/components/letterpad/Sidebar';
 import LetterPaper from '@/components/letterpad/LetterPaper';
 import EditToolbar from '@/components/letterpad/EditToolbar';
 import AIChatAssistant from '@/components/letterpad/AIChatAssistant';
+import SuccessPopup from '@/components/SuccessPopup';
 import SoftwareAppSchema from '@/components/seo/SoftwareAppSchema';
 import { useLetterState } from '@/hooks/useLetterState';
 import { loadFontPreference } from '@/lib/letterpad/fontPreference';
@@ -230,6 +231,10 @@ function LetterpadGeneratorInner() {
  // alert(). They now set an inline, dismissible error banner
  // below the Appbar instead.
  const [exportError, setExportError] = useState<string | null>(null);
+ // The success popup (SuccessPopup) was defined but never
+ // rendered anywhere — a PDF/PNG download finished silently with
+ // no confirmation. It now appears after a successful download.
+ const [successPopup, setSuccessPopup] = useState<{ title: string; message: string; onDownload: () => void; downloadLabel: string } | null>(null);
 
  async function generatePNG() {
  if (pngBusy) return;
@@ -273,6 +278,7 @@ function LetterpadGeneratorInner() {
  link.download = 'swalekhani-letterhead.png';
  link.href = imgData;
  link.click();
+ setSuccessPopup({ title: 'Your image is ready', message: 'The PNG has been downloaded to your device.', onDownload: generatePNG, downloadLabel: 'Download PNG again' });
  } catch (err: any) {
  console.error('PNG export failed:', err);
  setExportError('PNG export failed: ' + (err?.message || String(err)));
@@ -316,6 +322,7 @@ function LetterpadGeneratorInner() {
  link.download = 'letter.pdf';
  link.click();
  setTimeout(() => URL.revokeObjectURL(url), 1000);
+ setSuccessPopup({ title: 'Your letter is ready', message: 'The PDF has been downloaded to your device.', onDownload: generatePDF, downloadLabel: 'Download PDF again' });
  } catch (err) {
  console.error('Vector PDF failed, falling back to raster PDF:', err);
  await generatePDFRaster();
@@ -464,6 +471,18 @@ function LetterpadGeneratorInner() {
  <span style={{ flex: 1 }}>⚠ {exportError}</span>
  <button type="button" aria-label="Dismiss" onClick={() => setExportError(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#991b1b' }}>✕</button>
  </div>
+ )}
+
+ {/* Success popup after a PDF/PNG download. */}
+ {successPopup && (
+ <SuccessPopup
+ isOpen={true}
+ title={successPopup.title}
+ message={successPopup.message}
+ onClose={() => setSuccessPopup(null)}
+ onDownload={successPopup.onDownload}
+ downloadLabel={successPopup.downloadLabel}
+ />
  )}
 
  {/* ── Mobile tab bar ── */}

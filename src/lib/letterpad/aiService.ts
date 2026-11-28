@@ -4,6 +4,57 @@
 //  No client-side API keys needed — GROQ_API_KEY is set server-side.
 // ─────────────────────────────────────────────
 import type { AILetterData, LetterForm, TemplateType } from '@/types/letterpad';
+import { buildOfflineLetter, detectBriefLang, resolveLetterType, inferRecipient } from '@/lib/letterpad/typeProtocols';
+
+// Audit F1 (client): the fetch to the route had no timeout — a
+// hung request hung forever. It now aborts after 60s (longer than
+// the server's per-model timeout, so the server answers first).
+const ROUTE_FETCH_TIMEOUT_MS = 60_000;
+
+// Audit F5/F6 (client): when the device is offline (or the fetch
+// fails with a network error), the letter is built locally from
+// the same deterministic template the server falls back to —
+// subject, recipient, salutation, closing and body from the type
+// protocol. The caller labels it offline-template, so the UI can
+// say the letter was generated from a template, not by the AI.
+function offlineResult(
+  prompt: string,
+  letterType: string,
+  language: string,
+  currentContext: { officeType?: string; form?: LetterForm }
+): AILetterResult {
+  const { targetLang, secondLang } = detectBriefLang(prompt, language);
+  const { resolved } = resolveLetterType(letterType, prompt, currentContext.officeType);
+  const form: LetterForm = currentContext.form || ({} as LetterForm);
+  const recipientFallback = inferRecipient(resolved, {
+    officeType: currentContext.officeType,
+    dept: String(form.dept || ''),
+    ofc: String(form.ofc || ''),
+  });
+  const offline = buildOfflineLetter(resolved, prompt, targetLang, secondLang, recipientFallback);
+  const data: AILetterData = {
+    detected_type: resolved,
+    letter_type: resolved,
+    is_personal: false,
+    file_no: '', fno: '',
+    dt: '',
+    dept_hindi_1: '', h1: '', dept_hindi_2: '', h2: '',
+    dept_english_1: '', e1: '', dept_english_2: '', e2: '',
+    dept_english_3: '', e3: '',
+    department: '', dept: '', division: '', divn: '',
+    office: '', ofc: '', city: '', pin: '',
+    phone: '', ph: '', email: '', em: '', website: '', wb: '',
+    to_designation: offline.toD, toD: offline.toD,
+    to_address: '', toA: '',
+    subject: offline.sub, sub: offline.sub,
+    reference: '', ref: '',
+    salutation: offline.sal, sal: offline.sal,
+    body: offline.body,
+    closing: offline.cls, cls: offline.cls,
+    signatory_name: '', sn: '', signatory_hindi: '', sh: '',
+  } as AILetterData;
+  return { data, model: 'offline-template', detectedType: resolved, language: targetLang };
+}
 
 // ── Result type includes which Groq model was used ──
 export interface AILetterResult {
@@ -36,18 +87,44 @@ export async function generateLetterWithAI(
 ): Promise<AILetterResult> {
   onStatus('⏳ Sending to Groq AI server…');
 
-  const res = await fetch('/api/generate-letter', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      description: prompt,
-      letterType,
-      language,
-      currentContext,
-      currentForm,
-      templatePreset,
-    }),
-  });
+  // Audit F5: if the device is offline, do not even attempt the
+  // fetch — build the letter locally from the template.
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    onStatus('⚠ You are offline — letter generated from a template.');
+    return offlineResult(prompt, letterType, language, currentContext);
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), ROUTE_FETCH_TIMEOUT_MS);
+  let res: Response;
+  try {
+    res = await fetch('/api/generate-letter', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        description: prompt,
+        letterType,
+        language,
+        currentContext,
+        currentForm,
+        templatePreset,
+      }),
+      signal: controller.signal,
+    });
+  } catch (err) {
+    clearTimeout(timer);
+    // Audit F5/F6: a network failure (or the 60s timeout) falls
+    // back to the local template instead of an error — the user
+    // still gets a usable letter.
+    const isNetwork = controller.signal.aborted
+      || /failed to fetch|network|load failed|timed? ?out/i.test(err instanceof Error ? err.message : String(err));
+    if (isNetwork) {
+      onStatus('⚠ Could not reach the AI server — letter generated from a template.');
+      return offlineResult(prompt, letterType, language, currentContext);
+    }
+    throw err;
+  }
+  clearTimeout(timer);
 
   const json = await res.json() as {
     success?: boolean;

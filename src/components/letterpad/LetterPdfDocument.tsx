@@ -85,6 +85,7 @@ import {
 } from '@react-pdf/renderer';
 import type { AppState, LetterForm, TemplateType } from '@/types/letterpad';
 import { dedupeHeaderLines, headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
+import { detectLetterLang } from '@/lib/letterpad/language';
 
 // ── Fonts (same pattern as Srot's registerPdfFonts: base='' in the
 // browser resolves to /fonts/… under public/; a node render check
@@ -126,16 +127,15 @@ export function registerLetterPdfFonts(base = '') {
 }
 
 // ── Language detection ────────────────────────────────────
-// Devanagari range anywhere in the letter's own text (not the
-// stored generation language — the form does not store one, and
-// the paper guesses the same way in LetterPaper). Marathi vs Hindi
-// only decides small labels.
+// Shared with the paper (src/lib/letterpad/language.ts, audit S2):
+// both scan the letter's own text (sal/cls/body/sub) for
+// Hindi/Marathi markers. The old PDF detector scanned toD/sn too
+// and returned 'hi' for any Devanagari, so a Devanagari signatory
+// name in an English letter made the PDF render Hindi labels/fonts
+// while the paper stayed English.
 const DEVANAGARI = /[\u0900-\u097F]/;
-const MARATHI_MARKERS = /आपला नम्र|आपली नम्र|विनंती|मुख्याध्यापक|प्राचार्य/;
 function letterLang(form: LetterForm): 'en' | 'hi' | 'mr' {
-  const text = `${form.sal} ${form.cls} ${form.body} ${form.sub} ${form.toD} ${form.sn}`;
-  if (!DEVANAGARI.test(text)) return 'en';
-  return MARATHI_MARKERS.test(text) ? 'mr' : 'hi';
+  return detectLetterLang(form);
 }
 
 // ── Paper font → PDF font ───────────────────────────────
@@ -253,9 +253,15 @@ function SegText({ fonts, text, style, latinOverride }: {
 }
 
 // Only PNG/JPEG data URIs are usable in <Image> (see header note).
+// PNG is guaranteed at the call site (the Sidebar converts uploads
+// via toPngDataUrl, the signature pad exports canvas PNG, and the
+// download path converts again) — so a non-PNG/JPEG src here means
+// a new source slipped through, and it warns loudly instead of
+// silently dropping the image (audit S23).
 function usableImage(src: string | null | undefined): string | null {
   if (!src) return null;
   if (/^data:image\/(png|jpeg|jpg)/i.test(src)) return src;
+  if (typeof console !== 'undefined') console.warn('[letterpad] unusable image (not PNG/JPEG data-URI), dropped from PDF:', src.slice(0, 60));
   return null;
 }
 
@@ -301,7 +307,11 @@ const styles = StyleSheet.create({
     // 30pt personal) — a value here would be dead code shadowed by
     // that override (live 2026-11-28 audit: paddingTop 40 sat here
     // unused while line 743 set 12).
-    paddingBottom: 56,
+    // Content reserve from the page bottom (audit S17): 64pt =
+    // footer bottom 10 + tallest footer height ~47 (executive,
+    // two rows) + 7pt gap. The old 56pt let long content run into
+    // the executive footer.
+    paddingBottom: 64,
     paddingHorizontal: 36,
     backgroundColor: '#ffffff',
     color: '#111111',
@@ -462,14 +472,20 @@ const styles = StyleSheet.create({
   // ── Footer (NO brand — Issue 1). Content mirrors the paper's
   // footer grid (dept • city–PIN • contact). No page number: the
   // paper never shows one (audit S15, 2026-11-28).
+  // Audit S17: the footer sits ~10pt from the page edge (was 28),
+  // and the content reserve (paddingBottom, page style) is sized
+  // from the tallest footer — the executive footer is ~47pt tall,
+  // so 10 + 47 + 7 = 64pt; the old 56pt let long content collide
+  // with the executive footer.
   footer: {
     position: 'absolute',
-    bottom: 28,
+    bottom: 10,
     left: 36,
     right: 36,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: 10.5,
     paddingTop: 8,
     paddingHorizontal: 8,
   },
@@ -532,6 +548,10 @@ function logoViewsFor(state: AppState, paddingTop: number) {
         top: p.y * LOGO_SCALE - paddingTop,
         width: p.w * LOGO_SCALE,
         height: p.w * LOGO_SCALE,
+        // Audit S22: the paper uses objectFit 'contain' — the PDF
+        // forced the logo into a square, stretching non-square
+        // logos. Contain letterboxes it inside the square instead.
+        objectFit: 'contain',
       }} />
     )];
   });
@@ -856,6 +876,27 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
     [form.city?.trim(), form.pin?.trim() ? `PIN: ${form.pin.trim()}` : ''].filter(Boolean).join(' – '),
     [form.ph?.trim() ? `Tel: ${form.ph.trim()}` : '', form.em?.trim(), form.wb?.trim()].filter(Boolean).join(' · '),
   ].filter(Boolean).join('  •  ');
+  // Audit S16: the paper's footer is a 3-cell grid (dept 1.2fr,
+  // place 1fr, contact 1.2fr, gap 14px) — the PDF joined the three
+  // pieces into one string, so a long dept pushed the contact off
+  // the line. The classic/modern/tricolor footers use these three
+  // cells; the minimal footer stays a single centred line and the
+  // executive footer keeps its own two-row layout.
+  const footerLocText = [form.city?.trim(), form.pin?.trim() ? `PIN: ${form.pin.trim()}` : ''].filter(Boolean).join(' – ');
+  const footerContactText = [form.ph?.trim() ? `Tel: ${form.ph.trim()}` : '', form.em?.trim(), form.wb?.trim()].filter(Boolean).join(' · ');
+  const footerCells = (
+    <>
+      <View style={{ flex: 1.2, flexShrink: 1 }}>
+        <SegText fonts={scriptFonts} text={form.dept?.trim() || ''} style={[styles.footerText, { fontFamily, fontWeight: 600, color: '#1e293b' }]} />
+      </View>
+      <View style={{ flex: 1, flexShrink: 1 }}>
+        <SegText fonts={scriptFonts} text={footerLocText} style={[styles.footerText, { fontFamily, textAlign: 'center' }]} />
+      </View>
+      <View style={{ flex: 1.2, flexShrink: 1 }}>
+        <SegText fonts={scriptFonts} text={footerContactText} style={[styles.footerText, { fontFamily, color: '#64748b', textAlign: 'right' }]} />
+      </View>
+    </>
+  );
   const footerStyle = fDesign === 'modern' ? styles.footerModern
     : fDesign === 'minimal' ? styles.footerMinimal
     : fDesign === 'tricolor' ? styles.footerTricolor
@@ -1089,10 +1130,8 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           fDesign === 'tricolor' ? (
             <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 0, paddingTop: 0 }]}>
               <View style={styles.footerTricolorGreen} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingTop: 8, paddingHorizontal: 8 }}>
-                <View style={styles.footerTextCell}>
-                  <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily }]} />
-                </View>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10.5, paddingTop: 8, paddingHorizontal: 8 }}>
+                {footerCells}
               </View>
             </View>
           ) : fDesign === 'executive' ? (
@@ -1124,9 +1163,7 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
               </View>
             ) : (
               <View fixed style={[styles.footer, footerStyle, { fontFamily }]}>
-                <View style={styles.footerTextCell}>
-                  <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily }]} />
-                </View>
+                {footerCells}
               </View>
             )
         ) : null}

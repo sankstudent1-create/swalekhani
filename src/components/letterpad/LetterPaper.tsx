@@ -6,6 +6,7 @@
 import React, { useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import type { AppState, LetterForm, LogoSide } from '@/types/letterpad';
 import { headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
+import { detectLetterLang } from '@/lib/letterpad/language';
 import styles from './LetterPaper.module.css';
 
 interface LetterPaperProps {
@@ -310,13 +311,15 @@ export default function LetterPaper({
  // simply yields no Place line.
  const station = form.city?.trim() || '';
  // Language of the letter, guessed from its own text (the generation
- // language is not stored on the form): Hindi markers are Hindi-only
- // (भवदीय), Marathi markers are Marathi-only (आपला नम्र). Used for
- // the date label and the signatory placeholder, so a Hindi/Marathi
- // letter does not carry English "Dated:" / "Your Name" leftovers.
- const letterText = `${form.sal} ${form.cls} ${form.body} ${form.sub}`;
- const isHindiLetter = /भवदीय|भवदीया|सेवा में/.test(letterText);
- const isMarathiLetter = /आपला नम्र|आपली नम्र|विनंती/.test(letterText);
+ // language is not stored on the form). Shared with the PDF
+ // (src/lib/letterpad/language.ts, audit S2): Hindi markers are
+ // Hindi-only (भवदीय), Marathi markers are Marathi-only (आपला नम्र).
+ // Used for the date label and the signatory placeholder, so a
+ // Hindi/Marathi letter does not carry English "Dated:" / "Your Name"
+ // leftovers.
+ const letterLang = detectLetterLang(form);
+ const isHindiLetter = letterLang === 'hi';
+ const isMarathiLetter = letterLang === 'mr';
  const dateLabel = (isHindiLetter || isMarathiLetter) ? 'दिनांक: ' : 'Dated: ';
  // Job A1/A2: paper labels localised to the letter's own language.
  // Marathi takes priority when both markers match (same order as

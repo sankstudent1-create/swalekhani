@@ -932,6 +932,17 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // typed is exempt — the guard targets model/brief-derived values.
     if (!userEdited.has('dept') && looksLikeDateFragment(deptVal)) deptVal = '';
     if (!userEdited.has('sd') && looksLikeDateFragment(sdVal)) sdVal = '';
+    // Office/e1 dedup (live 2026-11-28): the header printed the
+    // organisation twice — e1 "Beed Municipal Corporation" as the
+    // heading and ofc "Beed Municipal Corporation Office" in the
+    // address line. When the office is just the heading name (with
+    // an optional trailing "Office"), the heading already names the
+    // organisation, so the office line is dropped and the address
+    // shows only city + PIN. A typed office always survives.
+    const ofcRaw = pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc);
+    const ofcVal = (!userEdited.has('ofc') && ofcRaw && e1Val
+      && normDup(ofcRaw.replace(/\s+office$/i, '')) === normDup(e1Val))
+      ? '' : ofcRaw;
     // Signatory name, file number, and reference follow the Full-mode
     // replace rule too (a previous letter's file number must not leak
     // into a new letter); the date is system-seeded today, so it is
@@ -1053,7 +1064,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       e3: e3Val,
       dept: deptVal,
       divn: pickHeader('divn', letterData.divn, gt.divn, false),
-      ofc: pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc),
+      ofc: ofcVal,
       city: pickHeader('city', letterData.city, gt.city, false, briefSender.city),
       pin: pickHeader('pin', letterData.pin, gt.pin, false, briefSender.pin),
       ph: pickHeader('ph', letterData.ph, gt.ph, true),

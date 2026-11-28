@@ -600,7 +600,7 @@ function LetterpadGeneratorInner() {
  </main>
  </div>
  
- <AIChatAssistant state={state} onSetForm={setForm} onFillAI={fillFromAI} onAiType={setAiType} onAiLang={setAiLang} />
+ <AIChatAssistant state={state} onSetForm={setForm} onFillAI={fillFromAI} onAiType={setAiType} onAiLang={setAiLang} onAiMode={setAiMode} />
  <SoftwareAppSchema />
  </div>
  );

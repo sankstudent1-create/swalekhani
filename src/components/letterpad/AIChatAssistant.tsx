@@ -36,6 +36,7 @@ interface AIChatAssistantProps {
   onFillAI: (data: AILetterData, isFull: boolean, model?: string, brief?: string) => void;
   onAiType?: (t: string) => void;
   onAiLang?: (l: string) => void;
+  onAiMode?: (mode: 'content' | 'full') => void;
 }
 
 const QUICK_CHIPS = [
@@ -66,7 +67,7 @@ const EXAMPLE_PROMPTS = [
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang }: AIChatAssistantProps) {
+export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang, onAiMode }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
@@ -76,8 +77,18 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // type defaults to Auto-detect. Both are generation settings, not
   // synced from a generation (the Sidebar's type dropdown is the
   // one that shows the current letter's type).
-  const [selectedMode, setSelectedMode] = useState<'content' | 'full'>('content');
+  // Mode DOES follow the Sidebar, though: state.aiMode is the one
+  // generation mode, and the modal used to keep its own default
+  // ('content') — so a user who set "Entire Letterhead" in the
+  // Sidebar opened the modal to find it still on Body & Content
+  // Only, and the header/signature were silently not generated.
+  // The modal reads state.aiMode on open and whenever it changes,
+  // and writes back through onAiMode so the two stay in sync.
+  const [selectedMode, setSelectedMode] = useState<'content' | 'full'>(state.aiMode || 'content');
   const [selectedType, setSelectedType] = useState<string>('auto');
+  useEffect(() => {
+    if (state.aiMode) setSelectedMode(state.aiMode);
+  }, [state.aiMode, isOpen]);
   // Audit L1: the modal chrome renders in the chosen language.
   // 'auto' follows the stored aiLang; an explicit choice uses it.
   const ui = uiStrings(uiLangFor(selectedLang === 'auto' ? state.aiLang : selectedLang));
@@ -699,7 +710,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         <div className={styles.controlsRow}>
           <select
             value={selectedMode}
-            onChange={e => setSelectedMode(e.target.value as 'content' | 'full')}
+            onChange={e => { const m = e.target.value as 'content' | 'full'; setSelectedMode(m); if (onAiMode) onAiMode(m); }}
             title="What the generation may replace"
             disabled={isLoading}
           >

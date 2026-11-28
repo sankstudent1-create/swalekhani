@@ -489,7 +489,7 @@ export default function LetterPaper({
  {E('ofc', '', 'span', 'Office')}<span className={(!form.ofc?.trim() || !form.city?.trim() || headerCityDuplicatesOffice) ? styles.hideIfEmptyPrint : ''}>{(!headerCityDuplicatesOffice && form.ofc?.trim() && form.city?.trim()) ? ', ' : ''}</span>
  {!headerCityDuplicatesOffice && E('city', '', 'span', 'City')}
  <span className={!(form.ofc?.trim() || form.city?.trim()) || !form.pin?.trim() ? styles.hideIfEmptyPrint : ''}>{(form.ofc?.trim() || form.city?.trim()) && form.pin?.trim() ? ' – ' : ''}</span>
- {E('pin', '', 'span', 'PIN')}<br/>
+ {form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
  {form.ph?.trim() && (<span>{'Phone: '}{E('ph', '', 'span', 'Phone')}&emsp;</span>)}
  {form.em?.trim() && (<span>{E('em', '', 'span', 'email')}</span>)}
  {form.wb?.trim() && (<span>{(form.ph?.trim() || form.em?.trim()) ? ' · ' : ''}{E('wb', '', 'span', 'Website')}</span>)}
@@ -546,7 +546,7 @@ export default function LetterPaper({
      and the right column read uneven (live 2026-11-27). The city
      line below is inline spans, so its <br/> stays. */}
  {E('ofc', '', 'div', 'Office / Chamber')}
- {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{E('pin', '', 'span', 'PIN')}<br/>
+ {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
  <span className={!form.ph?.trim() ? styles.hideIfEmptyPrint : ''}>Tel: {E('ph', '', 'span', 'Phone')}<br/></span>
  <span className={!form.em?.trim() ? styles.hideIfEmptyPrint : ''}>{E('em', '', 'span', 'Email')}<br/></span>
  <span className={!form.wb?.trim() ? styles.hideIfEmptyPrint : ''}>{E('wb', '', 'span', 'Website')}<br/></span>
@@ -596,7 +596,7 @@ export default function LetterPaper({
      its <br/> stays. */}
  {!deptDupCompany && (<>{E('dept', styles.hDEn, 'div', 'Department')}</>)}
  {E('ofc', '', 'div', 'Office')}
- {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{E('pin', '', 'span', 'PIN')}<br/>
+ {E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
  <div className={styles.hideIfEmptyPrint}>{E('ph', '', 'div', 'Phone')}</div>
  <div className={styles.hideIfEmptyPrint}>{E('em', '', 'div', 'email')}</div>
  <div className={styles.hideIfEmptyPrint}>{E('wb', '', 'div', 'Website')}</div>

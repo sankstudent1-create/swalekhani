@@ -92,8 +92,10 @@ export const SALUTATION_OPTIONS = [
   // form held "Respected Sir" but the <select> had no matching
   // option, so the control could not display the paper's salutation.
   // "Respected Sir/Madam" covers the student-application protocol.
-  'Respected Sir', 'Respected Sir/Madam',
-  'महोदय', 'महोदया', 'आदरणीय महोदय', 'सस्नेह नमस्कार', 'प्रति / सेवा में', 'पूज्य / तीर्थरूप', 'प्रिय'
+  // "Respected Madam" (2026-11-28): a female recipient's letter
+  // holds "Respected Madam" but the select showed "Sir" instead.
+  'Respected Sir', 'Respected Madam', 'Respected Sir/Madam',
+  'महोदय', 'महोदया', 'आदरणीय महोदय', 'आदरणीय महोदया', 'सस्नेह नमस्कार', 'प्रति / सेवा में', 'पूज्य / तीर्थरूप', 'प्रिय'
 ];
 export const CLOSING_OPTIONS = [
   'Yours faithfully', 'Yours sincerely', 'Yours obediently', 'With warm regards',

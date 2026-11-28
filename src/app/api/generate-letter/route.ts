@@ -549,6 +549,47 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       throw lastParseError ?? new Error('Model returned an invalid JSON response after a retry');
     }
 
+    // Language repair (live 2026-11-28): the model — especially the
+    // gpt-oss-20b fallback — still returns the designation (sd),
+    // department (dept), office (ofc) and sometimes the name (sn)
+    // in English for a Marathi/Hindi letter, even after three
+    // prompt-level fixes (the schema's "use user-provided
+    // designation" anchors sd to the English brief). Prompting the
+    // big letter task does not fix it, so for a Marathi/Hindi
+    // generation we make ONE focused call that asks the model to
+    // transliterate ONLY those short strings — a simple task the
+    // small model handles — and swap the Latin-script values for
+    // the Devanagari ones. User-typed fields are ground truth and
+    // are never transliterated; bilingual keeps English by design;
+    // the offline template is already localised, so no call is
+    // made for it. A failed repair keeps the model's English values
+    // rather than failing the whole letter.
+    if ((targetLang === 'mr' || targetLang === 'hi') && resultModel !== 'offline-template') {
+      const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn'] as const;
+      const toTransliterate: Record<string, string> = {};
+      for (const f of TRANSLITERATE_FIELDS) {
+        const v = str(letterData[f]).trim();
+        if (v && /[A-Za-z]/.test(v) && !userEdited.has(f) && !presetFields.has(f)) {
+          toTransliterate[f] = v;
+        }
+      }
+      if (Object.keys(toTransliterate).length > 0) {
+        try {
+          const repairResult = await callGroqWithFallback([
+            { role: 'system', content: `You transliterate English official titles, organisation names and place names into ${targetLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} written in Devanagari script. Transliterate each value faithfully — a designation becomes the same role in Devanagari (e.g. "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"), an office becomes the same office in Devanagari (e.g. "Office of the Member, Environment Committee" becomes "पर्यावरण समिती सदस्यांचे कार्यालय", "Beed Municipal Corporation Office" becomes "बीड महानगरपालिका कार्यालय"), a person's name becomes the same name in Devanagari (e.g. "Achyut Singh" becomes "अच्युत सिंह"). Return ONLY a JSON object with the same keys and the transliterated values, nothing else.` },
+            { role: 'user', content: JSON.stringify(toTransliterate) },
+          ], 800);
+          const fixed = extractJsonObject(repairResult.content) as Record<string, unknown>;
+          for (const [k, v] of Object.entries(fixed)) {
+            const s = str(v).trim();
+            if (s && !/[A-Za-z]/.test(s)) letterData[k] = s;
+          }
+        } catch {
+          // Repair failed — keep the model's English values.
+        }
+      }
+    }
+
     // Header/contact pick — Full mode now REPLACES instead of
     // patching (Defect 2). The old rule fell back to the original
     // form whenever the model returned nothing, so a previous
@@ -894,7 +935,15 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // part of sd. A duplicated dept is replaced with the
     // brief-derived office ("Office of the …") when one exists,
     // otherwise dropped — never left duplicating another line.
-    const normDup = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    // Devanagari-aware (live 2026-11-28): the old ASCII-only class
+    // [^a-z0-9] stripped every Devanagari character, so ANY two
+    // Marathi strings both normalised to "" and compared "equal".
+    // That made the dept duplicates-check fire on every Marathi
+    // letter and replace a correct Marathi dept with the English
+    // briefSender.dept — the real reason the dept stayed English
+    // through three prompt fixes. The shared guards already keep
+    // U+0900–U+097F; this local copy now does the same.
+    const normDup = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, '');
     // Designation follows the same Full-mode replace rule as headers:
     // a typed designation wins, otherwise the model, otherwise the
     // brief sender, otherwise a preset value — never the previous
@@ -946,7 +995,10 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // let the repeat through when the name landed in e2. A typed
     // office always survives.
     const ofcRaw = pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc);
-    const ofcBase = ofcRaw.replace(/\s+office$/i, '');
+    // Strip a trailing "office" in either script before comparing,
+    // so a transliterated office ("बीड महानगरपालिका कार्यालय")
+    // still dedups against its heading ("बीड महानगरपालिका").
+    const ofcBase = ofcRaw.replace(/\s+(office|कार्यालय)$/i, '');
     const ofcVal = (!userEdited.has('ofc') && ofcRaw
       && [e1Val, e2Val, e3Val].some((h) => h && normDup(ofcBase) === normDup(h)))
       ? '' : ofcRaw;

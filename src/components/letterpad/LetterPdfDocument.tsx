@@ -384,14 +384,23 @@ const styles = StyleSheet.create({
   circularBadgeBox: { backgroundColor: BLUE, marginLeft: 8, paddingHorizontal: 5, paddingVertical: 1, borderRadius: 2, justifyContent: 'center', alignSelf: 'center' },
   circularBadgeText: { color: '#ffffff', fontSize: 7, fontWeight: 700, lineHeight: 1 },
   // ── Dividers ──
-  dblLine: { borderTopWidth: 2, borderTopColor: BLUE, marginHorizontal: 27 },
+  // Margin rule (live 2026-11-28, measured from the rendered PDF):
+  // the paper's divider margins are measured from the PAGE edge
+  // (the 794px paper has no horizontal padding), but this PDF's
+  // content box already carries 36pt of padding. So a paper margin
+  // of 36px (= 27pt from the page edge) needs marginHorizontal -9
+  // here (27 - 36), and a paper margin of 0 (full width) needs -36.
+  // The old 27 made every divider 72pt too narrow — the thin line
+  // under the advocate band measured 468pt wide against the paper's
+  // 542pt, visibly inset while the band spanned full width.
+  dblLine: { borderTopWidth: 2, borderTopColor: BLUE, marginHorizontal: -9 },
   // Paper dividers carry NO bottom margin — the meta row / body
   // padding below supplies the gap. The old 8pt bottom margins
   // here pushed every PDF header block 8pt further from the meta
   // row than the preview shows.
-  singleLine: { borderTopWidth: 1, borderTopColor: '#555555', marginHorizontal: 27, marginTop: 3 },
-  solidLine: { borderTopWidth: 2, borderTopColor: BLUE },
-  saffronLine: { borderTopWidth: 3, borderTopColor: SAFFRON },
+  singleLine: { borderTopWidth: 1, borderTopColor: '#555555', marginHorizontal: -9, marginTop: 3 },
+  solidLine: { borderTopWidth: 2, borderTopColor: BLUE, marginHorizontal: -36 },
+  saffronLine: { borderTopWidth: 3, borderTopColor: SAFFRON, marginHorizontal: -36 },
   // Audit D4: the advocate divider is a curved band + thin line.
   // The paper's band is a 6px gradient (#92400e → #d97706 →
   // #92400e), margins 0 44px, radius 2 — react-pdf has no
@@ -399,8 +408,8 @@ const styles = StyleSheet.create({
   // (44px = 33pt, 3pt inside the 36pt content edge). The PDF used
   // to return only the thin line.
   advocateBand: { height: 4.5, backgroundColor: '#d97706', borderRadius: 1.5, marginHorizontal: -3 },
-  thinLine: { borderTopWidth: 1, borderTopColor: '#444444', marginHorizontal: 27, marginTop: 2 },
-  triStrip: { flexDirection: 'row', height: 3, marginBottom: 0 },
+  thinLine: { borderTopWidth: 1, borderTopColor: '#444444', marginHorizontal: -9, marginTop: 2 },
+  triStrip: { flexDirection: 'row', height: 3, marginBottom: 0, marginHorizontal: -36 },
   tri1: { flex: 1, backgroundColor: '#FF9933' },
   tri2: { flex: 1, backgroundColor: '#ffffff', borderTopWidth: 1, borderTopColor: '#eeeeee', borderBottomWidth: 1, borderBottomColor: '#eeeeee' },
   tri3: { flex: 1, backgroundColor: '#138808' },

@@ -286,6 +286,33 @@ export function closingFor(type: KnownLetterType, lang: AILang): string {
   return TYPE_PROTOCOLS[type].closing[lang] ?? LANG_CLS[lang];
 }
 
+// ── Female-recipient salutation (live 2026-11-28) ─────────
+// The route forced "Respected Sir" for Smt Pankaja Munde, a woman
+// minister. A recipient addressed with an explicit female honorific
+// (Smt/Shrimati/Mrs/Ms/Miss/Madam) is addressed "Respected Madam"
+// (mr/hi: आदरणीय महोदया). Only an explicit honorific counts — a
+// bare name never guesses a gender. A type-specific salutation that
+// is already gender-neutral (RTI's "सेवा में", "Dear Applicant") is
+// left alone; only the generic Sir salutations flip.
+const FEMALE_HONORIFICS = /\b(smt\.?|shrimati|shreemati|mrs\.?|ms\.?|miss|madam|mahila|kumari)\b/i;
+export function isFemaleRecipient(text: string): boolean {
+  return FEMALE_HONORIFICS.test(text || '');
+}
+export function salutationForRecipient(type: KnownLetterType, lang: AILang, recipientText: string): string {
+  if (!isFemaleRecipient(recipientText)) return salutationFor(type, lang);
+  const base = salutationFor(type, lang);
+  if (lang === 'en' || lang === 'bi') {
+    if (/^respected sir$/i.test(base)) return 'Respected Madam';
+    if (/^dear sir\/madam$/i.test(base)) return 'Dear Madam';
+    if (/^sir\/madam$/i.test(base)) return 'Madam';
+    if (/^sir$/i.test(base)) return 'Madam';
+  }
+  if (lang === 'mr' || lang === 'hi') {
+    if (/^आदरणीय महोदय$/.test(base)) return 'आदरणीय महोदया';
+  }
+  return base;
+}
+
 // ── Brief language detection (audit L3) ──────────────
 // Scores the brief against romanised word lists for Marathi and
 // Hindi instead of a single yes/no regex — the old lists missed a
@@ -581,6 +608,23 @@ const CLOSING_PHRASES = [
   'आपका आज्ञाकारी', 'आपला विश्वासू', 'कळावे, आपला नम्र',
 ];
 
+// ── List-marker stripper (live 2026-11-28) ───────────────
+// A formal letter body is flowing prose paragraphs, not a list of
+// points — but the model nondeterministically numbers paragraphs
+// ("1. I am writing…", "2. As a member…") or bullets them ("• …").
+// The prompt now bans lists, and this is the deterministic backstop:
+// strip a leading number/bullet marker from every paragraph. The
+// paragraph text itself is kept verbatim, so nothing is lost — the
+// "1. … 2. … 3. …" body becomes the same five paragraphs as prose.
+// (An earlier, appreciation-only version of this strip lived in the
+// route as Defect 9; it is now shared and applied to every type.)
+export function stripListMarkers(body: string): string {
+  return (body || '')
+    .split(/\n\n+/)
+    .map((para) => para.replace(/^\s*(?:\d+[.)]\s+|•\s+|[-*]\s+|\(\d+\)\s+)/, ''))
+    .join('\n\n');
+}
+
 export function stripTrailingClosing(body: string, signatureLines: string[] = []): string {
   const norm = (s: string) => s.trim().replace(/[,.\s]+$/, '').toLowerCase();
   const sigNorms = new Set(signatureLines.map(norm).filter(Boolean));
@@ -718,12 +762,25 @@ const DESIGNATION_WORDS =
 export function extractSenderFromBrief(brief: string): BriefSender {
   const text = (brief || '').trim();
   if (!text) return {};
-  // "from <sender> to <recipient>" is the clearest pattern; fall back
-  // to "from <sender> for ..." / end of brief.
-  const fromTo = text.match(/from\s+(.+?)\s+to\s+/i);
-  const fromFor = text.match(/from\s+(.+?)\s+for\s+/i);
-  const fromEnd = text.match(/from\s+(.+?)\s*$/i);
-  let segmentRaw = (fromTo?.[1] || fromFor?.[1] || fromEnd?.[1] || '').trim();
+  // "by <sender> from <office>" — the brief names the sender with
+  // "by" and the office with "from" ("by member for environment
+  // committee Achyut Singh from Beed municipal corporation office").
+  // The "from"-only patterns below would take just the office as the
+  // sender and lose the name and the role entirely.
+  const byFrom = text.match(/by\s+(.+?)\s+from\s+(.+?)(?:\s+to\s+|$)/i);
+  let segmentRaw = '';
+  let officeFromBy = '';
+  if (byFrom) {
+    segmentRaw = byFrom[1].trim();
+    officeFromBy = byFrom[2].trim();
+  } else {
+    // "from <sender> to <recipient>" is the clearest pattern; fall back
+    // to "from <sender> for ..." / end of brief.
+    const fromTo = text.match(/from\s+(.+?)\s+to\s+/i);
+    const fromFor = text.match(/from\s+(.+?)\s+for\s+/i);
+    const fromEnd = text.match(/from\s+(.+?)\s*$/i);
+    segmentRaw = (fromTo?.[1] || fromFor?.[1] || fromEnd?.[1] || '').trim();
+  }
   if (!segmentRaw || segmentRaw.length > 80) return {};
   // A PIN in the sender segment ("…Post Office 431131") is an
   // address field, not part of the designation — pull it out first,
@@ -777,6 +834,28 @@ export function extractSenderFromBrief(brief: string): BriefSender {
       ? `${titleCaseDesignation(commaParts[0])}, ${titleCaseDesignation(commaParts.slice(1).join(' '))}`
       : titleCaseDesignation(designationRaw);
   }
+  // A role phrase followed by a person name, with no comma between
+  // them ("member for environment committee Achyut Singh"): the
+  // trailing two capitalised words are the signatory, the role
+  // phrase is the designation. Only when the leading part holds a
+  // role word — a bare designation ("Branch Postmaster") never
+  // splits, and a name alone never becomes a designation.
+  if (!name && designation) {
+    const words = designation.split(/\s+/);
+    if (words.length >= 3) {
+      const lastTwo = words.slice(-2).join(' ');
+      const rest = words.slice(0, -2).join(' ');
+      if (/^[A-Z][a-z]+ [A-Z][a-z]+$/.test(lastTwo)
+        && /\b(member|chairman|chairperson|president|secretary|convenor|coordinator|treasurer|director|manager|officer|head|chief|principal)\b/i.test(rest)) {
+        name = lastTwo;
+        designation = titleCaseDesignation(rest);
+      }
+    }
+  }
+  // The "by … from <office>" pattern already captured the office
+  // separately — it wins over anything parsed out of the sender
+  // segment itself.
+  if (officeFromBy && !office) office = officeFromBy;
   if (!designation) return {};
   // Only trust the segment if it looks like a designation/office:
   // a known designation word, or a short office phrase. Anything
@@ -802,9 +881,18 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   // capture would swallow "Branch" into the city.
   const cityMatch = ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Branch\s+Post Office$/i)
     || ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Post Office$/i);
+  // The dept line is "Office of the <designation>" — unless the
+  // designation IS an office name already ("Beed Municipal
+  // Corporation Office"), in which case prepending "Office of the"
+  // produced the doubled "Office of the Beed Municipal Corporation
+  // Office". An office name stands on its own.
+  const deptBase = designation.split(',')[0].trim();
+  const dept = /^office of the/i.test(deptBase) || /\boffice$/i.test(deptBase)
+    ? deptBase
+    : `Office of the ${deptBase}`;
   return {
     sd,
-    dept: `Office of the ${designation.split(',')[0].trim()}`,
+    dept,
     e1: isDop ? 'Department of Posts' : (govName || undefined),
     e2: isDop ? 'Government of India' : undefined,
     e3: isDop ? 'Ministry of Communications' : undefined,
@@ -1196,7 +1284,7 @@ export function buildOfflineLetter(
   return {
     sub,
     toD: recipientFallback,
-    sal: salutationFor(type, lang),
+    sal: salutationForRecipient(type, lang, `${recipientFallback} ${brief}`),
     cls: closingFor(type, lang),
     body: buildFallbackBody(type, brief, lang, secondLang),
   };
@@ -1256,7 +1344,7 @@ export const MISSING_FIELD_LABELS: Record<string, string> = {
   details: 'dates / amounts / reference details (some details are still blank)',
 };
 
-export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 'mr' | 'hi'): string {
+export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 'mr' | 'hi', recipientText = ''): string {
   const p = TYPE_PROTOCOLS[type];
   const langNote =
     lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय.' :
@@ -1266,9 +1354,13 @@ export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 
   const rtiReplyMust = type === 'rti_reply'
     ? `\nMANDATORY CITATION: The appeal paragraph MUST contain the exact text 'Section 19(1)' — a paraphrase like 'first appeal within 30 days' without the section number is NOT sufficient. Name the First Appellate Authority by designation.`
     : '';
+  // A female recipient (Smt/Mrs/Ms/Madam in the brief or the
+  // recipient line) is addressed "Respected Madam", never "Sir" —
+  // the model and the route both used to force "Respected Sir".
+  const sal = salutationForRecipient(type, lang, recipientText);
   return `LETTER TYPE: ${p.label}
 ${langNote}${rtiReplyMust}
-PREFERRED SALUTATION (use this unless the brief or the user explicitly chose another): ${salutationFor(type, lang)}.
+PREFERRED SALUTATION (use this unless the brief or the user explicitly chose another): ${sal}.
 PREFERRED CLOSING (use this unless the brief or the user explicitly chose another): ${closingFor(type, lang)}.
 ADDRESS FORMAT: "toA" (recipient address) must put each address part on its own line, separated by a newline (\\n) — e.g. "Mantralaya\\nMumbai, Maharashtra" — NEVER return the whole recipient address as one comma-joined line. The sender's office, city and PIN stay in their separate fields (ofc / city / pin), never crammed into one field.
 BODY STRUCTURE (follow in order): ${p.structure.join(' → ')}.

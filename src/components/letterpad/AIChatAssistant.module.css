@@ -24,17 +24,24 @@
    The closed pill now says what it does, in the same accent.
    Audit U3: it is a real <button> now, so keyboard users can
    open it (Enter/Space) and focus it — a div with role="button"
-   could not be opened from the keyboard. */
+   could not be opened from the keyboard.
+   REDESIGN (live 2026-11-28): the pill used to stack its icon
+   above its label — .chatContainer sets flex-direction: column
+   and .closed never overrode it, so the 44px icon and the 14px
+   label were crammed into a 60px-tall column and the text sat on
+   the pill's bottom edge. It is a horizontal pill now: icon and
+   label side by side, centred, with a proper gap. */
 .chatContainer.closed {
   width: auto;
-  height: 60px;
-  border-radius: 30px;
+  height: 56px;
+  border-radius: 28px;
   cursor: pointer;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
   display: flex;
+  flex-direction: row;
   align-items: center;
-  gap: 2px;
-  padding: 0 20px 0 8px;
+  gap: 8px;
+  padding: 0 18px 0 10px;
   background: var(--st-accent);
   border: none;
   font: inherit;
@@ -56,6 +63,25 @@
     max-width: 100%;
     max-height: 85vh;
     border-radius: 18px 18px 0 0;
+  }
+  /* The Ask AI trigger stays a compact horizontal pill on a phone
+     — icon + label side by side, clear of the screen edge and of
+     the iPhone home indicator (safe-area). It must never cover the
+     letter paper's bottom edge, so it sits 16px up, not 24px. */
+  .chatContainer.closed {
+    height: 52px;
+    padding: 0 16px 0 8px;
+    gap: 6px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    right: 16px;
+  }
+  .closedIcon {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+  .closedLabel {
+    font-size: 13px;
   }
 }
 
@@ -347,15 +373,13 @@
 
 .chipsBar {
   display: flex;
+  flex-wrap: wrap;
   gap: 6px;
-  overflow-x: auto;
   padding: 4px 0 8px 0;
-  scrollbar-width: thin;
 }
-
-.chipsBar::-webkit-scrollbar {
-  height: 3px;
-}
+/* The chips used to be a horizontal scroll, so later prompts were
+   hidden until scrolled — on a phone most of them were invisible.
+   They wrap now, so every suggestion is visible without scrolling. */
 
 .chipsBar::-webkit-scrollbar-thumb {
   background: var(--st-scroll);
@@ -408,16 +432,16 @@
 .langBar {
   display: flex;
   align-items: center;
+  flex-wrap: wrap;
   gap: 5px;
   padding: 4px 0 6px;
-  overflow-x: auto;
   border-bottom: 1px solid var(--st-border);
   margin-bottom: 6px;
-  scrollbar-width: none;
 }
-.langBar::-webkit-scrollbar {
-  display: none;
-}
+/* The bar used to be a horizontal scroll with a hidden scrollbar,
+   so the last button ("Bilingual") was clipped at the panel's
+   right edge with no hint it could be scrolled to. It wraps now —
+   every language is visible without scrolling, at any width. */
 .langLabel {
   font-size: 10px;
   font-weight: 700;

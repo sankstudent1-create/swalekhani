@@ -4,6 +4,8 @@ import {
   resolveLetterType,
   inferRecipient,
   salutationFor,
+  salutationForRecipient,
+  stripListMarkers,
   closingFor,
   synthesizeSubject,
   briefMatchesSubject,
@@ -357,10 +359,11 @@ CRITICAL GROUND TRUTH & ANTI-HALLUCINATION RULES:
 4. BODY PARAGRAPHS:
    - Generate a single, coherent, professionally phrased letter body. DO NOT repeat or duplicate paragraphs.
    - Use double newlines (\\n\\n) between paragraphs.
+   - NEVER write the body as bullet points, a numbered list, or numbered paragraphs (no "1. ", "• ", "- " markers). A formal letter is flowing prose paragraphs, not a list of points.
 5. FORMAT PROTOCOL:
    - Return ONLY a valid JSON object matching the required schema. No markdown backticks, no conversational preamble.
 
-${protocolPrompt(resolved, targetLang, secondLang)}
+${protocolPrompt(resolved, targetLang, secondLang, description)}
 
 MANDATORY FIELD RULES (never skip):
 - "sub": ALWAYS generate a concise formal subject line derived from the user's request (e.g. "Request for Sick Leave — 2 Days.", "Complaint Regarding Defective Smartphone — Refund Request."). NEVER leave empty. If the user already typed a subject, keep or polish it — never blank it.
@@ -655,7 +658,9 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // closing is never Hindi भवदीय; a Hindi generation never keeps
     // an English closing.
     const isNonEnglishGen = targetLang === 'mr' || targetLang === 'hi';
-    const langSal = salutationFor(resolved, targetLang);
+    // A female recipient (Smt/Mrs/Ms/Madam in the model's recipient
+    // line or the brief) is addressed "Respected Madam", never "Sir".
+    const langSal = salutationForRecipient(resolved, targetLang, `${str(letterData.toD)} ${description}`);
     const langCls = closingFor(resolved, targetLang);
     // Route-level salutation/closing enforcement (Defect 5). The old
     // English fallback was `ai || gt.sal || langSal`, so a previous
@@ -714,19 +719,15 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     let bodyVal = rawBody.length >= 150
       ? rawBody
       : buildFallbackBody(resolved, description, targetLang, secondLang);
-    // Numbering consistency (Defect 9): appreciation/congratulatory
-    // letters are flowing prose per the type protocol, but the model
-    // nondeterministically numbered them in one path and not the
-    // other (same birthday prompt: prose in the modal, numbered in
-    // the sidebar). Both paths go through this route, so stripping
-    // paragraph-leading numbers here makes the two paths agree.
-    // Numbered structure is kept for every other type.
-    if (resolved === 'appreciation') {
-      bodyVal = bodyVal
-        .split('\n\n')
-        .map((para) => para.replace(/^\s*\d+[.)]\s+/, ''))
-        .join('\n\n');
-    }
+    // Numbering consistency (Defect 9, extended 2026-11-28): a
+    // formal letter body is flowing prose, not a list of points —
+    // but the model nondeterministically numbers paragraphs
+    // ("1. I am writing…") or bullets them. The prompt now bans
+    // lists; this deterministic backstop strips the markers from
+    // every paragraph, for every type (it used to run only for
+    // appreciation letters, so a corporate letter kept its "1. … 2. …"
+    // body). The paragraph text is kept verbatim.
+    bodyVal = stripListMarkers(bodyVal);
     // Legal-notice grounds sanitizer (Defect 1): prompt bans alone
     // did not bite — a Custom + Legal-preset notice still asserted
     // breaches as "e.g." examples. Deterministic backstop, applied

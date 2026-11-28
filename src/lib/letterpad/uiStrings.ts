@@ -39,8 +39,8 @@ export interface UiStrings {
 const EN: UiStrings = {
   letterType: 'Letter Type',
   generationMode: 'AI Generation Mode',
-  modeContent: 'Body & Content Only (Keep my Logo/Headers)',
-  modeFull: 'Entire Letterhead (Fully AI, replaces headers & logos)',
+  modeContent: 'Body & Content Only',
+  modeFull: 'Entire Letterhead',
   describe: 'Describe what you need',
   describePlaceholder: 'e.g. Follow-up with a client on pending invoice #1234 due last week. Mention late-fee clause. From Accounts Manager.',
   language: 'Language',
@@ -58,8 +58,8 @@ const EN: UiStrings = {
 const MR: UiStrings = {
   letterType: 'पत्राचा प्रकार',
   generationMode: 'AI निर्मिती पद्धत',
-  modeContent: 'फक्त मजकूर (माझा लोगो/मथळा कायम ठेवा)',
-  modeFull: 'संपूर्ण पत्रशीर्ष (पूर्ण AI, मथळे व लोगो बदलते)',
+  modeContent: 'फक्त मजकूर',
+  modeFull: 'संपूर्ण पत्रशीर्ष',
   describe: 'तुम्हाला काय हवे ते वर्णन करा',
   describePlaceholder: 'उदा. गेल्या आठवड्यात देय असलेल्या #1234 क्रमांकाच्या थकबाकीबद्दल ग्राहकाकडे पाठपुरावा करा. विलंब शुल्काचा उल्लेख करा. लेखा व्यवस्थापकांकडून.',
   language: 'भाषा',
@@ -77,8 +77,8 @@ const MR: UiStrings = {
 const HI: UiStrings = {
   letterType: 'पत्र का प्रकार',
   generationMode: 'AI निर्माण मोड',
-  modeContent: 'केवल मुख्य भाग (मेरा लोगो/शीर्षक रखें)',
-  modeFull: 'पूरा लेटरहेड (पूर्ण AI, शीर्षक व लोगो बदलता है)',
+  modeContent: 'केवल मुख्य भाग',
+  modeFull: 'पूरा लेटरहेड',
   describe: 'आपको क्या चाहिए, वर्णन करें',
   describePlaceholder: 'उदा. पिछले सप्ताह देय चालान #1234 पर ग्राहक से अनुवर्ती करें। विलंब शुल्क का उल्लेख करें। लेखा प्रबंधक की ओर से।',
   language: 'भाषा',

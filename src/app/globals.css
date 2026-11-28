@@ -772,17 +772,31 @@ body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="tr
    (Hindi/Marathi) uses Poppins first — it ships a Devanagari
    subset (loaded in layout.tsx) and matches the site's
    heading font — with Noto Sans Devanagari as the fallback. */
-html[data-site-lang="hi"] body, html[data-site-lang="mr"] body { font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif; }
-html[data-site-lang="bn"] body, html[data-site-lang="as"] body { font-family: 'Noto Sans Bengali', sans-serif; }
-html[data-site-lang="ta"] body { font-family: 'Noto Sans Tamil', sans-serif; }
-html[data-site-lang="te"] body { font-family: 'Noto Sans Telugu', sans-serif; }
-html[data-site-lang="gu"] body { font-family: 'Noto Sans Gujarati', sans-serif; }
-html[data-site-lang="pa"] body { font-family: 'Noto Sans Gurmukhi', sans-serif; }
-html[data-site-lang="kn"] body { font-family: 'Noto Sans Kannada', sans-serif; }
-html[data-site-lang="ml"] body { font-family: 'Noto Sans Malayalam', sans-serif; }
-html[data-site-lang="ur"] body, html[data-site-lang="ar"] body { font-family: 'Noto Naskh Arabic', sans-serif; }
-html[data-site-lang="or"] body { font-family: 'Noto Sans Oriya', sans-serif; }
-html[data-site-lang="ru"] body { font-family: 'Noto Sans', 'Outfit', sans-serif; }
-html[data-site-lang="zh"] body { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
-html[data-site-lang="ja"] body { font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; }
-html[data-site-lang="ko"] body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }
+html[data-site-lang="hi"] body, html[data-site-lang="mr"] body,
+html[data-site-lang="hi"] h1, html[data-site-lang="hi"] h2, html[data-site-lang="hi"] h3, html[data-site-lang="hi"] h4, html[data-site-lang="hi"] h5, html[data-site-lang="hi"] h6, html[data-site-lang="hi"] .font-heading, html[data-site-lang="mr"] h1, html[data-site-lang="mr"] h2, html[data-site-lang="mr"] h3, html[data-site-lang="mr"] h4, html[data-site-lang="mr"] h5, html[data-site-lang="mr"] h6, html[data-site-lang="mr"] .font-heading { font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif; }
+html[data-site-lang="bn"] body, html[data-site-lang="as"] body,
+html[data-site-lang="bn"] h1, html[data-site-lang="bn"] h2, html[data-site-lang="bn"] h3, html[data-site-lang="bn"] h4, html[data-site-lang="bn"] h5, html[data-site-lang="bn"] h6, html[data-site-lang="bn"] .font-heading, html[data-site-lang="as"] h1, html[data-site-lang="as"] h2, html[data-site-lang="as"] h3, html[data-site-lang="as"] h4, html[data-site-lang="as"] h5, html[data-site-lang="as"] h6, html[data-site-lang="as"] .font-heading { font-family: 'Noto Sans Bengali', sans-serif; }
+html[data-site-lang="ta"] body,
+html[data-site-lang="ta"] h1, html[data-site-lang="ta"] h2, html[data-site-lang="ta"] h3, html[data-site-lang="ta"] h4, html[data-site-lang="ta"] h5, html[data-site-lang="ta"] h6, html[data-site-lang="ta"] .font-heading { font-family: 'Noto Sans Tamil', sans-serif; }
+html[data-site-lang="te"] body,
+html[data-site-lang="te"] h1, html[data-site-lang="te"] h2, html[data-site-lang="te"] h3, html[data-site-lang="te"] h4, html[data-site-lang="te"] h5, html[data-site-lang="te"] h6, html[data-site-lang="te"] .font-heading { font-family: 'Noto Sans Telugu', sans-serif; }
+html[data-site-lang="gu"] body,
+html[data-site-lang="gu"] h1, html[data-site-lang="gu"] h2, html[data-site-lang="gu"] h3, html[data-site-lang="gu"] h4, html[data-site-lang="gu"] h5, html[data-site-lang="gu"] h6, html[data-site-lang="gu"] .font-heading { font-family: 'Noto Sans Gujarati', sans-serif; }
+html[data-site-lang="pa"] body,
+html[data-site-lang="pa"] h1, html[data-site-lang="pa"] h2, html[data-site-lang="pa"] h3, html[data-site-lang="pa"] h4, html[data-site-lang="pa"] h5, html[data-site-lang="pa"] h6, html[data-site-lang="pa"] .font-heading { font-family: 'Noto Sans Gurmukhi', sans-serif; }
+html[data-site-lang="kn"] body,
+html[data-site-lang="kn"] h1, html[data-site-lang="kn"] h2, html[data-site-lang="kn"] h3, html[data-site-lang="kn"] h4, html[data-site-lang="kn"] h5, html[data-site-lang="kn"] h6, html[data-site-lang="kn"] .font-heading { font-family: 'Noto Sans Kannada', sans-serif; }
+html[data-site-lang="ml"] body,
+html[data-site-lang="ml"] h1, html[data-site-lang="ml"] h2, html[data-site-lang="ml"] h3, html[data-site-lang="ml"] h4, html[data-site-lang="ml"] h5, html[data-site-lang="ml"] h6, html[data-site-lang="ml"] .font-heading { font-family: 'Noto Sans Malayalam', sans-serif; }
+html[data-site-lang="ur"] body, html[data-site-lang="ar"] body,
+html[data-site-lang="ur"] h1, html[data-site-lang="ur"] h2, html[data-site-lang="ur"] h3, html[data-site-lang="ur"] h4, html[data-site-lang="ur"] h5, html[data-site-lang="ur"] h6, html[data-site-lang="ur"] .font-heading, html[data-site-lang="ar"] h1, html[data-site-lang="ar"] h2, html[data-site-lang="ar"] h3, html[data-site-lang="ar"] h4, html[data-site-lang="ar"] h5, html[data-site-lang="ar"] h6, html[data-site-lang="ar"] .font-heading { font-family: 'Noto Naskh Arabic', sans-serif; }
+html[data-site-lang="or"] body,
+html[data-site-lang="or"] h1, html[data-site-lang="or"] h2, html[data-site-lang="or"] h3, html[data-site-lang="or"] h4, html[data-site-lang="or"] h5, html[data-site-lang="or"] h6, html[data-site-lang="or"] .font-heading { font-family: 'Noto Sans Oriya', sans-serif; }
+html[data-site-lang="ru"] body,
+html[data-site-lang="ru"] h1, html[data-site-lang="ru"] h2, html[data-site-lang="ru"] h3, html[data-site-lang="ru"] h4, html[data-site-lang="ru"] h5, html[data-site-lang="ru"] h6, html[data-site-lang="ru"] .font-heading { font-family: 'Noto Sans', 'Outfit', sans-serif; }
+html[data-site-lang="zh"] body,
+html[data-site-lang="zh"] h1, html[data-site-lang="zh"] h2, html[data-site-lang="zh"] h3, html[data-site-lang="zh"] h4, html[data-site-lang="zh"] h5, html[data-site-lang="zh"] h6, html[data-site-lang="zh"] .font-heading { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+html[data-site-lang="ja"] body,
+html[data-site-lang="ja"] h1, html[data-site-lang="ja"] h2, html[data-site-lang="ja"] h3, html[data-site-lang="ja"] h4, html[data-site-lang="ja"] h5, html[data-site-lang="ja"] h6, html[data-site-lang="ja"] .font-heading { font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; }
+html[data-site-lang="ko"] body,
+html[data-site-lang="ko"] h1, html[data-site-lang="ko"] h2, html[data-site-lang="ko"] h3, html[data-site-lang="ko"] h4, html[data-site-lang="ko"] h5, html[data-site-lang="ko"] h6, html[data-site-lang="ko"] .font-heading { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }

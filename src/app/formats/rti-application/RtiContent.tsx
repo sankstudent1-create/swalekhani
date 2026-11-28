@@ -146,7 +146,6 @@ export default function RtiContent() {
  <div className="p-6 rounded-2xl bg-white dark:bg-[#0f131d] border border-slate-200 dark:border-white/10 text-slate-800 dark:text-white/90 text-sm leading-relaxed shadow-inner font-serif">
  <div className="text-center border-b border-slate-200 dark:border-white/10 pb-3 mb-4">
  <h4 className="text-base font-bold text-slate-900 dark:text-white tracking-wide">APPLICATION UNDER SECTION 6(1) OF THE RTI ACT, 2005</h4>
- <p className="text-xs text-slate-600 dark:text-white/60">सूचना का अधिकार अधिनियम, 2005 की धारा 6(1) के तहत आवेदन</p>
  </div>
 
  <div className="flex justify-between text-xs text-slate-600 dark:text-white/60 mb-4 font-mono">

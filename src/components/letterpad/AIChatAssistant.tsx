@@ -693,7 +693,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         {pendingQ && (
           <div className={styles.pendingBox}>
             <span>
-              Answering: still need {pendingQ.fields.map((f: string) => MISSING_FIELD_LABELS[f] || f).join(', ')} — your next message will be sent as the answer.
+              Answering: still need {pendingQ.fields.map((f: string) => MISSING_FIELD_LABELS[f] || f).join(', ')} — your next message will be sent as the answer. (A fresh brief, or ✨ New, starts a new letter instead.)
             </span>
             <span className={styles.pendingActions}>
               <button type="button" className={styles.pendingBtn} onClick={() => setPendingQ(null)} disabled={isLoading}>

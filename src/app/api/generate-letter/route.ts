@@ -372,6 +372,7 @@ MANDATORY FIELD RULES (never skip):
 - "body": no [bracket] placeholders for core facts the user already gave (dates, names, amounts they mentioned must appear as real text). Only use ______ blanks for genuinely unknown details like order numbers.
 
 JSON SCHEMA (return header/contact fields when the ground truth gives them; in Body-Only mode return them exactly as ground truth, never invented; in Entire Letterhead mode derive e1/dept/sd from the SENDER named in the brief itself when the form is empty — never invent phone, email, city, PIN, address, or an emblem/seal):
+LANGUAGE OVERRIDE FOR EVERY FIELD BELOW: the labels (e.g. "English heading line", "use user-provided designation") describe the FIELD's role, NOT its language. EVERY field value — including e1/e2/e3, dept, ofc, city, sd, sn — MUST be in the TARGET LANGUAGE (${targetLang === 'mr' ? 'मराठी' : targetLang === 'hi' ? 'हिन्दी' : targetLang === 'bi' ? `Bilingual English + ${secondLang === 'mr' ? 'मराठी' : 'हिन्दी'}` : 'English'}). For Marathi/Hindi, transliterate EVERY value into Devanagari, including the designation (sd) and the department (dept) — never return them in English even when the brief or the user-provided designation is in English. (A field the user typed stays as typed — the route keeps it; this rule covers the values YOU generate.)
 {
   "detected_type": "string",
   "is_personal": false,
@@ -380,7 +381,7 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
   "e1": "English heading line 1 (or empty)",
   "e2": "English heading line 2 (or empty)",
   "e3": "English heading line 3, e.g. the parent ministry when line 1 is a department and line 2 is the government (or empty)",
-  "dept": "Department / office line (e.g. Office of the …) — never repeat the government/organisation name from e1, and never repeat the bare signatory designation from sd (or empty)",
+  "dept": "Department / office line in the TARGET LANGUAGE (e.g. for Marathi 'पर्यावरण समिती सदस्यांचे कार्यालय') — never repeat the government/organisation name from e1, and never repeat the bare signatory designation from sd (or empty)",
   "divn": "Division / Section (or empty)",
   "ofc": "Office / Building (or empty)",
   "city": "City (or empty)",
@@ -402,7 +403,7 @@ JSON SCHEMA (return header/contact fields when the ground truth gives them; in B
   "cls": "Closing phrase strictly matching language and type",
   "sn": "Signatory Name (use user-provided name as ground truth)",
   "sh": "Devanagari / Hindi transliteration of signatory name if applicable",
-  "sd": "Signatory Designation (use user-provided designation)",
+  "sd": "Signatory Designation in the TARGET LANGUAGE (for Marathi/Hindi, transliterate the user-provided designation into Devanagari — e.g. 'Member, Environment Committee' becomes 'पर्यावरण समिती सदस्य' — never return it in English)",
   "enclList": ["Enclosure 1"] or [],
   "copyList": ["Copy recipient 1"] or []
 }`;

@@ -22,6 +22,18 @@
   display: flex; align-items: center; gap: 8px;
 }
 .sectionTitle::after { content: ''; flex: 1; height: 1px; background: var(--st-border); }
+/* Collapsible section toggle (live 2026-11-28, simple studio):
+   the title is a full-width button; a collapsed section hides
+   everything after the title, so the sidebar is a short list of
+   section names until the user opens one. */
+.sectionToggle {
+  width: 100%; padding: 0; border: none; background: none;
+  cursor: pointer; text-align: left; font: inherit;
+}
+.sectionToggle:hover { color: var(--st-text); }
+.sectionToggle:focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; border-radius: 4px; }
+.sectionCollapsed { padding-bottom: 10px; }
+.sectionCollapsed > *:not(.sectionTitle) { display: none; }
 
 .label { display: block; font-size: 12px; font-weight: 600; color: var(--st-muted); margin-bottom: 5px; }
 .field { margin-bottom: 10px; }

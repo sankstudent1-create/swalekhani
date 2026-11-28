@@ -44,8 +44,21 @@ interface SidebarProps {
  onFooterDesign?: (design: AppState['footerDesign']) => void;
 }
 
-const SectionTitle: React.FC<{ children: React.ReactNode }> = ({ children }) => (
- <div className={styles.sectionTitle}>{children}</div>
+// Section title doubles as the collapse toggle (live 2026-11-28,
+// simple studio): the sidebar had ten always-open sections, so the
+// functions were buried in a long scroll. Each section now starts
+// collapsed and opens on tap; the AI section above stays open.
+const SectionTitle: React.FC<{
+  children: React.ReactNode; open?: boolean; onToggle?: () => void;
+}> = ({ children, open, onToggle }) => (
+  <button
+    type="button"
+    className={`${styles.sectionTitle} ${styles.sectionToggle}`}
+    aria-expanded={open}
+    onClick={onToggle}
+  >
+    <span aria-hidden="true">{open ? '▾' : '▸'}</span> {children}
+  </button>
 );
 
 const Field: React.FC<{ label: string; children: React.ReactNode; half?: boolean }> = ({ label, children, half }) => (
@@ -71,6 +84,19 @@ export default function Sidebar({
  const aiType: string = state.aiType || 'corporate';
  const setAiType = (t: string) => { if (onAiType) onAiType(t); };
  const aiLang: string = state.aiLang || 'en';
+
+ // Simple-studio collapsible sections: every detail section starts
+ // collapsed; tapping its title opens it. The AI section above is
+ // always visible, so the main action is never hidden.
+ const [openSections, setOpenSections] = useState<Set<string>>(new Set());
+ const toggleSection = (id: string) => {
+   setOpenSections(prev => {
+     const next = new Set(prev);
+     if (next.has(id)) next.delete(id); else next.add(id);
+     return next;
+   });
+ };
+ const sectionOpen = (id: string) => openSections.has(id);
  const setAiLang = (l: string) => { if (onAiLang) onAiLang(l); };
  // Audit L1: the AI chrome renders in the user's chosen language.
  const ui = uiStrings(uiLangFor(aiLang));
@@ -409,8 +435,8 @@ export default function Sidebar({
  </div>
 
  {/* ── OFFICE TYPE ── */}
- <div className={styles.section}>
- <SectionTitle>Office / Authority</SectionTitle>
+ <div className={styles.section + (sectionOpen("office") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("office")} onToggle={() => toggleSection("office")}>Office / Authority</SectionTitle>
  <div className={styles.officeGrid}>
  {[
  ['corporate','🏢','Corporate'], ['startup','🚀','Startup'], ['personal','👤','Personal'],
@@ -431,8 +457,8 @@ export default function Sidebar({
  </div>
 
  {/* ── TEMPLATE ── */}
- <div className={styles.section}>
- <SectionTitle>Letter Layout</SectionTitle>
+ <div className={styles.section + (sectionOpen("layout") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("layout")} onToggle={() => toggleSection("layout")}>Letter Layout</SectionTitle>
  <div className={styles.tplList}>
  {(Object.keys(TEMPLATE_INFO) as TemplateType[]).map(t => (
  <button
@@ -451,8 +477,8 @@ export default function Sidebar({
  </div>
 
  {/* ── LOGOS ── */}
- <div className={styles.section}>
- <SectionTitle>Logos &amp; Emblems <small className={styles.dragHint}>(drag on paper)</small></SectionTitle>
+ <div className={styles.section + (sectionOpen("logos-amp-emblems") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("logos-amp-emblems")} onToggle={() => toggleSection("logos-amp-emblems")}>Logos &amp; Emblems <small className={styles.dragHint}>(drag on paper)</small></SectionTitle>
  <div className={styles.logoRow}>
  {(['L','R'] as LogoSide[]).map(side => {
  const src = side === 'L' ? logoL : logoR;
@@ -478,8 +504,8 @@ export default function Sidebar({
  </div>
 
  {/* ── COMPANY/OFFICE ── */}
- <div className={styles.section}>
- <SectionTitle>Company / Office Details</SectionTitle>
+ <div className={styles.section + (sectionOpen("details") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("details")} onToggle={() => toggleSection("details")}>Company / Office Details</SectionTitle>
  <Field label="Hindi Line 1">{inp(form.h1,'h1')}</Field>
  <Field label="Hindi Line 2">{inp(form.h2,'h2')}</Field>
  <Field label="English Line 1">{inp(form.e1,'e1')}</Field>
@@ -499,8 +525,8 @@ export default function Sidebar({
  </div>
 
  {/* ── SIGNATORY ── */}
- <div className={styles.section}>
- <SectionTitle>Signatory Officer / Professional</SectionTitle>
+ <div className={styles.section + (sectionOpen("signatory") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("signatory")} onToggle={() => toggleSection("signatory")}>Signatory Officer / Professional</SectionTitle>
  <Field label="Name (with title)">{inp(form.sn,'sn','e.g. Adv. Kiran R. Patil / Dr. Neha Patil')}</Field>
  <Field label="Designation">{inp(form.sd,'sd','Designation / Council')}</Field>
  <Field label="Direct Phone / Extn.">{inp(form.sp,'sp','Extn. 2345')}</Field>
@@ -509,8 +535,8 @@ export default function Sidebar({
  </div>
 
  {/* ── LETTER REFERENCE ── */}
- <div className={styles.section}>
- <SectionTitle>Letter Reference</SectionTitle>
+ <div className={styles.section + (sectionOpen("reference") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("reference")} onToggle={() => toggleSection("reference")}>Letter Reference</SectionTitle>
  <Field label="File / Letter No.">{inp(form.fno,'fno')}</Field>
  <Field label="Date">{inp(form.dt,'dt')}</Field>
  <Field label="To — Designation">{inp(form.toD,'toD')}</Field>
@@ -532,8 +558,8 @@ export default function Sidebar({
  </div>
 
  {/* ── FONT ── */}
- <div className={styles.section}>
- <SectionTitle>Body Font</SectionTitle>
+ <div className={styles.section + (sectionOpen("font") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("font")} onToggle={() => toggleSection("font")}>Body Font</SectionTitle>
  <div className={styles.fontGrid}>
  {FONT_OPTIONS.map(f => (
  <button key={f.key}
@@ -547,8 +573,8 @@ export default function Sidebar({
  </div>
 
  {/* ── DIGITAL SIGNATURE ── */}
- <div className={styles.section}>
- <SectionTitle>Digital Signature</SectionTitle>
+ <div className={styles.section + (sectionOpen("signature") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("signature")} onToggle={() => toggleSection("signature")}>Digital Signature</SectionTitle>
  <SignaturePad
  onApply={onSigApply}
  upRef={upSigRef}
@@ -556,8 +582,8 @@ export default function Sidebar({
  </div>
 
  {/* ── EXTRAS ── */}
- <div className={styles.section}>
- <SectionTitle>Letter Sections</SectionTitle>
+ <div className={styles.section + (sectionOpen("sections") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("sections")} onToggle={() => toggleSection("sections")}>Letter Sections</SectionTitle>
  <div className={styles.sectionToggles}>
  <button className={`${styles.toggleBtn} ${state.showEncl ? styles.toggleBtnOn : ''}`} onClick={onToggleEncl}>📎 Enclosure</button>
  <button className={`${styles.toggleBtn} ${state.showCopy ? styles.toggleBtnOn : ''}`} onClick={onToggleCopy}>📋 Copy To</button>
@@ -573,8 +599,8 @@ export default function Sidebar({
  </div>
 
  {/* ── FOOTER SETTINGS ── */}
- <div className={styles.section}>
- <SectionTitle>Footer & Bottom Design</SectionTitle>
+ <div className={styles.section + (sectionOpen("footer") ? "" : " " + styles.sectionCollapsed)}>
+ <SectionTitle open={sectionOpen("footer")} onToggle={() => toggleSection("footer")}>Footer & Bottom Design</SectionTitle>
  <div className={styles.sectionToggles}>
  <button 
  className={`${styles.toggleBtn} ${state.showFooter !== false ? styles.toggleBtnOn : ''}`} 

@@ -951,9 +951,13 @@ export default function LetterPaper({
 
  </div> {/* end .contentWrap */}
 
- {/* Footer */}
+ {/* Footer — data-footer hooks the export path (live 2026-11-28):
+     the footer is pinned by flex margin-top: auto, which
+     html2canvas does not reproduce, so the PNG export reads it as
+     "footer missing". The export code finds this element and pins
+     its computed margin explicitly before capturing. */}
  {isFooterVisible && (
- <div className={footerClass} style={{ fontFamily }}>
+ <div className={footerClass} style={{ fontFamily }} data-footer="true">
  {/* Quick action bar on hover (screen only) */}
  <div className={styles.footerHoverBar}>
  <span style={{ fontSize: 10, opacity: 0.85 }}>{L.footer}</span>

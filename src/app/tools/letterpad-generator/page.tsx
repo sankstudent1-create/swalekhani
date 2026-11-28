@@ -268,6 +268,21 @@ function LetterpadGeneratorInner() {
  document.documentElement.style.setProperty('--paper-scale', '1');
  await new Promise(r => setTimeout(r, 250));
 
+ // Footer pin (live 2026-11-28): the footer is pinned to the bottom
+ // of the paper by flex `margin-top: auto`, and html2canvas 1.4.1
+ // has no auto-margin distribution logic — it collapses the footer
+ // up against the body (or off the canvas), so the PNG reads as
+ // "footer missing" while the screen and the vector PDF are fine.
+ // Resolve the auto margin to an explicit pixel value before the
+ // capture, so html2canvas lays the footer out at the same place
+ // the browser does; restore it right after.
+ const footerEl = paperEl.querySelector('[data-footer="true"]') as HTMLElement | null;
+ const savedFooterMargin = footerEl ? footerEl.style.marginTop : '';
+ if (footerEl) {
+   const computed = window.getComputedStyle(footerEl).marginTop;
+   if (computed && computed !== '0px') footerEl.style.marginTop = computed;
+ }
+
  const canvas = await html2canvas(paperEl, {
  scale: 2, // High resolution (300 DPI equivalent)
  useCORS: true,
@@ -279,6 +294,7 @@ function LetterpadGeneratorInner() {
  });
 
  document.documentElement.style.setProperty('--paper-scale', savedScale || '1');
+ if (footerEl) footerEl.style.marginTop = savedFooterMargin;
  markedNodes.forEach(el => el.removeAttribute('data-empty'));
 
  const imgData = canvas.toDataURL('image/png');
@@ -367,6 +383,16 @@ function LetterpadGeneratorInner() {
  document.documentElement.style.setProperty('--paper-scale', '1');
  await new Promise(r => setTimeout(r, 300));
 
+ // Footer pin — same html2canvas margin-top: auto gap as the PNG
+ // export (see generatePNG): resolve the auto margin to explicit
+ // pixels before the capture, restore after.
+ const footerEl = paperEl.querySelector('[data-footer="true"]') as HTMLElement | null;
+ const savedFooterMargin = footerEl ? footerEl.style.marginTop : '';
+ if (footerEl) {
+   const computed = window.getComputedStyle(footerEl).marginTop;
+   if (computed && computed !== '0px') footerEl.style.marginTop = computed;
+ }
+
  const canvas = await html2canvas(paperEl, {
  scale: 1.5,
  useCORS: true,
@@ -378,6 +404,7 @@ function LetterpadGeneratorInner() {
  });
 
  document.documentElement.style.setProperty('--paper-scale', savedScale || '1');
+ if (footerEl) footerEl.style.marginTop = savedFooterMargin;
  markedNodes.forEach(el => el.removeAttribute('data-empty'));
 
  const A4_W = 210;

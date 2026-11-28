@@ -10,6 +10,7 @@ import {
  SALUTATION_OPTIONS, CLOSING_OPTIONS, AI_LETTER_TYPES
 } from '@/lib/letterpad/constants';
 import { generateLetterWithAI } from '@/lib/letterpad/aiService';
+import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
 import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
 import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS } from '@/lib/letterpad/generationGuards';
 import SignaturePad from './SignaturePad';
@@ -71,6 +72,8 @@ export default function Sidebar({
  const setAiType = (t: string) => { if (onAiType) onAiType(t); };
  const aiLang: string = state.aiLang || 'en';
  const setAiLang = (l: string) => { if (onAiLang) onAiLang(l); };
+ // Audit L1: the AI chrome renders in the user's chosen language.
+ const ui = uiStrings(uiLangFor(aiLang));
  const [aiPrompt, setAiPrompt] = useState('');
  // Whether the user explicitly picked the Letter Type since the
  // last generation (live 2026-11-27 retest): the dropdown syncs to
@@ -252,16 +255,16 @@ export default function Sidebar({
  Drafts complete, professional letter bodies tailored to your <strong>filled fields, selected profession, and language</strong> with authentic administrative and legal formatting.
  </div>
 
- <Field label="Letter Type">
+ <Field label={ui.letterType}>
  <select className={styles.select} value={aiType} onChange={e => { setAiType(e.target.value); setTypeTouched(true); }}>
  {AI_LETTER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
  </select>
  </Field>
 
- <Field label="AI Generation Mode">
+ <Field label={ui.generationMode}>
  <select className={styles.select} value={aiMode} onChange={e => setAiMode(e.target.value as 'content'|'full')}>
- <option value="content">Body & Content Only (Keep my Logo/Headers)</option>
- <option value="full">Entire Letterhead (Fully AI, replaces headers & logos)</option>
+ <option value="content">{ui.modeContent}</option>
+ <option value="full">{ui.modeFull}</option>
  </select>
  </Field>
 
@@ -272,17 +275,17 @@ export default function Sidebar({
      </button>
    ))}
  </div>
- <Field label="Describe what you need">
+ <Field label={ui.describe}>
  <textarea
  className={styles.textarea}
  rows={4}
  value={aiPrompt}
- placeholder="e.g. Follow-up with a client on pending invoice #1234 due last week. Mention late-fee clause. From Accounts Manager."
+ placeholder={ui.describePlaceholder}
  onChange={e => setAiPrompt(e.target.value)}
  />
  </Field>
 
- <Field label="Language">
+ <Field label={ui.language}>
  <select className={styles.select} value={aiLang} onChange={e => setAiLang(e.target.value)}>
  <option value="en">English (Formal Business)</option>
  <option value="mr">मराठी (Marathi - अस्सल मराठी)</option>
@@ -297,7 +300,7 @@ export default function Sidebar({
  onClick={handleGenerate}
  >
  {aiLoading ? <span className={styles.spinner} /> : '✦'}
- {aiLoading ? 'Generating complete letter…' : 'Generate Complete Letter'}
+ {aiLoading ? ui.generating : ui.generate}
  </button>
 
  {aiStatus && (

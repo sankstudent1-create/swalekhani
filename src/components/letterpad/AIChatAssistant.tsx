@@ -4,6 +4,7 @@ import type { AppState, LetterForm, AILetterData } from '@/types/letterpad';
 import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
 import { AI_LETTER_TYPES } from '@/lib/letterpad/constants';
 import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS } from '@/lib/letterpad/generationGuards';
+import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
 import styles from './AIChatAssistant.module.css';
 
 // ── Message model ─────────────────────────────────────────────
@@ -77,11 +78,24 @@ function plainErrorText(raw: string): string {
 
 export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', text: 'Hi! I can help you edit this letter or write a completely new one in English, मराठी (Marathi), or हिन्दी (Hindi). Type your request below.' }
-  ]);
   const [input, setInput] = useState('');
   const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
+  // Audit L1: the modal chrome renders in the chosen language.
+  // 'auto' follows the stored aiLang; an explicit choice uses it.
+  const ui = uiStrings(uiLangFor(selectedLang === 'auto' ? state.aiLang : selectedLang));
+  const [messages, setMessages] = useState<Message[]>([
+    { role: 'assistant', text: uiStrings(uiLangFor(state.aiLang)).greeting }
+  ]);
+  // When the language changes before any real exchange, the
+  // greeting follows it (it is the only message so far).
+  useEffect(() => {
+    setMessages(prev => {
+      if (prev.length === 1 && prev[0].role === 'assistant') {
+        return [{ role: 'assistant', text: ui.greeting }];
+      }
+      return prev;
+    });
+  }, [ui.greeting]);
   const [isLoading, setIsLoading] = useState(false);
   // Set once a modal generation succeeds: gates the live missing
   // line below (before any generation there is nothing to warn
@@ -514,7 +528,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         </div>
         {/* Language selector bar */}
         <div className={styles.langBar}>
-          <span className={styles.langLabel}>🌐 भाषा / Lang:</span>
+          <span className={styles.langLabel}>{ui.langLabel}</span>
           {(
             [
               { id: 'auto', label: 'Auto' },
@@ -537,7 +551,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
 
         {/* One-tap example prompts (design clarity for first use) */}
         <div className={styles.exampleRow}>
-          <span className={styles.exampleLabel}>Try an example:</span>
+          <span className={styles.exampleLabel}>{ui.tryExample}</span>
           {EXAMPLE_PROMPTS.map((ex) => (
             <button key={ex.label} type="button" className={styles.exampleBtn} onClick={() => setInput(ex.text)}>
               {ex.label}
@@ -582,15 +596,15 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
               void send('edit');
             }
           }}
-          placeholder="e.g. Write a letter to the District Collector requesting an NOC for our high-tech project"
+          placeholder={ui.inputPlaceholder}
           disabled={isLoading}
         />
         <div className={styles.actionButtons}>
           <button className={`${styles.actionBtn} ${styles.editBtn}`} onClick={() => void send('edit')} disabled={isLoading || !input.trim()} title="Edit current letter">
-            ✏️ Edit
+            {ui.editBtn}
           </button>
-          <button className={`${styles.actionBtn} ${styles.newBtn}`} onClick={() => void send('generate')} disabled={isLoading || !input.trim()} title="Generate completely new letter">
-            ✨ New
+          <button className={`${styles.actionBtn} ${styles.newBtn}`} onClick={() => void send('generate')} disabled={isLoading || !input.trim()} title={ui.newBtnTitle}>
+            {ui.newBtn}
           </button>
         </div>
       </div>

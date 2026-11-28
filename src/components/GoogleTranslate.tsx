@@ -22,9 +22,10 @@
 // the dropdown never renders there. If the widget has not
 // rendered after 8 seconds, a fallback language select is
 // shown instead: picking a language opens the current page
-// through Google Translate's web proxy
-// (<host>.translate.goog), which is a normal page
-// navigation and works even where the script is blocked.
+// in Google Translate's web translator
+// (translate.google.com/translate?sl=..&tl=..&u=..), which
+// is a normal page navigation and works even where the
+// script is blocked.
 "use client";
 
 import { useEffect, useState } from "react";
@@ -120,14 +121,16 @@ export default function GoogleTranslate() {
     return () => window.clearTimeout(t);
   }, []);
 
-  // Fallback: open the current page through Google Translate's
-  // web proxy. A normal page navigation, so it works even where
-  // the widget script itself is blocked.
+  // Fallback: open the current page in Google Translate's web
+  // translator. This is the standard "translate this page" link
+  // (translate.google.com/translate?sl=..&tl=..&u=..) — a normal
+  // page navigation, so it works even where the widget script
+  // itself is blocked. (An earlier version used the
+  // <host>.translate.goog proxy, but that host is intercepted on
+  // some networks and returns a certificate error.)
   const openTranslated = (code: string) => {
-    const host = window.location.host;
-    const path = window.location.pathname + window.location.search;
-    const url = `https://${host}.translate.goog${path}?_x_tr_sl=en&_x_tr_tl=${encodeURIComponent(code)}&_x_tr_hl=en`;
-    window.location.href = url;
+    const page = encodeURIComponent(window.location.href);
+    window.location.href = `https://translate.google.com/translate?sl=en&tl=${encodeURIComponent(code)}&u=${page}`;
   };
 
   return (

@@ -3,13 +3,21 @@
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 
 export default function Navigation() {
  const [isOpen, setIsOpen] = useState(false);
  const pathname = usePathname();
+
+ // Audit U10: Escape closes the mobile menu.
+ useEffect(() => {
+ if (!isOpen) return;
+ const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setIsOpen(false); };
+ window.addEventListener("keydown", onKey);
+ return () => window.removeEventListener("keydown", onKey);
+ }, [isOpen]);
 
  // Hide site nav on full-screen tool pages that have their own appbar
  const FULLSCREEN_TOOLS = ['/tools/letterpad-generator'];
@@ -57,7 +65,11 @@ export default function Navigation() {
  <ThemeToggle />
  {/* Mobile Menu Toggle */}
  <div className="md:hidden">
- <button 
+ <button
+ type="button"
+ aria-expanded={isOpen}
+ aria-controls="mobile-menu"
+ aria-label={isOpen ? "Close menu" : "Open menu"}
  onClick={() => setIsOpen(!isOpen)}
  className="p-2.5 rounded-xl bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-all backdrop-blur-md"
  >
@@ -69,9 +81,12 @@ export default function Navigation() {
  </div>
  </header>
 
- {/* Mobile Menu Overlay */}
+ {/* Mobile Menu Overlay — Audit U10: dialog semantics. The
+     overlay stays z-40, below the header's z-50, on purpose:
+     the header (with the close toggle) must stay reachable
+     above the menu. */}
  {isOpen && (
- <div className="fixed inset-0 z-40 bg-[#faf8f3]/98 dark:bg-[#0a0d13]/98 backdrop-blur-3xl pt-24 pb-6 px-6 md:hidden overflow-y-auto border-t border-slate-200 dark:border-white/10">
+ <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Site menu" className="fixed inset-0 z-40 bg-[#faf8f3]/98 dark:bg-[#0a0d13]/98 backdrop-blur-3xl pt-24 pb-6 px-6 md:hidden overflow-y-auto border-t border-slate-200 dark:border-white/10">
  <nav className="flex flex-col space-y-2 mt-4">
  <Link 
  href="/tools/letterpad-generator" 

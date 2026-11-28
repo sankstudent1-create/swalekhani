@@ -136,6 +136,25 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   const abortRef = useRef<AbortController | null>(null);
   const cancelGeneration = () => abortRef.current?.abort();
   const closeModal = () => { cancelGeneration(); setIsOpen(false); };
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Audit U2/U4: Escape closes the panel; opening focuses the
+  // textarea, and closing returns focus to the trigger pill.
+  useEffect(() => {
+    if (!isOpen) return;
+    inputRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') closeModal(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen]);
+  // Return focus to the trigger when the panel closes — but not on
+  // first mount, when it was never open (that would steal focus
+  // from the page on load).
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen) { wasOpenRef.current = true; return; }
+    if (wasOpenRef.current) triggerRef.current?.focus();
+  }, [isOpen]);
 
   useEffect(() => {
     if (isOpen) {
@@ -513,16 +532,22 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     // ✨ symbol, which a new user could not be expected to
     // understand. It now says what it does.
     return (
-      <div className={`${styles.chatContainer} ${styles.closed}`} onClick={() => setIsOpen(true)} role="button" aria-label="Ask AI to draft your letter">
-        <div className={styles.closedIcon}>✨</div>
+      <button
+        type="button"
+        ref={triggerRef}
+        className={`${styles.chatContainer} ${styles.closed}`}
+        onClick={() => setIsOpen(true)}
+        aria-label="Ask AI to draft your letter"
+      >
+        <span className={styles.closedIcon}>✨</span>
         <span className={styles.closedLabel}>Ask AI</span>
-      </div>
+      </button>
     );
   }
 
   return (
-    <div className={styles.chatContainer}>
-      <div className={styles.chatHeader} onClick={closeModal}>
+    <div className={styles.chatContainer} role="dialog" aria-label="Ask AI to draft your letter">
+      <div className={styles.chatHeader}>
         <div>
           <div className={styles.chatTitle}>✨ Ask AI to draft your letter</div>
           <div className={styles.chatSubtitle}>Describe your letter in plain words — AI drafts it on the paper for you to review.</div>
@@ -532,14 +557,15 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             type="button"
             className={styles.closeBtn}
             title="Clear chat history"
+            aria-label="Clear chat history"
             onClick={e => { e.stopPropagation(); clearChat(); }}
             disabled={isLoading}
           >🗑</button>
-          <button className={styles.closeBtn}>✕</button>
+          <button type="button" className={styles.closeBtn} aria-label="Close" onClick={closeModal}>✕</button>
         </span>
       </div>
 
-      <div className={styles.chatBody}>
+      <div className={styles.chatBody} aria-live="polite">
         {messages.map((m, i) => (
           <div key={i}>
             <div className={`${styles.message} ${m.role === 'user' ? styles.userMsg : m.role === 'error' ? styles.errorMsg : styles.assistantMsg}`}>
@@ -549,13 +575,12 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
                 remembering its own prompt): Copy / Retry /
                 Edit & resend. Error messages get a Retry button
                 instead, resending the failed prompt as-is. Audit
-                M12: for a generation, Copy copies the generated
-                letter body (what the user actually wants), not the
-                assistant's status text. */}
+                M12: Copy copies the letter body (what the user
+                actually wants), not the assistant's status text. */}
             {m.role === 'assistant' && m.prompt && (
               <div className={styles.msgActions}>
-                <button type="button" className={styles.msgActionBtn} onClick={() => copyMessage(i, m.kind === 'generate' ? (state.form.body || m.text) : m.text)} disabled={isLoading}>
-                  {copiedIdx === i ? '✓ Copied' : (m.kind === 'generate' ? '📋 Copy letter' : '📋 Copy')}
+                <button type="button" className={styles.msgActionBtn} onClick={() => copyMessage(i, (state.form.body || m.text))} disabled={isLoading}>
+                  {copiedIdx === i ? '✓ Copied' : '📋 Copy letter'}
                 </button>
                 <button type="button" className={styles.msgActionBtn} onClick={() => retryMessage(m)} disabled={isLoading}>
                   ↻ Retry
@@ -738,13 +763,16 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             {ui.newBtn}
           </button>
           {/* Audit M12: Undo restores the paper to how it was
-              before the last generation. */}
+              before the last generation — and clears the pending
+              question, which referred to the generation just
+              undone (a stale question would hijack the next
+              message as its answer). */}
           {lastGenPrevForm && !isLoading && (
             <button
               type="button"
               className={`${styles.actionBtn} ${styles.editBtn}`}
               title="Restore the letter as it was before the last generation"
-              onClick={() => { onSetForm(lastGenPrevForm, true); setLastGenPrevForm(null); }}
+              onClick={() => { onSetForm(lastGenPrevForm, true); setLastGenPrevForm(null); setPendingQ(null); }}
             >
               ↩ Undo
             </button>

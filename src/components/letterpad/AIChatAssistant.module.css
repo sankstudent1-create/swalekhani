@@ -21,7 +21,10 @@
 }
 
 /* Labelled trigger: a bare ✨ symbol told a new user nothing.
-   The closed pill now says what it does, in the same accent. */
+   The closed pill now says what it does, in the same accent.
+   Audit U3: it is a real <button> now, so keyboard users can
+   open it (Enter/Space) and focus it — a div with role="button"
+   could not be opened from the keyboard. */
 .chatContainer.closed {
   width: auto;
   height: 60px;
@@ -33,10 +36,27 @@
   gap: 2px;
   padding: 0 20px 0 8px;
   background: var(--st-accent);
+  border: none;
+  font: inherit;
+  color: #fff;
 }
 
 .chatContainer.closed:hover {
   transform: scale(1.05);
+}
+
+/* Audit U1: on a phone the 380px panel spanned nearly the whole
+   screen. Under 640px it becomes a full-width bottom sheet. */
+@media (max-width: 640px) {
+  .chatContainer {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: 18px 18px 0 0;
+  }
 }
 
 .chatHeader {
@@ -48,7 +68,9 @@
   align-items: center;
   font-weight: 700;
   font-size: 14px;
-  cursor: pointer;
+  /* Audit U2: the header is no longer a close target — only the
+     ✕ button closes, so a stray tap on the title cannot dismiss
+     the panel mid-generation. */
 }
 
 .chatTitle {

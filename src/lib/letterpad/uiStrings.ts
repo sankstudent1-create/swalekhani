@@ -50,7 +50,7 @@ const EN: UiStrings = {
   langLabel: '🌐 भाषा / Lang:',
   tryExample: 'Try an example:',
   inputPlaceholder: 'e.g. Write a letter to the District Collector requesting an NOC for our high-tech project',
-  newBtn: '✨ New',
+  newBtn: '✨ Generate new',
   newBtnTitle: 'Generate completely new letter',
   editBtn: '✏️ Edit',
 };
@@ -69,7 +69,7 @@ const MR: UiStrings = {
   langLabel: '🌐 भाषा:',
   tryExample: 'उदाहरण वापरून पहा:',
   inputPlaceholder: 'उदा. आमच्या उच्च-तंत्रज्ञान प्रकल्पासाठी ना-हरकत प्रमाणपत्र मागणारे पत्र जिल्हाधिकाऱ्यांना लिहा',
-  newBtn: '✨ नवीन',
+  newBtn: '✨ नवीन तयार करा',
   newBtnTitle: 'पूर्णपणे नवीन पत्र तयार करा',
   editBtn: '✏️ संपादित करा',
 };
@@ -88,7 +88,7 @@ const HI: UiStrings = {
   langLabel: '🌐 भाषा:',
   tryExample: 'उदाहरण आज़माएँ:',
   inputPlaceholder: 'उदा. हमारी उच्च-तकनीक परियोजना के लिए अनापत्ति प्रमाणपत्र हेतु जिलाधिकारी को पत्र लिखें',
-  newBtn: '✨ नया',
+  newBtn: '✨ नया बनाएँ',
   newBtnTitle: 'पूरी तरह नया पत्र तैयार करें',
   editBtn: '✏️ संपादित करें',
 };

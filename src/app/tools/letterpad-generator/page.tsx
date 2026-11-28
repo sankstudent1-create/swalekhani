@@ -509,10 +509,11 @@ function LetterpadGeneratorInner() {
  <button
  className={styles.clearBtn}
  onClick={handleNewLetter}
- title={newConfirmArmed ? 'Click again to confirm clearing this letter — this confirmation expires in 10 seconds, then the button returns to New' : 'Start a new letter'}
+ title={newConfirmArmed ? 'Click again to confirm clearing this letter — this confirmation expires in 10 seconds, then the button returns to Clear / Start over' : 'Clear this letter and start over'}
  aria-pressed={newConfirmArmed}
+ aria-live="polite"
  >
- {newConfirmArmed ? `⚠ Click again to clear (${newConfirmSeconds}s)` : '✦ New'}
+ {newConfirmArmed ? `⚠ Click again to clear (${newConfirmSeconds}s)` : '✦ Clear / Start over'}
  </button>
  {/* Job A6: Cancel is ALWAYS mounted and only hidden when disarmed
      (never conditionally rendered), and the New button above is

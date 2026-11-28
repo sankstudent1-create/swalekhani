@@ -372,7 +372,9 @@ h1, h2, h3, h4, h5, h6 {
 .ui-success-overlay {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  /* Audit U8: above the AI panel's z-index 9999, so a success
+     popup is never hidden behind the chat panel. */
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -385,10 +387,19 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   width: min(32rem, 100%);
   border-radius: 1.2rem;
-  border: 1px solid rgba(229, 233, 246, 0.15);
-  background: linear-gradient(165deg, #26202f, #182234);
+  /* Audit U8: the background used to be a hardcoded dark gradient
+     in both themes, while the title is dark text in light mode
+     (near-black on dark). Light theme gets a light surface now;
+     the dark gradient is kept for dark mode only. */
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: linear-gradient(165deg, #ffffff, #f1f5f9);
   box-shadow: 0 26px 60px rgba(0, 0, 0, 0.52);
   animation: popupIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dark .ui-success-popup {
+  border: 1px solid rgba(229, 233, 246, 0.15);
+  background: linear-gradient(165deg, #26202f, #182234);
 }
 
 .ui-success-popup:focus-visible {

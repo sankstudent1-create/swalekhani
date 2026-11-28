@@ -289,7 +289,13 @@ export default function LetterPaper({
  };
 
  const isDoctor = officeType === 'doctor' || officeType === 'clinic';
- const isAdvocate = officeType === 'advocate';
+ // The Sidebar offers 'legal' (there is no 'advocate' button) and
+ // the legal preset is the advocate letterhead, so 'legal' counts
+ // as advocate here — the old `=== 'advocate'` made the scales
+ // emblem, the enrolment badge and the curved-band divider
+ // unreachable from the UI (live 2026-11-28 retest: Legal selected,
+ // no emblem). Matches typeProtocols' legalPreset condition.
+ const isAdvocate = officeType === 'legal' || officeType === 'advocate';
  const isNGO = officeType === 'ngo-trust';
  const isSociety = officeType === 'housing-society';
 

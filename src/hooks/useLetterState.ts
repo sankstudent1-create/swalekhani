@@ -17,8 +17,13 @@ const INITIAL_STATE: AppState = {
   officeType: 'corporate',
   logoL: null,
   logoR: null,
-  posL: { ...DEFAULT_LOGO_POS, x: 42, y: 48, w: 96 },
-  posR: { ...DEFAULT_LOGO_POS, x: 656, y: 48, w: 96 },
+  // Default logo size 68px (DEFAULT_LOGO_POS): the old 96px default
+  // was wider than the Type-D logo slot (70px), so an attached logo
+  // covered the first letters of the person's name on paper and PDF
+  // (live 2026-11-28 retest: 'dv. R. K. Sharma'). 68px fits every
+  // slot (D 70px, C 70px, B 72px) and the corner positions.
+  posL: { ...DEFAULT_LOGO_POS, x: 42, y: 48, w: 68 },
+  posR: { ...DEFAULT_LOGO_POS, x: 656, y: 48, w: 68 },
   sigUrl: null,
   sigMode: 'draw',
   showEncl: false,

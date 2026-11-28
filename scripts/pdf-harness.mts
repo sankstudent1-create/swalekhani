@@ -60,8 +60,8 @@ function baseState(overrides: Partial<AppState> = {}): AppState {
     officeType: 'corporate',
     logoL: null,
     logoR: null,
-    posL: { x: 42, y: 48, w: 96, placed: false },
-    posR: { x: 656, y: 48, w: 96, placed: false },
+    posL: { x: 42, y: 48, w: 68, placed: false },
+    posR: { x: 656, y: 48, w: 68, placed: false },
     sigUrl: null,
     sigMode: 'type',
     showEncl: true,
@@ -259,10 +259,11 @@ const scenarios: Record<string, () => AppState> = {
     },
   }),
   // B2: advocate letter on template B — the scales emblem in its
-  // 54pt slot at the top of the centred block.
+  // 54pt slot at the top of the centred block. officeType 'legal'
+  // (the Sidebar's only advocate option; 'advocate' is not offered).
   'b-advocate': () => baseState({
     tpl: 'B',
-    officeType: 'advocate',
+    officeType: 'legal',
     form: {
       ...DEFAULT_FORM,
       e1: 'Sharma & Associates', e2: 'Advocates & Legal Consultants',

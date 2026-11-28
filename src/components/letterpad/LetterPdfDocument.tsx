@@ -465,7 +465,12 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   const logoL = usableImage(state.logoL);
   const logoR = usableImage(state.logoR);
   const logo = logoL || logoR;
-  const isAdvocate = state.officeType === 'advocate';
+  // 'legal' counts as advocate: the Sidebar offers 'legal' (no
+  // 'advocate' button) and the legal preset is the advocate
+  // letterhead — `=== 'advocate'` alone made the scales emblem
+  // unreachable from the UI (live 2026-11-28 retest). Matches
+  // typeProtocols' legalPreset condition.
+  const isAdvocate = state.officeType === 'legal' || state.officeType === 'advocate';
   // Header dedupe, shared with the paper (headerLines.ts): an AI
   // that fills Line 1 AND Line 2 identically used to print the
   // company name twice, and a dept line repeating the company
@@ -495,8 +500,8 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   // reads the same posL/posR the paper drags.
   const LOGO_SCALE = 595.28 / 794;
   const logoSlots: Array<{ side: string; src: string | null; pos: { x: number; y: number; w: number } | undefined; def: { x: number; y: number; w: number } }> = [
-    { side: 'L', src: logoL, pos: state.posL, def: { x: 42, y: 48, w: 96 } },
-    { side: 'R', src: logoR, pos: state.posR, def: { x: 656, y: 48, w: 96 } },
+    { side: 'L', src: logoL, pos: state.posL, def: { x: 42, y: 48, w: 68 } },
+    { side: 'R', src: logoR, pos: state.posR, def: { x: 656, y: 48, w: 68 } },
   ];
   const logoViews = logoSlots.flatMap(({ side, src, pos, def }) => {
     if (!src) return [];
@@ -735,7 +740,7 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   const tpl = state.tpl as TemplateType;
   const isPersonal = state.officeType === 'personal';
   const isDoctor = state.officeType === 'doctor' || state.officeType === 'clinic';
-  const isAdvocate = state.officeType === 'advocate';
+  const isAdvocate = state.officeType === 'legal' || state.officeType === 'advocate';
   const isNGO = state.officeType === 'ngo-trust';
   const logo = usableImage(state.logoL) || usableImage(state.logoR);
   const sig = usableImage(state.sigUrl);

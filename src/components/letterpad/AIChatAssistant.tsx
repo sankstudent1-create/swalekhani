@@ -79,6 +79,18 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // mode, so the settings are visible even while collapsed.
   const [optionsOpen, setOptionsOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 480 : true);
   const [selectedLang, setSelectedLang] = useState<'auto' | AILang>('auto');
+  // The modal's language follows the site language (state.aiLang),
+  // the same way selectedMode follows state.aiMode above. Without
+  // this the modal kept its own 'auto' forever: a user who picked
+  // Hindi in the header opened the modal to find it still on
+  // "Auto — detect from prompt", and the generation came out in
+  // English and then reset the header to English (the Sidebar
+  // syncs aiLang from the result's language). The header is the
+  // master — the modal follows it, and the user can still pick a
+  // different language inside the modal for one generation.
+  useEffect(() => {
+    if (state.aiLang && (state.aiLang as AILang) in LANG_META) setSelectedLang(state.aiLang as AILang);
+  }, [state.aiLang, isOpen]);
   // Audit M2/M3: the modal was hardcoded to generationMode 'full'
   // and letterType 'auto' with no controls. Mode defaults to
   // Content-Only, matching the modal's "edit this letter" greeting;

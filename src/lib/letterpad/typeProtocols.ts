@@ -434,8 +434,15 @@ export function detectBriefLang(
   language?: string
 ): { targetLang: AILang; secondLang: 'mr' | 'hi' } {
   const desc = description || '';
-  let langParam = (language || 'en').toLowerCase();
-  if (langParam === 'auto') langParam = 'en';
+  // A provided language code wins — the user picked it in the
+  // language bar. But 'auto' (or no code at all) must NOT be
+  // treated as an explicit 'en': the old `(language || 'en')`
+  // default made every Auto prompt return English immediately,
+  // so the script/word detection below never ran and a Hindi
+  // prompt typed in the modal still came out in English
+  // (2026-11-28 browser test). 'auto'/missing now falls through
+  // to detection, and English is only the fallback at the end.
+  const langParam = (language || '').toLowerCase();
   const descLower = desc.toLowerCase();
   const countWords = (re: RegExp) => (desc.match(re) || []).length;
   const marathiScore = countWords(ROMANISED_MARATHI);

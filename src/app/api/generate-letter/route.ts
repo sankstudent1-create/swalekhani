@@ -233,7 +233,7 @@ export async function POST(request: NextRequest) {
     const {
       description,
       letterType = 'corporate',
-      language = 'en',
+      language,
       templatePreset = '',
       currentForm = {},
       currentContext = {},

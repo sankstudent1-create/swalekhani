@@ -933,15 +933,21 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     if (!userEdited.has('dept') && looksLikeDateFragment(deptVal)) deptVal = '';
     if (!userEdited.has('sd') && looksLikeDateFragment(sdVal)) sdVal = '';
     // Office/e1 dedup (live 2026-11-28): the header printed the
-    // organisation twice — e1 "Beed Municipal Corporation" as the
-    // heading and ofc "Beed Municipal Corporation Office" in the
-    // address line. When the office is just the heading name (with
-    // an optional trailing "Office"), the heading already names the
+    // organisation twice — the heading and the office in the
+    // address line ("Beed Municipal Corporation" as a heading and
+    // "Beed Municipal Corporation Office" in the address line).
+    // When the office is just a heading line's name (with an
+    // optional trailing "Office"), the heading already names the
     // organisation, so the office line is dropped and the address
-    // shows only city + PIN. A typed office always survives.
+    // shows only city + PIN. It is checked against ALL heading
+    // lines (e1/e2/e3), because the model puts the organisation
+    // name in e1 on one run and e2 on the next — checking e1 alone
+    // let the repeat through when the name landed in e2. A typed
+    // office always survives.
     const ofcRaw = pickHeader('ofc', letterData.ofc, gt.ofc, false, briefSender.ofc);
-    const ofcVal = (!userEdited.has('ofc') && ofcRaw && e1Val
-      && normDup(ofcRaw.replace(/\s+office$/i, '')) === normDup(e1Val))
+    const ofcBase = ofcRaw.replace(/\s+office$/i, '');
+    const ofcVal = (!userEdited.has('ofc') && ofcRaw
+      && [e1Val, e2Val, e3Val].some((h) => h && normDup(ofcBase) === normDup(h)))
       ? '' : ofcRaw;
     // Signatory name, file number, and reference follow the Full-mode
     // replace rule too (a previous letter's file number must not leak

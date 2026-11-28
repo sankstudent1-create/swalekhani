@@ -89,6 +89,36 @@
   flex-shrink: 0;
 }
 
+/* ── Language picker in the top bar (live 2026-11-28) ──
+   Same look as the font picker, but it must stay visible on
+   mobile (≤640px hides .fontPick) — the site-language switch
+   is the one header control a phone user reaches for. */
+.langPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.langSelect {
+  appearance: none;
+  background: var(--st-chip-bg);
+  color: var(--st-text);
+  border: 1.5px solid var(--st-border);
+  border-radius: 10px;
+  padding: 6px 26px 6px 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 168px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+@media (max-width: 640px) {
+  .langSelect { max-width: 110px; }
+}
+
 /* ── Font picker in the top bar ── */
 .fontPick {
   display: inline-flex;

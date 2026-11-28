@@ -40,6 +40,13 @@ export interface UiStrings {
   newBtn: string;
   newBtnTitle: string;
   editBtn: string;
+  // Appbar (header) — the site-language switch lives in the
+  // header, so the header's own labels must translate too.
+  // PDF/PNG are file-format names and stay the same everywhere.
+  print: string;
+  font: string;
+  endorse: string;
+  copyTo: string;
 }
 
 const EN: UiStrings = {
@@ -59,6 +66,10 @@ const EN: UiStrings = {
   newBtn: '✨ Generate new',
   newBtnTitle: 'Generate completely new letter',
   editBtn: '✏️ Edit',
+  print: 'Print',
+  font: 'Font',
+  endorse: '+ Endorse',
+  copyTo: '+ Copy To',
 };
 
 const MR: UiStrings = {
@@ -78,6 +89,10 @@ const MR: UiStrings = {
   newBtn: '✨ नवीन तयार करा',
   newBtnTitle: 'पूर्णपणे नवीन पत्र तयार करा',
   editBtn: '✏️ संपादित करा',
+  print: 'प्रिंट करा',
+  font: 'फॉन्ट',
+  endorse: '+ समर्थन',
+  copyTo: '+ प्रत',
 };
 
 const HI: UiStrings = {
@@ -97,6 +112,10 @@ const HI: UiStrings = {
   newBtn: '✨ नया बनाएँ',
   newBtnTitle: 'पूरी तरह नया पत्र तैयार करें',
   editBtn: '✏️ संपादित करें',
+  print: 'प्रिंट करें',
+  font: 'फ़ॉन्ट',
+  endorse: '+ समर्थन',
+  copyTo: '+ प्रति',
 };
 
 const BN: UiStrings = {
@@ -116,6 +135,10 @@ const BN: UiStrings = {
   newBtn: '✨ নতুন তৈরি করুন',
   newBtnTitle: 'সম্পূর্ণ নতুন পত্র তৈরি করুন',
   editBtn: '✏️ সম্পাদনা করুন',
+  print: 'প্রিন্ট করুন',
+  font: 'ফন্ট',
+  endorse: '+ সমর্থন',
+  copyTo: '+ অনুলিপি',
 };
 
 const TA: UiStrings = {
@@ -135,6 +158,10 @@ const TA: UiStrings = {
   newBtn: '✨ புதியது உருவாக்கவும்',
   newBtnTitle: 'முற்றிலும் புதிய கடிதத்தை உருவாக்கவும்',
   editBtn: '✏️ திருத்து',
+  print: 'அச்சிடுக',
+  font: 'எழுத்துரு',
+  endorse: '+ ஆதரவு',
+  copyTo: '+ நகல்',
 };
 
 const TE: UiStrings = {
@@ -154,6 +181,10 @@ const TE: UiStrings = {
   newBtn: '✨ కొత్తది రూపొందించండి',
   newBtnTitle: 'పూర్తిగా కొత్త లేఖ రూపొందించండి',
   editBtn: '✏️ సవరించండి',
+  print: 'ముద్రించు',
+  font: 'ఫాంట్',
+  endorse: '+ మద్దతు',
+  copyTo: '+ నకలు',
 };
 
 const GU: UiStrings = {
@@ -173,6 +204,10 @@ const GU: UiStrings = {
   newBtn: '✨ નવું બનાવો',
   newBtnTitle: 'સંપૂર્ણપણે નવો પત્ર બનાવો',
   editBtn: '✏️ સંપાદિત કરો',
+  print: 'પ્રિન્ટ કરો',
+  font: 'ફોન્ટ',
+  endorse: '+ સમર્થન',
+  copyTo: '+ નકલ',
 };
 
 const PA: UiStrings = {
@@ -192,6 +227,10 @@ const PA: UiStrings = {
   newBtn: '✨ ਨਵਾਂ ਬਣਾਓ',
   newBtnTitle: 'ਬਿਲਕੁਲ ਨਵਾਂ ਪੱਤਰ ਤਿਆਰ ਕਰੋ',
   editBtn: '✏️ ਸੋਧੋ',
+  print: 'ਪ੍ਰਿੰਟ ਕਰੋ',
+  font: 'ਫੌਂਟ',
+  endorse: '+ ਸਮਰਥਨ',
+  copyTo: '+ ਕਾਪੀ',
 };
 
 const KN: UiStrings = {
@@ -211,6 +250,10 @@ const KN: UiStrings = {
   newBtn: '✨ ಹೊಸದನ್ನು ರಚಿಸಿ',
   newBtnTitle: 'ಸಂಪೂರ್ಣವಾಗಿ ಹೊಸ ಪತ್ರವನ್ನು ರಚಿಸಿ',
   editBtn: '✏️ ಸಂಪಾದಿಸಿ',
+  print: 'ಮುದ್ರಿಸು',
+  font: 'ಫಾಂಟ್',
+  endorse: '+ ಬೆಂಬಲ',
+  copyTo: '+ ನಕಲು',
 };
 
 const ML: UiStrings = {
@@ -230,6 +273,10 @@ const ML: UiStrings = {
   newBtn: '✨ പുതിയത് തയ്യാറാക്കുക',
   newBtnTitle: 'പൂർണ്ണമായും പുതിയ കത്ത് തയ്യാറാക്കുക',
   editBtn: '✏️ തിരുത്തുക',
+  print: 'പ്രിന്റ് ചെയ്യുക',
+  font: 'ഫോണ്ട്',
+  endorse: '+ പിന്തുണ',
+  copyTo: '+ പകർപ്പ്',
 };
 
 const UR: UiStrings = {
@@ -249,6 +296,10 @@ const UR: UiStrings = {
   newBtn: '✨ نیا بنائیں',
   newBtnTitle: 'بالکل نیا خط تیار کریں',
   editBtn: '✏️ تدوین کریں',
+  print: 'پرنٹ کریں',
+  font: 'فونٹ',
+  endorse: '+ توثیق',
+  copyTo: '+ نقل',
 };
 
 const OR: UiStrings = {
@@ -268,6 +319,10 @@ const OR: UiStrings = {
   newBtn: '✨ ନୂଆ ତିଆରି କରନ୍ତୁ',
   newBtnTitle: 'ସମ୍ପୂର୍ଣ୍ଣ ନୂଆ ଚିଠି ତିଆରି କରନ୍ତୁ',
   editBtn: '✏️ ସମ୍ପାଦନା କରନ୍ତୁ',
+  print: 'ମୁଦ୍ରଣ କରନ୍ତୁ',
+  font: 'ଫଣ୍ଟ',
+  endorse: '+ ସମର୍ଥନ',
+  copyTo: '+ ନକଲ',
 };
 
 const AS: UiStrings = {
@@ -287,6 +342,10 @@ const AS: UiStrings = {
   newBtn: '✨ নতুন প্ৰস্তুত কৰক',
   newBtnTitle: 'সম্পূৰ্ণ নতুন চিঠি প্ৰস্তুত কৰক',
   editBtn: '✏️ সম্পাদনা কৰক',
+  print: 'প্ৰিণ্ট কৰক',
+  font: 'ফণ্ট',
+  endorse: '+ সমৰ্থন',
+  copyTo: '+ প্ৰতিলিপি',
 };
 
 const ES: UiStrings = {
@@ -306,6 +365,10 @@ const ES: UiStrings = {
   newBtn: '✨ Generar nueva',
   newBtnTitle: 'Generar una carta completamente nueva',
   editBtn: '✏️ Editar',
+  print: 'Imprimir',
+  font: 'Fuente',
+  endorse: '+ Respaldar',
+  copyTo: '+ Copia a',
 };
 
 const FR: UiStrings = {
@@ -325,6 +388,10 @@ const FR: UiStrings = {
   newBtn: '✨ Générer une nouvelle',
   newBtnTitle: 'Générer une lettre entièrement nouvelle',
   editBtn: '✏️ Modifier',
+  print: 'Imprimer',
+  font: 'Police',
+  endorse: '+ Approuver',
+  copyTo: '+ Copie à',
 };
 
 const DE: UiStrings = {
@@ -344,6 +411,10 @@ const DE: UiStrings = {
   newBtn: '✨ Neu erstellen',
   newBtnTitle: 'Einen komplett neuen Brief erstellen',
   editBtn: '✏️ Bearbeiten',
+  print: 'Drucken',
+  font: 'Schriftart',
+  endorse: '+ Befürworten',
+  copyTo: '+ Kopie an',
 };
 
 const PT: UiStrings = {
@@ -363,6 +434,10 @@ const PT: UiStrings = {
   newBtn: '✨ Gerar nova',
   newBtnTitle: 'Gerar uma carta completamente nova',
   editBtn: '✏️ Editar',
+  print: 'Imprimir',
+  font: 'Fonte',
+  endorse: '+ Endossar',
+  copyTo: '+ Cópia para',
 };
 
 const AR: UiStrings = {
@@ -382,6 +457,10 @@ const AR: UiStrings = {
   newBtn: '✨ إنشاء جديدة',
   newBtnTitle: 'إنشاء رسالة جديدة تمامًا',
   editBtn: '✏️ تحرير',
+  print: 'طباعة',
+  font: 'الخط',
+  endorse: '+ تأييد',
+  copyTo: '+ نسخة إلى',
 };
 
 const RU: UiStrings = {
@@ -401,6 +480,10 @@ const RU: UiStrings = {
   newBtn: '✨ Создать новое',
   newBtnTitle: 'Создать совершенно новое письмо',
   editBtn: '✏️ Редактировать',
+  print: 'Печать',
+  font: 'Шрифт',
+  endorse: '+ Одобрить',
+  copyTo: '+ Копия',
 };
 
 const ZH: UiStrings = {
@@ -420,6 +503,10 @@ const ZH: UiStrings = {
   newBtn: '✨ 生成新信件',
   newBtnTitle: '生成一封全新的信件',
   editBtn: '✏️ 编辑',
+  print: '打印',
+  font: '字体',
+  endorse: '+ 背书',
+  copyTo: '+ 抄送',
 };
 
 const JA: UiStrings = {
@@ -439,6 +526,10 @@ const JA: UiStrings = {
   newBtn: '✨ 新規作成',
   newBtnTitle: 'まったく新しい書簡を生成',
   editBtn: '✏️ 編集',
+  print: '印刷',
+  font: 'フォント',
+  endorse: '+ 推薦',
+  copyTo: '+ CC宛先',
 };
 
 const KO: UiStrings = {
@@ -458,6 +549,10 @@ const KO: UiStrings = {
   newBtn: '✨ 새로 생성',
   newBtnTitle: '완전히 새로운 편지 생성',
   editBtn: '✏️ 편집',
+  print: '인쇄',
+  font: '글꼴',
+  endorse: '+ 보증',
+  copyTo: '+ 참조',
 };
 
 const IT: UiStrings = {
@@ -477,6 +572,10 @@ const IT: UiStrings = {
   newBtn: '✨ Genera nuova',
   newBtnTitle: 'Genera una lettera completamente nuova',
   editBtn: '✏️ Modifica',
+  print: 'Stampa',
+  font: 'Carattere',
+  endorse: '+ Approva',
+  copyTo: '+ Copia a',
 };
 
 const TR: UiStrings = {
@@ -496,6 +595,10 @@ const TR: UiStrings = {
   newBtn: '✨ Yeni Oluştur',
   newBtnTitle: 'Tamamen yeni bir mektup oluştur',
   editBtn: '✏️ Düzenle',
+  print: 'Yazdır',
+  font: 'Yazı tipi',
+  endorse: '+ Onayla',
+  copyTo: '+ Kopya',
 };
 
 const NL: UiStrings = {
@@ -515,6 +618,10 @@ const NL: UiStrings = {
   newBtn: '✨ Nieuwe genereren',
   newBtnTitle: 'Een volledig nieuwe brief genereren',
   editBtn: '✏️ Bewerken',
+  print: 'Afdrukken',
+  font: 'Lettertype',
+  endorse: '+ Steun',
+  copyTo: '+ Kopie aan',
 };
 
 // One entry per UI language. The Record type enforces that every

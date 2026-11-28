@@ -13,6 +13,7 @@ import SuccessPopup from '@/components/SuccessPopup';
 import SoftwareAppSchema from '@/components/seo/SoftwareAppSchema';
 import { useLetterState } from '@/hooks/useLetterState';
 import { loadFontPreference } from '@/lib/letterpad/fontPreference';
+import type { AILang } from '@/lib/letterpad/typeProtocols';
 import { PROFESSION_TEMPLATES } from '@/data/profession-templates';
 import type { LetterForm, LogoSide, TemplateType } from '@/types/letterpad';
 import styles from './letterpad-page.module.css';
@@ -470,6 +471,8 @@ function LetterpadGeneratorInner() {
  pngBusy={pngBusy}
  font={state.font}
  onFont={setFont}
+ aiLang={(state.aiLang as AILang) || 'en'}
+ onAiLang={setAiLang}
  />
 
  {/* Audit U19: inline export-error banner (replaces native

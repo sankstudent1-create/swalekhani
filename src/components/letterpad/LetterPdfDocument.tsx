@@ -93,23 +93,36 @@ let fontsRegistered = false;
 export function registerLetterPdfFonts(base = '') {
   if (fontsRegistered) return;
   fontsRegistered = true;
-  const reg = (family: string, regular: string, bold: string) => {
+  const reg = (family: string, regular: string, bold: string, semibold?: string) => {
     Font.register({
       family,
       fonts: [
         { src: `${base}/fonts/${regular}`, fontWeight: 400 },
+        ...(semibold ? [{ src: `${base}/fonts/${semibold}`, fontWeight: 600 }] : []),
         { src: `${base}/fonts/${bold}`, fontWeight: 700 },
       ],
     });
   };
-  reg('Poppins', 'Poppins-Regular.ttf', 'Poppins-Bold.ttf');
-  reg('NotoSansDevanagari', 'NotoSansDevanagari-Regular.ttf', 'NotoSansDevanagari-Bold.ttf');
+  reg('Poppins', 'Poppins-Regular.ttf', 'Poppins-Bold.ttf', 'Poppins-SemiBold.ttf');
+  reg('NotoSansDevanagari', 'NotoSansDevanagari-Regular.ttf', 'NotoSansDevanagari-Bold.ttf', 'NotoSansDevanagari-SemiBold.ttf');
   reg('NotoSerifDevanagari', 'NotoSerifDevanagari-Regular.ttf', 'NotoSerifDevanagari-Bold.ttf');
   reg('LiberationSerif', 'LiberationSerif-Regular.ttf', 'LiberationSerif-Bold.ttf');
   // Baloo 2: merged Devanagari+Latin static instances (Google Fonts
   // variable font, instantiated at wght 400/700, subsets merged with
   // fontTools — verified: 128 Devanagari + 95 Latin glyphs each).
-  reg('Baloo2', 'Baloo2-Regular.ttf', 'Baloo2-Bold.ttf');
+  // The 600 instance is instantiated the same way (audit S5).
+  reg('Baloo2', 'Baloo2-Regular.ttf', 'Baloo2-Bold.ttf', 'Baloo2-SemiBold.ttf');
+  // Audit S3: the paper's other fonts had no PDF font and silently
+  // fell through to Poppins/Liberation Serif. DM Sans (fn), EB
+  // Garamond (fg) and Source Serif 4 (fs) are variable fonts from
+  // Google Fonts, instantiated to static 400/700 with fontTools
+  // (opsz pinned: DM Sans 14, Source Serif 4 12); Tiro Devanagari
+  // Hindi (ft) is static Regular-only, so the same file serves
+  // both weights (bold renders in regular weight, as on paper).
+  reg('DMSans', 'DMSans-Regular.ttf', 'DMSans-Bold.ttf');
+  reg('EBGaramond', 'EBGaramond-Regular.ttf', 'EBGaramond-Bold.ttf');
+  reg('SourceSerif4', 'SourceSerif4-Regular.ttf', 'SourceSerif4-Bold.ttf');
+  reg('TiroDevanagariHindi', 'TiroDevanagariHindi-Regular.ttf', 'TiroDevanagariHindi-Regular.ttf');
 }
 
 // ── Language detection ────────────────────────────────────
@@ -132,25 +145,40 @@ function letterLang(form: LetterForm): 'en' | 'hi' | 'mr' {
 function resolvePdfFont(lang: 'en' | 'hi' | 'mr', fontClass: string): {
   family: string; bodySize: number; bodyLineHeight: number;
 } {
+  // Devanagari body matches the paper (audit S4): 13.5px = 10.125pt
+  // at line-height 2.1 — the old 11.5/12pt at 1.9 was 14–18% larger
+  // and wrapped earlier than the preview.
   if (lang === 'mr') {
-    // Marathi override (see header note): Baloo 2 at a larger size
-    // for visual weight — EXCEPT when the user picked Poppins
-    // ('fd2', the Devanagari default): then the Poppins pairing
-    // wins (Noto Serif Devanagari for the script, Poppins Latin),
-    // so a chosen Poppins font actually looks like Poppins in PDF.
+    // Marathi override (see header note): Baloo 2 — EXCEPT when the
+    // user picked Poppins ('fd2', the Devanagari default): then the
+    // Poppins pairing wins (Noto Serif Devanagari for the script,
+    // Poppins Latin), so a chosen Poppins font actually looks like
+    // Poppins in PDF.
     if (fontClass === 'fd2') {
-      return { family: 'NotoSerifDevanagari', bodySize: 11.5, bodyLineHeight: 1.9 };
+      return { family: 'NotoSerifDevanagari', bodySize: 10.125, bodyLineHeight: 2.1 };
     }
-    return { family: 'Baloo2', bodySize: 12, bodyLineHeight: 1.9 };
+    return { family: 'Baloo2', bodySize: 10.125, bodyLineHeight: 2.1 };
   }
   if (lang === 'hi') {
     if (fontClass === 'fd2' || fontClass === 'ft') {
-      return { family: 'NotoSerifDevanagari', bodySize: 11.5, bodyLineHeight: 1.9 };
+      return { family: 'NotoSerifDevanagari', bodySize: 10.125, bodyLineHeight: 2.1 };
     }
-    return { family: 'NotoSansDevanagari', bodySize: 11.5, bodyLineHeight: 1.9 };
+    return { family: 'NotoSansDevanagari', bodySize: 10.125, bodyLineHeight: 2.1 };
   }
-  if (fontClass === 'fg' || fontClass === 'fs') {
-    return { family: 'LiberationSerif', bodySize: 10.5, bodyLineHeight: 2.1 };
+  // Audit S3: the paper's real fonts now (was Liberation Serif for
+  // fg/fs and Poppins for fn/ft). Tiro Devanagari Hindi covers both
+  // scripts, so it serves an English 'ft' letter too.
+  if (fontClass === 'fg') {
+    return { family: 'EBGaramond', bodySize: 10.5, bodyLineHeight: 2.1 };
+  }
+  if (fontClass === 'fs') {
+    return { family: 'SourceSerif4', bodySize: 10.5, bodyLineHeight: 2.1 };
+  }
+  if (fontClass === 'fn') {
+    return { family: 'DMSans', bodySize: 10.5, bodyLineHeight: 2.1 };
+  }
+  if (fontClass === 'ft') {
+    return { family: 'TiroDevanagariHindi', bodySize: 10.5, bodyLineHeight: 2.1 };
   }
   return { family: 'Poppins', bodySize: 10.5, bodyLineHeight: 2.1 };
 }
@@ -174,7 +202,14 @@ function resolvePdfFont(lang: 'en' | 'hi' | 'mr', fontClass: string): {
 function resolvePdfScriptFonts(lang: 'en' | 'hi' | 'mr', fontClass: string): {
   latin: string; deva: string;
 } {
-  const latin = fontClass === 'fg' || fontClass === 'fs' ? 'LiberationSerif' : 'Poppins';
+  // Audit S3: the Latin fragment font is the paper's real font now.
+  // Tiro Devanagari Hindi covers both scripts, so it serves both.
+  const latin = fontClass === 'fg' ? 'EBGaramond'
+    : fontClass === 'fs' ? 'SourceSerif4'
+    : fontClass === 'fn' ? 'DMSans'
+    : fontClass === 'ft' ? 'TiroDevanagariHindi'
+    : 'Poppins';
+  if (fontClass === 'ft') return { latin: 'TiroDevanagariHindi', deva: 'TiroDevanagariHindi' };
   if (lang === 'mr') {
     // Poppins choice ('fd2') keeps Poppins Latin + Noto Serif
     // Devanagari; every other Marathi font keeps Baloo 2.
@@ -182,7 +217,7 @@ function resolvePdfScriptFonts(lang: 'en' | 'hi' | 'mr', fontClass: string): {
     return { latin: 'Baloo2', deva: 'Baloo2' };
   }
   if (lang === 'hi') {
-    const deva = fontClass === 'fd2' || fontClass === 'ft' ? 'NotoSerifDevanagari' : 'NotoSansDevanagari';
+    const deva = fontClass === 'fd2' ? 'NotoSerifDevanagari' : 'NotoSansDevanagari';
     return { latin, deva };
   }
   return { latin, deva: 'NotoSansDevanagari' };
@@ -197,7 +232,15 @@ function SegText({ fonts, text, style, latinOverride }: {
   latinOverride?: string;
 }) {
   const parts = text.split(/([\u0900-\u097F]+)/g).filter(Boolean);
-  if (parts.length <= 1) return <Text style={style}>{text}</Text>;
+  // Audit S1: a single-fragment field used to return a bare <Text>
+  // inheriting the parent's font — a pure-Devanagari field in an
+  // English letter (or pure-Latin in a Hindi letter) inherited a
+  // font with zero glyphs for that script and rendered invisible.
+  // Always set the fragment's own font, even for one fragment.
+  if (parts.length <= 1) {
+    const isDeva = parts.length === 1 && DEVANAGARI.test(parts[0]);
+    return <Text style={[style, { fontFamily: isDeva ? fonts.deva : (latinOverride || fonts.latin) }]}>{text}</Text>;
+  }
   return (
     <Text style={style}>
       {parts.map((p, i) => (
@@ -295,9 +338,11 @@ const styles = StyleSheet.create({
   headerHiD: { fontSize: 16.5, fontWeight: 700, color: BLUE, marginBottom: 1 },
   headerEn: { fontSize: 10.5, fontWeight: 700, marginBottom: 1 },
   headerEnC: { fontSize: 11.25, fontWeight: 700, color: BLUE, marginBottom: 1 },
-  headerEnD: { fontSize: 9.75, fontWeight: 700, color: '#222222', marginBottom: 1 },
+  headerEnD: { fontSize: 9.75, fontWeight: 600, color: '#222222', marginBottom: 1 },
   headerDept: { fontSize: 10, fontWeight: 700, marginBottom: 1 },
-  headerSub: { fontSize: 9, marginBottom: 1 },
+  // Audit S5: the paper's e2/e3/sd/divn are 600, not 400 — the
+  // style carried no fontWeight, so they rendered regular.
+  headerSub: { fontSize: 9, fontWeight: 600, marginBottom: 1 },
   headerSubC: { fontSize: 8.25, color: '#444444', marginBottom: 1 },
   headerAddrRight: { fontSize: 9, color: '#444444', textAlign: 'right', marginTop: 2 },
   headerAddrB: { fontSize: 8.5, color: '#333333', textAlign: 'right' },
@@ -359,7 +404,8 @@ const styles = StyleSheet.create({
   ngoStrip: { textAlign: 'center', fontSize: 9, color: '#444444', marginBottom: 10 },
   toBlock: { marginBottom: 10 },
   toLabel: { fontSize: 10, fontWeight: 700, textDecoration: 'underline', marginBottom: 2 },
-  toName: { fontSize: 10, fontWeight: 700, marginBottom: 1 },
+  // Audit S5: the paper's To name and closing are 600, not 700.
+  toName: { fontSize: 10, fontWeight: 600, marginBottom: 1 },
   toAddr: { fontSize: 10, color: '#333333', lineHeight: 1.85 },
   // Single-paragraph subject (see subject render below): label +
   // text flow as one paragraph, exactly like the paper's inline row.
@@ -387,7 +433,8 @@ const styles = StyleSheet.create({
     marginBottom: 20,
   },
   closingWrap: { alignSelf: 'flex-end', width: 200, alignItems: 'center', marginTop: 12 },
-  closingBlock: { fontSize: 10.5, fontWeight: 700, textAlign: 'center', marginBottom: 4 },
+  // Audit S5: the paper's closing is 600, not 700.
+  closingBlock: { fontSize: 10.5, fontWeight: 600, textAlign: 'center', marginBottom: 4 },
   // Paper reserves a fixed 60px (45pt) signature space whether or
   // not a signature image exists — the PDF used to collapse it to
   // nothing when no image was set, leaving no room to sign the

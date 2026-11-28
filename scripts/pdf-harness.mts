@@ -153,6 +153,12 @@ const scenarios: Record<string, () => AppState> = {
   }),
   // S24: personal letter with an attached logo — the paper renders
   // DraggableLogo unconditionally; the PDF used to drop it.
+  // S3: the paper's real fonts in the PDF — EB Garamond (fg),
+  // Source Serif 4 (fs), DM Sans (fn), Tiro Devanagari Hindi (ft).
+  'dop-fg': () => baseState({ font: 'fg' }),
+  'dop-fs': () => baseState({ font: 'fs' }),
+  'dop-fn': () => baseState({ font: 'fn' }),
+  'dop-ft': () => baseState({ font: 'ft' }),
   'personal-logo': () => baseState({
     officeType: 'personal',
     logoL: LOGO_DATA_URI,

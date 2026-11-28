@@ -346,23 +346,34 @@ const styles = StyleSheet.create({
   headerHi: { fontSize: 10.5, fontWeight: 700, marginBottom: 1 },
   headerHiC: { fontSize: 14.25, fontWeight: 700, color: BLUE, marginBottom: 1 },
   headerHiD: { fontSize: 16.5, fontWeight: 700, color: BLUE, marginBottom: 1 },
-  headerEn: { fontSize: 10.5, fontWeight: 700, marginBottom: 1 },
-  headerEnC: { fontSize: 11.25, fontWeight: 700, color: BLUE, marginBottom: 1 },
+  // Audit S6: explicit per-template header line-heights, from the
+  // paper's CSS (the PDF's natural ~1.5em pitch was ~1.25pt/line
+  // airier). The pitch between two header lines is the UPPER
+  // line's lineHeight x fontSize + its 1pt marginBottom, so the
+  // multiplier is (paper pitch - 1) / fontSize. A: e1 14px at 1.5
+  // + 2px margin-top = 15.56pt pitch -> 1.39; e2/e3 12.5px ->
+  // 15.56pt -> 1.62. C: .hCMid 1.4 — sn 15px -> 17.25pt -> 1.44,
+  // sd 11px -> 13.05pt -> 1.46. A addr: .hAAddr 1.6 (single Text,
+  // no margin between its lines). B addr: .hBAddr 1.8. D addr:
+  // .hDAddr 1.75. (The dept line shares headerSub with e2/e3, so
+  // it stays ~1pt tighter than the paper's 13.5px dept pitch.)
+  headerEn: { fontSize: 10.5, fontWeight: 700, lineHeight: 1.39, marginBottom: 1 },
+  headerEnC: { fontSize: 11.25, fontWeight: 700, color: BLUE, lineHeight: 1.44, marginBottom: 1 },
   headerEnD: { fontSize: 9.75, fontWeight: 600, color: '#222222', marginBottom: 1 },
   headerDept: { fontSize: 10, fontWeight: 700, marginBottom: 1 },
   // Audit S5: the paper's e2/e3/sd/divn are 600, not 400 — the
   // style carried no fontWeight, so they rendered regular.
-  headerSub: { fontSize: 9, fontWeight: 600, marginBottom: 1 },
-  headerSubC: { fontSize: 8.25, color: '#444444', marginBottom: 1 },
-  headerAddrRight: { fontSize: 9, color: '#444444', textAlign: 'right', marginTop: 2 },
-  headerAddrB: { fontSize: 8.5, color: '#333333', textAlign: 'right' },
+  headerSub: { fontSize: 9, fontWeight: 600, lineHeight: 1.62, marginBottom: 1 },
+  headerSubC: { fontSize: 8.25, color: '#444444', lineHeight: 1.46, marginBottom: 1 },
+  headerAddrRight: { fontSize: 9, color: '#444444', textAlign: 'right', lineHeight: 1.6, marginTop: 2 },
+  headerAddrB: { fontSize: 8.5, color: '#333333', textAlign: 'right', lineHeight: 1.8 },
   headerLogoSide: { width: 52, height: 52 },
   headerRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 6, position: 'relative' },
   headerRowD: { flexDirection: 'row', marginBottom: 6, position: 'relative' },
   headerMidC: { flex: 1, textAlign: 'center' },
   headerNamesD: { flex: 1, justifyContent: 'center' },
   headerScD: { fontSize: 7.875, color: '#666666', marginBottom: 1 },
-  headerAddrD: { textAlign: 'right', fontSize: 8, color: '#444444', minWidth: 130 },
+  headerAddrD: { textAlign: 'right', fontSize: 8, color: '#444444', lineHeight: 1.75, minWidth: 130 },
   headerAddrDDept: { fontSize: 9.75, fontWeight: 700, color: '#222222' },
   // CIRCULAR badge (Type-F): a fixed-height box, so its background
   // paints a small badge like the paper's instead of the whole line

@@ -7,6 +7,7 @@ import React, { useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import type { AppState, LetterForm, LogoSide } from '@/types/letterpad';
 import { headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
 import { detectLetterLang, effectiveLetterLang } from '@/lib/letterpad/language';
+import { langLabels } from '@/lib/letterpad/typeProtocols';
 import styles from './LetterPaper.module.css';
 
 interface LetterPaperProps {
@@ -320,7 +321,12 @@ export default function LetterPaper({
  const letterLang = effectiveLetterLang(state.aiLang, form);
  const isHindiLetter = letterLang === 'hi';
  const isMarathiLetter = letterLang === 'mr';
- const dateLabel = (isHindiLetter || isMarathiLetter) ? 'दिनांक: ' : 'Dated: ';
+ // Static labels localise with the letter language (live 2026-11-28):
+ // every Indian + world language has its own to/subject/reference/
+ // date/enclosures labels (langLabels); the edit placeholders below
+ // are still Marathi/Hindi/English (they are hints, not letter text).
+ const paperLabels = langLabels(letterLang);
+ const dateLabel = paperLabels.date;
  // Job A1/A2: paper labels localised to the letter's own language.
  // Marathi takes priority when both markers match (same order as
  // snPlaceholder above); English letters are untouched, real names
@@ -333,24 +339,26 @@ export default function LetterPaper({
  // personal letters too when the letter itself is Hindi/Marathi;
  // English personal letters keep the old bare-date behaviour.
  const isDevLetter = isHindiLetter || isMarathiLetter;
- const L = isMarathiLetter ? {
-   to: 'प्रति', sub: 'विषय:', ref: 'संदर्भ:', fno: 'पत्र क्र.', date: 'दिनांक', encl: 'संलग्नके:',
+ const L = {
+   to: paperLabels.to, sub: paperLabels.sub.replace(/: $/, ':'), ref: paperLabels.ref.replace(/: $/, ':'),
+   fno: isMarathiLetter ? 'पत्र क्र.' : isHindiLetter ? 'पत्रांक' : 'F.No.',
+   date: paperLabels.date.replace(/: $/, ''), encl: paperLabels.enclosures.replace(/: $/, ':'),
+   ...(isMarathiLetter ? {
    toDPh: 'प्राप्तकर्त्याचे पदनाम / नाव', toDPhPersonal: 'प्राप्तकर्ता (उदा. पोस्टमास्तर)',
    toAPh: 'प्राप्तकर्ता कार्यालय / चेंबर पत्ता', subPh: 'विषय',
    sdPh: 'पदनाम / नोंदणी', deptPh: 'विभाग / क्लिनिक', titlePh: 'शीर्षक / कंपनीचे नाव',
    footer: 'पादलेख:', salPh: 'महोदय', clsPh: 'आपला नम्र',
- } : isHindiLetter ? {
-   to: 'प्रति', sub: 'विषय:', ref: 'संदर्भ:', fno: 'पत्रांक', date: 'दिनांक', encl: 'संलग्नक:',
+   } : isHindiLetter ? {
    toDPh: 'प्राप्तकर्ता का पदनाम / नाम', toDPhPersonal: 'प्राप्तकर्ता (उदा. पोस्टमास्टर)',
    toAPh: 'प्राप्तकर्ता कार्यालय / चैंबर पता', subPh: 'विषय',
    sdPh: 'पदनाम / पंजीकरण', deptPh: 'विभाग / क्लिनिक', titlePh: 'शीर्षक / कंपनी का नाम',
    footer: 'पादलेख:', salPh: 'महोदय', clsPh: 'भवदीय',
- } : {
-   to: 'To', sub: 'Sub:', ref: 'Ref:', fno: 'F.No.', date: 'Date', encl: 'Enclosures:',
+   } : {
    toDPh: 'Recipient Designation / Name', toDPhPersonal: 'Recipient (e.g. The Postmaster)',
    toAPh: 'Recipient Office / Chamber Address', subPh: 'Subject',
    sdPh: 'Designation / Registration', deptPh: 'Department / Clinic', titlePh: 'Title / Company Name',
    footer: 'Footer:', salPh: 'Sir/Madam', clsPh: 'Yours faithfully',
+   }),
  };
  const snPlaceholder = state.officeType === 'personal'
    ? (isMarathiLetter ? 'तुमचे नाव' : isHindiLetter ? 'आपका नाम' : 'Your Name')

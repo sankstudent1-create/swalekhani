@@ -35,7 +35,7 @@ const INITIAL_STATE: AppState = {
   userEditedFields: [],
   presetFields: [],
   promptClearTick: 0,
-  aiMode: 'content',
+  aiMode: 'full',
   aiType: 'corporate',
   aiLang: 'en',
 };
@@ -169,7 +169,7 @@ export function useLetterState() {
   // ── AI Generation Mode (Job A4) ──────────────────────
   // Persisted in AppState so the draft autosave (which stores the
   // whole state minus logos/signatures) restores it on reload. A
-  // confirmed New-clear resets it to the 'content' default along
+  // confirmed New-clear resets it to the 'full' default along
   // with everything else (INITIAL_STATE), which is the fresh-letter
   // behaviour; a plain reload restores the last saved mode.
   const setAiMode = useCallback((aiMode: 'content' | 'full') => {

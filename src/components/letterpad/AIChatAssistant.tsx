@@ -1,7 +1,7 @@
 'use client';
 import React, { useState, useRef, useEffect } from 'react';
 import type { AppState, LetterForm, AILetterData } from '@/types/letterpad';
-import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
+import { MISSING_FIELD_LABELS, LANG_META, ALL_LANGS, type AILang } from '@/lib/letterpad/typeProtocols';
 import { AI_LETTER_TYPES } from '@/lib/letterpad/constants';
 import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS, plainErrorText } from '@/lib/letterpad/generationGuards';
 import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
@@ -78,7 +78,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // above that. The toggle always shows the current language and
   // mode, so the settings are visible even while collapsed.
   const [optionsOpen, setOptionsOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 480 : true);
-  const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
+  const [selectedLang, setSelectedLang] = useState<'auto' | AILang>('auto');
   // Audit M2/M3: the modal was hardcoded to generationMode 'full'
   // and letterType 'auto' with no controls. Mode defaults to
   // Content-Only, matching the modal's "edit this letter" greeting;
@@ -92,7 +92,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // Only, and the header/signature were silently not generated.
   // The modal reads state.aiMode on open and whenever it changes,
   // and writes back through onAiMode so the two stay in sync.
-  const [selectedMode, setSelectedMode] = useState<'content' | 'full'>(state.aiMode || 'content');
+  const [selectedMode, setSelectedMode] = useState<'content' | 'full'>(state.aiMode || 'full');
   const [selectedType, setSelectedType] = useState<string>('auto');
   useEffect(() => {
     if (state.aiMode) setSelectedMode(state.aiMode);
@@ -709,27 +709,33 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             </button>
           ))}
         </div>
-        {/* Language selector bar */}
+        {/* Language selector — a dropdown, grouped (live 2026-11-28):
+            25 languages no longer fit as a row of buttons. Auto detects
+            the language from the prompt; English is the default site
+            language. */}
         <div className={styles.langBar}>
           <span className={styles.langLabel}>{ui.langLabel}</span>
-          {(
-            [
-              { id: 'auto', label: 'Auto' },
-              { id: 'mr', label: '🚩 मराठी' },
-              { id: 'hi', label: '🇮🇳 हिन्दी' },
-              { id: 'en', label: '🇬🇧 English' },
-              { id: 'bi', label: '🌐 Bilingual' },
-            ] as const
-          ).map(l => (
-            <button
-              key={l.id}
-              type="button"
-              className={`${styles.langBtn} ${selectedLang === l.id ? styles.langBtnActive : ''}`}
-              onClick={() => setSelectedLang(l.id)}
-            >
-              {l.label}
-            </button>
-          ))}
+          <select
+            className={styles.langSelect}
+            value={selectedLang}
+            onChange={e => setSelectedLang(e.target.value as 'auto' | AILang)}
+            disabled={isLoading}
+            aria-label={ui.language}
+          >
+            <option value="auto">Auto — detect from prompt</option>
+            <option value="en">English</option>
+            <optgroup label="Indian languages">
+              {ALL_LANGS.filter(c => ['hi', 'mr', 'bn', 'ta', 'te', 'gu', 'pa', 'kn', 'ml', 'ur', 'or', 'as'].includes(c)).map(c => (
+                <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
+              ))}
+            </optgroup>
+            <optgroup label="World languages">
+              {ALL_LANGS.filter(c => ['es', 'fr', 'de', 'pt', 'ar', 'ru', 'zh', 'ja', 'ko', 'it', 'tr', 'nl'].includes(c)).map(c => (
+                <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
+              ))}
+            </optgroup>
+            <option value="bi">🌐 Bilingual (English + मराठी / हिन्दी)</option>
+          </select>
         </div>
 
         {/* Mode + type controls (audit M2/M3): the modal used to

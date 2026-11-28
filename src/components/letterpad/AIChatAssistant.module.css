@@ -501,6 +501,25 @@
   white-space: nowrap;
   margin-right: 2px;
 }
+/* Language dropdown (live 2026-11-28): 25 languages no longer fit
+   as a row of buttons, so the bar is a native select — grouped
+   (Indian / World), full-width on small screens, no clipping. */
+.langSelect {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: var(--st-input);
+  color: var(--st-text);
+  cursor: pointer;
+}
+.langSelect:focus {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 1px;
+}
 .langBtn {
   font-size: 10px;
   font-weight: 600;

@@ -27,6 +27,9 @@ import {
   stripTrailingClosing,
   tokensOf,
   isUngroundedValue,
+  LANG_META,
+  langNeedsRepair,
+  isTargetScript,
   type AILang,
   type KnownLetterType,
 } from '@/lib/letterpad/typeProtocols';
@@ -356,6 +359,8 @@ CRITICAL GROUND TRUTH & ANTI-HALLUCINATION RULES:
      * Salutation and closing stay in English ("Sir/Madam", "Yours faithfully").
    - If language is English ('en'):
      * Closing: "Yours faithfully," or "Yours sincerely,".
+   - If language is any other supported language (Bengali, Tamil, Telugu, Gujarati, Punjabi, Kannada, Malayalam, Urdu, Odia, Assamese, Spanish, French, German, Portuguese, Arabic, Russian, Chinese, Japanese, Korean, Italian, Turkish, Dutch):
+     * ALL fields (e1, e2, e3, dept, ofc, city, sub, sal, body, cls, toD, toA, sn, sd, sh) MUST be in that language — the letterhead (organisation, department, office, city, signatory name and designation) is transliterated into that language from the brief, never left in English. A body in the target language with an English letterhead is a mixed-language letter, not a letter in that language. (User-typed signatory fields are ground truth per rule 1 and stay exactly as typed; this rule covers the fields YOU generate.)
 4. BODY PARAGRAPHS:
    - Generate a single, coherent, professionally phrased letter body. DO NOT repeat or duplicate paragraphs.
    - Use double newlines (\\n\\n) between paragraphs.
@@ -372,7 +377,7 @@ MANDATORY FIELD RULES (never skip):
 - "body": no [bracket] placeholders for core facts the user already gave (dates, names, amounts they mentioned must appear as real text). Only use ______ blanks for genuinely unknown details like order numbers.
 
 JSON SCHEMA (return header/contact fields when the ground truth gives them; in Body-Only mode return them exactly as ground truth, never invented; in Entire Letterhead mode derive e1/dept/sd from the SENDER named in the brief itself when the form is empty — never invent phone, email, city, PIN, address, or an emblem/seal):
-LANGUAGE OVERRIDE FOR EVERY FIELD BELOW: the labels (e.g. "English heading line", "use user-provided designation") describe the FIELD's role, NOT its language. EVERY field value — including e1/e2/e3, dept, ofc, city, sd, sn — MUST be in the TARGET LANGUAGE (${targetLang === 'mr' ? 'मराठी' : targetLang === 'hi' ? 'हिन्दी' : targetLang === 'bi' ? `Bilingual English + ${secondLang === 'mr' ? 'मराठी' : 'हिन्दी'}` : 'English'}). For Marathi/Hindi, transliterate EVERY value into Devanagari, including the designation (sd) and the department (dept) — never return them in English even when the brief or the user-provided designation is in English. (A field the user typed stays as typed — the route keeps it; this rule covers the values YOU generate.)
+LANGUAGE OVERRIDE FOR EVERY FIELD BELOW: the labels (e.g. "English heading line", "use user-provided designation") describe the FIELD's role, NOT its language. EVERY field value — including e1/e2/e3, dept, ofc, city, sd, sn — MUST be in the TARGET LANGUAGE (${targetLang === 'bi' ? `Bilingual English + ${secondLang === 'mr' ? 'मराठी' : 'हिन्दी'}` : `${LANG_META[targetLang]?.name || 'English'} (${LANG_META[targetLang]?.nativeName || 'English'})`}). For a non-Latin script, transliterate EVERY value into that script, including the designation (sd) and the department (dept) — never return them in English even when the brief or the user-provided designation is in English. (A field the user typed stays as typed — the route keeps it; this rule covers the values YOU generate.)
 {
   "detected_type": "string",
   "is_personal": false,
@@ -447,7 +452,7 @@ LANGUAGE OVERRIDE FOR EVERY FIELD BELOW: the labels (e.g. "English heading line"
       `Office Type: ${officeType || '(not set)'}`,
       `Letter Layout Template: ${template || '(not set)'}`,
       `Generation Mode: ${generationMode === 'full' ? 'Entire Letterhead (headers may be completed from context)' : 'Body & Content Only (header/contact fields are ground truth — return them unchanged, never invented)'}`,
-      `Target Language: ${targetLang} (${targetLang === 'mr' ? 'मराठी' : targetLang === 'hi' ? 'हिंदी' : targetLang === 'bi' ? `Bilingual English + ${secondLang === 'mr' ? 'मराठी' : 'हिन्दी'}` : 'English'})`,
+      `Target Language: ${targetLang} (${targetLang === 'bi' ? `Bilingual English + ${secondLang === 'mr' ? 'मराठी' : 'हिन्दी'}` : `${LANG_META[targetLang]?.name || 'English'} (${LANG_META[targetLang]?.nativeName || 'English'})`})`,
       `Hindi Line 1 (h1): "${ctx.h1 || ''}"`,
       `Hindi Line 2 (h2): "${ctx.h2 || ''}"`,
       `English Line 1 (e1): "${ctx.e1 || ''}"`,
@@ -618,7 +623,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // the offline template is already localised, so no call is made
     // for it. A failed repair keeps the English values rather than
     // failing the whole letter.
-    if ((targetLang === 'mr' || targetLang === 'hi') && resultModel !== 'offline-template') {
+    if (langNeedsRepair(targetLang) && resultModel !== 'offline-template') {
       const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn'] as const;
       const toTransliterate: Record<string, string> = {};
       const collect = (src: Record<string, unknown>, prefix: string) => {
@@ -634,7 +639,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       if (Object.keys(toTransliterate).length > 0) {
         try {
           const repairResult = await callGroqWithFallback([
-            { role: 'system', content: `You transliterate English official titles, organisation names and place names into ${targetLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} written in Devanagari script. Transliterate each value faithfully — a designation becomes the same role in Devanagari (e.g. "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"), an office becomes the same office in Devanagari (e.g. "Office of the Member, Environment Committee" becomes "पर्यावरण समिती सदस्यांचे कार्यालय", "Beed Municipal Corporation Office" becomes "बीड महानगरपालिका कार्यालय"), a person's name becomes the same name in Devanagari (e.g. "Achyut Singh" becomes "अच्युत सिंह"). Return ONLY a JSON object with the same keys and the transliterated values, nothing else.` },
+            { role: 'system', content: `You transliterate English official titles, organisation names and place names into ${LANG_META[targetLang]?.name || 'Marathi'} (${LANG_META[targetLang]?.nativeName || 'मराठी'}). Transliterate each value faithfully — a designation becomes the same role in that language, an office becomes the same office in that language, a person's name becomes the same name in that language. Return ONLY a JSON object with the same keys and the transliterated values, nothing else.` },
             { role: 'user', content: JSON.stringify(toTransliterate) },
           ], 800);
           const fixed = extractJsonObject(repairResult.content) as Record<string, unknown>;
@@ -711,7 +716,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // default. English generation keeps the old behaviour. Marathi
     // closing is never Hindi भवदीय; a Hindi generation never keeps
     // an English closing.
-    const isNonEnglishGen = targetLang === 'mr' || targetLang === 'hi';
+    const isNonEnglishGen = targetLang !== 'en' && targetLang !== 'bi';
     // A female recipient (Smt/Mrs/Ms/Madam in the model's recipient
     // line or the brief) is addressed "Respected Madam", never "Sir".
     const langSal = salutationForRecipient(resolved, targetLang, `${str(letterData.toD)} ${description}`);
@@ -733,8 +738,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     const WARM_CLOSINGS = ['with warm regards', 'warm regards', 'with warmest regards'];
     const enforceSal = (ai: string): string => {
       if (isNonEnglishGen) {
-        if (ai && isDevanagari(ai)) return ai;
-        if (userEdited.has('sal') && gt.sal && isDevanagari(gt.sal)) return gt.sal.replace(/,+\s*$/, '');
+        if (ai && isTargetScript(ai, targetLang)) return ai;
+        if (userEdited.has('sal') && gt.sal && isTargetScript(gt.sal, targetLang)) return gt.sal.replace(/,+\s*$/, '');
         return langSal;
       }
       if (userEdited.has('sal') && gt.sal) return gt.sal.replace(/,+\s*$/, '');
@@ -752,8 +757,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     const enforceCls = (ai: string): string => {
       if (targetLang === 'mr' && (ai === 'भवदीय' || ai === 'भवदीया')) return langCls;
       if (isNonEnglishGen) {
-        if (ai && isDevanagari(ai)) return ai;
-        if (userEdited.has('cls') && gt.cls && isDevanagari(gt.cls)) return gt.cls.replace(/,+\s*$/, '');
+        if (ai && isTargetScript(ai, targetLang)) return ai;
+        if (userEdited.has('cls') && gt.cls && isTargetScript(gt.cls, targetLang)) return gt.cls.replace(/,+\s*$/, '');
         return langCls;
       }
       if (userEdited.has('cls') && gt.cls) return gt.cls.replace(/,+\s*$/, '');

@@ -11,7 +11,7 @@ import {
 } from '@/lib/letterpad/constants';
 import { generateLetterWithAI } from '@/lib/letterpad/aiService';
 import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
-import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
+import { MISSING_FIELD_LABELS, LANG_META, ALL_LANGS } from '@/lib/letterpad/typeProtocols';
 import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS, plainErrorText } from '@/lib/letterpad/generationGuards';
 import SignaturePad from './SignaturePad';
 import styles from './Sidebar.module.css';
@@ -85,7 +85,7 @@ export default function Sidebar({
  // choice; otherwise the route auto-detects from the new brief,
  // like the AI modal already does.
  const [typeTouched, setTypeTouched] = useState(false);
- const aiMode: 'content' | 'full' = state.aiMode || 'content';
+ const aiMode: 'content' | 'full' = state.aiMode || 'full';
  const setAiMode = (m: 'content' | 'full') => { if (onAiMode) onAiMode(m); };
  const [aiLoading, setAiLoading] = useState(false);
  const [aiStatus, setAiStatus] = useState('');
@@ -238,7 +238,7 @@ export default function Sidebar({
  // instead of guessing from text markers. The route's language
  // equals the dropdown's choice here (the sidebar has no Auto),
  // so this is a no-op unless the route resolved it differently.
- if (onAiLang && result.language && ['en', 'mr', 'hi', 'bi'].includes(result.language)) onAiLang(result.language);
+ if (onAiLang && result.language && (result.language in LANG_META)) onAiLang(result.language);
  // Show the exact model the server returned — no lossy shortening
  // (the old code turned e.g. llama-3.3-70b-versatile into "L-3.3-70b").
  // Surface missing fields as a warning, not a silent partial letter.
@@ -338,8 +338,16 @@ export default function Sidebar({
  <Field label={ui.language}>
  <select className={styles.select} value={aiLang} disabled={aiLoading} onChange={e => setAiLang(e.target.value)}>
  <option value="en">English (Formal Business)</option>
- <option value="mr">मराठी (Marathi - अस्सल मराठी)</option>
- <option value="hi">हिन्दी (Hindi - राजभाषा)</option>
+ <optgroup label="Indian languages">
+ {ALL_LANGS.filter(c => ['hi', 'mr', 'bn', 'ta', 'te', 'gu', 'pa', 'kn', 'ml', 'ur', 'or', 'as'].includes(c)).map(c => (
+ <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
+ ))}
+ </optgroup>
+ <optgroup label="World languages">
+ {ALL_LANGS.filter(c => ['es', 'fr', 'de', 'pt', 'ar', 'ru', 'zh', 'ja', 'ko', 'it', 'tr', 'nl'].includes(c)).map(c => (
+ <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
+ ))}
+ </optgroup>
  <option value="bi">Bilingual (English + मराठी / हिन्दी)</option>
  </select>
  </Field>

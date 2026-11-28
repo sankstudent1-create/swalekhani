@@ -6,7 +6,110 @@
 //  properly formatted organisation letterhead, user-uploaded logo only.
 // ─────────────────────────────────────────────
 
-export type AILang = 'en' | 'mr' | 'hi' | 'bi';
+export type AILang =
+  | 'en' | 'bi'
+  | 'hi' | 'mr' | 'bn' | 'ta' | 'te' | 'gu' | 'pa' | 'kn' | 'ml' | 'ur' | 'or' | 'as'
+  | 'es' | 'fr' | 'de' | 'pt' | 'ar' | 'ru' | 'zh' | 'ja' | 'ko' | 'it' | 'tr' | 'nl';
+
+// ── Language catalogue (live 2026-11-28) ──
+// Every Indian language and popular world language the letterpad
+// supports. `script` is the Unicode range used to detect a direct
+// prompt written in that language; `needsRepair` means the letter's
+// header/signatory fields must be transliterated into this script
+// (Latin-script languages need no repair — the model writes them
+// directly). `rtl` marks right-to-left scripts (Arabic, Urdu).
+// `salutation` / `closing` are the formal defaults used when a
+// letter type has no override for this language.
+export interface LangMeta {
+  code: AILang;
+  name: string;
+  nativeName: string;
+  script: RegExp | null;
+  needsRepair: boolean;
+  rtl: boolean;
+  salutation: string;
+  closing: string;
+}
+
+export const LANG_META: Record<AILang, LangMeta> = {
+  en: { code: 'en', name: 'English', nativeName: 'English', script: null, needsRepair: false, rtl: false, salutation: 'Respected Sir', closing: 'Yours faithfully' },
+  bi: { code: 'bi', name: 'Bilingual', nativeName: 'Bilingual', script: null, needsRepair: false, rtl: false, salutation: 'Respected Sir', closing: 'Yours faithfully' },
+  hi: { code: 'hi', name: 'Hindi', nativeName: 'हिन्दी', script: /[\u0900-\u097F]/, needsRepair: true, rtl: false, salutation: 'आदरणीय महोदय', closing: 'भवदीय' },
+  mr: { code: 'mr', name: 'Marathi', nativeName: 'मराठी', script: /[\u0900-\u097F]/, needsRepair: true, rtl: false, salutation: 'आदरणीय महोदय', closing: 'आपला नम्र' },
+  bn: { code: 'bn', name: 'Bengali', nativeName: 'বাংলা', script: /[\u0980-\u09FF]/, needsRepair: true, rtl: false, salutation: 'মাননীয় মহাশয়', closing: 'বিনীত' },
+  ta: { code: 'ta', name: 'Tamil', nativeName: 'தமிழ்', script: /[\u0B80-\u0BFF]/, needsRepair: true, rtl: false, salutation: 'மதிப்பிற்குரிய ஐயா', closing: 'தங்கள் உண்மையுள்ள' },
+  te: { code: 'te', name: 'Telugu', nativeName: 'తెలుగు', script: /[\u0C00-\u0C7F]/, needsRepair: true, rtl: false, salutation: 'గౌరవనీయ మహాశయ', closing: 'మీ విధేయుడు' },
+  gu: { code: 'gu', name: 'Gujarati', nativeName: 'ગુજરાતી', script: /[\u0A80-\u0AFF]/, needsRepair: true, rtl: false, salutation: 'માનનીય મહાશય', closing: 'આપનો વિશ્વાસુ' },
+  pa: { code: 'pa', name: 'Punjabi', nativeName: 'ਪੰਜਾਬੀ', script: /[\u0A00-\u0A7F]/, needsRepair: true, rtl: false, salutation: 'ਸਤਿਕਾਰਯੋਗ ਮਹੋਦਯ', closing: 'ਆਪਦਾ ਵਫ਼ਾਦਾਰ' },
+  kn: { code: 'kn', name: 'Kannada', nativeName: 'ಕನ್ನಡ', script: /[\u0C80-\u0CFF]/, needsRepair: true, rtl: false, salutation: 'ಗೌರವಾನ್ವಿತ ಮಹೋದಯರೇ', closing: 'ತಮ್ಮ ವಿಶ್ವಾಸಿ' },
+  ml: { code: 'ml', name: 'Malayalam', nativeName: 'മലയാളം', script: /[\u0D00-\u0D7F]/, needsRepair: true, rtl: false, salutation: 'ബഹുമാനപ്പെട്ട മഹോദയ', closing: 'വിശ്വസ്തതയോടെ' },
+  ur: { code: 'ur', name: 'Urdu', nativeName: 'اردو', script: /[\u0600-\u06FF]/, needsRepair: true, rtl: true, salutation: 'محترم جناب', closing: 'آپ کا مخلص' },
+  or: { code: 'or', name: 'Odia', nativeName: 'ଓଡ଼ିଆ', script: /[\u0B00-\u0B7F]/, needsRepair: true, rtl: false, salutation: 'ମାନ୍ୟବର ମହାଶୟ', closing: 'ଆପଣଙ୍କର ବିଶ୍ୱସ୍ତ' },
+  as: { code: 'as', name: 'Assamese', nativeName: 'অসমীয়া', script: /[\u0980-\u09FF]/, needsRepair: true, rtl: false, salutation: 'মাননীয় মহাশয়', closing: 'বিনীত' },
+  es: { code: 'es', name: 'Spanish', nativeName: 'Español', script: null, needsRepair: false, rtl: false, salutation: 'Estimado señor', closing: 'Atentamente' },
+  fr: { code: 'fr', name: 'French', nativeName: 'Français', script: null, needsRepair: false, rtl: false, salutation: 'Madame, Monsieur', closing: 'Veuillez agréer, Madame, Monsieur, mes salutations distinguées' },
+  de: { code: 'de', name: 'German', nativeName: 'Deutsch', script: null, needsRepair: false, rtl: false, salutation: 'Sehr geehrte Damen und Herren', closing: 'Mit freundlichen Grüßen' },
+  pt: { code: 'pt', name: 'Portuguese', nativeName: 'Português', script: null, needsRepair: false, rtl: false, salutation: 'Exmo. Senhor', closing: 'Atenciosamente' },
+  ar: { code: 'ar', name: 'Arabic', nativeName: 'العربية', script: /[\u0600-\u06FF]/, needsRepair: true, rtl: true, salutation: 'السيد المحترم', closing: 'وتفضلوا بقبول فائق الاحترام' },
+  ru: { code: 'ru', name: 'Russian', nativeName: 'Русский', script: /[\u0400-\u04FF]/, needsRepair: true, rtl: false, salutation: 'Уважаемый господин', closing: 'С уважением' },
+  zh: { code: 'zh', name: 'Chinese', nativeName: '中文', script: /[\u4E00-\u9FFF]/, needsRepair: true, rtl: false, salutation: '尊敬的先生', closing: '此致敬礼' },
+  ja: { code: 'ja', name: 'Japanese', nativeName: '日本語', script: /[\u3040-\u30FF\u4E00-\u9FFF]/, needsRepair: true, rtl: false, salutation: '拝啓', closing: '敬具' },
+  ko: { code: 'ko', name: 'Korean', nativeName: '한국어', script: /[\uAC00-\uD7AF\u1100-\u11FF]/, needsRepair: true, rtl: false, salutation: '존경하는 귀하께', closing: '올림' },
+  it: { code: 'it', name: 'Italian', nativeName: 'Italiano', script: null, needsRepair: false, rtl: false, salutation: 'Egregio Signore', closing: 'Distinti saluti' },
+  tr: { code: 'tr', name: 'Turkish', nativeName: 'Türkçe', script: null, needsRepair: false, rtl: false, salutation: 'Sayın Yetkili', closing: 'Saygılarımla' },
+  nl: { code: 'nl', name: 'Dutch', nativeName: 'Nederlands', script: null, needsRepair: false, rtl: false, salutation: 'Geachte heer/mevrouw', closing: 'Met vriendelijke groet' },
+};
+
+/** All letter languages in UI order: English, Indian, then world. */
+export const ALL_LANGS: AILang[] = ['en', 'hi', 'mr', 'bn', 'ta', 'te', 'gu', 'pa', 'kn', 'ml', 'ur', 'or', 'as', 'es', 'fr', 'de', 'pt', 'ar', 'ru', 'zh', 'ja', 'ko', 'it', 'tr', 'nl'];
+
+/** True when the language's script is not Latin (needs the transliteration repair). */
+export function langNeedsRepair(lang: string | undefined): boolean {
+  const m = lang ? LANG_META[lang as AILang] : undefined;
+  return !!m?.needsRepair;
+}
+
+/** True when the language reads right-to-left. */
+export function langIsRtl(lang: string | undefined): boolean {
+  const m = lang ? LANG_META[lang as AILang] : undefined;
+  return !!m?.rtl;
+}
+
+// ── PDF static labels (live 2026-11-28) ──
+// The PDF's fixed labels (date, copy-to head, enclosures head) are
+// localised with the letter language, like the paper's. Languages
+// not listed here fall back to the English labels.
+export const LANG_LABELS: Partial<Record<AILang, { date: string; copy: string; enclosures: string; to: string; sub: string; ref: string }>> = {
+  en: { date: 'Dated: ', copy: 'Copy forwarded for information and necessary action to:', enclosures: 'Enclosures: ', to: 'To', sub: 'Sub: ', ref: 'Ref: ' },
+  hi: { date: 'दिनांक: ', copy: 'प्रतिलिपि सूचनार्थ एवं आवश्यक कार्यवाही हेतु:', enclosures: 'संलग्नक: ', to: 'प्रति', sub: 'विषय: ', ref: 'संदर्भ: ' },
+  mr: { date: 'दिनांक: ', copy: 'प्रत माहितीसाठी व आवश्यक कार्यवाहीसाठी:', enclosures: 'संलग्नके: ', to: 'प्रति', sub: 'विषय: ', ref: 'संदर्भ: ' },
+  bn: { date: 'তারিখ: ', copy: 'অনুলিপি:', enclosures: 'সংযুক্তি: ', to: 'প্রতি', sub: 'বিষয়: ', ref: 'সূত্র: ' },
+  ta: { date: 'தேதி: ', copy: 'நகல்:', enclosures: 'இணைப்புகள்: ', to: 'பெறுநர்', sub: 'பொருள்: ', ref: 'குறிப்பு: ' },
+  te: { date: 'తేదీ: ', copy: 'ప్రతి:', enclosures: 'జతపరచినవి: ', to: 'గ్రహీత', sub: 'విషయం: ', ref: 'సూచన: ' },
+  gu: { date: 'તારીખ: ', copy: 'નકલ:', enclosures: 'બિડાણ: ', to: 'પ્રતિ', sub: 'વિષય: ', ref: 'સંદર્ભ: ' },
+  pa: { date: 'ਮਿਤੀ: ', copy: 'ਕਾਪੀ:', enclosures: 'ਨੱਥੀ: ', to: 'ਪ੍ਰਤੀ', sub: 'ਵਿਸ਼ਾ: ', ref: 'ਹਵਾਲਾ: ' },
+  kn: { date: 'ದಿನಾಂಕ: ', copy: 'ಪ್ರತಿ:', enclosures: 'ಲಗತ್ತುಗಳು: ', to: 'ಗೆ', sub: 'ವಿಷಯ: ', ref: 'ಉಲ್ಲೇಖ: ' },
+  ml: { date: 'തീയതി: ', copy: 'പകർപ്പ്:', enclosures: 'അനുബന്ധങ്ങൾ: ', to: 'സ്വീകർത്താവ്', sub: 'വിഷയം: ', ref: 'സൂചന: ' },
+  ur: { date: 'تاریخ: ', copy: 'نقل:', enclosures: 'منسلکات: ', to: 'بخدمت', sub: 'موضوع: ', ref: 'حوالہ: ' },
+  or: { date: 'ତାରିଖ: ', copy: 'ନକଲ:', enclosures: 'ସଂଲଗ୍ନ: ', to: 'ପ୍ରତି', sub: 'ବିଷୟ: ', ref: 'ସନ୍ଦର୍ଭ: ' },
+  as: { date: 'তাৰিখ: ', copy: 'প্ৰতিলিপি:', enclosures: 'সংলগ্ন: ', to: 'প্ৰতি', sub: 'বিষয়: ', ref: 'প্ৰসংগ: ' },
+  es: { date: 'Fecha: ', copy: 'Copia a:', enclosures: 'Anexos: ', to: 'A', sub: 'Asunto: ', ref: 'Ref.: ' },
+  fr: { date: 'Date : ', copy: 'Copie à :', enclosures: 'Pièces jointes : ', to: 'À', sub: 'Objet : ', ref: 'Réf. : ' },
+  de: { date: 'Datum: ', copy: 'Kopie an:', enclosures: 'Anlagen: ', to: 'An', sub: 'Betreff: ', ref: 'Az.: ' },
+  pt: { date: 'Data: ', copy: 'Cópia para:', enclosures: 'Anexos: ', to: 'A', sub: 'Assunto: ', ref: 'Ref.: ' },
+  ar: { date: 'التاريخ: ', copy: 'نسخة إلى:', enclosures: 'المرفقات: ', to: 'إلى', sub: 'الموضوع: ', ref: 'المرجع: ' },
+  ru: { date: 'Дата: ', copy: 'Копия:', enclosures: 'Приложения: ', to: 'Кому', sub: 'Тема: ', ref: 'Исх.: ' },
+  zh: { date: '日期：', copy: '抄送：', enclosures: '附件：', to: '致', sub: '主题：', ref: '编号：' },
+  ja: { date: '日付：', copy: '写し：', enclosures: '添付書類：', to: '宛', sub: '件名：', ref: '参照：' },
+  ko: { date: '날짜: ', copy: '사본:', enclosures: '첨부: ', to: '받는 사람', sub: '제목: ', ref: '참조: ' },
+  it: { date: 'Data: ', copy: 'Copia a:', enclosures: 'Allegati: ', to: 'A', sub: 'Oggetto: ', ref: 'Rif.: ' },
+  tr: { date: 'Tarih: ', copy: 'Kopya:', enclosures: 'Ekler: ', to: 'Kime', sub: 'Konu: ', ref: 'Ref.: ' },
+  nl: { date: 'Datum: ', copy: 'Kopie aan:', enclosures: 'Bijlagen: ', to: 'Aan', sub: 'Onderwerp: ', ref: 'Ref.: ' },
+};
+
+export function langLabels(lang: string | undefined): { date: string; copy: string; enclosures: string; to: string; sub: string; ref: string } {
+  return (lang && LANG_LABELS[lang as AILang]) || LANG_LABELS.en!;
+}
 
 export const KNOWN_LETTER_TYPES = [
   'corporate', 'invitation', 'complaint', 'rti', 'rti_reply', 'notice', 'circular',
@@ -271,13 +374,13 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
 };
 
 // ── Language defaults ──────────────────────────
-const LANG_SAL: Record<AILang, string> = {
-  en: 'Sir/Madam', mr: 'महोदय', hi: 'महोदय', bi: 'Sir/Madam',
-};
-const LANG_CLS: Record<AILang, string> = {
-  // Marathi closing is NEVER Hindi भवदीय; Hindi closing is भवदीय.
-  en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully',
-};
+const LANG_SAL: Record<AILang, string> = Object.fromEntries(
+  (Object.keys(LANG_META) as AILang[]).map((c) => [c, LANG_META[c].salutation]),
+) as Record<AILang, string>;
+const LANG_CLS: Record<AILang, string> = Object.fromEntries(
+  (Object.keys(LANG_META) as AILang[]).map((c) => [c, LANG_META[c].closing]),
+) as Record<AILang, string>;
+// Marathi closing is NEVER Hindi भवदीय; Hindi closing is भवदीय.
 
 export function salutationFor(type: KnownLetterType, lang: AILang): string {
   return TYPE_PROTOCOLS[type].salutation[lang] ?? LANG_SAL[lang];
@@ -334,10 +437,28 @@ export function detectBriefLang(
   let langParam = (language || 'en').toLowerCase();
   if (langParam === 'auto') langParam = 'en';
   const descLower = desc.toLowerCase();
-  const hasDevanagari = /[\u0900-\u097F]/.test(desc);
   const countWords = (re: RegExp) => (desc.match(re) || []).length;
   const marathiScore = countWords(ROMANISED_MARATHI);
   const hindiScore = countWords(ROMANISED_HINDI);
+
+  // An explicit, supported language code always wins — the user
+  // picked it in the language bar. This is how every Indian and
+  // world language is selected; detection below is only the
+  // fallback for a direct prompt with no explicit choice.
+  const explicit = (Object.keys(LANG_META) as AILang[]).find((c) => c === langParam);
+  if (explicit && explicit !== 'bi') {
+    return { targetLang: explicit, secondLang: 'mr' };
+  }
+
+  // Script detection: a direct prompt written in a non-Latin script
+  // names its language. Bengali and Assamese share a script; the
+  // explicit code (or the word অসমীয়া / Assamese) disambiguates.
+  // Devanagari is shared by Hindi and Marathi — the romanised word
+  // lists below disambiguate those two.
+  const scriptLang = (Object.keys(LANG_META) as AILang[]).find((c) => {
+    const m = LANG_META[c];
+    return m.script && m.script.test(desc);
+  });
 
   const isMarathi =
     langParam === 'mr' ||
@@ -347,7 +468,6 @@ export function detectBriefLang(
   const isHindi =
     !isMarathi && (
       langParam === 'hi' ||
-      hasDevanagari ||
       descLower.includes('hindi') ||
       /(आवेदन|पत्र लिखें|शिकायत|बिजली|छुट्टी)/.test(desc) ||
       hindiScore > 0
@@ -369,6 +489,7 @@ export function detectBriefLang(
   if (wantsBilingual) targetLang = 'bi';
   else if (isMarathi) targetLang = 'mr';
   else if (isHindi) targetLang = 'hi';
+  else if (scriptLang && scriptLang !== 'hi' && scriptLang !== 'mr') targetLang = scriptLang;
   else targetLang = 'en';
   return { targetLang, secondLang };
 }
@@ -1029,6 +1150,19 @@ export function isDevanagari(v?: string | null): boolean {
   return /[\u0900-\u097F]/.test(v || '');
 }
 
+/** True when the value is written in the target language's script.
+ * For a Latin-script language the script cannot distinguish it from
+ * English, so any non-empty value counts (the model's language
+ * instruction is the guard there). For a non-Latin script, the value
+ * must contain at least one character of that script. */
+export function isTargetScript(v: string | null | undefined, lang: AILang): boolean {
+  const val = (v || '').trim();
+  if (!val) return false;
+  const meta = LANG_META[lang];
+  if (!meta || !meta.script) return true;
+  return meta.script.test(val);
+}
+
 // ── Localisation for Hindi/Marathi letters (Defect 8) ─────
 // The model is told to write everything in the target language, but
 // it still returns English generic recipients ("The Customer Service
@@ -1350,11 +1484,20 @@ export const MISSING_FIELD_LABELS: Record<string, string> = {
 
 export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 'mr' | 'hi', recipientText = ''): string {
   const p = TYPE_PROTOCOLS[type];
+  const meta = LANG_META[lang];
+  // Language note: Marathi and Hindi keep their detailed notes
+  // (formal terminology, never-mix rule). Every other language gets
+  // the same rule in generic form — write EVERYTHING in that
+  // language, letterhead included, transliterated from the brief,
+  // never left in English. A letter whose body is in the target
+  // language but whose letterhead stays English is a mixed-language
+  // letter, not a letter in that language.
   const langNote =
     lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय. The letterhead fields MUST be Marathi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English (e.g. "Beed Municipal Corporation" becomes "बीड महानगरपालिका", "Achyut Singh" becomes "अच्युत सिंह"). A letter whose body is Marathi but whose letterhead stays English is a mixed-language letter, not a Marathi letter.' :
-    lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिंदी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया). The letterhead fields MUST be Hindi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English. A letter whose body is Hindi but whose letterhead stays English is a mixed-language letter, not a Hindi letter.' :
+    lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिन्दी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया). The letterhead fields MUST be Hindi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English. A letter whose body is Hindi but whose letterhead stays English is a mixed-language letter, not a Hindi letter.' :
     lang === 'bi' ? `BILINGUAL: Write the body in bilingual format — every English paragraph followed immediately by its ${secondLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} equivalent, in the same order. Salutation and closing stay in English.` :
-    'Write in formal English.';
+    lang === 'en' ? 'Write in formal English.' :
+    `MANDATORY: Write EVERYTHING in ${meta.name} (${meta.nativeName}). Use formal, grammatically flawless ${meta.name} for an official letter. The letterhead fields MUST be in ${meta.name} too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into ${meta.name} from the brief, never left in English. A letter whose body is in ${meta.name} but whose letterhead stays English is a mixed-language letter, not a ${meta.name} letter.`;
   const rtiReplyMust = type === 'rti_reply'
     ? `\nMANDATORY CITATION: The appeal paragraph MUST contain the exact text 'Section 19(1)' — a paraphrase like 'first appeal within 30 days' without the section number is NOT sufficient. Name the First Appellate Authority by designation.`
     : '';

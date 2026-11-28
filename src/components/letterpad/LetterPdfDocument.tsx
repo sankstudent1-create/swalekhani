@@ -86,6 +86,7 @@ import {
 import type { AppState, LetterForm, TemplateType } from '@/types/letterpad';
 import { dedupeHeaderLines, headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
 import { detectLetterLang, effectiveLetterLang } from '@/lib/letterpad/language';
+import { langLabels, type AILang } from '@/lib/letterpad/typeProtocols';
 
 // ── Fonts (same pattern as Srot's registerPdfFonts: base='' in the
 // browser resolves to /fonts/… under public/; a node render check
@@ -124,6 +125,67 @@ export function registerLetterPdfFonts(base = '') {
   reg('EBGaramond', 'EBGaramond-Regular.ttf', 'EBGaramond-Bold.ttf');
   reg('SourceSerif4', 'SourceSerif4-Regular.ttf', 'SourceSerif4-Bold.ttf');
   reg('TiroDevanagariHindi', 'TiroDevanagariHindi-Regular.ttf', 'TiroDevanagariHindi-Regular.ttf');
+  // Multi-language fonts (live 2026-11-28): Noto Sans static
+  // instances (400/700, wdth pinned to 100) for every Indian script
+  // plus Arabic and a Latin+Cyrillic Noto Sans for Russian. CJK
+  // (Chinese/Japanese/Korean) has no embedded font — those fonts are
+  // ~8MB each and cannot be bundled; CJK letters render in the
+  // preview and the PNG export (browser system fonts) and fall back
+  // in the vector PDF.
+  reg('NotoSansBengali', 'NotoSansBengali-Regular.ttf', 'NotoSansBengali-Bold.ttf');
+  reg('NotoSansTamil', 'NotoSansTamil-Regular.ttf', 'NotoSansTamil-Bold.ttf');
+  reg('NotoSansTelugu', 'NotoSansTelugu-Regular.ttf', 'NotoSansTelugu-Bold.ttf');
+  reg('NotoSansGujarati', 'NotoSansGujarati-Regular.ttf', 'NotoSansGujarati-Bold.ttf');
+  reg('NotoSansGurmukhi', 'NotoSansGurmukhi-Regular.ttf', 'NotoSansGurmukhi-Bold.ttf');
+  reg('NotoSansKannada', 'NotoSansKannada-Regular.ttf', 'NotoSansKannada-Bold.ttf');
+  reg('NotoSansMalayalam', 'NotoSansMalayalam-Regular.ttf', 'NotoSansMalayalam-Bold.ttf');
+  reg('NotoSansOriya', 'NotoSansOriya-Regular.ttf', 'NotoSansOriya-Bold.ttf');
+  reg('NotoNaskhArabic', 'NotoNaskhArabic-Regular.ttf', 'NotoNaskhArabic-Bold.ttf');
+  reg('NotoSans', 'NotoSans-Regular.ttf', 'NotoSans-Bold.ttf');
+}
+
+// ── Script → PDF font (multi-language, live 2026-11-28) ──
+// Each non-Latin script gets its embedded Noto font. Latin-script
+// languages use the paper's Latin font (resolved separately).
+// CJK has no embedded font (see the register note above) — it falls
+// back to NotoSans, which has no CJK glyphs, so a CJK vector PDF
+// shows missing glyphs; the PNG export is the working path there.
+const SCRIPT_PDF_FONT: Record<string, string> = {
+  bn: 'NotoSansBengali', as: 'NotoSansBengali',
+  ta: 'NotoSansTamil', te: 'NotoSansTelugu', gu: 'NotoSansGujarati',
+  pa: 'NotoSansGurmukhi', kn: 'NotoSansKannada', ml: 'NotoSansMalayalam',
+  or: 'NotoSansOriya', ur: 'NotoNaskhArabic', ar: 'NotoNaskhArabic',
+  ru: 'NotoSans', zh: 'NotoSans', ja: 'NotoSans', ko: 'NotoSans',
+};
+
+/** The PDF font family for a letter written in this language. */
+function scriptFontForLang(lang: string | undefined): string | null {
+  if (!lang) return null;
+  return SCRIPT_PDF_FONT[lang] || null;
+}
+
+// A single regex that splits a string into runs of each non-Latin
+// script (used by SegText). Latin text falls between the runs.
+const SCRIPT_RUN = /([\u0900-\u097F]+|[\u0980-\u09FF]+|[\u0B80-\u0BFF]+|[\u0C00-\u0C7F]+|[\u0A80-\u0AFF]+|[\u0A00-\u0A7F]+|[\u0C80-\u0CFF]+|[\u0D00-\u0D7F]+|[\u0600-\u06FF]+|[\u0B00-\u0B7F]+|[\u0400-\u04FF]+|[\u4E00-\u9FFF]+|[\u3040-\u30FF]+|[\uAC00-\uD7AF\u1100-\u11FF]+)/g;
+
+/** Which script a text run belongs to (for SegText font picking). */
+function scriptOfRun(run: string): string | null {
+  const c = run.charCodeAt(0);
+  if (c >= 0x0900 && c <= 0x097F) return 'deva';
+  if (c >= 0x0980 && c <= 0x09FF) return 'bn';
+  if (c >= 0x0B80 && c <= 0x0BFF) return 'ta';
+  if (c >= 0x0C00 && c <= 0x0C7F) return 'te';
+  if (c >= 0x0A80 && c <= 0x0AFF) return 'gu';
+  if (c >= 0x0A00 && c <= 0x0A7F) return 'pa';
+  if (c >= 0x0C80 && c <= 0x0CFF) return 'kn';
+  if (c >= 0x0D00 && c <= 0x0D7F) return 'ml';
+  if (c >= 0x0600 && c <= 0x06FF) return 'ar';
+  if (c >= 0x0B00 && c <= 0x0B7F) return 'or';
+  if (c >= 0x0400 && c <= 0x04FF) return 'ru';
+  if (c >= 0x4E00 && c <= 0x9FFF) return 'cjk';
+  if ((c >= 0x3040 && c <= 0x30FF)) return 'cjk';
+  if ((c >= 0xAC00 && c <= 0xD7AF) || (c >= 0x1100 && c <= 0x11FF)) return 'cjk';
+  return null;
 }
 
 // ── Language detection ────────────────────────────────────
@@ -134,7 +196,7 @@ export function registerLetterPdfFonts(base = '') {
 // name in an English letter made the PDF render Hindi labels/fonts
 // while the paper stayed English.
 const DEVANAGARI = /[\u0900-\u097F]/;
-function letterLang(form: LetterForm, aiLang?: string): 'en' | 'hi' | 'mr' {
+function letterLang(form: LetterForm, aiLang?: string): AILang {
   return effectiveLetterLang(aiLang, form);
 }
 
@@ -142,12 +204,18 @@ function letterLang(form: LetterForm, aiLang?: string): 'en' | 'hi' | 'mr' {
 // state.font is FONT_MAP's key in LetterPaper: '' = Outfit/Poppins
 // sans, fg = EB Garamond, fs = Source Serif 4, fd2 = Poppins +
 // Noto Serif Devanagari, ft = Tiro Devanagari Hindi, fn = DM Sans.
-function resolvePdfFont(lang: 'en' | 'hi' | 'mr', fontClass: string): {
+function resolvePdfFont(lang: AILang, fontClass: string): {
   family: string; bodySize: number; bodyLineHeight: number;
 } {
   // Devanagari body matches the paper (audit S4): 13.5px = 10.125pt
   // at line-height 2.1 — the old 11.5/12pt at 1.9 was 14–18% larger
   // and wrapped earlier than the preview.
+  // Any other non-Latin script uses its embedded Noto font at the
+  // same Devanagari body size (the scripts share the metrics).
+  const scriptFont = scriptFontForLang(lang);
+  if (scriptFont && lang !== 'mr' && lang !== 'hi') {
+    return { family: scriptFont, bodySize: 10.125, bodyLineHeight: 2.1 };
+  }
   if (lang === 'mr') {
     // Marathi override (see header note): Baloo 2 — EXCEPT when the
     // user picked Poppins ('fd2', the Devanagari default): then the
@@ -199,8 +267,8 @@ function resolvePdfFont(lang: 'en' | 'hi' | 'mr', fontClass: string): {
 //     an otherwise English letter).
 // Static labels are single-script by construction (they localise
 // with the body language), so they keep the plain <Text> path.
-function resolvePdfScriptFonts(lang: 'en' | 'hi' | 'mr', fontClass: string): {
-  latin: string; deva: string;
+function resolvePdfScriptFonts(lang: AILang, fontClass: string): {
+  latin: string; deva: string; byScript: Record<string, string>;
 } {
   // Audit S3: the Latin fragment font is the paper's real font now.
   // Tiro Devanagari Hindi covers both scripts, so it serves both.
@@ -209,42 +277,60 @@ function resolvePdfScriptFonts(lang: 'en' | 'hi' | 'mr', fontClass: string): {
     : fontClass === 'fn' ? 'DMSans'
     : fontClass === 'ft' ? 'TiroDevanagariHindi'
     : 'Poppins';
-  if (fontClass === 'ft') return { latin: 'TiroDevanagariHindi', deva: 'TiroDevanagariHindi' };
+  // Per-script fonts for every non-Latin script (live 2026-11-28).
+  // Devanagari keeps its lang/fontClass pairing below; the rest use
+  // their Noto font. CJK falls back to NotoSans (no CJK glyphs —
+  // see the register note; the PNG export is the working path).
+  const byScript: Record<string, string> = {
+    bn: 'NotoSansBengali', as: 'NotoSansBengali', ta: 'NotoSansTamil',
+    te: 'NotoSansTelugu', gu: 'NotoSansGujarati', pa: 'NotoSansGurmukhi',
+    kn: 'NotoSansKannada', ml: 'NotoSansMalayalam', or: 'NotoSansOriya',
+    ar: 'NotoNaskhArabic', ru: 'NotoSans', cjk: 'NotoSans',
+  };
+  if (fontClass === 'ft') return { latin: 'TiroDevanagariHindi', deva: 'TiroDevanagariHindi', byScript };
   if (lang === 'mr') {
     // Poppins choice ('fd2') keeps Poppins Latin + Noto Serif
     // Devanagari; every other Marathi font keeps Baloo 2.
-    if (fontClass === 'fd2') return { latin: 'Poppins', deva: 'NotoSerifDevanagari' };
-    return { latin: 'Baloo2', deva: 'Baloo2' };
+    if (fontClass === 'fd2') return { latin: 'Poppins', deva: 'NotoSerifDevanagari', byScript };
+    return { latin: 'Baloo2', deva: 'Baloo2', byScript };
   }
   if (lang === 'hi') {
     const deva = fontClass === 'fd2' ? 'NotoSerifDevanagari' : 'NotoSansDevanagari';
-    return { latin, deva };
+    return { latin, deva, byScript };
   }
-  return { latin, deva: 'NotoSansDevanagari' };
+  // A non-Devanagari letter: the letter's own script font is the
+  // deva slot too, so a single-script field renders in it.
+  const own = scriptFontForLang(lang);
+  return { latin, deva: own || 'NotoSansDevanagari', byScript };
 }
 
 function SegText({ fonts, text, style, latinOverride }: {
-  fonts: { latin: string; deva: string };
+  fonts: { latin: string; deva: string; byScript?: Record<string, string> };
   text: string;
   style?: any;
   // Meta/ref/signature-contact rows mirror the paper's DM Mono:
   // Latin fragments stay Courier there, Devanagari still switches.
   latinOverride?: string;
 }) {
-  const parts = text.split(/([\u0900-\u097F]+)/g).filter(Boolean);
+  const fontForRun = (run: string): string => {
+    const s = scriptOfRun(run);
+    if (!s) return latinOverride || fonts.latin;
+    if (s === 'deva') return fonts.deva;
+    return (fonts.byScript && fonts.byScript[s]) || fonts.deva;
+  };
+  const parts = text.split(SCRIPT_RUN).filter(Boolean);
   // Audit S1: a single-fragment field used to return a bare <Text>
   // inheriting the parent's font — a pure-Devanagari field in an
   // English letter (or pure-Latin in a Hindi letter) inherited a
   // font with zero glyphs for that script and rendered invisible.
   // Always set the fragment's own font, even for one fragment.
   if (parts.length <= 1) {
-    const isDeva = parts.length === 1 && DEVANAGARI.test(parts[0]);
-    return <Text style={[style, { fontFamily: isDeva ? fonts.deva : (latinOverride || fonts.latin) }]}>{text}</Text>;
+    return <Text style={[style, { fontFamily: parts.length === 1 ? fontForRun(parts[0]) : (latinOverride || fonts.latin) }]}>{text}</Text>;
   }
   return (
     <Text style={style}>
       {parts.map((p, i) => (
-        <Text key={i} style={{ fontFamily: DEVANAGARI.test(p) ? fonts.deva : (latinOverride || fonts.latin) }}>
+        <Text key={i} style={{ fontFamily: fontForRun(p) }}>
           {p}
         </Text>
       ))}
@@ -924,17 +1010,16 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   const isNGO = state.officeType === 'ngo-trust';
   const sig = usableImage(state.sigUrl);
   const romantic = isRomanticPersonal(state);
-  const dateLabel = lang === 'mr' || lang === 'hi' ? 'दिनांक: ' : 'Dated: ';
-  // No "File No.:" label (audit S14): the paper renders the raw
-  // fno, and a user-typed label would otherwise print doubled.
-  const toLabel = lang !== 'en' ? 'प्रति' : 'To';
-  // Subject label matches the paper ("Sub:" in English, "विषय:"
-  // in Devanagari) — the old PDF label "Subject:" was one of the
-  // preview-vs-PDF differences in the 2026-10-28 NOC letter.
-  const subLabel = lang !== 'en' ? 'विषय: ' : 'Sub: ';
-  const refLabel = lang !== 'en' ? 'संदर्भ: ' : 'Ref: ';
-  const copyHead = lang === 'mr' ? 'प्रत माहितीसाठी व आवश्यक कार्यवाहीसाठी:' : lang === 'hi' ? 'प्रतिलिपि सूचनार्थ एवं आवश्यक कार्यवाही हेतु:' : 'Copy forwarded for information and necessary action to:';
-  const enclHead = lang === 'mr' ? 'संलग्नके: ' : lang === 'hi' ? 'संलग्नक: ' : 'Enclosures: ';
+  // Static labels localise with the letter language (live
+  // 2026-11-28): every Indian + world language has its own
+  // date/copy/enclosures/to/subject/reference labels.
+  const labels = langLabels(lang);
+  const dateLabel = labels.date;
+  const toLabel = labels.to;
+  const subLabel = labels.sub;
+  const refLabel = labels.ref;
+  const copyHead = labels.copy;
+  const enclHead = labels.enclosures;
   const endorseHead = lang !== 'en' ? 'अग्रेषित / पृष्ठांकित:' : 'Forwarded / Endorsed to:';
 
   const addrParts = [form.ofc?.trim(), form.city?.trim()].filter(Boolean) as string[];

@@ -151,6 +151,20 @@ const scenarios: Record<string, () => AppState> = {
       body: 'Wishing you a very happy birthday. May this year bring you health, happiness and success in everything you do.\n\nWith warm regards,',
     },
   }),
+  // S24: personal letter with an attached logo — the paper renders
+  // DraggableLogo unconditionally; the PDF used to drop it.
+  'personal-logo': () => baseState({
+    officeType: 'personal',
+    logoL: LOGO_DATA_URI,
+    form: {
+      ...DEFAULT_FORM,
+      sn: 'Sanket Wanve', sd: '',
+      dt: '28 November 2026',
+      toD: 'Dear Friend', sub: '',
+      sal: 'Dear Friend,', cls: 'Yours sincerely',
+      body: 'I hope this letter finds you in good health.',
+    },
+  }),
   doctor: () => baseState({
     officeType: 'doctor',
     form: {

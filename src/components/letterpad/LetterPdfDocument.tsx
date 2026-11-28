@@ -270,7 +270,6 @@ const styles = StyleSheet.create({
     width: 280,
     height: 280,
   },
-  watermarkImg: { width: 280, height: 280, opacity: 0.07, transform: 'rotate(-18deg)' },
   // ── Headers ──
   // Paper top rows: Type-A/E/F show the File No. at the top-left
   // (hATop, 12px mono + 5px margin) — the PDF used to drop that
@@ -459,6 +458,68 @@ function AdvocateScalesSvg() {
   );
 }
 
+// ── Attached logos, at the paper's positions ────────────────
+// Shared by the Header (official letters) and the personal branch
+// (audit S24: personal letters lost their logos entirely — the
+// paper renders DraggableLogo unconditionally). The paper is 794px
+// wide, the PDF page 595.28pt, so paper px × 0.75 = pt; the
+// containing block's top sits at the page paddingTop, subtracted
+// below, so the offset must track paddingTop (28 official, 30
+// personal). Rendered last so they paint over the text, like the
+// paper's draggable logos.
+const LOGO_SCALE = 595.28 / 794;
+function logoViewsFor(state: AppState, paddingTop: number) {
+  const logoL = usableImage(state.logoL);
+  const logoR = usableImage(state.logoR);
+  const logoSlots: Array<{ side: string; src: string | null; pos: { x: number; y: number; w: number } | undefined; def: { x: number; y: number; w: number } }> = [
+    { side: 'L', src: logoL, pos: state.posL, def: { x: 42, y: 48, w: 68 } },
+    { side: 'R', src: logoR, pos: state.posR, def: { x: 656, y: 48, w: 68 } },
+  ];
+  return logoSlots.flatMap(({ side, src, pos, def }) => {
+    if (!src) return [];
+    const p = pos || def;
+    return [(
+      <Image key={side} src={src} style={{
+        position: 'absolute',
+        left: p.x * LOGO_SCALE - 36,
+        top: p.y * LOGO_SCALE - paddingTop,
+        width: p.w * LOGO_SCALE,
+        height: p.w * LOGO_SCALE,
+      }} />
+    )];
+  });
+}
+
+// ── Medical cross watermark (doctor / clinic letters, audit S21) ──
+// The paper's MedicalWatermark SVG (280px, opacity 0.028, centred).
+// The PDF used to show an invented logo ghost watermark instead
+// (removed below) and no medical mark at all.
+function MedicalWatermarkSvg() {
+  const c = '#0891b2';
+  // Opacity on the Svg itself (0.028, the paper's .medicalWatermark):
+  // a wrapping View's opacity did not reach the Svg children — the
+  // mark rendered bold and dark instead of faint.
+  return (
+    <Svg width={280} height={280} viewBox="0 0 100 100" opacity={0.028}>
+      <Path d="M42 20h16v18h18v16H58v18H42V54H24V38h18V20z" fill={c} opacity={0.4} />
+      <Path d="M50 5 L50 95 M35 25 Q50 35 65 25 M35 45 Q50 55 65 45 M35 65 Q50 75 65 65" stroke={c} strokeWidth={2} fill="none" />
+      <Circle cx={50} cy={12} r={5} fill={c} />
+    </Svg>
+  );
+}
+
+// ── Advocate enrolment badge (audit A2) ────────────────────────
+// The paper's .advocateEnrolment: 11px/600 #92400e on #fef3c7,
+// 1px #fde68a border, padding 2px 8px, radius 3. The PDF rendered
+// it as plain 9pt grey text.
+function EnrolmentBadge({ text, style }: { text: string; style?: any }) {
+  return (
+    <View style={[{ backgroundColor: '#fef3c7', borderWidth: 1, borderColor: '#fde68a', borderRadius: 3, paddingVertical: 2, paddingHorizontal: 8, alignSelf: 'center' }, style]}>
+      <Text style={{ fontSize: 8.25, fontWeight: 600, color: '#92400e' }}>{text}</Text>
+    </View>
+  );
+}
+
 function Header({ state, fonts }: { state: AppState; fonts: { latin: string; deva: string } }) {
   const form = state.form;
   const tpl = state.tpl as TemplateType;
@@ -485,37 +546,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   // in the address line). Hidden from the header only, like the
   // other dedupes; the value stays in the form/signature/footer.
   const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3, form.ofc]);
-  // Logos sit exactly where the paper puts them (live 2026-11-27:
-  // the PDF centred a single logo on top while the paper puts them
-  // at the top corners, so preview and export never matched — and
-  // a second attached logo vanished from the PDF entirely). Paper
-  // is 794px wide (A4 @ 96dpi), the PDF page 595.28pt, so paper
-  // px × 0.75 = pt; the header starts at the page padding (36pt
-  // left, 28pt top), subtracted below — the logo's `top` is
-  // relative to the header's outer View, whose top sits at the
-  // page padding, so the subtracted value must track paddingTop
-  // (it was 12 when paddingTop was 12). Rendered last in each
-  // header so they paint over the text, like the paper's
-  // draggable logos. Dragged positions reproduce too — the PDF
-  // reads the same posL/posR the paper drags.
-  const LOGO_SCALE = 595.28 / 794;
-  const logoSlots: Array<{ side: string; src: string | null; pos: { x: number; y: number; w: number } | undefined; def: { x: number; y: number; w: number } }> = [
-    { side: 'L', src: logoL, pos: state.posL, def: { x: 42, y: 48, w: 68 } },
-    { side: 'R', src: logoR, pos: state.posR, def: { x: 656, y: 48, w: 68 } },
-  ];
-  const logoViews = logoSlots.flatMap(({ side, src, pos, def }) => {
-    if (!src) return [];
-    const p = pos || def;
-    return [(
-      <Image key={side} src={src} style={{
-        position: 'absolute',
-        left: p.x * LOGO_SCALE - 36,
-        top: p.y * LOGO_SCALE - 28,
-        width: p.w * LOGO_SCALE,
-        height: p.w * LOGO_SCALE,
-      }} />
-    )];
-  });
+  const logoViews = logoViewsFor(state, 28);
   const addrParts = [form.ofc?.trim(), form.city?.trim()].filter(Boolean) as string[];
   if (addrParts.length === 2 && addrParts[0].toLowerCase() === addrParts[1].toLowerCase()) addrParts.pop();
   const addr = addrParts.join(', ') + (form.pin?.trim() ? (addrParts.length ? ` – ${form.pin.trim()}` : form.pin.trim()) : '');
@@ -541,7 +572,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
           dept == e1, leaving the org name out of the header. */}
       {form.dept?.trim() ? <SegText fonts={fonts} text={form.dept.trim()} style={styles.headerSubC} /> : null}
       {form.sc?.trim() ? <SegText fonts={fonts} text={form.sc.trim()} style={styles.headerSubC} /> : null}
-      {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSubC} /> : null}
+      {form.enrolmentNo?.trim() ? <EnrolmentBadge text={form.enrolmentNo.trim()} /> : null}
     </View>
   );
   const personLinesD = (
@@ -553,7 +584,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
           .hDCn is 10.5px (7.875pt) #666, not the #444 8.25pt of
           headerSubC. */}
       {form.sc?.trim() ? <SegText fonts={fonts} text={form.sc.trim()} style={styles.headerScD} /> : null}
-      {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSubC} /> : null}
+      {form.enrolmentNo?.trim() ? <EnrolmentBadge text={form.enrolmentNo.trim()} style={{ alignSelf: 'flex-start' }} /> : null}
     </View>
   );
 
@@ -643,7 +674,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
             <SegText fonts={fonts} text={form.sn.trim()} style={styles.headerEn} />
           ) : null}
           {form.sd?.trim() ? <SegText fonts={fonts} text={form.sd.trim()} style={styles.headerSub} /> : null}
-          {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSub} /> : null}
+          {form.enrolmentNo?.trim() ? <EnrolmentBadge text={form.enrolmentNo.trim()} /> : null}
         </View>
         {logoViews}
       </View>
@@ -684,7 +715,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
         )
       ) : null}
       {form.divn?.trim() ? <SegText fonts={fonts} text={form.divn.trim()} style={styles.headerSub} /> : null}
-      {form.enrolmentNo?.trim() ? <SegText fonts={fonts} text={form.enrolmentNo.trim()} style={styles.headerSub} /> : null}
+      {form.enrolmentNo?.trim() ? <EnrolmentBadge text={form.enrolmentNo.trim()} /> : null}
       {addr || contact ? (
         // Full-width wrapper: the address must right-align like the
         // paper's hAAddr, but inside the centred headerCenter a bare
@@ -742,7 +773,6 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   const isDoctor = state.officeType === 'doctor' || state.officeType === 'clinic';
   const isAdvocate = state.officeType === 'legal' || state.officeType === 'advocate';
   const isNGO = state.officeType === 'ngo-trust';
-  const logo = usableImage(state.logoL) || usableImage(state.logoR);
   const sig = usableImage(state.sigUrl);
   const romantic = isRomanticPersonal(state);
   const dateLabel = lang === 'mr' || lang === 'hi' ? 'दिनांक: ' : 'Dated: ';
@@ -831,16 +861,29 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
             <Divider state={state} isAdvocate={isAdvocate} />
           </>
         )}
+        {/* Personal letters keep their logos too (audit S24): the
+            paper renders DraggableLogo unconditionally, but the PDF
+            only rendered logos inside <Header>, which personal
+            letters skip. Zero-height relative View, so it takes no
+            space; the logos are absolute at the paper's positions. */}
+        {isPersonal && (
+          <View style={{ position: 'relative', height: 0 }}>
+            {logoViewsFor(state, 30)}
+          </View>
+        )}
         {isNGO && (
           <Text style={styles.ngoStrip}>
             NITI Aayog NGO DARPAN ID | 80G &amp; 12A Approved — Regd. Charitable Public Trust
           </Text>
         )}
-        {logo ? (
+        {/* Doctor cross watermark (audit S21): the paper shows the
+            faint medical SVG for doctor/clinic letters and NO logo
+            watermark for anyone — the old logo ghost was invented. */}
+        {isDoctor && (
           <View fixed style={styles.watermarkWrap}>
-            <Image src={logo} style={styles.watermarkImg} />
+            <MedicalWatermarkSvg />
           </View>
-        ) : null}
+        )}
 
         {/* Doctor vitals strip replaces To/meta rows, like the paper */}
         {isDoctor && (
@@ -853,12 +896,15 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           </View>
         )}
 
-        {/* Meta row */}
+        {/* Meta row: Courier + 8.5pt for official letters (paper's
+            DM Mono); personal letters use the letter font at 9.75pt
+            (paper personal date is 13px) with no Courier override
+            (audit S25). */}
         {showMeta && metaParts && (
-          <View style={[styles.metaRow, isPersonal ? styles.metaPersonal : {}, { fontFamily: 'Courier' }]}>
-            {metaParts.left ? <SegText fonts={scriptFonts} text={metaParts.left} latinOverride="Courier" /> : <View />}
-            {metaParts.mid ? <SegText fonts={scriptFonts} text={metaParts.mid} latinOverride="Courier" /> : <View />}
-            {metaParts.right ? <SegText fonts={scriptFonts} text={metaParts.right} latinOverride="Courier" /> : <View />}
+          <View style={[styles.metaRow, isPersonal ? [styles.metaPersonal, { fontSize: 9.75 }] : {}, isPersonal ? {} : { fontFamily: 'Courier' }]}>
+            {metaParts.left ? <SegText fonts={scriptFonts} text={metaParts.left} latinOverride={isPersonal ? undefined : 'Courier'} /> : <View />}
+            {metaParts.mid ? <SegText fonts={scriptFonts} text={metaParts.mid} latinOverride={isPersonal ? undefined : 'Courier'} /> : <View />}
+            {metaParts.right ? <SegText fonts={scriptFonts} text={metaParts.right} latinOverride={isPersonal ? undefined : 'Courier'} /> : <View />}
           </View>
         )}
 

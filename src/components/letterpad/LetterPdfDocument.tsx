@@ -381,6 +381,13 @@ const styles = StyleSheet.create({
   singleLine: { borderTopWidth: 1, borderTopColor: '#555555', marginHorizontal: 27, marginTop: 3 },
   solidLine: { borderTopWidth: 2, borderTopColor: BLUE },
   saffronLine: { borderTopWidth: 3, borderTopColor: SAFFRON },
+  // Audit D4: the advocate divider is a curved band + thin line.
+  // The paper's band is a 6px gradient (#92400e → #d97706 →
+  // #92400e), margins 0 44px, radius 2 — react-pdf has no
+  // gradients, so a solid #d97706 4.5pt band with the same margins
+  // (44px = 33pt, 3pt inside the 36pt content edge). The PDF used
+  // to return only the thin line.
+  advocateBand: { height: 4.5, backgroundColor: '#d97706', borderRadius: 1.5, marginHorizontal: -3 },
   thinLine: { borderTopWidth: 1, borderTopColor: '#444444', marginHorizontal: 27, marginTop: 2 },
   triStrip: { flexDirection: 'row', height: 3, marginBottom: 0 },
   tri1: { flex: 1, backgroundColor: '#FF9933' },
@@ -400,18 +407,49 @@ const styles = StyleSheet.create({
   },
   metaPersonal: { justifyContent: 'flex-end', backgroundColor: 'transparent', borderBottomWidth: 0, paddingHorizontal: 8 },
   // ── Body blocks ──
+  // Audit D1: the paper's vitals strip is a green box (#f0fdf4 bg,
+  // #bbf7d0 border, radius 4, margins 6px 44px 10px, 11px #166534)
+  // in a 2fr 1fr 1fr 1.2fr 1.2fr grid — the PDF was a plain
+  // full-width 9pt row with cyan borders. The 44px side margin is
+  // 33pt, 3pt inside the PDF's 36pt content edge, hence the -3.
   vitalsRow: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
-    borderTopWidth: 1,
-    borderTopColor: '#0891b2',
-    borderBottomWidth: 1,
-    borderBottomColor: '#0891b2',
-    paddingVertical: 6,
-    marginBottom: 12,
-    fontSize: 9,
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#f0fdf4',
+    borderWidth: 1,
+    borderColor: '#bbf7d0',
+    borderRadius: 3,
+    paddingVertical: 4.5,
+    paddingHorizontal: 9,
+    marginTop: 4.5,
+    marginHorizontal: -3,
+    marginBottom: 7.5,
+    fontSize: 8.25,
+    color: '#166534',
   },
-  ngoStrip: { textAlign: 'center', fontSize: 9, color: '#444444', marginBottom: 10 },
+  // Audit D5: the paper's NGO credentials badge is a two-part flex
+  // badge (#f0fdfa bg, #ccfbf1 border, 10px #0f766e 600, margins
+  // 0 44px 8px) — the PDF flattened it to one centred 9pt #444
+  // line. The 🏛 emoji is dropped: no embedded font has it.
+  ngoBadge: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    backgroundColor: '#f0fdfa',
+    borderWidth: 1,
+    borderColor: '#ccfbf1',
+    borderRadius: 2.25,
+    paddingVertical: 3,
+    paddingHorizontal: 9,
+    marginHorizontal: -3,
+    marginBottom: 6,
+    fontSize: 7.5,
+    color: '#0f766e',
+    fontWeight: 600,
+  },
+  // (ngoStrip was the old flattened single-line badge — replaced
+  // by ngoBadge above, audit D5.)
   toBlock: { marginBottom: 10 },
   toLabel: { fontSize: 10, fontWeight: 700, textDecoration: 'underline', marginBottom: 2 },
   // Audit S5: the paper's To name and closing are 600, not 700.
@@ -456,7 +494,11 @@ const styles = StyleSheet.create({
   sigLine: { fontSize: 9.5, color: '#333333', textAlign: 'center', marginTop: 1 },
   sigDept: { fontSize: 9, color: '#444444', textAlign: 'center', marginTop: 1 },
   sigContact: { fontSize: 8.5, color: '#666666', textAlign: 'center', marginTop: 2 },
-  medicoNote: { fontSize: 9, color: '#0891b2', textAlign: 'center', marginTop: 14 },
+  // Audit D2: the paper's medico-legal note is red #dc2626, 9px
+  // 700, letter-spacing 0.08em, 6pt top margin — the PDF was cyan
+  // with a 14pt top margin. (Its position is already right: after
+  // the signature, like the paper.)
+  medicoNote: { fontSize: 9, fontWeight: 700, color: '#dc2626', letterSpacing: 0.08, textAlign: 'center', marginTop: 6 },
   listHead: { fontSize: 10, fontWeight: 700, textDecoration: 'underline', marginTop: 5, marginBottom: 4 },
   listItem: { fontSize: 10, lineHeight: 1.9, marginBottom: 1, paddingLeft: 14 },
   enclBlock: { fontSize: 10, lineHeight: 1.9, marginTop: 5 },
@@ -555,6 +597,19 @@ function logoViewsFor(state: AppState, paddingTop: number) {
       }} />
     )];
   });
+}
+
+// ── Prescription mark ℞ (doctor letters, audit D3) ────────────
+// The paper shows a 26px Times #0891b2 ℞ badge instead of "Sub:"
+// for doctor letters. No embedded font has U+211E, so it is drawn
+// (stem + bowl + leg + the diagonal cross-stroke), 19.5pt = 26px.
+function RxMark() {
+  const c = '#0891b2';
+  return (
+    <Svg width={19.5} height={19.5} viewBox="0 0 24 24">
+      <Path d="M6 3 V21 M6 3 H12.5 A4.5 4.5 0 0 1 12.5 12 H6 M9 12 L16 21 M17 3 L5 21" stroke={c} strokeWidth={2} fill="none" strokeLinecap="round" />
+    </Svg>
+  );
 }
 
 // ── Medical cross watermark (doctor / clinic letters, audit S21) ──
@@ -801,8 +856,15 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
 function Divider({ state, isAdvocate }: { state: AppState; isAdvocate: boolean }) {
   const tpl = state.tpl as TemplateType;
   // Paper: advocate divider is a curved band + thin line regardless
-  // of layout; the band is not drawn in the PDF (see header note).
-  if (isAdvocate) return <View style={styles.thinLine} />;
+  // of layout (audit D4: the band was missing from the PDF).
+  if (isAdvocate) {
+    return (
+      <View>
+        <View style={styles.advocateBand} />
+        <View style={styles.thinLine} />
+      </View>
+    );
+  }
   if (tpl === 'C') {
     return (
       <View>
@@ -959,10 +1021,17 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
             {logoViewsFor(state, 30)}
           </View>
         )}
+        {/* NGO side bar (audit D5): the paper's 6px teal gradient
+            bar down the left edge — solid #0f766e here (react-pdf
+            has no gradients), fixed so it spans every page. */}
         {isNGO && (
-          <Text style={styles.ngoStrip}>
-            NITI Aayog NGO DARPAN ID | 80G &amp; 12A Approved — Regd. Charitable Public Trust
-          </Text>
+          <View fixed style={{ position: 'absolute', left: 0, top: 0, bottom: 0, width: 4.5, backgroundColor: '#0f766e' }} />
+        )}
+        {isNGO && (
+          <View style={styles.ngoBadge}>
+            <Text>NITI Aayog NGO DARPAN ID | 80G &amp; 12A Approved</Text>
+            <Text>Regd. Charitable Public Trust</Text>
+          </View>
         )}
         {/* Doctor cross watermark (audit S21): the paper shows the
             faint medical SVG for doctor/clinic letters and NO logo
@@ -976,11 +1045,11 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
         {/* Doctor vitals strip replaces To/meta rows, like the paper */}
         {isDoctor && (
           <View style={styles.vitalsRow}>
-            <SegText fonts={scriptFonts} text={`Pt. Name: ${form.toD?.trim() || ''}`} />
-            <SegText fonts={scriptFonts} text={`Age/Sex: ${form.ref?.trim() || ''}`} />
-            <SegText fonts={scriptFonts} text={`Weight: ${form.sp?.trim() || ''}`} />
-            <SegText fonts={scriptFonts} text={`BP/Pulse: ${form.sc?.trim() || ''}`} />
-            <SegText fonts={scriptFonts} text={`Date: ${form.dt?.trim() || ''}`} />
+            <View style={{ flex: 2, flexShrink: 1 }}><SegText fonts={scriptFonts} text={`Pt. Name: ${form.toD?.trim() || ''}`} /></View>
+            <View style={{ flex: 1, flexShrink: 1 }}><SegText fonts={scriptFonts} text={`Age/Sex: ${form.ref?.trim() || ''}`} /></View>
+            <View style={{ flex: 1, flexShrink: 1 }}><SegText fonts={scriptFonts} text={`Weight: ${form.sp?.trim() || ''}`} /></View>
+            <View style={{ flex: 1.2, flexShrink: 1 }}><SegText fonts={scriptFonts} text={`BP/Pulse: ${form.sc?.trim() || ''}`} /></View>
+            <View style={{ flex: 1.2, flexShrink: 1 }}><SegText fonts={scriptFonts} text={`Date: ${form.dt?.trim() || ''}`} /></View>
           </View>
         )}
 
@@ -1021,7 +1090,9 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           <View style={[styles.subPara, { flexDirection: 'row', flexWrap: 'nowrap', gap: 6, alignItems: 'flex-start' }]}>
             {!romantic && (
               <View style={{ flexShrink: 0 }}>
-                <Text style={styles.subLabel}>{subLabel}</Text>
+                {/* Doctor letters show the ℞ badge instead of "Sub:"
+                    (audit D3), like the paper's rxBadge. */}
+                {isDoctor ? <RxMark /> : <Text style={styles.subLabel}>{subLabel}</Text>}
               </View>
             )}
             <View style={{ flex: 1 }}>

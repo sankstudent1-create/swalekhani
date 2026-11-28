@@ -192,3 +192,23 @@ export function isRetryableAiError(message: string, status?: number): boolean {
   if (status !== undefined && status >= 400 && status < 500) return false;
   return /load failed|failed to fetch|fetch failed|network|does not exist|do not have access|not have access|unavailable|timed? ?out|temporar|econnreset|socket hang up/i.test(message || '');
 }
+
+/** Friendly error text (audit M11): the modal and the Sidebar share
+ *  this now — the Sidebar used to print raw server text truncated
+ *  at 100 chars, which could cut a word in half. Known failure
+ *  kinds get a plain-language line; anything else is shown as-is
+ *  but truncated at a word boundary (140 chars, '…' appended) so
+ *  it never ends mid-word. */
+export function plainErrorText(raw: string): string {
+  if (/does not exist|do not have access|not have access/i.test(raw)) {
+    return 'The AI model was briefly unavailable. It was retried once automatically — tap Retry below to try again.';
+  }
+  if (/load failed|failed to fetch|network/i.test(raw)) {
+    return 'Could not reach the AI server. It was retried once automatically — check your connection and tap Retry below.';
+  }
+  const text = (raw || 'An error occurred').trim();
+  if (text.length <= 140) return text;
+  const cut = text.slice(0, 140);
+  const lastSpace = cut.lastIndexOf(' ');
+  return (lastSpace > 60 ? cut.slice(0, lastSpace) : cut) + '…';
+}

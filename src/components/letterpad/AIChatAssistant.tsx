@@ -3,7 +3,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import type { AppState, LetterForm, AILetterData } from '@/types/letterpad';
 import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
 import { AI_LETTER_TYPES } from '@/lib/letterpad/constants';
-import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS } from '@/lib/letterpad/generationGuards';
+import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS, plainErrorText } from '@/lib/letterpad/generationGuards';
 import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
 import styles from './AIChatAssistant.module.css';
 
@@ -66,16 +66,6 @@ const EXAMPLE_PROMPTS = [
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-function plainErrorText(raw: string): string {
-  if (/does not exist|do not have access|not have access/i.test(raw)) {
-    return 'The AI model was briefly unavailable. It was retried once automatically — tap Retry below to try again.';
-  }
-  if (/load failed|failed to fetch|network/i.test(raw)) {
-    return 'Could not reach the AI server. It was retried once automatically — check your connection and tap Retry below.';
-  }
-  return raw;
-}
-
 export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
@@ -135,6 +125,17 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   const [copiedIdx, setCopiedIdx] = useState<number | null>(null);
   const endRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
+  // Audit M12: the form on the paper BEFORE the last generation, so
+  // Undo can restore it. A generation used to write straight to the
+  // paper with no way back; now the modal offers Undo after each
+  // generation (one level — the most recent generation).
+  const [lastGenPrevForm, setLastGenPrevForm] = useState<LetterForm | null>(null);
+  // Audit M13: the in-flight fetch, so Cancel and closing the modal
+  // mid-flight can abort it — the fetch used to keep running and
+  // onFillAI still fired after the modal closed.
+  const abortRef = useRef<AbortController | null>(null);
+  const cancelGeneration = () => abortRef.current?.abort();
+  const closeModal = () => { cancelGeneration(); setIsOpen(false); };
 
   useEffect(() => {
     if (isOpen) {
@@ -149,7 +150,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // model-availability). Never a loop, never after a validation
   // error. The caller still shows a manual Retry button on final
   // failure, so the user is never stuck retyping.
-  async function postAi(url: string, body: unknown): Promise<{ json: any; status: number }> {
+  async function postAi(url: string, body: unknown, signal?: AbortSignal): Promise<{ json: any; status: number }> {
     let lastErr: any = null;
     for (let attempt = 1; attempt <= AI_MAX_ATTEMPTS; attempt++) {
       try {
@@ -157,6 +158,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body),
+          signal,
         });
         const json = await res.json().catch(() => ({}));
         if (res.ok && !json.error) return { json, status: res.status };
@@ -190,19 +192,26 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   async function doEdit(userText: string) {
     if (isLoading) return;
     setIsLoading(true);
+    // Audit M13: the in-flight fetch is abortable (Cancel button /
+    // closing the modal). An abort is reported as a cancellation,
+    // not an error, and onFillAI never fires for it.
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const { json } = await postAi('/api/edit-letter', {
         instruction: userText,
         currentForm: state.form,
         language: selectedLang === 'auto' ? undefined : selectedLang,
-      });
+      }, controller.signal);
 
       if (json.data) {
         const changes: Partial<LetterForm> = {};
+        const changedKeys: string[] = [];
         let changedCount = 0;
         for (const [key, value] of Object.entries(json.data)) {
           if (key in state.form && value !== state.form[key as keyof LetterForm]) {
             (changes as any)[key] = value;
+            changedKeys.push(key);
             changedCount++;
           }
         }
@@ -211,12 +220,18 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           onSetForm(changes, true); // true = bump aiTick so UI updates
         }
 
-        // If user asked to remove headers or make it personal/love letter, reflect in whole state
-        const lower = userText.toLowerCase();
-        if (lower.includes('love') || lower.includes('personal') || lower.includes('remove header') || lower.includes('no header')) {
+        // Audit M14: the header-removal decision comes from the
+        // selected letter TYPE, not substring matching on the
+        // instruction. The old keyword hack ('love' / 'personal' /
+        // 'remove header' in the text) forced a romantic/personal
+        // letter from any instruction that happened to contain those
+        // words. The type dropdown (M3) is the source of truth:
+        // pick Romantic or Personal there and the edit makes the
+        // letter personal; a formal type stays formal.
+        if (selectedType === 'romantic' || selectedType === 'personal') {
           onFillAI({
             ...json.data,
-            detected_type: lower.includes('love') ? 'romantic' : 'personal',
+            detected_type: selectedType,
             is_personal: true,
             body: json.data.body || state.form.body,
             salutation: json.data.sal || state.form.sal,
@@ -225,11 +240,15 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           }, true);
         }
 
+        // Audit M16: echo what the model returned, so a 0-field
+        // edit is not a silent "nothing changed" — the user sees
+        // which fields the AI looked at.
+        const returnedKeys = Object.keys(json.data).filter(k => k in state.form);
         setMessages(prev => [...prev, {
           role: 'assistant',
           text: changedCount > 0
-            ? `I've updated the letter based on your request. (${changedCount} fields changed)`
-            : 'I processed your request but no fields needed changing.',
+            ? `I've updated the letter based on your request. (${changedCount} fields changed: ${changedKeys.join(', ')})`
+            : `I processed your request but no fields needed changing. The AI returned: ${returnedKeys.join(', ') || 'nothing'}.`,
           prompt: userText,
           kind: 'edit',
         }]);
@@ -237,9 +256,14 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         throw new Error('No data returned from AI');
       }
     } catch (err: any) {
-      const raw = err.message || 'An error occurred';
-      setMessages(prev => [...prev, { role: 'error', text: plainErrorText(raw), retryPrompt: userText, retryKind: 'edit' }]);
+      if (err?.name === 'AbortError' || controller.signal.aborted) {
+        setMessages(prev => [...prev, { role: 'assistant', text: 'Edit cancelled.' }]);
+      } else {
+        const raw = err.message || 'An error occurred';
+        setMessages(prev => [...prev, { role: 'error', text: plainErrorText(raw), retryPrompt: userText, retryKind: 'edit' }]);
+      }
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setIsLoading(false);
     }
   }
@@ -257,6 +281,11 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     const prevSn = (state.form.sn || '').trim();
     const prevSnTyped = (state.userEditedFields || []).includes('sn');
     setIsLoading(true);
+    // Audit M13: the in-flight fetch is abortable (Cancel button /
+    // closing the modal). An abort is reported as a cancellation,
+    // not an error, and onFillAI never fires for it.
+    const controller = new AbortController();
+    abortRef.current = controller;
     try {
       const { json } = await postAi('/api/generate-letter', {
         description: brief,
@@ -272,7 +301,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         },
         currentForm: state.form,
         generationMode: selectedMode,
-      });
+      }, controller.signal);
 
       if (json.data) {
         // Brief travels with the fill for the client-side scrub (see
@@ -280,6 +309,9 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         // Type dropdown (Catch (c)) when it is a real sidebar option —
         // 'citizen_app' has no sidebar option, so it is left alone
         // rather than faked into another type.
+        // Audit M12: snapshot the paper's form BEFORE the fill, so
+        // Undo can restore it.
+        setLastGenPrevForm(state.form);
         // The fill follows the selected mode: Content-Only keeps the
         // current headers/logos, Entire Letterhead replaces them
         // (audit M2 — the modal used to force Full always).
@@ -398,12 +430,17 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         throw new Error('No data returned from AI');
       }
     } catch (err: any) {
-      const raw = err.message || 'An error occurred';
-      setMessages(prev => [...prev, { role: 'error', text: plainErrorText(raw), retryPrompt: brief, retryKind: 'generate' }]);
+      if (err?.name === 'AbortError' || controller.signal.aborted) {
+        setMessages(prev => [...prev, { role: 'assistant', text: 'Generation cancelled.' }]);
+      } else {
+        const raw = err.message || 'An error occurred';
+        setMessages(prev => [...prev, { role: 'error', text: plainErrorText(raw), retryPrompt: brief, retryKind: 'generate' }]);
+      }
       // A failed answer does NOT clear the pending question: the
       // user can retry the same answer (Retry button) or answer
       // again, instead of losing the question.
     } finally {
+      if (abortRef.current === controller) abortRef.current = null;
       setIsLoading(false);
     }
   }
@@ -485,7 +522,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
 
   return (
     <div className={styles.chatContainer}>
-      <div className={styles.chatHeader} onClick={() => setIsOpen(false)}>
+      <div className={styles.chatHeader} onClick={closeModal}>
         <div>
           <div className={styles.chatTitle}>✨ Ask AI to draft your letter</div>
           <div className={styles.chatSubtitle}>Describe your letter in plain words — AI drafts it on the paper for you to review.</div>
@@ -511,11 +548,14 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             {/* Per-message actions (assistant messages only, each
                 remembering its own prompt): Copy / Retry /
                 Edit & resend. Error messages get a Retry button
-                instead, resending the failed prompt as-is. */}
+                instead, resending the failed prompt as-is. Audit
+                M12: for a generation, Copy copies the generated
+                letter body (what the user actually wants), not the
+                assistant's status text. */}
             {m.role === 'assistant' && m.prompt && (
               <div className={styles.msgActions}>
-                <button type="button" className={styles.msgActionBtn} onClick={() => copyMessage(i, m.text)} disabled={isLoading}>
-                  {copiedIdx === i ? '✓ Copied' : '📋 Copy'}
+                <button type="button" className={styles.msgActionBtn} onClick={() => copyMessage(i, m.kind === 'generate' ? (state.form.body || m.text) : m.text)} disabled={isLoading}>
+                  {copiedIdx === i ? '✓ Copied' : (m.kind === 'generate' ? '📋 Copy letter' : '📋 Copy')}
                 </button>
                 <button type="button" className={styles.msgActionBtn} onClick={() => retryMessage(m)} disabled={isLoading}>
                   ↻ Retry
@@ -552,6 +592,10 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
               <div className={styles.dot}></div>
               <div className={styles.dot}></div>
             </div>
+            {/* Audit M13: Cancel aborts the in-flight fetch. */}
+            <button type="button" className={styles.msgActionBtn} onClick={cancelGeneration}>
+              ✕ Cancel
+            </button>
           </div>
         )}
         {/* Live missing-fields line (FAIL 2): the generation message
@@ -693,6 +737,18 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           <button className={`${styles.actionBtn} ${styles.newBtn}`} onClick={() => void send('generate')} disabled={isLoading || !input.trim()} title={ui.newBtnTitle}>
             {ui.newBtn}
           </button>
+          {/* Audit M12: Undo restores the paper to how it was
+              before the last generation. */}
+          {lastGenPrevForm && !isLoading && (
+            <button
+              type="button"
+              className={`${styles.actionBtn} ${styles.editBtn}`}
+              title="Restore the letter as it was before the last generation"
+              onClick={() => { onSetForm(lastGenPrevForm, true); setLastGenPrevForm(null); }}
+            >
+              ↩ Undo
+            </button>
+          )}
         </div>
       </div>
     </div>

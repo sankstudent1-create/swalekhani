@@ -12,7 +12,7 @@ import {
 import { generateLetterWithAI } from '@/lib/letterpad/aiService';
 import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
 import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
-import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS } from '@/lib/letterpad/generationGuards';
+import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS, plainErrorText } from '@/lib/letterpad/generationGuards';
 import SignaturePad from './SignaturePad';
 import styles from './Sidebar.module.css';
 
@@ -93,6 +93,17 @@ export default function Sidebar({
  // resends the SAME prompt (aiPrompt is never cleared on failure),
  // so a transient "load failed" never forces retyping.
  const [aiFailed, setAiFailed] = useState(false);
+ // Audit M10: the values the failed attempt actually used, so Retry
+ // re-runs exactly that attempt — the dropdowns may have changed
+ // since the failure, and silently applying the new values would
+ // retry a different letter. Set in the catch below, cleared on a
+ // fresh Generate.
+ const [retrySnapshot, setRetrySnapshot] = useState<{ brief: string; type: string; lang: string; mode: 'content' | 'full' } | null>(null);
+ // Audit M15: true after a successful generation. The live
+ // missing-fields line is gated on this, not on aiStatus, so it
+ // survives a status clear (the modal gates its equivalent on
+ // hasGenerated the same way).
+ const [hasGenerated, setHasGenerated] = useState(false);
 
  // Defect 8: the "Describe what you need" box lives in this
  // component's local state, so resetLetter ("New") in the page
@@ -132,20 +143,27 @@ export default function Sidebar({
  // of the same prompt for retryable failures (network / 5xx /
  // 429 / model-availability), then a manual Retry button below.
  // Never a loop, never after a validation error.
- async function handleGenerate() {
+ // Audit M10: handleGenerate accepts the failed attempt's snapshot
+ // (from the Retry button); a fresh Generate uses the current
+ // dropdown values and clears the snapshot.
+ async function handleGenerate(snapshot?: { brief: string; type: string; lang: string; mode: 'content' | 'full' }) {
  setAiLoading(true);
  setAiStatus('');
  setAiFailed(false);
+ if (!snapshot) setRetrySnapshot(null);
+ // Hoisted above the try: the catch snapshots these values, and
+ // block-scoped consts declared inside try are invisible there.
+ const mode = snapshot?.mode ?? aiMode;
+ const briefText = snapshot?.brief ?? (aiPrompt.trim() || form.sub || 'Draft a complete formal letter');
  try {
  // Full mode blanks headers in the *fill* form so AI-completed headers
  // can win, but the ORIGINAL form is always sent as ground truth in
  // currentContext.form — previously Full mode sent currentContext={}
  // and the route lost all profession/office context.
- const contextForm = aiMode === 'full'
+ const contextForm = mode === 'full'
  ? { ...form, dept: '', divn: '', ofc: '', city: '', pin: '', ph: '', em: '', wb: '', h1: '', h2: '', e1: '', e2: '', e3: '' }
  : form;
 
- const briefText = aiPrompt.trim() || form.sub || 'Draft a complete formal letter';
  // One automatic retry on retryable failures (see policy above);
  // the prompt is unchanged between attempts.
  let result: Awaited<ReturnType<typeof generateLetterWithAI>> | null = null;
@@ -154,11 +172,11 @@ export default function Sidebar({
    try {
      result = await generateLetterWithAI(
        briefText,
-       typeTouched ? aiType : 'auto',
-       aiLang,
+       snapshot?.type ?? (typeTouched ? aiType : 'auto'),
+       snapshot?.lang ?? aiLang,
        {
          department: form.dept, office: form.ofc, city: form.city,
-         officeType: state.officeType, template: tpl, mode: aiMode, form,
+         officeType: state.officeType, template: tpl, mode, form,
          // Fields the user explicitly typed: the route preserves exactly
          // these in Full mode and replaces everything else AI-owned, so a
          // previous letter's header cannot leak into this one. Preset
@@ -188,7 +206,7 @@ export default function Sidebar({
  // client-side final-state scrub (a generated value identical to
  // the previous letter's is dropped unless typed/preset/named in
  // the brief) — the route guards alone did not hold live.
- onFillAI(result.data, aiMode === 'full', result.model, briefText);
+ onFillAI(result.data, mode === 'full', result.model, briefText);
  // Sync the Letter Type dropdown to what the route actually resolved
  // — the same sync the AI modal already does. A generation under the
  // generic Corporate default that the brief resolves as an Invitation
@@ -219,9 +237,14 @@ export default function Sidebar({
  setAiStatus(missing.length
    ? `✓ Generated via ${result.model} — please fill: ${missing.map(f => MISSING_FIELD_LABELS[f] || f).join(', ')}`
    : `✓ Generated via ${result.model}`);
+ setHasGenerated(true);
  } catch (err) {
  const msg = err instanceof Error ? err.message : String(err);
- setAiStatus('✗ ' + msg.slice(0, 100));
+ // Audit M11: friendly text, never a raw server message cut
+ // mid-word at 100 chars. Audit M10: snapshot the values this
+ // attempt used, so Retry re-runs exactly this attempt.
+ setAiStatus('✗ ' + plainErrorText(msg));
+ setRetrySnapshot({ brief: briefText, type: snapshot?.type ?? (typeTouched ? aiType : 'auto'), lang: snapshot?.lang ?? aiLang, mode });
  setAiFailed(true);
  } finally {
  setAiLoading(false);
@@ -256,13 +279,13 @@ export default function Sidebar({
  </div>
 
  <Field label={ui.letterType}>
- <select className={styles.select} value={aiType} onChange={e => { setAiType(e.target.value); setTypeTouched(true); }}>
+ <select className={styles.select} value={aiType} disabled={aiLoading} onChange={e => { setAiType(e.target.value); setTypeTouched(true); }}>
  {AI_LETTER_TYPES.map(t => <option key={t.value} value={t.value}>{t.label}</option>)}
  </select>
  </Field>
 
  <Field label={ui.generationMode}>
- <select className={styles.select} value={aiMode} onChange={e => setAiMode(e.target.value as 'content'|'full')}>
+ <select className={styles.select} value={aiMode} disabled={aiLoading} onChange={e => setAiMode(e.target.value as 'content'|'full')}>
  <option value="content">{ui.modeContent}</option>
  <option value="full">{ui.modeFull}</option>
  </select>
@@ -270,7 +293,7 @@ export default function Sidebar({
 
  <div className={styles.presets} style={{ marginBottom: 8 }}>
    {QUICK_PROMPTS.map((q) => (
-     <button key={q} type="button" className={styles.presetBtn} onClick={() => setAiPrompt(q)}>
+     <button key={q} type="button" className={styles.presetBtn} disabled={aiLoading} onClick={() => setAiPrompt(q)}>
        {q}
      </button>
    ))}
@@ -281,12 +304,13 @@ export default function Sidebar({
  rows={4}
  value={aiPrompt}
  placeholder={ui.describePlaceholder}
+ disabled={aiLoading}
  onChange={e => setAiPrompt(e.target.value)}
  />
  </Field>
 
  <Field label={ui.language}>
- <select className={styles.select} value={aiLang} onChange={e => setAiLang(e.target.value)}>
+ <select className={styles.select} value={aiLang} disabled={aiLoading} onChange={e => setAiLang(e.target.value)}>
  <option value="en">English (Formal Business)</option>
  <option value="mr">मराठी (Marathi - अस्सल मराठी)</option>
  <option value="hi">हिन्दी (Hindi - राजभाषा)</option>
@@ -297,7 +321,7 @@ export default function Sidebar({
  <button
  className={styles.aiBtn}
  disabled={aiLoading}
- onClick={handleGenerate}
+ onClick={() => handleGenerate()}
  >
  {aiLoading ? <span className={styles.spinner} /> : '✦'}
  {aiLoading ? ui.generating : ui.generate}
@@ -309,9 +333,11 @@ export default function Sidebar({
  </div>
  )}
  {/* Manual Retry after a failed generation: resends the same
-     prompt (aiPrompt is kept on failure) — no retyping. */}
+     prompt (aiPrompt is kept on failure) — no retyping. Audit
+     M10: the snapshot re-runs the failed attempt's exact
+     prompt/type/language/mode, not the current dropdown values. */}
  {aiFailed && (
- <button type="button" className={styles.aiRetryBtn} onClick={handleGenerate} disabled={aiLoading}>
+ <button type="button" className={styles.aiRetryBtn} onClick={() => handleGenerate(retrySnapshot ?? undefined)} disabled={aiLoading}>
  ↻ Retry last prompt
  </button>
  )}
@@ -319,8 +345,10 @@ export default function Sidebar({
      status above is a frozen snapshot — it can never clear when
      a field is filled. This line is derived from the CURRENT
      form on every render, so it clears the moment the named
-     field is filled and reappears if it is emptied. */}
- {aiStatus && (() => {
+     field is filled and reappears if it is emptied. Audit M15:
+     gated on hasGenerated, not on aiStatus, so it survives a
+     status clear. */}
+ {hasGenerated && (() => {
    const live = liveMissing(form);
    return (
      <div className={styles.aiStatus}>

@@ -549,47 +549,6 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       throw lastParseError ?? new Error('Model returned an invalid JSON response after a retry');
     }
 
-    // Language repair (live 2026-11-28): the model — especially the
-    // gpt-oss-20b fallback — still returns the designation (sd),
-    // department (dept), office (ofc) and sometimes the name (sn)
-    // in English for a Marathi/Hindi letter, even after three
-    // prompt-level fixes (the schema's "use user-provided
-    // designation" anchors sd to the English brief). Prompting the
-    // big letter task does not fix it, so for a Marathi/Hindi
-    // generation we make ONE focused call that asks the model to
-    // transliterate ONLY those short strings — a simple task the
-    // small model handles — and swap the Latin-script values for
-    // the Devanagari ones. User-typed fields are ground truth and
-    // are never transliterated; bilingual keeps English by design;
-    // the offline template is already localised, so no call is
-    // made for it. A failed repair keeps the model's English values
-    // rather than failing the whole letter.
-    if ((targetLang === 'mr' || targetLang === 'hi') && resultModel !== 'offline-template') {
-      const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn'] as const;
-      const toTransliterate: Record<string, string> = {};
-      for (const f of TRANSLITERATE_FIELDS) {
-        const v = str(letterData[f]).trim();
-        if (v && /[A-Za-z]/.test(v) && !userEdited.has(f) && !presetFields.has(f)) {
-          toTransliterate[f] = v;
-        }
-      }
-      if (Object.keys(toTransliterate).length > 0) {
-        try {
-          const repairResult = await callGroqWithFallback([
-            { role: 'system', content: `You transliterate English official titles, organisation names and place names into ${targetLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} written in Devanagari script. Transliterate each value faithfully — a designation becomes the same role in Devanagari (e.g. "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"), an office becomes the same office in Devanagari (e.g. "Office of the Member, Environment Committee" becomes "पर्यावरण समिती सदस्यांचे कार्यालय", "Beed Municipal Corporation Office" becomes "बीड महानगरपालिका कार्यालय"), a person's name becomes the same name in Devanagari (e.g. "Achyut Singh" becomes "अच्युत सिंह"). Return ONLY a JSON object with the same keys and the transliterated values, nothing else.` },
-            { role: 'user', content: JSON.stringify(toTransliterate) },
-          ], 800);
-          const fixed = extractJsonObject(repairResult.content) as Record<string, unknown>;
-          for (const [k, v] of Object.entries(fixed)) {
-            const s = str(v).trim();
-            if (s && !/[A-Za-z]/.test(s)) letterData[k] = s;
-          }
-        } catch {
-          // Repair failed — keep the model's English values.
-        }
-      }
-    }
-
     // Header/contact pick — Full mode now REPLACES instead of
     // patching (Defect 2). The old rule fell back to the original
     // form whenever the model returned nothing, so a previous
@@ -629,7 +588,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // drops when the brief names a different sender, and the new
     // brief's sender (or blank) fills it. A brief naming no sender,
     // or the same sender, changes nothing.
-    const normId = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+    const normId = (s: string) => s.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]/g, '');
     const senderChanged = Boolean(
       (briefSender.sn && gt.sn && normId(briefSender.sn) !== normId(gt.sn))
       || (briefSender.ofc && gt.ofc && normId(briefSender.ofc) !== normId(gt.ofc)),
@@ -639,6 +598,59 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // neither typed it nor got it from a preset (pickHeader and the
     // inline sn/sd/sh computations below share this one check).
     const staleGt = (field: string) => senderChanged && !userEdited.has(field) && !presetFields.has(field);
+
+    // Language repair (live 2026-11-28): the model — especially the
+    // gpt-oss-20b fallback — still returns the designation (sd),
+    // department (dept), office (ofc) and sometimes the name (sn)
+    // in English for a Marathi/Hindi letter, even after four
+    // prompt-level fixes. And the FIRST repair (on letterData only)
+    // missed the real gap: when the model returns an EMPTY sd/dept/
+    // ofc, the route falls back to the ENGLISH briefSender, so the
+    // header/signature/footer stay English even though the model
+    // values were fixed. So this repair runs AFTER briefSender is
+    // built (and after senderChanged, which compares the ORIGINAL
+    // English brief sender against the form) and transliterates
+    // the Latin-script values in BOTH letterData and briefSender,
+    // in ONE focused call — a simple task the small model handles.
+    // Then every downstream pick, duplicate-check and dedup works
+    // on Devanagari values. User-typed fields are ground truth and
+    // are never transliterated; bilingual keeps English by design;
+    // the offline template is already localised, so no call is made
+    // for it. A failed repair keeps the English values rather than
+    // failing the whole letter.
+    if ((targetLang === 'mr' || targetLang === 'hi') && resultModel !== 'offline-template') {
+      const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn'] as const;
+      const toTransliterate: Record<string, string> = {};
+      const collect = (src: Record<string, unknown>, prefix: string) => {
+        for (const f of TRANSLITERATE_FIELDS) {
+          const v = str(src[f]).trim();
+          if (v && /[A-Za-z]/.test(v) && !userEdited.has(f) && !presetFields.has(f)) {
+            toTransliterate[`${prefix}:${f}`] = v;
+          }
+        }
+      };
+      collect(letterData, 'ld');
+      collect(briefSender as unknown as Record<string, unknown>, 'bs');
+      if (Object.keys(toTransliterate).length > 0) {
+        try {
+          const repairResult = await callGroqWithFallback([
+            { role: 'system', content: `You transliterate English official titles, organisation names and place names into ${targetLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} written in Devanagari script. Transliterate each value faithfully — a designation becomes the same role in Devanagari (e.g. "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"), an office becomes the same office in Devanagari (e.g. "Office of the Member, Environment Committee" becomes "पर्यावरण समिती सदस्यांचे कार्यालय", "Beed Municipal Corporation Office" becomes "बीड महानगरपालिका कार्यालय"), a person's name becomes the same name in Devanagari (e.g. "Achyut Singh" becomes "अच्युत सिंह"). Return ONLY a JSON object with the same keys and the transliterated values, nothing else.` },
+            { role: 'user', content: JSON.stringify(toTransliterate) },
+          ], 800);
+          const fixed = extractJsonObject(repairResult.content) as Record<string, unknown>;
+          for (const [k, v] of Object.entries(fixed)) {
+            const s = str(v).trim();
+            if (!s || /[A-Za-z]/.test(s)) continue;
+            const [prefix, field] = k.split(':');
+            if (prefix === 'ld') letterData[field] = s;
+            else if (prefix === 'bs') (briefSender as unknown as Record<string, unknown>)[field] = s;
+          }
+        } catch {
+          // Repair failed — keep the English values.
+        }
+      }
+    }
+
     const pickHeader = (field: string, aiVal: unknown, gtVal: string, isContact: boolean, senderVal?: string): string => {
       let ai = str(aiVal).trim();
       if (generationMode === 'full') {

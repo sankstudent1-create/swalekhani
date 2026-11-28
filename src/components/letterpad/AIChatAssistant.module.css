@@ -359,6 +359,29 @@
   color: var(--st-accent);
 }
 
+/* Mode + type selector row (audit M2/M3): two compact selects
+   under the language bar. Reuses the langBar layout. */
+.controlsRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--st-border);
+  margin-bottom: 6px;
+}
+.controlsRow select {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: var(--st-input);
+  color: var(--st-text);
+  cursor: pointer;
+}
+
 /* Language selector toolbar */
 .langBar {
   display: flex;

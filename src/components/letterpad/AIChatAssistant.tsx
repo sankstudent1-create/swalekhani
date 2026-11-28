@@ -80,12 +80,42 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
   const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
+  // Audit M2/M3: the modal was hardcoded to generationMode 'full'
+  // and letterType 'auto' with no controls. Mode defaults to
+  // Content-Only, matching the modal's "edit this letter" greeting;
+  // type defaults to Auto-detect. Both are generation settings, not
+  // synced from a generation (the Sidebar's type dropdown is the
+  // one that shows the current letter's type).
+  const [selectedMode, setSelectedMode] = useState<'content' | 'full'>('content');
+  const [selectedType, setSelectedType] = useState<string>('auto');
   // Audit L1: the modal chrome renders in the chosen language.
   // 'auto' follows the stored aiLang; an explicit choice uses it.
   const ui = uiStrings(uiLangFor(selectedLang === 'auto' ? state.aiLang : selectedLang));
-  const [messages, setMessages] = useState<Message[]>([
-    { role: 'assistant', text: uiStrings(uiLangFor(state.aiLang)).greeting }
-  ]);
+  // Audit M7: the chat history used to live only in useState, so a
+  // reload lost everything and there was no way to clear it. It now
+  // persists to localStorage (same pattern as the draft autosave)
+  // and the header has a Clear chat button. The greeting is restored
+  // as stored; the language-change effect below refreshes it when
+  // it is still the only message.
+  const CHAT_KEY = 'swalekhani-ai-chat-v1';
+  const [messages, setMessages] = useState<Message[]>(() => {
+    try {
+      const raw = window.localStorage.getItem(CHAT_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length > 0) return parsed.slice(-50) as Message[];
+      }
+    } catch { /* corrupted entry — fall through to the greeting */ }
+    return [{ role: 'assistant', text: uiStrings(uiLangFor(state.aiLang)).greeting }];
+  });
+  useEffect(() => {
+    try { window.localStorage.setItem(CHAT_KEY, JSON.stringify(messages.slice(-50))); } catch { /* storage full or unavailable */ }
+  }, [messages]);
+  const clearChat = () => {
+    try { window.localStorage.removeItem(CHAT_KEY); } catch { /* noop */ }
+    setMessages([{ role: 'assistant', text: ui.greeting }]);
+    setPendingQ(null);
+  };
   // When the language changes before any real exchange, the
   // greeting follows it (it is the only message so far).
   useEffect(() => {
@@ -230,18 +260,18 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     try {
       const { json } = await postAi('/api/generate-letter', {
         description: brief,
-        letterType: 'auto', // Auto-detected in the route (typeProtocols), not corporate
+        letterType: selectedType,
         language: selectedLang === 'auto' ? undefined : selectedLang,
         // Previously {}: the route then had no sender/office context to
         // infer a recipient from. Send the full current form as ground
         // truth; the route's preserve rule keeps filled fields intact.
         currentContext: {
-          officeType: state.officeType, template: state.tpl, mode: 'full', form: state.form,
+          officeType: state.officeType, template: state.tpl, mode: selectedMode, form: state.form,
           userEditedFields: state.userEditedFields || [],
           presetFields: state.presetFields || [],
         },
         currentForm: state.form,
-        generationMode: 'full',
+        generationMode: selectedMode,
       });
 
       if (json.data) {
@@ -250,7 +280,10 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         // Type dropdown (Catch (c)) when it is a real sidebar option —
         // 'citizen_app' has no sidebar option, so it is left alone
         // rather than faked into another type.
-        onFillAI(json.data, true, json.model, brief);
+        // The fill follows the selected mode: Content-Only keeps the
+        // current headers/logos, Entire Letterhead replaces them
+        // (audit M2 — the modal used to force Full always).
+        onFillAI(json.data, selectedMode === 'full', json.model, brief);
         setHasGenerated(true);
         const _detectedForSync = json.detected_type || json.data.detected_type;
         if (onAiType && AI_LETTER_TYPES.some(t => t.value === _detectedForSync)) {
@@ -327,6 +360,10 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         setMessages(prev => [...prev, {
           role: 'assistant',
           text: `✨ I have generated a complete ${label} with all necessary sections and authentic formatting!` +
+            // Audit M1: the modal never showed which model generated
+            // the letter (the Sidebar prints it). Short form, like
+            // the Sidebar's status line.
+            ` (via ${String(json.model || '').split('/').pop() || 'Groq AI'})` +
             (missing.length ? ` Please fill in: ${missing.map((f: string) => MISSING_FIELD_LABELS[f] || f).join(', ')}.` : '') +
             (staleSn ? ' Note: the signatory carried over from the previous letter — please check it.' : ''),
           prompt: brief,
@@ -334,15 +371,16 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         }]);
         // ── Clarification ask-back ─────────────────────────────
         // Never invent a missing required field: when the generation
-        // still needs an identity field (recipient / signatory) or
-        // the body carries ______ blanks (purpose, dates, validity,
-        // reference details the brief never gave), ASK BACK instead
-        // of silently leaving blanks. sd/sal-only gaps are covered
-        // by the live missing line and do not block with a question.
+        // still needs an identity field (recipient / signatory /
+        // signatory designation) or the body carries ______ blanks
+        // (purpose, dates, validity, reference details the brief
+        // never gave), ASK BACK instead of silently leaving blanks.
         // The question stays pending until answered or skipped; the
         // answer re-runs generation with the clarification appended
-        // to the original prompt (see send()).
-        const CLARIFY_FIELDS = ['sn', 'toD', 'details'];
+        // to the original prompt (see send()). Audit M5: 'sd' joins
+        // the list — a missing signatory designation is an identity
+        // gap like 'sn', not just a live-line warning.
+        const CLARIFY_FIELDS = ['sn', 'sd', 'toD', 'details'];
         const needAsk = missing.filter((f: string) => CLARIFY_FIELDS.includes(f));
         if (needAsk.length > 0) {
           const fields = needAsk;
@@ -375,17 +413,32 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
   // to that question, not a fresh prompt — it re-runs generation
   // with the clarification appended to the original prompt. Skip /
   // New prompt (in the indicator) clear the question first, so the
-  // next send is a fresh prompt again.
-  async function send(kind: 'edit' | 'generate') {
-    if (!input.trim() || isLoading) return;
-    const userText = input.trim();
-    setInput('');
+  // next send is a fresh prompt again. Audit M6: that hijack applies
+  // only to the Edit/Enter path. An explicit ✨ New (kind 'generate')
+  // is a fresh letter by definition, so it clears the pending
+  // question and generates instead of being reinterpreted as the
+  // answer — a second generation while one is pending used to be
+  // silently swallowed as an answer.
+  // Audit M8/M9: a chip tap (textOverride) sends immediately as a
+  // new generation; Enter (no override) sends as New when the input
+  // reads like a fresh brief, Edit otherwise — the old default was
+  // always Edit, which surprised users who typed a full brief and
+  // got an edit of the current letter instead of a new one.
+  const looksLikeFreshBrief = (t: string) => {
+    if (t.length > 60) return true;
+    return /write|draft|letter|application|complaint|request|notice|circular|noc|invitation|to (the|my|our|a)\b/i.test(t);
+  };
+  async function send(kind: 'edit' | 'generate', textOverride?: string) {
+    const userText = (textOverride ?? input).trim();
+    if (!userText || isLoading) return;
+    if (!textOverride) setInput('');
     setMessages(prev => [...prev, { role: 'user', text: userText }]);
-    if (pendingQ) {
+    if (pendingQ && kind === 'edit') {
       const q = pendingQ;
       await doGenerate(`${q.originalPrompt}\n\nUser clarification: ${userText}`, { wasAnswer: true });
       return;
     }
+    if (pendingQ) setPendingQ(null);
     if (kind === 'edit') await doEdit(userText);
     else await doGenerate(userText);
   }
@@ -437,7 +490,16 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           <div className={styles.chatTitle}>✨ Ask AI to draft your letter</div>
           <div className={styles.chatSubtitle}>Describe your letter in plain words — AI drafts it on the paper for you to review.</div>
         </div>
-        <button className={styles.closeBtn}>✕</button>
+        <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
+          <button
+            type="button"
+            className={styles.closeBtn}
+            title="Clear chat history"
+            onClick={e => { e.stopPropagation(); clearChat(); }}
+            disabled={isLoading}
+          >🗑</button>
+          <button className={styles.closeBtn}>✕</button>
+        </span>
       </div>
 
       <div className={styles.chatBody}>
@@ -513,14 +575,19 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
       </div>
 
       <div className={styles.chatInputArea}>
+        {/* Audit M8: one prompt row, not two. The 15 quick chips and
+            the 3 "try it" examples used to sit in separate rows and
+            only filled the input. Now they are a single row and a
+            tap sends immediately as a new generation. */}
         <div className={styles.chipsBar}>
-          {QUICK_CHIPS.map((chip, idx) => (
+          {[...EXAMPLE_PROMPTS, ...QUICK_CHIPS].map((chip, idx) => (
             <button
               key={idx}
               type="button"
               className={styles.chip}
-              onClick={() => setInput(chip.text)}
+              onClick={() => void send('generate', chip.text)}
               title={chip.text}
+              disabled={isLoading}
             >
               {chip.label}
             </button>
@@ -549,14 +616,30 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           ))}
         </div>
 
-        {/* One-tap example prompts (design clarity for first use) */}
-        <div className={styles.exampleRow}>
-          <span className={styles.exampleLabel}>{ui.tryExample}</span>
-          {EXAMPLE_PROMPTS.map((ex) => (
-            <button key={ex.label} type="button" className={styles.exampleBtn} onClick={() => setInput(ex.text)}>
-              {ex.label}
-            </button>
-          ))}
+        {/* Mode + type controls (audit M2/M3): the modal used to
+            hardcode Entire Letterhead + Auto-detect with no way to
+            change them. Mode defaults to Content-Only. */}
+        <div className={styles.controlsRow}>
+          <select
+            value={selectedMode}
+            onChange={e => setSelectedMode(e.target.value as 'content' | 'full')}
+            title="What the generation may replace"
+            disabled={isLoading}
+          >
+            <option value="content">Body & Content Only</option>
+            <option value="full">Entire Letterhead</option>
+          </select>
+          <select
+            value={selectedType}
+            onChange={e => setSelectedType(e.target.value)}
+            title="Letter type (Auto-detect lets the AI decide)"
+            disabled={isLoading}
+          >
+            <option value="auto">Auto-detect type</option>
+            {AI_LETTER_TYPES.map(t => (
+              <option key={t.value} value={t.value}>{t.label}</option>
+            ))}
+          </select>
         </div>
 
         {/* Pending-question indicator: while a question is pending,
@@ -593,7 +676,11 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           onKeyDown={e => {
             if (e.key === 'Enter' && !e.shiftKey) {
               e.preventDefault();
-              void send('edit');
+              // Audit M9: Enter sends as New when the input reads
+              // like a fresh brief, Edit otherwise — it used to
+              // always Edit, which surprised users who typed a
+              // full brief and got an edit instead of a new letter.
+              void send(looksLikeFreshBrief(input.trim()) ? 'generate' : 'edit');
             }
           }}
           placeholder={ui.inputPlaceholder}

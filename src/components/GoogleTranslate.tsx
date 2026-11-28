@@ -15,9 +15,19 @@
 // The widget sets a googtrans cookie when the user picks
 // a language; it only translates pages that load this
 // script, so the letterpad stays untouched.
+//
+// Fallback (live 2026-11-28): Google bot-checks some
+// networks (datacenter / VPN / shared IPs) and serves its
+// "unusual traffic" page instead of the widget script, so
+// the dropdown never renders there. If the widget has not
+// rendered after 8 seconds, a fallback language select is
+// shown instead: picking a language opens the current page
+// through Google Translate's web proxy
+// (<host>.translate.goog), which is a normal page
+// navigation and works even where the script is blocked.
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 
 declare global {
   interface Window {
@@ -38,14 +48,40 @@ declare global {
   }
 }
 
-// The site's 25 languages, in Google Translate codes
-// (Chinese is zh-CN there). English is the source.
-const INCLUDED = [
-  "hi", "mr", "bn", "ta", "te", "gu", "pa", "kn", "ml", "ur", "or", "as",
-  "es", "fr", "de", "pt", "ar", "ru", "zh-CN", "ja", "ko", "it", "tr", "nl",
-].join(",");
+// The site's 25 languages: [Google code, English name, native name].
+// Chinese is zh-CN in Google Translate.
+const FALLBACK_LANGS: [string, string, string][] = [
+  ["hi", "Hindi", "हिन्दी"],
+  ["mr", "Marathi", "मराठी"],
+  ["bn", "Bengali", "বাংলা"],
+  ["ta", "Tamil", "தமிழ்"],
+  ["te", "Telugu", "తెలుగు"],
+  ["gu", "Gujarati", "ગુજરાતી"],
+  ["pa", "Punjabi", "ਪੰਜਾਬੀ"],
+  ["kn", "Kannada", "ಕನ್ನಡ"],
+  ["ml", "Malayalam", "മലയാളം"],
+  ["ur", "Urdu", "اردو"],
+  ["or", "Odia", "ଓଡ଼ିଆ"],
+  ["as", "Assamese", "অসমীয়া"],
+  ["es", "Spanish", "Español"],
+  ["fr", "French", "Français"],
+  ["de", "German", "Deutsch"],
+  ["pt", "Portuguese", "Português"],
+  ["ar", "Arabic", "العربية"],
+  ["ru", "Russian", "Русский"],
+  ["zh-CN", "Chinese", "中文"],
+  ["ja", "Japanese", "日本語"],
+  ["ko", "Korean", "한국어"],
+  ["it", "Italian", "Italiano"],
+  ["tr", "Turkish", "Türkçe"],
+  ["nl", "Dutch", "Nederlands"],
+];
+
+const INCLUDED = FALLBACK_LANGS.map(([c]) => c).join(",");
 
 export default function GoogleTranslate() {
+  const [widgetFailed, setWidgetFailed] = useState(false);
+
   useEffect(() => {
     // The widget script calls this global once it loads.
     window.googleTranslateElementInit = () => {
@@ -74,7 +110,25 @@ export default function GoogleTranslate() {
       // re-initialise the widget for this page.
       window.googleTranslateElementInit?.();
     }
+
+    // If the widget never renders (its script was blocked by
+    // Google's bot check on this network), fall back to the
+    // Google Translate web proxy after 8 seconds.
+    const t = window.setTimeout(() => {
+      if (!document.querySelector(".goog-te-combo")) setWidgetFailed(true);
+    }, 8000);
+    return () => window.clearTimeout(t);
   }, []);
+
+  // Fallback: open the current page through Google Translate's
+  // web proxy. A normal page navigation, so it works even where
+  // the widget script itself is blocked.
+  const openTranslated = (code: string) => {
+    const host = window.location.host;
+    const path = window.location.pathname + window.location.search;
+    const url = `https://${host}.translate.goog${path}?_x_tr_sl=en&_x_tr_tl=${encodeURIComponent(code)}&_x_tr_hl=en`;
+    window.location.href = url;
+  };
 
   return (
     <div
@@ -84,7 +138,27 @@ export default function GoogleTranslate() {
       <span aria-hidden="true" className="google-translate-globe">
         🌐
       </span>
-      <div id="google_translate_element" />
+      {widgetFailed ? (
+        <select
+          className="google-translate-fallback"
+          aria-label="Translate this site"
+          defaultValue=""
+          onChange={(e) => {
+            if (e.target.value) openTranslated(e.target.value);
+          }}
+        >
+          <option value="" disabled>
+            Translate
+          </option>
+          {FALLBACK_LANGS.map(([code, name, native]) => (
+            <option key={code} value={code}>
+              {native} ({name})
+            </option>
+          ))}
+        </select>
+      ) : (
+        <div id="google_translate_element" />
+      )}
     </div>
   );
 }

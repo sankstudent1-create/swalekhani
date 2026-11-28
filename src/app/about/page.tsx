@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSiteLang } from "@/lib/site-i18n/context";
 
 function ArrowLeftIcon(props: React.SVGProps<SVGSVGElement>) {
  return (
@@ -90,6 +91,7 @@ const values = [
 ];
 
 export default function AboutPage() {
+ const { t } = useSiteLang();
  const websiteUrl = process.env.NEXT_PUBLIC_COMPANY_WEBSITE ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://swalekhani.vercel.app";
  const websiteLabel = websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
@@ -108,13 +110,10 @@ export default function AboutPage() {
 
  <div className="space-y-4">
  <h1 className="text-4xl md:text-6xl font-bold tracking-tighter leading-tight">
- About
- <span className="block bg-gradient-to-r from-brand-orange via-brand-pink to-brand-sky bg-clip-text text-transparent">
- Swalekhani
- </span>
+ {t.about.title}
  </h1>
  <p className="max-w-2xl text-lg md:text-xl text-foreground/75 leading-relaxed">
- India's modern AI-powered Letterpad Studio & Official Document Creator, developed by SW InfoSystems.
+ {t.about.subtitle}
  </p>
  </div>
  </div>
@@ -126,9 +125,9 @@ export default function AboutPage() {
  <div className="mx-auto max-w-4xl px-4 md:px-6">
  <div className="space-y-12">
  <div className="space-y-4">
- <h2 className="text-3xl md:text-4xl font-bold">Our Mission</h2>
+ <h2 className="text-3xl md:text-4xl font-bold">{t.about.missionTitle}</h2>
  <p className="text-lg text-foreground/75 leading-relaxed">
- Drafting formal business correspondence, complaint letters, RTI applications, and professional letterpads shouldn't require complex Word formatting or guesswork. Swalekhani combines AI intelligence with professional Indian business formats to make drafting effortless for companies, professionals, and individuals.
+ {t.about.missionText}
  </p>
  </div>
 
@@ -150,8 +149,8 @@ export default function AboutPage() {
  <div className="mx-auto max-w-4xl px-4 md:px-6">
  <div className="space-y-12">
  <div className="text-center space-y-4 mb-12">
- <h2 className="text-3xl md:text-4xl font-bold">About SW InfoSystems</h2>
- <p className="text-lg text-foreground/70">Building trusted software solutions since 2008</p>
+ <h2 className="text-3xl md:text-4xl font-bold">{t.about.whatTitle}</h2>
+ <p className="text-lg text-foreground/70">{t.about.whatText}</p>
  </div>
 
  <div className="grid md:grid-cols-2 gap-8">
@@ -182,8 +181,8 @@ export default function AboutPage() {
  <div className="mx-auto max-w-4xl px-4 md:px-6">
  <div className="space-y-8">
  <div className="space-y-4">
- <h2 className="text-3xl md:text-4xl font-bold">Why Choose Swalekhani?</h2>
- <p className="text-lg text-foreground/70">Designed specifically for official, departmental, and personal letter writing</p>
+ <h2 className="text-3xl md:text-4xl font-bold">{t.about.promiseTitle}</h2>
+ <p className="text-lg text-foreground/70">{t.about.promiseText}</p>
  </div>
 
  <div className="grid gap-6">

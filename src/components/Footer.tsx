@@ -1,8 +1,10 @@
 "use client";
 import Link from 'next/link';
 import { Layers } from 'lucide-react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 
 export default function Footer() {
+  const { t } = useSiteLang();
   return (
     <footer className="relative z-10 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0d1117]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -13,16 +15,16 @@ export default function Footer() {
             </div>
             <div>
               <p className="font-heading font-bold text-[15px] text-slate-900 dark:text-white leading-tight">Swalekhani</p>
-              <p className="text-[11px] text-slate-600 dark:text-white/50">AI letterpad studio</p>
+              <p className="text-[11px] text-slate-600 dark:text-white/50">{t.chrome.footerTagline}</p>
             </div>
           </div>
           <nav className="flex flex-wrap justify-center gap-x-7 gap-y-2 text-sm font-medium">
             {[
-              { href: '/templates', label: 'Templates' },
-              { href: '/formats', label: 'Formats' },
-              { href: '/tools/letterpad-generator', label: 'Studio' },
-              { href: '/about', label: 'About' },
-              { href: '/contact', label: 'Contact' },
+              { href: '/templates', label: t.chrome.navTemplates },
+              { href: '/formats', label: t.chrome.navFormats },
+              { href: '/tools/letterpad-generator', label: t.chrome.navStudio },
+              { href: '/about', label: t.chrome.navAbout },
+              { href: '/contact', label: t.chrome.navContact },
             ].map((l) => (
               <Link key={l.href} href={l.href} className="text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white transition-colors">
                 {l.label}
@@ -30,14 +32,14 @@ export default function Footer() {
             ))}
           </nav>
           <div className="flex gap-6 text-[13px] font-medium">
-            <Link href="/privacy" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Privacy</Link>
-            <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Terms</Link>
-            <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Disclaimer</Link>
+            <Link href="/privacy" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.privacyTitle}</Link>
+            <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.termsTitle}</Link>
+            <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.disclaimerTitle}</Link>
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/10 text-center">
           <p className="text-xs text-slate-600 dark:text-white/50">
-            © {new Date().getFullYear()} Swalekhani by SW InfoSystems. All rights reserved.
+            © {new Date().getFullYear()} Swalekhani by SW InfoSystems. {t.chrome.footerRights}
           </p>
         </div>
       </div>

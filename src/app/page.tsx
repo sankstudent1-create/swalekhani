@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 import Link from 'next/link';
 import {
   Sparkles, Scale, Building2, Stethoscope, Calculator, HardHat, Briefcase,
@@ -186,6 +187,7 @@ function LetterVisual() {
 }
 
 export default function HomePage() {
+  const { t } = useSiteLang();
   const [activePromptIdx, setActivePromptIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
@@ -209,14 +211,14 @@ export default function HomePage() {
             <div>
               <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 text-xs font-semibold text-slate-600 dark:text-white/70 mb-6 shadow-sm">
                 <Sparkles className="w-3.5 h-3.5 text-brand-orange" />
-                AI letterpad studio · English · हिन्दी · मराठी
+                {t.home.heroBadge}
               </div>
               <h1 className="font-heading font-extrabold tracking-tight text-4xl sm:text-5xl lg:text-[3.6rem] leading-[1.08] mb-6">
-                Letters that look like you{' '}
-                <span className="text-brand-orange">mean business.</span>
+                {t.home.heroTitleA}{' '}
+                <span className="text-brand-orange">{t.home.heroTitleB}</span>
               </h1>
               <p className="text-base sm:text-lg text-slate-600 dark:text-white/60 leading-relaxed max-w-lg mb-8">
-                Swalekhani drafts, formats, and prints professional letters — corporate, legal, personal, complaints, RTI — in seconds. Free forever, private by design, no sign-up.
+                {t.home.heroSubtitle}
               </p>
               <div className="flex flex-wrap gap-3.5 mb-10">
                 <Link
@@ -224,7 +226,7 @@ export default function HomePage() {
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-semibold text-[15px] shadow-[0_10px_30px_-8px_rgba(0,0,0,0.4)] hover:-translate-y-0.5 transition-all"
                 >
                   <Sparkles className="w-4 h-4" />
-                  Open the Studio
+                  {t.home.ctaStart}
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
@@ -232,11 +234,11 @@ export default function HomePage() {
                   className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 font-semibold text-[15px] hover:border-slate-300 dark:hover:border-white/20 hover:-translate-y-0.5 transition-all"
                 >
                   <Layers className="w-4 h-4 text-brand-orange" />
-                  Browse templates
+                  {t.home.ctaBrowseTemplates}
                 </Link>
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-2">
-                {['Free forever', 'No sign-up needed', 'Runs in your browser'].map((t) => (
+                {t.home.heroTrust.split('·').map((s) => s.trim()).map((t) => (
                   <span key={t} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 dark:text-white/50">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     {t}
@@ -258,8 +260,8 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Templates</p>
-              <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">Letterheads for every profession</h2>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.home.professionsSub}</p>
+              <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">{t.home.professionsTitle}</h2>
             </div>
             <Link href="/templates" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
               View all 14+ templates <ChevronRight className="w-4 h-4" />
@@ -290,15 +292,15 @@ export default function HomePage() {
       <section className="py-16 sm:py-20 bg-white dark:bg-[#0d1117] border-y border-slate-200/70 dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">How it works</p>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">Blank page to signed PDF in three steps</h2>
-            <p className="text-slate-600 dark:text-white/50">No design skills. Nothing to install.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.home.stepsEyebrow}</p>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">{t.home.stepsTitle}</h2>
+            <p className="text-slate-600 dark:text-white/50">{t.home.stepsSub}</p>
           </div>
           <div className="grid sm:grid-cols-3 gap-5 max-w-5xl mx-auto">
             {[
-              { n: '01', Icon: Layers, title: 'Pick a letterhead', desc: 'Choose a profession template or start blank with your own logo and details.' },
-              { n: '02', Icon: Sparkles, title: 'Draft with AI', desc: 'Describe the letter in plain words. The AI structures it with subject, reference, and formal tone.' },
-              { n: '03', Icon: Printer, title: 'Export and print', desc: 'Preview on a live A4 canvas. Export a crisp, unwatermarked vector PDF.' },
+              { n: '01', Icon: Layers, title: t.home.step1Title, desc: t.home.step1Text },
+              { n: '02', Icon: Sparkles, title: t.home.step2Title, desc: t.home.step2Text },
+              { n: '03', Icon: Printer, title: t.home.step3Title, desc: t.home.step3Text },
             ].map((s) => (
               <div key={s.n} className="relative p-7 rounded-2xl bg-[#faf8f3] dark:bg-white/[0.03] border border-slate-200 dark:border-white/10">
                 <span className="font-heading font-extrabold text-5xl text-slate-200 dark:text-white/10 absolute top-5 right-6 select-none">{s.n}</span>
@@ -315,9 +317,9 @@ export default function HomePage() {
       <section id="ai-studio-section" className="py-16 sm:py-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Try it now</p>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">Watch AI draft a real letter</h2>
-            <p className="text-slate-600 dark:text-white/50">Pick a scenario — this is exactly how the Studio structures your draft.</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.home.studioSub}</p>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">{t.home.studioTitle}</h2>
+            <p className="text-slate-600 dark:text-white/50">{t.home.studioSub}</p>
           </div>
           <div className="grid lg:grid-cols-12 gap-6 max-w-6xl mx-auto items-start">
             <div className="lg:col-span-5 space-y-3">
@@ -402,8 +404,8 @@ export default function HomePage() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-wrap items-end justify-between gap-4 mb-10">
             <div>
-              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Formats</p>
-              <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">Ready-made formats, done right</h2>
+              <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.home.formatsSub}</p>
+              <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">{t.home.formatsTitle}</h2>
             </div>
             <Link href="/formats" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
               All formats <ChevronRight className="w-4 h-4" />
@@ -429,8 +431,8 @@ export default function HomePage() {
       <section className="py-16 sm:py-24">
         <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-10">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">FAQ</p>
-            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">Questions, answered</h2>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.home.faqSub}</p>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">{t.home.faqTitle}</h2>
           </div>
           <div className="space-y-3.5">
             {FAQS.map((faq, i) => (
@@ -454,10 +456,10 @@ export default function HomePage() {
             <div className="absolute -bottom-24 -left-24 w-72 h-72 bg-brand-sky/20 rounded-full blur-3xl" aria-hidden />
             <div className="relative">
               <h2 className="font-heading font-extrabold text-3xl sm:text-4xl tracking-tight text-white dark:text-slate-900 mb-4">
-                Your next letter is two minutes away.
+                {t.home.finalTitle}
               </h2>
               <p className="text-white/60 dark:text-slate-600 max-w-xl mx-auto mb-8">
-                Pick a letterhead, describe your letter, export the PDF. No account, no watermark, no fuss.
+                {t.home.finalSub}
               </p>
               <Link
                 href="/tools/letterpad-generator"

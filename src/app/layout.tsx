@@ -18,6 +18,7 @@ import AdSlot from "@/components/AdSlot";
 import PwaRegister from "@/components/PwaRegister";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
+import { SiteLangProvider } from "@/lib/site-i18n/context";
 import "./globals.css";
 
 export const viewport: Viewport = {
@@ -169,11 +170,13 @@ export default function RootLayout({
  />
  ) : null}
  <PwaRegister />
+ <SiteLangProvider>
  <Navigation />
  {adsEnabled ? <AdSlot slotKey="global-top" label="Global Top Banner" /> : null}
  {children}
  {adsEnabled ? <AdSlot slotKey="global-bottom" label="Global Footer Banner" /> : null}
  <Footer />
+ </SiteLangProvider>
  </body>
  </html>
  );

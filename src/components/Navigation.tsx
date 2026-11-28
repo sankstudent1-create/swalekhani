@@ -6,11 +6,16 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
-import GoogleTranslate from "./GoogleTranslate";
+import SiteLangSwitch from "./SiteLangSwitch";
+import { useSiteLang } from "@/lib/site-i18n/context";
 
 export default function Navigation() {
  const [isOpen, setIsOpen] = useState(false);
  const pathname = usePathname();
+ // In-house site language: the nav links render from the
+ // translations dictionary, so the header itself changes
+ // language with the switch.
+ const { t } = useSiteLang();
 
  // Audit U10: Escape closes the mobile menu.
  useEffect(() => {
@@ -49,26 +54,27 @@ export default function Navigation() {
  {/* Desktop Nav */}
  <nav className="hidden md:flex items-center space-x-1.5 p-1.5 rounded-full bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 shadow-sm">
  <Link href="/tools/letterpad-generator" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/tools/letterpad-generator" || pathname === "/" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
- Studio
+ {t.chrome.navStudio}
  </Link>
  <Link href="/templates" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/templates") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
- Templates
+ {t.chrome.navTemplates}
  </Link>
  <Link href="/formats" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/formats") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
- Formats
+ {t.chrome.navFormats}
  </Link>
  <Link href="/about" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/about" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
- About
+ {t.chrome.navAbout}
  </Link>
  </nav>
 
  <div className="flex items-center gap-2.5">
- {/* Site language (live 2026-11-28): free Google Translate
-     in the header, so the homepage and every content page
-     translate for the user with no manual translation. The
-     letterpad has its own language system and this header
-     is hidden there, so the widget never touches a letter. */}
- <GoogleTranslate />
+ {/* Site language (live 2026-11-28, in-house): the header
+     carries the language switch. All content is translated
+     in-house (src/lib/site-i18n) — no external translation
+     service, no Google Translate. The letterpad has its own
+     language system and this header is hidden there, so the
+     switch never touches a generated letter. */}
+ <SiteLangSwitch />
  <ThemeToggle />
  {/* Mobile Menu Toggle */}
  <div className="md:hidden">
@@ -100,28 +106,28 @@ export default function Navigation() {
  onClick={() => setIsOpen(false)} 
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/tools/letterpad-generator" || pathname === "/" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
- Studio
+ {t.chrome.navStudio}
  </Link>
  <Link 
  href="/templates" 
  onClick={() => setIsOpen(false)} 
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname.startsWith("/templates") ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
- Templates
+ {t.chrome.navTemplates}
  </Link>
  <Link 
  href="/formats" 
  onClick={() => setIsOpen(false)} 
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname.startsWith("/formats") ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
- Formats
+ {t.chrome.navFormats}
  </Link>
  <Link 
  href="/about" 
  onClick={() => setIsOpen(false)} 
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/about" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
- About
+ {t.chrome.navAbout}
  </Link>
  </nav>
  </div>

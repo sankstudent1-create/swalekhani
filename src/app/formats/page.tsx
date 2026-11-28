@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 import Link from 'next/link';
 import { 
  Search, Sparkles, FileText, FileCheck, Shield, Building2, 
@@ -135,6 +136,7 @@ const OFFICIAL_FORMATS: FormatItem[] = [
 const CATEGORIES = ["All", "Corporate & Admin", "HR & Office", "Legal & Public", "Banking & Utility"];
 
 export default function FormatsIndexPage() {
+  const { t } = useSiteLang();
  const [searchQuery, setSearchQuery] = useState("");
  const [selectedCategory, setSelectedCategory] = useState("All");
 
@@ -178,11 +180,11 @@ export default function FormatsIndexPage() {
  </div>
 
  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold text-slate-900 dark:text-white tracking-tight mb-4 leading-tight">
- Official Indian Letter Formats & Drafting Guides
+ {t.listing.formatsTitle}
  </h1>
 
  <p className="text-base sm:text-lg text-slate-600 dark:text-white/70 leading-relaxed">
- Standardized formats for Corporate applications, RTI, Leave letters, Office Orders, and Complaint letters with instant AI drafting.
+ {t.listing.formatsSub}
  </p>
  </div>
 

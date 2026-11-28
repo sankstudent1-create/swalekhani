@@ -736,78 +736,50 @@ body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="tr
 }
 
 
-/* ── Google Translate widget in the site header (live 2026-11-28)
-   Free automatic translation for the homepage and every content
-   page. The widget injects its own dropdown (.goog-te-combo) and,
-   when a translation is active, a top banner frame that pushes the
-   page down — that banner is hidden so the layout never jumps.
-   The "Powered by" branding line is hidden; the language dropdown
-   itself is kept and styled to match the header. */
-.google-translate-wrap {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  flex-shrink: 0;
-}
-.google-translate-globe {
-  font-size: 15px;
-  line-height: 1;
-}
-.google-translate-wrap .goog-te-gadget {
-  font-size: 0;
-  line-height: 0;
-  color: transparent;
-}
-.google-translate-wrap .goog-te-gadget .goog-te-combo {
-  font-family: 'DM Sans', sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--st-text, #0f172a);
-  background: var(--st-chip-bg, #fff);
-  border: 1.5px solid var(--st-border, #e2e8f0);
-  border-radius: 10px;
-  padding: 6px 8px;
-  cursor: pointer;
-  max-width: 150px;
-}
-.google-translate-wrap .goog-te-gadget .goog-te-combo:focus-visible {
-  outline: 2px solid var(--st-focus, #2563eb);
-  outline-offset: 1px;
-}
-/* Hide the "Powered by Google Translate" branding text. */
-.google-translate-wrap .goog-te-gadget span,
-.google-translate-wrap .goog-te-gadget img {
-  display: none !important;
-}
-/* Hide the top banner Google Translate shows while a page is
-   translated, so the header never gets pushed down. */
-.goog-te-banner-frame.skiptranslate {
-  display: none !important;
-}
-body {
-  top: 0 !important;
-}
-@media (max-width: 640px) {
-  .google-translate-wrap .goog-te-gadget .goog-te-combo {
-    max-width: 104px;
-  }
-}
-/* Fallback language select, shown only when the Google Translate
-   widget script was blocked and the dropdown never renders. */
-.google-translate-fallback {
-  font-family: 'DM Sans', sans-serif;
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--st-text, #0f172a);
-  background: var(--st-chip-bg, #fff);
-  border: 1.5px solid var(--st-border, #e2e8f0);
-  border-radius: 10px;
-  padding: 6px 8px;
-  cursor: pointer;
-  max-width: 150px;
-}
-@media (max-width: 640px) {
-  .google-translate-fallback {
-    max-width: 104px;
-  }
-}
+
+/* ── In-house site fonts per language (live 2026-11-28) ──
+   The bundled Noto Sans fonts (public/fonts/, the same files
+   the PDF uses) served via @font-face — no external font
+   service. The SiteLangProvider sets html[data-site-lang],
+   and the rules below pick the font made for that script.
+   CJK has no bundled font (each ~8MB); those three use the
+   device's system CJK fonts. */
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('/fonts/NotoSansDevanagari-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('/fonts/NotoSansDevanagari-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Bengali'; src: url('/fonts/NotoSansBengali-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Bengali'; src: url('/fonts/NotoSansBengali-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('/fonts/NotoSansTamil-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('/fonts/NotoSansTamil-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Telugu'; src: url('/fonts/NotoSansTelugu-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Telugu'; src: url('/fonts/NotoSansTelugu-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gujarati'; src: url('/fonts/NotoSansGujarati-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gujarati'; src: url('/fonts/NotoSansGujarati-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gurmukhi'; src: url('/fonts/NotoSansGurmukhi-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gurmukhi'; src: url('/fonts/NotoSansGurmukhi-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Kannada'; src: url('/fonts/NotoSansKannada-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Kannada'; src: url('/fonts/NotoSansKannada-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Malayalam'; src: url('/fonts/NotoSansMalayalam-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Malayalam'; src: url('/fonts/NotoSansMalayalam-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Naskh Arabic'; src: url('/fonts/NotoNaskhArabic-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Naskh Arabic'; src: url('/fonts/NotoNaskhArabic-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Oriya'; src: url('/fonts/NotoSansOriya-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Oriya'; src: url('/fonts/NotoSansOriya-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans'; src: url('/fonts/NotoSans-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans'; src: url('/fonts/NotoSans-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* Per-language font: the body (and the heading font) follow
+   the script of the selected site language. */
+html[data-site-lang="hi"] body, html[data-site-lang="mr"] body { font-family: 'Noto Sans Devanagari', 'Poppins', sans-serif; }
+html[data-site-lang="bn"] body, html[data-site-lang="as"] body { font-family: 'Noto Sans Bengali', sans-serif; }
+html[data-site-lang="ta"] body { font-family: 'Noto Sans Tamil', sans-serif; }
+html[data-site-lang="te"] body { font-family: 'Noto Sans Telugu', sans-serif; }
+html[data-site-lang="gu"] body { font-family: 'Noto Sans Gujarati', sans-serif; }
+html[data-site-lang="pa"] body { font-family: 'Noto Sans Gurmukhi', sans-serif; }
+html[data-site-lang="kn"] body { font-family: 'Noto Sans Kannada', sans-serif; }
+html[data-site-lang="ml"] body { font-family: 'Noto Sans Malayalam', sans-serif; }
+html[data-site-lang="ur"] body, html[data-site-lang="ar"] body { font-family: 'Noto Naskh Arabic', sans-serif; }
+html[data-site-lang="or"] body { font-family: 'Noto Sans Oriya', sans-serif; }
+html[data-site-lang="ru"] body { font-family: 'Noto Sans', 'Outfit', sans-serif; }
+html[data-site-lang="zh"] body { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+html[data-site-lang="ja"] body { font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; }
+html[data-site-lang="ko"] body { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }

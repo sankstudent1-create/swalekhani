@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo } from 'react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 import Link from 'next/link';
 import { 
  Search, Sparkles, Building, Scale, Briefcase, 
@@ -215,6 +216,7 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
 const CATEGORIES = ["All", "Legal", "Medical", "Business", "Public", "Education"];
 
 export default function TemplatesGalleryPage() {
+  const { t } = useSiteLang();
  const [searchQuery, setSearchQuery] = useState("");
  const [selectedCategory, setSelectedCategory] = useState("All");
 
@@ -241,9 +243,9 @@ export default function TemplatesGalleryPage() {
  {/* Header */}
  <div className="text-center max-w-2xl mx-auto mb-10">
  <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Template library</p>
- <h1 className="font-heading font-extrabold text-4xl sm:text-5xl tracking-tight mb-4">Pick your letterhead.</h1>
+ <h1 className="font-heading font-extrabold text-4xl sm:text-5xl tracking-tight mb-4">{t.listing.templatesTitle}</h1>
  <p className="text-slate-600 dark:text-white/50 leading-relaxed">
- Professionally structured letterheads for advocates, CAs, doctors, businesses, and freelancers — ready to customize in the Studio.
+ {t.listing.templatesSub}
  </p>
  </div>
 

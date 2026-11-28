@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Menu, X } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
+import GoogleTranslate from "./GoogleTranslate";
 
 export default function Navigation() {
  const [isOpen, setIsOpen] = useState(false);
@@ -62,6 +63,12 @@ export default function Navigation() {
  </nav>
 
  <div className="flex items-center gap-2.5">
+ {/* Site language (live 2026-11-28): free Google Translate
+     in the header, so the homepage and every content page
+     translate for the user with no manual translation. The
+     letterpad has its own language system and this header
+     is hidden there, so the widget never touches a letter. */}
+ <GoogleTranslate />
  <ThemeToggle />
  {/* Mobile Menu Toggle */}
  <div className="md:hidden">

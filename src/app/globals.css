@@ -735,3 +735,60 @@ body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="tr
   }
 }
 
+
+/* ── Google Translate widget in the site header (live 2026-11-28)
+   Free automatic translation for the homepage and every content
+   page. The widget injects its own dropdown (.goog-te-combo) and,
+   when a translation is active, a top banner frame that pushes the
+   page down — that banner is hidden so the layout never jumps.
+   The "Powered by" branding line is hidden; the language dropdown
+   itself is kept and styled to match the header. */
+.google-translate-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.google-translate-globe {
+  font-size: 15px;
+  line-height: 1;
+}
+.google-translate-wrap .goog-te-gadget {
+  font-size: 0;
+  line-height: 0;
+  color: transparent;
+}
+.google-translate-wrap .goog-te-gadget .goog-te-combo {
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--st-text, #0f172a);
+  background: var(--st-chip-bg, #fff);
+  border: 1.5px solid var(--st-border, #e2e8f0);
+  border-radius: 10px;
+  padding: 6px 8px;
+  cursor: pointer;
+  max-width: 150px;
+}
+.google-translate-wrap .goog-te-gadget .goog-te-combo:focus-visible {
+  outline: 2px solid var(--st-focus, #2563eb);
+  outline-offset: 1px;
+}
+/* Hide the "Powered by Google Translate" branding text. */
+.google-translate-wrap .goog-te-gadget span,
+.google-translate-wrap .goog-te-gadget img {
+  display: none !important;
+}
+/* Hide the top banner Google Translate shows while a page is
+   translated, so the header never gets pushed down. */
+.goog-te-banner-frame.skiptranslate {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+@media (max-width: 640px) {
+  .google-translate-wrap .goog-te-gadget .goog-te-combo {
+    max-width: 104px;
+  }
+}

@@ -93,6 +93,16 @@ const HINDI_BODY = [
   'इस सम्मेलन में आपकी उपस्थिति हमारे लिए सम्मान की बात होगी। कृपया अपनी उपस्थिति की पुष्टि करें।',
 ].join('\n\n');
 
+// Marathi body with NO marker words (no विनंती / आपला नम्र /
+// मुख्याध्यापक / प्राचार्य) — the marker detector returns 'en'
+// for this text, so it proves the L8 stored-aiLang path: with
+// aiLang 'mr' the labels must still be Marathi.
+const MARATHI_NO_MARKER_BODY = [
+  'दिनांक २५ डिसेंबर २०२६ रोजी गंगामसला कला महाविद्यालय, गंगामसला येथे टपाल तिकीट संमेलनाचे आयोजन करण्यात आले आहे.',
+  'या संमेलनास आपली उपस्थिती लाभावी ही आमची इच्छा आहे. आपल्या उपस्थितीने हा कार्यक्रम यशस्वी होईल असा आम्हाला विश्वास आहे.',
+  'कृपया आपली उपस्थिती कळवावी.',
+].join('\n\n');
+
 type Scenario = { name: string; state: AppState };
 
 const scenarios: Record<string, () => AppState> = {
@@ -126,6 +136,39 @@ const scenarios: Record<string, () => AppState> = {
       encl: '1. निमंत्रण पत्रिका\n2. कार्यक्रम पत्रिका\n3. स्थळ नकाशा',
       copyTo: ['जिल्हाधिकारी, बीड', 'डाकघर अधीक्षक, बीड विभाग'],
       endorsement: 'माहितीसाठी व आवश्यक कार्यवाहीसाठी प्रत पाठविण्यात येत आहे.',
+    },
+  }),
+  // Audit L8: stored aiLang 'mr' + a Marathi body with no marker
+  // words. The labels must be Marathi (दिनांक:/विषय:) even though
+  // the marker detector alone would say English.
+  'marathi-ailang': () => baseState({
+    aiLang: 'mr',
+    form: {
+      ...DOP_FORM,
+      e1: 'टपाल विभाग', e2: 'भारत सरकार', e3: 'संचार मंत्रालय',
+      dept: 'शाखा डाकघराचे कार्यालय',
+      sn: 'श्री संकेत एस वानवे', sd: 'शाखा डाकपाल',
+      toD: 'माननीय श्री देवेंद्र फडणवीस, मुख्यमंत्री, महाराष्ट्र',
+      toA: 'मंत्रालय\nमुंबई',
+      sub: 'टपाल तिकीट संमेलन \u2013 २५ डिसेंबर २०२६',
+      sal: 'Respected Sir', cls: 'Yours faithfully',
+      body: MARATHI_NO_MARKER_BODY,
+    },
+  }),
+  // Control for the above: the same marker-free Marathi body with
+  // no stored aiLang. The detector says English, so the labels
+  // stay English — the L8 fix is what flips them to Marathi.
+  'marathi-no-marker': () => baseState({
+    form: {
+      ...DOP_FORM,
+      e1: 'टपाल विभाग', e2: 'भारत सरकार', e3: 'संचार मंत्रालय',
+      dept: 'शाखा डाकघराचे कार्यालय',
+      sn: 'श्री संकेत एस वानवे', sd: 'शाखा डाकपाल',
+      toD: 'माननीय श्री देवेंद्र फडणवीस, मुख्यमंत्री, महाराष्ट्र',
+      toA: 'मंत्रालय\nमुंबई',
+      sub: 'टपाल तिकीट संमेलन \u2013 २५ डिसेंबर २०२६',
+      sal: 'Respected Sir', cls: 'Yours faithfully',
+      body: MARATHI_NO_MARKER_BODY,
     },
   }),
   hindi: () => baseState({

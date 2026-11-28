@@ -5,93 +5,13 @@
 // ─────────────────────────────────────────────
 import type { AILetterData, LetterForm, TemplateType } from '@/types/letterpad';
 
-// ── Build user prompt from context ──────────
-export function buildPrompt(
-  type: string,
-  brief: string,
-  lang: string,
-  form: LetterForm,
-  tpl: TemplateType
-): string {
-  const tMap: Record<string, string> = {
-    corporate:         'Corporate Business Letter',
-    invitation:        'Official Invitation Letter',
-    complaint:         'Complaint Letter',
-    rti:               'RTI Application',
-    rti_reply:         'RTI Reply / PIO Response',
-    circular:          'Circular / Internal Directive',
-    reminder:          'Reminder Letter',
-    forwarding:        'Forwarding / Endorsement Note',
-    scn:               'Show Cause Notice',
-    noc:               'No Objection Certificate (NOC)',
-    appreciation:      'Letter of Appreciation',
-    notice:            'Notice Announcement',
-    advisory:          'Advisory / Guidelines',
-    student_app:       'Student Application to Principal',
-    heritage_personal: 'Heritage / Traditional Family Letter',
-    romantic:          'Romantic / Heartfelt Personal Letter',
-    personal:          'Personal Letter',
-    custom:            'Custom Letter',
-  };
-
-  const langNote =
-    lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपली/आपला नम्र, शासन निर्णय, इत्यादी).' :
-    lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिंदी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया).' :
-    lang === 'bi' ? 'Write body in bilingual format (English paragraph then Hindi or Marathi equivalent).' :
-    'Write in formal English.';
-
-  const isPersonalType = ['personal', 'student_app', 'heritage_personal', 'romantic'].includes(type);
-  const isOfficial = !isPersonalType && type !== 'custom';
-  
-  let styleNote = 'Standard formal letter with numbered paragraphs for clarity.';
-  if (type === 'scn') {
-    styleNote = 'Strict Show Cause Notice (SCN): Structured with legal preamble "WHEREAS...", "AND WHEREAS...", and operative command "NOW THEREFORE, the undersigned hereby calls upon... to show cause within [X] days...".';
-  } else if (type === 'reminder') {
-    styleNote = 'Formal Reminder Letter: Must specifically cite the previous unanswered communication number and date. Starts "This is to invite your attention to our earlier communication of even number dated... A reply in this regard is still awaited."';
-  } else if (type === 'complaint') {
-    styleNote = 'Formal Complaint Letter: Clearly state the grievance with dates and facts, specify the resolution sought, and keep a firm but courteous tone. Include any reference/ticket numbers.';
-  } else if (type === 'rti') {
-    styleNote = 'RTI Application (RTI Act, 2005): Plain citizen application addressed to the Public Information Officer. State the information sought in numbered points, mention the application fee payment mode, and keep the format simple — no letterhead.';
-  } else if (type === 'rti_reply') {
-    styleNote = 'RTI Reply / PIO Response (RTI Act, 2005): Formal reply from the Public Information Officer to the applicant. Number the points to match the application. State what information is enclosed (with page count in the enclosure list) under Section 7. Cite a Section 8 exemption ONLY when the brief states a ground for withholding — never invent one, and never invent facts, dates, or page counts the brief does not give. Always close with first-appeal information under Section 19(1): appeal within 30 days of receipt of this reply, with the First Appellate Authority named by designation. Sign as Public Information Officer with designation and office.';
-  } else if (type === 'corporate') {
-    styleNote = 'Professional Corporate Business Letter: Formal business tone on company letterhead. Clear subject line, structured numbered paragraphs, and professional closing "Yours faithfully" or "Best regards" as appropriate.';
-  } else if (type === 'invitation') {
-    styleNote = 'Official Invitation Letter: Warm, formal invitation from an office-holder to a dignitary. State the occasion/event, the date, time and venue EXACTLY as given in the brief, say why the recipient is invited and what their presence means, and ask them to grace the occasion and confirm participation. Salutation "Respected Sir", closing "Yours faithfully". Never a student-application tone.';
-  } else if (type === 'student_app') {
-    styleNote = 'Academic Student Application: Respectful, humble tone addressed to Principal/Dean. Salutation: "Respected Sir / Madam" or "Respected Principal". Closing: "Yours obediently". Mention Class, Roll No., and reason clearly. DO NOT use govt headers.';
-  } else if (type === 'heritage_personal') {
-    styleNote = 'Traditional Indian Family Letter: Cultured, affectionate, respectful tone. Traditional salutation (e.g. "आदरणीय पिताजी / पूज्य माताजी", "सादर चरण स्पर्श"). Closing: "आपका आज्ञाकारी पुत्र / स्नेही". Inquire about family wellbeing. DO NOT use govt headers.';
-  } else if (type === 'romantic') {
-    styleNote = 'Romantic & Heartfelt Personal Letter: Emotionally rich, expressive, poetic personal letter between intimate partners. Completely free of any bureaucratic headers, file numbers, or administrative jargon.';
-  } else if (type === 'noc') {
-    styleNote = 'No Objection Certificate (NOC): Formal certification stating the issuing office has no objection to the stated purpose (e.g. passport application, higher studies, event permission).';
-  } else if (type === 'appreciation') {
-    styleNote = 'Professional Letter of Appreciation: Warm, formal tone conveying commendation for exceptional service or achievement.';
-  }
-
-  return `Generate a complete ${tMap[type] ?? 'letter'} with all fields based ONLY on this brief.
-
-User Brief: "${brief || 'Generate a complete realistic example letter'}"
-
-Letter Style & Protocol: ${styleNote}
-Language: ${langNote}
-
-CRITICAL RULES:
-1. ${isPersonalType ? 'LEAVE ALL HEADER FIELDS EMPTY (h1, h2, e1, e2, dept, divn, ofc). Private citizens, students, and personal letters use plain formatting with no institutional masthead.' : 'Derive a realistic company / department and office matching the sender context.'}
-2. Recipient fields (toD, toA): Must logically correspond to the recipient in the brief.
-3. Body: Must strictly follow the specified correspondence protocol above.
-4. ${isOfficial ? 'copy_to: 2-3 realistic recipients if applicable. encl: 1-2 realistic enclosures if applicable.' : 'DO NOT add "copy_to" or "encl" fields unless specifically relevant.'}
-
-RESPOND WITH ONLY THE JSON OBJECT.`;
-}
-
 // ── Result type includes which Groq model was used ──
 export interface AILetterResult {
   data: AILetterData;
   model: string;    // e.g. "llama-3.3-70b-versatile" or a fallback
   missingFields?: string[];
   detectedType?: string;
+  language?: string; // the language the route generated in (audit L8)
 }
 
 // ── Main function — calls /api/generate-letter route ─
@@ -137,6 +57,7 @@ export async function generateLetterWithAI(
     missing_fields?: string[];
     detected_type?: string;
     letter_type?: string;
+    language?: string;
   };
 
   if (!res.ok || json.error) {
@@ -233,5 +154,6 @@ export async function generateLetterWithAI(
     model: modelUsed,
     missingFields,
     detectedType: (json.detected_type as string | undefined) || (d.detected_type as string | undefined),
+    language: (json.language as string | undefined),
   };
 }

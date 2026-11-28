@@ -18,6 +18,7 @@ import {
   looksLikeDateFragment,
   localiseRecipient,
   localiseDate,
+  detectBriefLang,
   isLegalNotice,
   stripInventedLegalGrounds,
   stripTrailingClosing,
@@ -258,33 +259,9 @@ export async function POST(request: NextRequest) {
     const targetPreset = templatePreset || (currentContext as { template?: string }).template || '';
 
     // Language detection — Devanagari script aware. 'bi' is explicit:
-    // it is never dropped to plain English.
-    let langParam = (language || 'en').toLowerCase();
-    if (langParam === 'auto') langParam = 'en';
-    const descLower = (description || '').toLowerCase();
-    const hasDevanagari = /[\u0900-\u097F]/.test(description || '');
-
-    const isMarathi =
-      langParam === 'mr' ||
-      descLower.includes('marathi') ||
-      /(मराठी|मध्ये|पत्र लिहा|विनंती अर्ज|रजा अर्ज|महोदय)/.test(description || '') ||
-      /\b(liha|patra|arja|pahije|baddal|karave)\b/i.test(description || '');
-
-    const isHindi =
-      !isMarathi && (
-        langParam === 'hi' ||
-        hasDevanagari ||
-        descLower.includes('hindi') ||
-        /(आवेदन|पत्र लिखें|शिकायत|बिजली|छुट्टी)/.test(description || '') ||
-        /\b(likhe|kripya|chahiye|aavedan)\b/i.test(description || '')
-      );
-
-    let targetLang: AILang;
-    if (langParam === 'bi') targetLang = 'bi';
-    else if (isMarathi) targetLang = 'mr';
-    else if (isHindi) targetLang = 'hi';
-    else targetLang = 'en';
-    const secondLang: 'mr' | 'hi' = isMarathi ? 'mr' : 'hi';
+    // it is never dropped to plain English. The scoring lives in
+    // typeProtocols.detectBriefLang (audit L3) so it is unit-testable.
+    const { targetLang, secondLang } = detectBriefLang(description || '', language);
 
     // Type resolution: 'auto'/unknown never silently becomes corporate.
     let { resolved, detected } = resolveLetterType(letterType, description, officeType);
@@ -1084,6 +1061,10 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       missing_fields: missingFields,
       detected_type: detected,
       letter_type: resolved,
+      // Audit L8: the client stores the language the letter was
+      // actually generated in, so the paper and PDF use it for
+      // labels/fonts instead of guessing from text markers.
+      language: targetLang,
     });
   } catch (error) {
     console.error('Letter generation error:', error);

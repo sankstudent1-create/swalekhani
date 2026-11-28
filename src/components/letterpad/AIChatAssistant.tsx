@@ -34,6 +34,7 @@ interface AIChatAssistantProps {
   onSetForm: (form: Partial<LetterForm>, bumpTick?: boolean) => void;
   onFillAI: (data: AILetterData, isFull: boolean, model?: string, brief?: string) => void;
   onAiType?: (t: string) => void;
+  onAiLang?: (l: string) => void;
 }
 
 const QUICK_CHIPS = [
@@ -74,7 +75,7 @@ function plainErrorText(raw: string): string {
   return raw;
 }
 
-export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType }: AIChatAssistantProps) {
+export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     { role: 'assistant', text: 'Hi! I can help you edit this letter or write a completely new one in English, मराठी (Marathi), or हिन्दी (Hindi). Type your request below.' }
@@ -240,6 +241,14 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType }
         const _detectedForSync = json.detected_type || json.data.detected_type;
         if (onAiType && AI_LETTER_TYPES.some(t => t.value === _detectedForSync)) {
           onAiType(_detectedForSync);
+        }
+        // Sync the language the route actually generated in (audit
+        // L8) — this is the case that matters: the modal's Auto
+        // choice means the client never knew the detected language,
+        // so the paper/PDF guessed it from text markers. The stored
+        // aiLang now drives labels/fonts instead.
+        if (onAiLang && json.language && ['en', 'mr', 'hi', 'bi'].includes(json.language)) {
+          onAiLang(json.language);
         }
         const typeNameMap: Record<string, string> = {
           citizen_app: 'Citizen Application to Authority (Formal Request)',

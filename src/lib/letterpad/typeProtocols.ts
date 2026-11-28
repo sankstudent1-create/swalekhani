@@ -286,6 +286,66 @@ export function closingFor(type: KnownLetterType, lang: AILang): string {
   return TYPE_PROTOCOLS[type].closing[lang] ?? LANG_CLS[lang];
 }
 
+// ── Brief language detection (audit L3) ──────────────
+// Scores the brief against romanised word lists for Marathi and
+// Hindi instead of a single yes/no regex — the old lists missed a
+// Hindi brief written in Roman script with no listed word, so it
+// fell back to English. The lists hold only words that do not
+// occur in ordinary English, so an English brief scores zero on
+// both. Bilingual is auto-detected only from an explicit marker —
+// a mixed Devanagari + English brief is the normal case for a
+// Marathi/Hindi letter with an English name or place in it, so
+// mixing alone must not flip the letter to bilingual.
+const ROMANISED_MARATHI = /\b(liha|patra|arja|pahije|baddal|karave|krupa|krupaya|vinanti|sutti|shala|mukhyadhyapak|pracharya|jilha|taluka|gav|sarpanch|mahoday|aadarniya|namra|aapla|aapli|kela|kele|dili|dile|magani|takrar|nivedan|aavedan|pramanpatra|praman|parvangi|sanga|sangave|kalvave|kalva|hawa|nakki|udya|divas|mahina|varsh|paisa|rupaye|kharch|vetan|pagar|nokri|shikshan|pariksha|nikal|pravesh|shulk)\b/gi;
+const ROMANISED_HINDI = /\b(likhe|likhna|kripya|chahiye|aavedan|patra|chhutti|shikayat|bijli|paani|sadak|kaam|naukri|vetan|tankhwah|avkash|prarthana|nivedan|anurodh|mahoday|aadarniya|pitaji|mataji|shikshak|pradhanacharya|jila|gaon|sarpanch|mukhya|mantri|sarkar|vibhag|karyalaya|adhikari|prabandhak|vyavasthapak|grahak|khata|udhar|nikasi|shulk|jurmana|dand|kanuni|nyayalaya|adalat|vakil|mukadma|aadesh|niyam|kanoon)\b/gi;
+
+export function detectBriefLang(
+  description: string,
+  language?: string
+): { targetLang: AILang; secondLang: 'mr' | 'hi' } {
+  const desc = description || '';
+  let langParam = (language || 'en').toLowerCase();
+  if (langParam === 'auto') langParam = 'en';
+  const descLower = desc.toLowerCase();
+  const hasDevanagari = /[\u0900-\u097F]/.test(desc);
+  const countWords = (re: RegExp) => (desc.match(re) || []).length;
+  const marathiScore = countWords(ROMANISED_MARATHI);
+  const hindiScore = countWords(ROMANISED_HINDI);
+
+  const isMarathi =
+    langParam === 'mr' ||
+    descLower.includes('marathi') ||
+    /(मराठी|मध्ये|पत्र लिहा|विनंती अर्ज|रजा अर्ज|महोदय)/.test(desc) ||
+    marathiScore > hindiScore;
+  const isHindi =
+    !isMarathi && (
+      langParam === 'hi' ||
+      hasDevanagari ||
+      descLower.includes('hindi') ||
+      /(आवेदन|पत्र लिखें|शिकायत|बिजली|छुट्टी)/.test(desc) ||
+      hindiScore > 0
+    );
+
+  const wantsBilingual =
+    langParam === 'bi' ||
+    /\b(bilingual|bi-lingual|two languages|both languages|द्विभाषिक|दो भाषाओं|दोनों भाषाओं)\b/i.test(desc) ||
+    /english\s*\+\s*(marathi|hindi)|(marathi|hindi)\s*\+\s*english/i.test(desc);
+
+  // The second language of a bilingual letter comes from the brief
+  // when it names one, else from the detected language.
+  const secondLang: 'mr' | 'hi' =
+    /marathi|मराठी/.test(desc) ? 'mr'
+    : /hindi|हिन्दी|हिंदी/.test(desc) ? 'hi'
+    : isMarathi ? 'mr' : 'hi';
+
+  let targetLang: AILang;
+  if (wantsBilingual) targetLang = 'bi';
+  else if (isMarathi) targetLang = 'mr';
+  else if (isHindi) targetLang = 'hi';
+  else targetLang = 'en';
+  return { targetLang, secondLang };
+}
+
 // ── Auto-detection ─────────────────────────────
 export function detectLetterType(
   brief: string,

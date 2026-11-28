@@ -6,7 +6,7 @@
 import React, { useRef, useEffect, useCallback, useLayoutEffect } from 'react';
 import type { AppState, LetterForm, LogoSide } from '@/types/letterpad';
 import { headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
-import { detectLetterLang } from '@/lib/letterpad/language';
+import { detectLetterLang, effectiveLetterLang } from '@/lib/letterpad/language';
 import styles from './LetterPaper.module.css';
 
 interface LetterPaperProps {
@@ -317,7 +317,7 @@ export default function LetterPaper({
  // Used for the date label and the signatory placeholder, so a
  // Hindi/Marathi letter does not carry English "Dated:" / "Your Name"
  // leftovers.
- const letterLang = detectLetterLang(form);
+ const letterLang = effectiveLetterLang(state.aiLang, form);
  const isHindiLetter = letterLang === 'hi';
  const isMarathiLetter = letterLang === 'mr';
  const dateLabel = (isHindiLetter || isMarathiLetter) ? 'दिनांक: ' : 'Dated: ';

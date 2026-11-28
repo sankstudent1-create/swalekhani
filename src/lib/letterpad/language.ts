@@ -25,3 +25,19 @@ export function detectLetterLang(fields: { sal?: string | null; cls?: string | n
   if (HINDI_MARKERS.test(text)) return 'hi';
   return 'en';
 }
+
+// Audit L8: the language the letter was actually generated in,
+// stored on the state (aiLang) by the generation that produced it.
+// When it is Marathi or Hindi it wins over the marker detector —
+// a Marathi letter with no marker would otherwise keep English
+// labels. 'en' and 'bi' fall through to the detector: a bilingual
+// letter keeps English labels (its salutation/closing stay
+// English), and a manually typed Devanagari letter still gets its
+// Devanagari labels from the text.
+export function effectiveLetterLang(
+  aiLang: string | undefined,
+  fields: { sal?: string | null; cls?: string | null; body?: string | null; sub?: string | null }
+): LetterLang {
+  if (aiLang === 'mr' || aiLang === 'hi') return aiLang;
+  return detectLetterLang(fields);
+}

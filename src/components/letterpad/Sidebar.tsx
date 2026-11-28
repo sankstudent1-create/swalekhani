@@ -9,7 +9,7 @@ import {
  OFFICE_PRESETS, TEMPLATE_INFO, FONT_OPTIONS,
  SALUTATION_OPTIONS, CLOSING_OPTIONS, AI_LETTER_TYPES
 } from '@/lib/letterpad/constants';
-import { buildPrompt, generateLetterWithAI } from '@/lib/letterpad/aiService';
+import { generateLetterWithAI } from '@/lib/letterpad/aiService';
 import { MISSING_FIELD_LABELS } from '@/lib/letterpad/typeProtocols';
 import { liveMissing, isRetryableAiError, AI_MAX_ATTEMPTS, AI_AUTO_RETRY_DELAY_MS } from '@/lib/letterpad/generationGuards';
 import SignaturePad from './SignaturePad';
@@ -196,6 +196,12 @@ export default function Sidebar({
  // The synced type is the route's choice, not the user's — the
  // next generation auto-detects again unless the user picks a type.
  setTypeTouched(false);
+ // Sync the language the route actually generated in (audit L8) —
+ // the paper and PDF use the stored aiLang for labels/fonts
+ // instead of guessing from text markers. The route's language
+ // equals the dropdown's choice here (the sidebar has no Auto),
+ // so this is a no-op unless the route resolved it differently.
+ if (onAiLang && result.language && ['en', 'mr', 'hi', 'bi'].includes(result.language)) onAiLang(result.language);
  // Show the exact model the server returned — no lossy shortening
  // (the old code turned e.g. llama-3.3-70b-versatile into "L-3.3-70b").
  // Surface missing fields as a warning, not a silent partial letter.

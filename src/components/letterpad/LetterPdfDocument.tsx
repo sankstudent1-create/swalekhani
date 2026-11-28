@@ -85,7 +85,7 @@ import {
 } from '@react-pdf/renderer';
 import type { AppState, LetterForm, TemplateType } from '@/types/letterpad';
 import { dedupeHeaderLines, headerLinesEqual, headerDeptRedundant } from '@/lib/letterpad/headerLines';
-import { detectLetterLang } from '@/lib/letterpad/language';
+import { detectLetterLang, effectiveLetterLang } from '@/lib/letterpad/language';
 
 // ── Fonts (same pattern as Srot's registerPdfFonts: base='' in the
 // browser resolves to /fonts/… under public/; a node render check
@@ -134,8 +134,8 @@ export function registerLetterPdfFonts(base = '') {
 // name in an English letter made the PDF render Hindi labels/fonts
 // while the paper stayed English.
 const DEVANAGARI = /[\u0900-\u097F]/;
-function letterLang(form: LetterForm): 'en' | 'hi' | 'mr' {
-  return detectLetterLang(form);
+function letterLang(form: LetterForm, aiLang?: string): 'en' | 'hi' | 'mr' {
+  return effectiveLetterLang(aiLang, form);
 }
 
 // ── Paper font → PDF font ───────────────────────────────
@@ -904,7 +904,7 @@ function Divider({ state, isAdvocate }: { state: AppState; isAdvocate: boolean }
 
 export function LetterPdfDocument({ state }: { state: AppState }) {
   const form = state.form;
-  const lang = letterLang(form);
+  const lang = letterLang(form, state.aiLang);
   const font = resolvePdfFont(lang, state.font || '');
   const fontFamily = font.family;
   const scriptFonts = resolvePdfScriptFonts(lang, state.font || '');

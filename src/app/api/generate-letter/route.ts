@@ -343,12 +343,12 @@ CRITICAL GROUND TRUTH & ANTI-HALLUCINATION RULES:
    - Company / Commercial: Write in crisp executive corporate tone.
 3. BILINGUAL & LANGUAGE ACCURACY:
    - If language is Marathi ('mr'):
-     * ALL fields (sub, sal, body, cls, toD, toA, sn, sh) MUST be in authentic, grammatically flawless formal MARATHI (मराठी).
+     * ALL fields (e1, e2, e3, dept, ofc, city, sub, sal, body, cls, toD, toA, sn, sd, sh) MUST be in authentic, grammatically flawless formal MARATHI (मराठी). This includes the letterhead: the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory designation (sd) are transliterated into Devanagari from the brief — never left in English (e.g. "Beed Municipal Corporation" becomes "बीड महानगरपालिका", "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"). A Marathi body with an English letterhead is a mixed-language letter, not a Marathi letter. (User-typed signatory fields are ground truth per rule 1 and stay exactly as typed; this rule covers the fields YOU generate.)
      * Salutation: "महोदय," or "आदरणीय महोदय,".
      * Closing: "आपला नम्र," or "आपली नम्र," (NEVER Hindi "भवदीय").
      * Subject: "विषय: ... - बाबत."
    - If language is Hindi ('hi'):
-     * ALL fields MUST be in formal Rajbhasha HINDI (हिंदी).
+     * ALL fields (e1, e2, e3, dept, ofc, city, sub, sal, body, cls, toD, toA, sn, sd, sh) MUST be in formal Rajbhasha HINDI (हिंदी). This includes the letterhead: the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory designation (sd) are transliterated into Devanagari from the brief — never left in English. (User-typed signatory fields are ground truth per rule 1 and stay exactly as typed; this rule covers the fields YOU generate.)
      * Salutation: "महोदय," / "सेवा में,".
      * Closing: "भवदीय," / "भवदीया,".
    - If language is Bilingual ('bi'):

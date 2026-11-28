@@ -107,6 +107,19 @@ type Scenario = { name: string; state: AppState };
 
 const scenarios: Record<string, () => AppState> = {
   dop: () => baseState(),
+  // Munde letter footer (2026-11-28): a short city + empty contact,
+  // so the whole footer easily fits on one line — yet the dept
+  // wrapped, because each footer cell is capped at ~1/3 of the row.
+  'munde-footer': () => baseState({
+    form: {
+      ...DOP_FORM,
+      e1: 'Beed Municipal Corporation', e2: '', e3: '',
+      dept: 'Office of the Member, Environment Committee',
+      ofc: '', city: 'Beed', pin: '',
+      ph: '', em: '', wb: '',
+      sn: 'Achyut Singh', sd: 'Member, Environment Committee',
+    },
+  }),
   'dop-logo': () => baseState({ logoL: LOGO_DATA_URI, logoR: LOGO_DATA_URI }),
   long: () => baseState({ form: { ...DOP_FORM, body: LONG_BODY } }),
   marathi: () => baseState({

@@ -966,15 +966,30 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   // executive footer keeps its own two-row layout.
   const footerLocText = [form.city?.trim(), form.pin?.trim() ? `PIN: ${form.pin.trim()}` : ''].filter(Boolean).join(' – ');
   const footerContactText = [form.ph?.trim() ? `Tel: ${form.ph.trim()}` : '', form.em?.trim(), form.wb?.trim()].filter(Boolean).join(' · ');
+  // Footer cells — content-sized, not fixed fractions (2026-11-28).
+  // The old flex (1.2 / 1 / 1.2, basis 0) capped each cell at ~1/3
+  // of the row, so a long department wrapped to a second line even
+  // when the city cell was nearly empty and the contact cell was
+  // blank — the row had room for one line but the cells could not
+  // borrow each other's space (live: "Office of the Member,
+  // Environment Committee" wrapped with only "Beed" beside it).
+  // Now each cell starts at its own text width (basis auto, outer
+  // grow 0) and only shrinks — wrapping — when the three together
+  // genuinely exceed the row. The centre cell grows to take the
+  // slack so its text stays centred. The paper's .footerGrid uses
+  // the same flex, so preview and export match.
+  // minWidth 0 is load-bearing: Yoga's default min-width is the
+  // text's full unwrapped width, so without it a cell cannot shrink
+  // at all and the three texts overlap instead of wrapping.
   const footerCells = (
     <>
-      <View style={{ flex: 1.2, flexShrink: 1 }}>
+      <View style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0 }}>
         <SegText fonts={scriptFonts} text={form.dept?.trim() || ''} style={[styles.footerText, { fontFamily, fontWeight: 600, color: '#1e293b' }]} />
       </View>
-      <View style={{ flex: 1, flexShrink: 1 }}>
+      <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: 'auto', minWidth: 0 }}>
         <SegText fonts={scriptFonts} text={footerLocText} style={[styles.footerText, { fontFamily, textAlign: 'center' }]} />
       </View>
-      <View style={{ flex: 1.2, flexShrink: 1 }}>
+      <View style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto', minWidth: 0, marginLeft: 'auto' }}>
         <SegText fonts={scriptFonts} text={footerContactText} style={[styles.footerText, { fontFamily, color: '#64748b', textAlign: 'right' }]} />
       </View>
     </>
@@ -1221,24 +1236,27 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
           fDesign === 'tricolor' ? (
             <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 0, paddingTop: 0 }]}>
               <View style={styles.footerTricolorGreen} />
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10.5, paddingTop: 8, paddingHorizontal: 8 }}>
+              <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10.5, paddingTop: 8, paddingHorizontal: 8, flexWrap: 'wrap' }}>
                 {footerCells}
               </View>
             </View>
           ) : fDesign === 'executive' ? (
               <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch' }]}>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: '#e2e8f0', paddingBottom: 3 }}>
-                  <View style={styles.footerTextCell}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: '#e2e8f0', paddingBottom: 3, flexWrap: 'wrap' }}>
+                  <View style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto' }}>
                     {/* Executive dept is uppercased on the paper
-                        (.footerDeptBold, audit S18). */}
+                        (.footerDeptBold, audit S18). Content-sized
+                        like the grid cells (2026-11-28): it used to
+                        take flex:1 (basis 0) and could wrap while
+                        the city beside it was short. */}
                     <SegText fonts={scriptFonts} text={form.dept?.trim() || ''} style={[styles.footerText, { fontFamily, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.04 }]} />
                   </View>
                   <View style={{ flexShrink: 0 }}>
                     <SegText fonts={scriptFonts} text={[form.city?.trim(), form.pin?.trim() ? `PIN: ${form.pin.trim()}` : ''].filter(Boolean).join(' – ')} style={[styles.footerText, { fontFamily }]} />
                   </View>
                 </View>
-                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 3 }}>
-                  <View style={styles.footerTextCell}>
+                <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: 3, flexWrap: 'wrap' }}>
+                  <View style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto' }}>
                     <SegText fonts={scriptFonts} text={[form.ph?.trim() ? `Tel: ${form.ph.trim()}` : '', form.em?.trim()].filter(Boolean).join(' · ')} style={[styles.footerText, { fontFamily }]} />
                   </View>
                   <View style={{ flexShrink: 0, marginRight: 10 }}>
@@ -1253,7 +1271,14 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
                 </View>
               </View>
             ) : (
-              <View fixed style={[styles.footer, footerStyle, { fontFamily }]}>
+              // Wrap, don't overlap (2026-11-28): the footer cells
+              // are content-sized (basis auto), and Yoga does not
+              // shrink a basis-auto cell below its text width — so
+              // when the three together exceed the row, a no-wrap
+              // row let the texts overlap instead of wrapping. With
+              // wrap, the overflowing cell drops to a second line
+              // whole instead of colliding.
+              <View fixed style={[styles.footer, footerStyle, { fontFamily, flexWrap: 'wrap' }]}>
                 {footerCells}
               </View>
             )

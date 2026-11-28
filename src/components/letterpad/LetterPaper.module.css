@@ -428,12 +428,31 @@ div.editable { display: block; }
 
 /* ── Three-column non-overlapping Grid ── */
 .footerGrid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, 1.2fr);
+  /* Content-sized cells, not fixed fractions (2026-11-28): the old
+     grid capped each cell at ~1/3 of the row (1.2fr / 1fr / 1.2fr),
+     so a long department wrapped to a second line even when the
+     city cell was nearly empty and the contact cell was blank —
+     the row had room for one line but the cells could not borrow
+     each other's space. Now each cell sizes to its own text and
+     only wraps — whole, to a second line — when the three together
+     genuinely exceed the row. The centre cell grows to take the
+     slack so its text stays centred; the contact is pushed right
+     (margin-left auto) so it stays right-aligned when it wraps.
+     The cells do NOT shrink (flex-shrink 0), matching the PDF,
+     whose Yoga layout does not shrink a content-sized cell — a
+     shrinking cell would wrap mid-text instead of dropping whole.
+     The PDF footerCells use the same flex, so preview and export
+     match. */
+  display: flex;
+  justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   gap: 14px;
   width: 100%;
 }
+.footerGrid > .footerDept { flex: 0 0 auto; }
+.footerGrid > .footerLoc { flex: 1 0 auto; }
+.footerGrid > .footerContact { flex: 0 0 auto; margin-left: auto; text-align: right; }
 
 /* ── Footer Design Presets ── */
 .footerClassic {
@@ -501,12 +520,14 @@ div.editable { display: block; }
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
   border-bottom: 0.5px solid #e2e8f0;
   padding-bottom: 3px;
 }
 .footerExecBottom {
   display: flex;
   justify-content: space-between;
+  flex-wrap: wrap;
   font-size: 8.5px;
   color: #64748b;
 }
@@ -523,6 +544,12 @@ div.editable { display: block; }
   overflow: visible;
   white-space: normal;
   word-break: break-word;
+  /* Size to the text (2026-11-28, same footer-wrap fix as the
+     grid): the old flex default let a long department wrap even
+     when the city on the right was short. Now it takes its natural
+     width and only wraps when the row genuinely overflows. No
+     shrink, matching the PDF executive row. */
+  flex: 0 0 auto;
 }
 
 .footerMinimalInner {

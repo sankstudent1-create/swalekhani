@@ -924,9 +924,9 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
   // preview-vs-PDF differences in the 2026-10-28 NOC letter.
   const subLabel = lang !== 'en' ? 'विषय: ' : 'Sub: ';
   const refLabel = lang !== 'en' ? 'संदर्भ: ' : 'Ref: ';
-  const copyHead = 'Copy forwarded for information and necessary action to:';
+  const copyHead = lang === 'mr' ? 'प्रत माहितीसाठी व आवश्यक कार्यवाहीसाठी:' : lang === 'hi' ? 'प्रतिलिपि सूचनार्थ एवं आवश्यक कार्यवाही हेतु:' : 'Copy forwarded for information and necessary action to:';
   const enclHead = lang === 'mr' ? 'संलग्नके: ' : lang === 'hi' ? 'संलग्नक: ' : 'Enclosures: ';
-  const endorseHead = 'Forwarded / Endorsed to:';
+  const endorseHead = lang !== 'en' ? 'अग्रेषित / पृष्ठांकित:' : 'Forwarded / Endorsed to:';
 
   const addrParts = [form.ofc?.trim(), form.city?.trim()].filter(Boolean) as string[];
   if (addrParts.length === 2 && addrParts[0].toLowerCase() === addrParts[1].toLowerCase()) addrParts.pop();

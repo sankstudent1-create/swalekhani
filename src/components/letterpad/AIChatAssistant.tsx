@@ -80,7 +80,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType }
     { role: 'assistant', text: 'Hi! I can help you edit this letter or write a completely new one in English, मराठी (Marathi), or हिन्दी (Hindi). Type your request below.' }
   ]);
   const [input, setInput] = useState('');
-  const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en'>('auto');
+  const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
   const [isLoading, setIsLoading] = useState(false);
   // Set once a modal generation succeeds: gates the live missing
   // line below (before any generation there is nothing to warn
@@ -512,6 +512,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType }
               { id: 'mr', label: '🚩 मराठी' },
               { id: 'hi', label: '🇮🇳 हिन्दी' },
               { id: 'en', label: '🇬🇧 English' },
+              { id: 'bi', label: '🌐 Bilingual' },
             ] as const
           ).map(l => (
             <button

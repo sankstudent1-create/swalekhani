@@ -54,7 +54,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['subject', 'recipient designation', 'numbered paragraphs, one point each'],
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Request',
-    salutation: {}, closing: {},
+    salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   invitation: {
     label: 'Official Invitation Letter',
@@ -75,7 +76,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['grievance', 'resolution sought'],
     mustNot: [...COMMON_MUST_NOT, 'an order number, ticket number, purchase date, bill date, or deadline not in the brief'],
     subjectPrefix: 'Complaint Regarding',
-    salutation: {}, closing: {},
+    salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   rti: {
     label: 'RTI Application',
@@ -85,7 +87,10 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['Section 6(1) citation', 'numbered information points', 'fee mode', '30-day period'],
     mustNot: [...COMMON_MUST_NOT, 'a fee amount other than the one stated (Central fee is Rs 10; state fees vary)'],
     subjectPrefix: 'Application under Section 6(1) of the RTI Act, 2005',
-    salutation: {}, closing: {},
+    // An RTI application is addressed to the PIO in service — the
+    // salutation is सेवा में, not the generic महोदय (audit L5).
+    salutation: { en: 'Respected Sir', mr: 'सेवा में', hi: 'सेवा में', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   rti_reply: {
     label: 'RTI Reply / PIO Response',
@@ -95,7 +100,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['Section 7 enclosure list', 'Section 19(1) appeal information'],
     mustNot: [...COMMON_MUST_NOT, 'a Section 8 exemption ground the brief does not state', 'facts, dates, or page counts the brief does not give'],
     subjectPrefix: 'Reply to RTI Application',
-    salutation: {}, closing: {},
+    salutation: { en: 'Dear Applicant', mr: 'प्रिय अर्जदार', hi: 'प्रिय आवेदक', bi: 'Dear Applicant' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   notice: {
     label: 'Notice Announcement',
@@ -111,7 +117,7 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     mustNot: [...COMMON_MUST_NOT, 'legal grounds, allegations, or rent-default claims not in the brief'],
     subjectPrefix: 'Notice',
     salutation: { en: 'All Concerned', mr: 'सर्व संबंधित', hi: 'सभी संबंधित', bi: 'All Concerned' },
-    closing: {},
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   circular: {
     label: 'Circular / Internal Directive',
@@ -140,7 +146,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['prior reference', 'restated request'],
     mustNot: [...COMMON_MUST_NOT, 'a prior letter number or date not in the brief'],
     subjectPrefix: 'Reminder',
-    salutation: {}, closing: {},
+    salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   scn: {
     label: 'Show Cause Notice',
@@ -150,7 +157,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['allegation', 'days to reply (______ if not given)'],
     mustNot: [...COMMON_MUST_NOT, 'an allegation, rule, or deadline not in the brief'],
     subjectPrefix: 'Show Cause Notice',
-    salutation: {}, closing: {},
+    salutation: { en: 'Dear Sir/Madam', mr: 'महोदय/महोदया', hi: 'महोदय/महोदया', bi: 'Dear Sir/Madam' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   noc: {
     label: 'No Objection Certificate (NOC)',
@@ -161,7 +169,7 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     mustNot: [...COMMON_MUST_NOT, 'a purpose or validity period not in the brief'],
     subjectPrefix: 'No Objection Certificate',
     salutation: { en: 'To Whom It May Concern', mr: 'ज्यांना लागू आहे त्यांना', hi: 'जिसे भी संबंधित हो', bi: 'To Whom It May Concern' },
-    closing: {},
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   appreciation: {
     label: 'Letter of Appreciation',
@@ -189,7 +197,7 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Advisory',
     salutation: { en: 'All Concerned', mr: 'सर्व संबंधित', hi: 'सभी संबंधित', bi: 'All Concerned' },
-    closing: {},
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   forwarding: {
     label: 'Forwarding / Endorsement Note',
@@ -199,7 +207,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: ['document forwarded', 'action requested'],
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Forwarding Letter',
-    salutation: {}, closing: {},
+    salutation: { en: 'Respected Sir', mr: 'आदरणीय महोदय', hi: 'आदरणीय महोदय', bi: 'Respected Sir' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
   student_app: {
     label: 'Student Application (To Principal / College)',
@@ -242,7 +251,8 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: [],
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Personal Letter',
-    salutation: {}, closing: {},
+    salutation: { en: 'Dear ______', mr: 'प्रिय', hi: 'प्रिय', bi: 'Dear ______' },
+    closing: { en: 'Yours affectionately', mr: 'आपला स्नेही', hi: 'आपका स्नेही', bi: 'Yours affectionately' },
   },
   custom: {
     label: 'Custom Letter',
@@ -252,7 +262,11 @@ export const TYPE_PROTOCOLS: Record<KnownLetterType, TypeProtocol> = {
     required: [],
     mustNot: COMMON_MUST_NOT,
     subjectPrefix: 'Letter',
-    salutation: {}, closing: {},
+    // A custom letter has no type-specific pair, so it states the
+    // language defaults explicitly rather than relying on the
+    // fallback (audit L5).
+    salutation: { en: 'Sir/Madam', mr: 'महोदय', hi: 'महोदय', bi: 'Sir/Madam' },
+    closing: { en: 'Yours faithfully', mr: 'आपला नम्र', hi: 'भवदीय', bi: 'Yours faithfully' },
   },
 };
 
@@ -880,6 +894,45 @@ const RECIPIENT_LOCALISATION: Record<string, { mr: string; hi: string }> = {
   'all department heads': { mr: 'सर्व विभाग प्रमुख', hi: 'सभी विभाग प्रमुख' },
   'all staff': { mr: 'सर्व कर्मचारी', hi: 'सभी कर्मचारी' },
   'to whom it may concern': { mr: 'ज्यांना लागू आहे त्यांना', hi: 'जिसे भी संबंधित हो' },
+  // Audit L6: the common designations a letter is actually
+  // addressed to. Exact-match only — a real name or a specific
+  // organisation is never translated.
+  'the branch manager': { mr: 'शाखा व्यवस्थापक', hi: 'शाखा प्रबंधक' },
+  'the bank manager': { mr: 'बँक व्यवस्थापक', hi: 'बैंक प्रबंधक' },
+  'the branch postmaster': { mr: 'शाखा डाकपाल', hi: 'शाखा डाकपाल' },
+  'the postmaster general': { mr: 'पोस्टमास्टर जनरल', hi: 'पोस्टमास्टर जनरल' },
+  'the superintendent of post offices': { mr: 'डाकघर अधीक्षक', hi: 'डाकघर अधीक्षक' },
+  'the district collector': { mr: 'जिल्हाधिकारी', hi: 'जिलाधिकारी' },
+  'the tehsildar': { mr: 'तहसीलदार', hi: 'तहसीलदार' },
+  'the sub-divisional officer': { mr: 'उपविभागीय अधिकारी', hi: 'अनुमंडल अधिकारी' },
+  'the chief minister': { mr: 'मुख्यमंत्री', hi: 'मुख्यमंत्री' },
+  'the prime minister': { mr: 'पंतप्रधान', hi: 'प्रधानमंत्री' },
+  'the president': { mr: 'राष्ट्रपती', hi: 'राष्ट्रपति' },
+  'the governor': { mr: 'राज्यपाल', hi: 'राज्यपाल' },
+  'the chief secretary': { mr: 'मुख्य सचिव', hi: 'मुख्य सचिव' },
+  'the principal secretary': { mr: 'प्रधान सचिव', hi: 'प्रधान सचिव' },
+  'the mayor': { mr: 'महापौर', hi: 'महापौर' },
+  'the sarpanch': { mr: 'सरपंच', hi: 'सरपंच' },
+  'the headmaster': { mr: 'मुख्याध्यापक', hi: 'प्रधानाध्यापक' },
+  'the registrar': { mr: 'कुलसचिव', hi: 'कुलसचिव' },
+  'the director': { mr: 'संचालक', hi: 'निदेशक' },
+  'the chairman': { mr: 'अध्यक्ष', hi: 'अध्यक्ष' },
+  'the secretary': { mr: 'सचिव', hi: 'सचिव' },
+  'the commissioner': { mr: 'आयुक्त', hi: 'आयुक्त' },
+  'the municipal commissioner': { mr: 'महानगरपालिका आयुक्त', hi: 'नगर आयुक्त' },
+  'the police commissioner': { mr: 'पोलीस आयुक्त', hi: 'पुलिस आयुक्त' },
+  'the superintendent of police': { mr: 'पोलीस अधीक्षक', hi: 'पुलिस अधीक्षक' },
+  'the station house officer': { mr: 'ठाणे अंमलदार', hi: 'थाना प्रभारी' },
+  'the general manager': { mr: 'महाव्यवस्थापक', hi: 'महाप्रबंधक' },
+  'the regional manager': { mr: 'प्रादेशिक व्यवस्थापक', hi: 'क्षेत्रीय प्रबंधक' },
+  'the divisional head': { mr: 'विभागीय प्रमुख', hi: 'विभागीय प्रमुख' },
+  'the human resources manager': { mr: 'मानव संसाधन व्यवस्थापक', hi: 'मानव संसाधन प्रबंधक' },
+  'the accounts officer': { mr: 'लेखा अधिकारी', hi: 'लेखा अधिकारी' },
+  'the income tax officer': { mr: 'आयकर अधिकारी', hi: 'आयकर अधिकारी' },
+  'the editor': { mr: 'संपादक', hi: 'संपादक' },
+  'the librarian': { mr: 'ग्रंथपाल', hi: 'पुस्तकालयाध्यक्ष' },
+  'the station master': { mr: 'स्थानक प्रमुख', hi: 'स्टेशन मास्टर' },
+  'the officer concerned': { mr: 'संबंधित अधिकारी', hi: 'संबंधित अधिकारी' },
 };
 
 export function localiseRecipient(toD: string, lang: AILang): string {
@@ -910,19 +963,46 @@ const MONTH_ABBREV: Record<string, string> = {
   jun: 'june', jul: 'july', aug: 'august', sep: 'september',
   sept: 'september', oct: 'october', nov: 'november', dec: 'december',
 };
+// Numeric month (1–12) → the same mr/hi month names, for ISO and
+// DD/MM/YYYY dates (audit L7).
+const MONTH_NAMES_BY_NUM: Record<number, { mr: string; hi: string }> = {
+  1: MONTH_NAMES.january, 2: MONTH_NAMES.february, 3: MONTH_NAMES.march,
+  4: MONTH_NAMES.april, 5: MONTH_NAMES.may, 6: MONTH_NAMES.june,
+  7: MONTH_NAMES.july, 8: MONTH_NAMES.august, 9: MONTH_NAMES.september,
+  10: MONTH_NAMES.october, 11: MONTH_NAMES.november, 12: MONTH_NAMES.december,
+};
 
 /** "27 October 2026" → "२७ ऑक्टोबर २०२६" (mr) / "२७ अक्टूबर २०२६" (hi).
- * Also handles "October 27, 2026". Unmatched values pass through
- * untouched. The VALUE is converted, not just the label: an earlier
- * pass localised only "दिनांक:" while the value stayed in English
+ * Also handles "October 27, 2026", ISO "2026-10-27", Indian
+ * "27/10/2026", hyphenated "27-Oct-2026", ordinal "27th October
+ * 2026" and a comma after the month ("27 October, 2026"). The
+ * slash form is read as DD/MM/YYYY (Indian convention). Unmatched
+ * values pass through untouched. The VALUE is converted, not just
+ * the label: an earlier pass localised only "दिनांक:" while the value stayed in English
  * digits, because the client never applied the route's dt at all. */
 export function localiseDate(dt: string, lang: AILang): string {
   if (lang !== 'mr' && lang !== 'hi') return dt;
   const raw = (dt || '').trim();
-  const m = raw.match(/^(\d{1,2})\s+([A-Za-z]+)\s+(\d{4})$/)
-    || raw.match(/^([A-Za-z]+)\s+(\d{1,2}),\s*(\d{4})$/);
+  // ISO: 2026-10-27. Month is numeric, so look it up by number.
+  const iso = raw.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  if (iso) {
+    const month = MONTH_NAMES_BY_NUM[Number(iso[2])];
+    if (month) return `${toDevanagariDigits(iso[3])} ${month[lang]} ${toDevanagariDigits(iso[1])}`;
+    return dt;
+  }
+  // Indian DD/MM/YYYY: 27/10/2026.
+  const slash = raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  if (slash) {
+    const month = MONTH_NAMES_BY_NUM[Number(slash[2])];
+    if (month) return `${toDevanagariDigits(slash[1])} ${month[lang]} ${toDevanagariDigits(slash[3])}`;
+    return dt;
+  }
+  const m = raw.match(/^(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+),?\s+(\d{4})$/)
+    || raw.match(/^([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s*(\d{4})$/)
+    || raw.match(/^(\d{1,2})(?:st|nd|rd|th)?-([A-Za-z]+)-(\d{4})$/);
   if (!m) return dt;
-  // m[1]/m[2] are day/month in the first form, month/day in the second.
+  // m[1]/m[2] are day/month in the first and third forms, month/day
+  // in the second.
   const isMonthFirst = /^[A-Za-z]/.test(raw);
   const day = isMonthFirst ? m[2] : m[1];
   const monthWord = isMonthFirst ? m[1] : m[2];

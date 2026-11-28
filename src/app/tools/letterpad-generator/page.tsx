@@ -164,7 +164,7 @@ function LetterpadGeneratorInner() {
  const [newConfirmSeconds, setNewConfirmSeconds] = useState(0);
  useEffect(() => {
    if (!newConfirmArmed) { setNewConfirmSeconds(0); return; }
-   setNewConfirmSeconds(10);
+   setNewConfirmSeconds(30);
    const id = setInterval(() => setNewConfirmSeconds((s) => Math.max(0, s - 1)), 1000);
    return () => clearInterval(id);
  }, [newConfirmArmed]);
@@ -176,7 +176,7 @@ function LetterpadGeneratorInner() {
    if (!newConfirmArmed) {
      setNewConfirmArmed(true);
      if (newConfirmTimer.current) clearTimeout(newConfirmTimer.current);
-     newConfirmTimer.current = setTimeout(() => setNewConfirmArmed(false), 10000);
+     newConfirmTimer.current = setTimeout(() => setNewConfirmArmed(false), 30000);
      return;
    }
    if (newConfirmTimer.current) clearTimeout(newConfirmTimer.current);
@@ -576,19 +576,19 @@ function LetterpadGeneratorInner() {
  <button
  className={styles.clearBtn}
  onClick={handleNewLetter}
- title={newConfirmArmed ? 'Click again to confirm clearing this letter — this confirmation expires in 10 seconds, then the button returns to Clear / Start over' : 'Clear this letter and start over'}
+ title={newConfirmArmed ? `Click again to confirm clearing this letter — this confirmation expires in ${newConfirmSeconds} seconds, then the button returns to Clear / Start over` : 'Clear this letter and start over'}
  aria-pressed={newConfirmArmed}
  aria-live="polite"
  >
- {newConfirmArmed ? `⚠ Click again to clear (${newConfirmSeconds}s)` : '✦ Clear / Start over'}
+ {newConfirmArmed ? '⚠ Click again to clear' : '✦ Clear / Start over'}
  </button>
  {/* Job A6: Cancel is ALWAYS mounted and only hidden when disarmed
      (never conditionally rendered), and the New button above is
-     always the same element with only its text changing on each
-     countdown tick — no key change, no remount. Previously the
-     Cancel button mounted/unmounted with the armed state, which
-     is what made automation element references go stale mid-
-     countdown and first confirm attempts expire. */}
+     always the same element with a STABLE label — the countdown
+     seconds live only in the title tooltip, not in the button text.
+     The label used to change every second ("… (9s)", "… (8s)"),
+     so a click landing mid-tick hit a stale text node and the
+     confirm expired; the window is also 30s now, not 10s. */}
  <button
  className={styles.clearBtn}
  onClick={cancelNewLetter}

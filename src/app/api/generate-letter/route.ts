@@ -624,7 +624,12 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // for it. A failed repair keeps the English values rather than
     // failing the whole letter.
     if (langNeedsRepair(targetLang) && resultModel !== 'offline-template') {
-      const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn'] as const;
+      // toD/toA/sub added 2026-11-28 (browser test): a Tamil letter
+      // left the recipient "Municipal Commissioner" in English and
+      // "Anna Nagar" in Latin in the subject — the repair only
+      // covered header/signatory fields, not the recipient or the
+      // subject. All three are now transliterated the same way.
+      const TRANSLITERATE_FIELDS = ['e1', 'e2', 'e3', 'dept', 'ofc', 'city', 'sd', 'sn', 'toD', 'toA', 'sub'] as const;
       const toTransliterate: Record<string, string> = {};
       const collect = (src: Record<string, unknown>, prefix: string) => {
         for (const f of TRANSLITERATE_FIELDS) {

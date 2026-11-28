@@ -685,7 +685,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         >
           <span>{optionsOpen ? '▾' : '▸'} Options</span>
           <span className={styles.optionsSummary}>
-            {selectedLang === 'auto' ? 'Auto' : selectedLang === 'mr' ? 'मराठी' : selectedLang === 'hi' ? 'हिन्दी' : selectedLang === 'en' ? 'English' : 'Bilingual'}
+            {selectedLang === 'auto' ? 'Auto' : (LANG_META[selectedLang]?.nativeName ?? selectedLang)}
             {' · '}
             {selectedMode === 'full' ? 'Entire Letterhead' : 'Body & Content Only'}
           </span>

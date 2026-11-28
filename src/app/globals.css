@@ -620,11 +620,20 @@ body {
 }
 
 /* --- PDF Generation & Print Hiding Rules --- */
+/* NOTE (live 2026-11-28): this rule used to include
+   `body[data-generating-pdf="true"] [class*="footer"]`, which hid
+   EVERY element whose class contains "footer" — including the
+   footer itself (its CSS-module class is LetterPaper_footer__…).
+   That is why the PNG export had no footer at all (verified:
+   zero non-white pixels below y=1007 of 2246) even though the
+   footer rendered on screen. The intent was only to hide the
+   footer EDITING bar; that is already hidden by the specific
+   .footerHoverBar rule in LetterPaper.module.css, so the broad
+   [class*="footer"] line is removed, not narrowed. */
 body[data-generating-pdf="true"] [class*="logoPh"],
 body[data-generating-pdf="true"] [class*="resizeHandle"],
 body[data-generating-pdf="true"] [class*="delBtn"],
-body[data-generating-pdf="true"] [class*="editHint"],
-body[data-generating-pdf="true"] [class*="footer"] {
+body[data-generating-pdf="true"] [class*="editHint"] {
   display: none !important;
 }
 body[data-generating-pdf="true"] [class*="dlogo"] {

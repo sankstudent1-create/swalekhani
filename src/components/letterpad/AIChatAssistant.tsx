@@ -70,6 +70,14 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang, onAiMode }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
+  // Collapsible options (2026-11-28): on a very small screen the
+  // chips (18 of them) + language bar + mode/type dropdowns fill
+  // the whole modal and push the input off-screen, so they collapse
+  // behind one "Options" toggle. It starts collapsed at ≤480px
+  // (the input and the chat are what the user needs first) and open
+  // above that. The toggle always shows the current language and
+  // mode, so the settings are visible even while collapsed.
+  const [optionsOpen, setOptionsOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 480 : true);
   const [selectedLang, setSelectedLang] = useState<'auto' | 'mr' | 'hi' | 'en' | 'bi'>('auto');
   // Audit M2/M3: the modal was hardcoded to generationMode 'full'
   // and letterType 'auto' with no controls. Mode defaults to
@@ -663,6 +671,26 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
       </div>
 
       <div className={styles.chatInputArea}>
+        {/* Options toggle (2026-11-28): the chips + language bar +
+            mode/type dropdowns collapse behind this on a very small
+            screen, so the input stays visible. The summary names the
+            current language and mode, so the settings are visible
+            even while the options are collapsed. */}
+        <button
+          type="button"
+          className={styles.optionsToggle}
+          onClick={() => setOptionsOpen(o => !o)}
+          aria-expanded={optionsOpen}
+          title={optionsOpen ? 'Hide options' : 'Show options'}
+        >
+          <span>{optionsOpen ? '▾' : '▸'} Options</span>
+          <span className={styles.optionsSummary}>
+            {selectedLang === 'auto' ? 'Auto' : selectedLang === 'mr' ? 'मराठी' : selectedLang === 'hi' ? 'हिन्दी' : selectedLang === 'en' ? 'English' : 'Bilingual'}
+            {' · '}
+            {selectedMode === 'full' ? 'Entire Letterhead' : 'Body & Content Only'}
+          </span>
+        </button>
+        <div className={optionsOpen ? styles.optionsBody : `${styles.optionsBody} ${styles.optionsCollapsed}`}>
         {/* Audit M8: one prompt row, not two. The 15 quick chips and
             the 3 "try it" examples used to sit in separate rows and
             only filled the input. Now they are a single row and a
@@ -729,6 +757,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             ))}
           </select>
         </div>
+        </div>{/* optionsBody — the chips + language + mode/type collapse together */}
 
         {/* Pending-question indicator: while a question is pending,
             sending is an ANSWER by default. Skip leaves the fields

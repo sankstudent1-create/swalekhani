@@ -193,14 +193,22 @@ function LetterpadGeneratorInner() {
  const [isMobile, setIsMobile] = useState(false);
 
  // ── Responsive paper scale ───────────────────
+ // Firm minimum width (2026-11-28): the paper never scales below
+ // 0.45, so it never renders narrower than ~357px — the smallest
+ // width at which the letter stays readable. Below that viewport
+ // width the paper holds its size and the preview scrolls
+ // horizontally (see .preview overflow-x at ≤480px) instead of
+ // shrinking further to unreadable text. The AI modal is forced to
+ // the same 360px floor, so preview and modal never squeeze
+ // narrower than each other.
  useEffect(() => {
  function updateScale() {
  const vw = window.innerWidth;
  const mobile = vw <= 900;
  setIsMobile(mobile);
  let scale = 1;
- if (vw <= 480) scale = Math.max(0.35, (vw - 12) / 794);
- else if (vw <= 640) scale = Math.max(0.42, (vw - 16) / 794);
+ if (vw <= 480) scale = Math.max(0.45, (vw - 12) / 794);
+ else if (vw <= 640) scale = Math.max(0.45, (vw - 16) / 794);
  else if (vw <= 900) scale = Math.max(0.65, (vw - 32) / 794);
  document.documentElement.style.setProperty('--paper-scale', String(scale.toFixed(3)));
  }

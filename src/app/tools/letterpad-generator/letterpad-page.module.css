@@ -277,6 +277,11 @@
   .preview {
     padding: 8px 4px 30px;
     min-height: calc(100vh - 104px);
+    /* The paper holds a 360px minimum (scale floor 0.45), so on a
+       screen narrower than ~370px it is wider than the viewport —
+       let the preview scroll horizontally to it instead of clipping
+       the paper's right edge (the ≤900px rule hides overflow). */
+    overflow-x: auto;
   }
 
   /* Tighter paper scale on very small phones */

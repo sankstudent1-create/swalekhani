@@ -6,6 +6,13 @@
   bottom: 24px;
   right: 24px;
   width: 380px;
+  /* Firm minimum width (2026-11-28): the preview holds a 360px
+     minimum so it stays readable, and the modal is forced to the
+     same width — it must never squeeze narrower than the preview's
+     floor, or its input and buttons stop being usable. On a screen
+     narrower than 360px the modal holds 360px and the page scrolls
+     instead of the modal shrinking. */
+  min-width: 360px;
   max-width: calc(100vw - 48px);
   background: var(--st-input);
   border: 1px solid var(--st-border);
@@ -60,6 +67,11 @@
     right: 0;
     bottom: 0;
     width: 100%;
+    /* The 360px floor still applies to the bottom sheet: on a
+       screen narrower than 360px the sheet holds 360px (min-width
+       wins over max-width) and the page scrolls, instead of the
+       input and buttons squeezing narrower than the preview. */
+    min-width: 360px;
     max-width: 100%;
     max-height: 85vh;
     border-radius: 18px 18px 0 0;
@@ -195,6 +207,46 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+
+/* Options toggle (2026-11-28): on a very small screen the chips +
+   language bar + mode/type dropdowns collapse behind this one row,
+   so the input stays visible. It shows the current language and
+   mode, so the settings are visible even while collapsed. */
+.optionsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--st-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--st-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.optionsToggle:hover {
+  border-color: var(--st-border-strong);
+}
+.optionsSummary {
+  font-weight: 600;
+  color: var(--st-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.optionsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.optionsCollapsed {
+  display: none;
 }
 
 /* Per-message action row: compact, under assistant messages only.

@@ -618,10 +618,14 @@ const CLOSING_PHRASES = [
 // "1. … 2. … 3. …" body becomes the same five paragraphs as prose.
 // (An earlier, appreciation-only version of this strip lived in the
 // route as Defect 9; it is now shared and applied to every type.)
+// Devanagari digits (०-९) and the danda (।) are markers too: a
+// Marathi body comes back numbered "१. … २. …" and the ASCII-only
+// \d+ never matched them, so the numbered Marathi body survived
+// (live 2026-11-28).
 export function stripListMarkers(body: string): string {
   return (body || '')
     .split(/\n\n+/)
-    .map((para) => para.replace(/^\s*(?:\d+[.)]\s+|•\s+|[-*]\s+|\(\d+\)\s+)/, ''))
+    .map((para) => para.replace(/^\s*(?:[\d०-९]+[.)।]\s+|•\s+|[-*]\s+|\([\d०-९]+\)\s+)/, ''))
     .join('\n\n');
 }
 
@@ -1347,8 +1351,8 @@ export const MISSING_FIELD_LABELS: Record<string, string> = {
 export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 'mr' | 'hi', recipientText = ''): string {
   const p = TYPE_PROTOCOLS[type];
   const langNote =
-    lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय.' :
-    lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिंदी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया).' :
+    lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय. The letterhead fields MUST be Marathi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English (e.g. "Beed Municipal Corporation" becomes "बीड महानगरपालिका", "Achyut Singh" becomes "अच्युत सिंह"). A letter whose body is Marathi but whose letterhead stays English is a mixed-language letter, not a Marathi letter.' :
+    lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिंदी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया). The letterhead fields MUST be Hindi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English. A letter whose body is Hindi but whose letterhead stays English is a mixed-language letter, not a Hindi letter.' :
     lang === 'bi' ? `BILINGUAL: Write the body in bilingual format — every English paragraph followed immediately by its ${secondLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} equivalent, in the same order. Salutation and closing stay in English.` :
     'Write in formal English.';
   const rtiReplyMust = type === 'rti_reply'
@@ -1366,6 +1370,6 @@ ADDRESS FORMAT: "toA" (recipient address) must put each address part on its own 
 BODY STRUCTURE (follow in order): ${p.structure.join(' → ')}.
 REQUIRED IN THIS LETTER: ${p.required.length ? p.required.join('; ') : 'none beyond a complete body'}.
 NEVER INVENT: ${p.mustNot.join('; ')}.
-SHORT-PROMPT RULE: The brief may be only 2–5 words. Expand it into a COMPLETE letter anyway — subject, recipient, salutation, closing, and a body of several paragraphs. Number paragraphs ONLY where the type protocol calls for numbered structure (formal office letters, RTI points, notices); appreciation/congratulatory letters and medical certificates use FLOWING PROSE, never numbered paragraphs, unless the brief explicitly asks for numbering. Use ______ blanks ONLY for details the brief genuinely does not give (dates, amounts, reference numbers, names); never invent a person, company, ministry, phone number, email, date, amount, or page count to fill a gap. If the recipient cannot be determined from the brief or the sender context, return toD as a clearly fillable placeholder (see recipient fallback), not a fake name.
+SHORT-PROMPT RULE: The brief may be only 2–5 words. Expand it into a COMPLETE letter anyway — subject, recipient, salutation, closing, and a body of several paragraphs. Number paragraphs ONLY where the type protocol calls for numbered structure (formal office letters, RTI points, notices); appreciation/congratulatory letters and medical certificates use FLOWING PROSE, never numbered paragraphs, unless the brief explicitly asks for numbering. Use ______ blanks ONLY for a specific missing FACT — a date, an amount, a reference number, a person's name. NEVER leave a ______ blank for a phrase, a timeframe, or a request: write it in general words instead (e.g. "at the earliest" / "लवकरात लवकर", "within a reasonable time"), never "______ कालावधीत" or "in ______ days". Never invent a person, company, ministry, phone number, email, date, amount, or page count to fill a gap. If the recipient cannot be determined from the brief or the sender context, return toD as a clearly fillable placeholder (see recipient fallback), not a fake name.
 ANTI-HALLUCINATION (MATERIAL FACTS): Diagnosis, medical conditions, treatments, legal grounds, allegations, dates, amounts, and deadlines come ONLY from the brief — otherwise use ______ blanks. A medical certificate is flowing prose unless the brief asks otherwise, and must NEVER state a diagnosis the brief does not give. An office, department, or designation must come from a NAMED sender in the brief or a user-filled field — NEVER derive one from a date, month, or ordinal in the brief (e.g. "1st November" is a date, not an office). NEVER invent a department or designation the brief does not name (do NOT invent "Corporate Office", "HR Department", or any similar office — if the brief names no department/designation, leave it blank). A LEGAL NOTICE with no grounds in the brief must state its grounds as ______ — NEVER list example grounds ("e.g. non-payment of rent, unauthorised sub-letting, damage") to fill the gap; an example list is still an invented allegation. DATES: reproduce every date EXACTLY as given in the brief — never append a year, month, or day the brief does not give (a brief saying "1st November" must never become "1st November 2026"). CLOSING: the body must NOT end with a closing phrase — the paper renders the Closing field separately, so a body ending in "Yours faithfully," would print two closings.`;
 }

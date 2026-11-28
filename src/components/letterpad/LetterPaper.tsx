@@ -486,7 +486,7 @@ export default function LetterPaper({
      space before the comma (live 2026-11-27). The ' – ' separator
      keeps its own spaces by design, so only the comma join is
      whitespace-sensitive. */}
- {E('ofc', '', 'span', 'Office')}<span className={(!form.ofc?.trim() || !form.city?.trim() || headerCityDuplicatesOffice) ? styles.hideIfEmptyPrint : ''}>{(!headerCityDuplicatesOffice && form.ofc?.trim() && form.city?.trim()) ? ', ' : ''}</span>
+ {form.ofc?.trim() && E('ofc', '', 'span', 'Office')}<span className={(!form.ofc?.trim() || !form.city?.trim() || headerCityDuplicatesOffice) ? styles.hideIfEmptyPrint : ''}>{(!headerCityDuplicatesOffice && form.ofc?.trim() && form.city?.trim()) ? ', ' : ''}</span>
  {!headerCityDuplicatesOffice && form.city?.trim() && E('city', '', 'span', 'City')}
  <span className={!(form.ofc?.trim() || form.city?.trim()) || !form.pin?.trim() ? styles.hideIfEmptyPrint : ''}>{(form.ofc?.trim() || form.city?.trim()) && form.pin?.trim() ? ' – ' : ''}</span>
  {form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
@@ -545,7 +545,7 @@ export default function LetterPaper({
      line, so the <br/> printed a whole blank line after the office
      and the right column read uneven (live 2026-11-27). The city
      line below is inline spans, so its <br/> stays. */}
- {E('ofc', '', 'div', 'Office / Chamber')}
+ {form.ofc?.trim() && E('ofc', '', 'div', 'Office / Chamber')}
  {form.city?.trim() && E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
  <span className={!form.ph?.trim() ? styles.hideIfEmptyPrint : ''}>Tel: {E('ph', '', 'span', 'Phone')}<br/></span>
  <span className={!form.em?.trim() ? styles.hideIfEmptyPrint : ''}>{E('em', '', 'span', 'Email')}<br/></span>
@@ -595,7 +595,7 @@ export default function LetterPaper({
      column (live 2026-11-27). The city line is inline spans, so
      its <br/> stays. */}
  {!deptDupCompany && (<>{E('dept', styles.hDEn, 'div', 'Department')}</>)}
- {E('ofc', '', 'div', 'Office')}
+ {form.ofc?.trim() && E('ofc', '', 'div', 'Office')}
  {form.city?.trim() && E('city', '', 'span', 'City')}<span className={(!form.city?.trim() || !form.pin?.trim()) ? styles.hideIfEmptyPrint : ''}>{form.city?.trim() && form.pin?.trim() ? ' – ' : ''}</span>{form.pin?.trim() && E('pin', '', 'span', 'PIN')}<br/>
  <div className={styles.hideIfEmptyPrint}>{E('ph', '', 'div', 'Phone')}</div>
  <div className={styles.hideIfEmptyPrint}>{E('em', '', 'div', 'email')}</div>

@@ -85,15 +85,18 @@ export default function SuccessPopup({
  </div>
  </div>
 
+ {/* Audit U6: primary action goes on the right, secondary on
+     the left — the same order as the AI modal (Edit left, New
+     right). Download used to come first (left). */}
  <div className="grid gap-2 sm:grid-cols-2">
+ <button className="ui-btn-secondary" onClick={onClose}>
+ Continue Editing
+ </button>
  {onDownload && (
  <button className="ui-btn-primary" onClick={onDownload}>
  {downloadLabel}
  </button>
  )}
- <button className="ui-btn-secondary" onClick={onClose}>
- Continue Editing
- </button>
  </div>
  </div>
  </div>

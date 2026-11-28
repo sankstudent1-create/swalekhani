@@ -226,6 +226,10 @@ function LetterpadGeneratorInner() {
 
  // ── PNG Download (Defect C Fix) ──────────────
  const [pngBusy, setPngBusy] = useState(false);
+ // Audit U19: export failures used to show a blocking native
+ // alert(). They now set an inline, dismissible error banner
+ // below the Appbar instead.
+ const [exportError, setExportError] = useState<string | null>(null);
 
  async function generatePNG() {
  if (pngBusy) return;
@@ -235,7 +239,7 @@ function LetterpadGeneratorInner() {
  document.body.setAttribute('data-generating-pdf', 'true');
 
  const paperEl = document.querySelector('[data-paper="true"]') as HTMLElement;
- if (!paperEl) { alert('Could not find paper element'); return; }
+ if (!paperEl) { setExportError('Could not find paper element'); return; }
 
  const emptyNodes = paperEl.querySelectorAll('[class*="editable"]');
  const markedNodes: HTMLElement[] = [];
@@ -271,7 +275,7 @@ function LetterpadGeneratorInner() {
  link.click();
  } catch (err: any) {
  console.error('PNG export failed:', err);
- alert('PNG export failed: ' + (err?.message || String(err)));
+ setExportError('PNG export failed: ' + (err?.message || String(err)));
  } finally {
  document.body.removeAttribute('data-generating-pdf');
  const leftovers = document.querySelectorAll('[data-empty="true"]');
@@ -332,7 +336,7 @@ function LetterpadGeneratorInner() {
  document.body.setAttribute('data-generating-pdf', 'true');
 
  const paperEl = document.querySelector('[data-paper="true"]') as HTMLElement;
- if (!paperEl) { alert('Could not find paper element'); return; }
+ if (!paperEl) { setExportError('Could not find paper element'); return; }
 
  const emptyNodes = paperEl.querySelectorAll('[class*="editable"]');
  const markedNodes: HTMLElement[] = [];
@@ -400,7 +404,7 @@ function LetterpadGeneratorInner() {
  pdf.save('letter.pdf');
  } catch (err: any) {
  console.error('PDF generation failed:', err);
- alert('PDF generation failed: ' + (err?.message || String(err)) + '\nFalling back to browser print.');
+ setExportError('PDF generation failed: ' + (err?.message || String(err)) + ' — falling back to browser print.');
  window.print();
  } finally {
  document.body.removeAttribute('data-generating-pdf');
@@ -452,6 +456,15 @@ function LetterpadGeneratorInner() {
  font={state.font}
  onFont={setFont}
  />
+
+ {/* Audit U19: inline export-error banner (replaces native
+     alert()). Dismissible; announced via aria-live. */}
+ {exportError && (
+ <div role="alert" aria-live="polite" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '10px auto 0', maxWidth: 794, padding: '10px 14px', borderRadius: 10, background: '#fef2f2', border: '1px solid #fecaca', color: '#991b1b', fontSize: 13, fontWeight: 600 }}>
+ <span style={{ flex: 1 }}>⚠ {exportError}</span>
+ <button type="button" aria-label="Dismiss" onClick={() => setExportError(null)} style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 16, color: '#991b1b' }}>✕</button>
+ </div>
+ )}
 
  {/* ── Mobile tab bar ── */}
  {isMobile && (

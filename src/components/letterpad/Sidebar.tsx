@@ -328,7 +328,7 @@ export default function Sidebar({
  </button>
 
  {aiStatus && (
- <div className={`${styles.aiStatus} ${aiStatus.startsWith('✓') ? styles.aiStatusOk : aiStatus.startsWith('✗') ? styles.aiStatusErr : ''}`}>
+ <div aria-live="polite" className={`${styles.aiStatus} ${aiStatus.startsWith('✓') ? styles.aiStatusOk : aiStatus.startsWith('✗') ? styles.aiStatusErr : ''}`}>
  {aiStatus}
  </div>
  )}

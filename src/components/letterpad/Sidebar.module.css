@@ -144,9 +144,12 @@
 }
 @keyframes spin { to { transform: rotate(360deg); } }
 .aiStatus { font-size: 10px; margin-top: 6px; font-family: 'DM Mono', monospace; color: var(--st-faint); word-break: break-all; line-height: 1.5; }
-.aiStatusOk { color: #16a34a !important; }
+/* Audit U18: status used to be colour-only apart from the ✓/✗
+   prefix. The ok/error states are now bold too, so the meaning
+   does not depend on colour alone. */
+.aiStatusOk { color: #16a34a !important; font-weight: 700; }
 :global(.dark) .aiStatusOk { color: #4ade80 !important; }
-.aiStatusErr { color: #dc2626 !important; }
+.aiStatusErr { color: #dc2626 !important; font-weight: 700; }
 .aiRetryBtn {
   margin-top: 6px; padding: 6px 12px; border-radius: 10px;
   border: 1px solid var(--st-chip-border); background: var(--st-chip-bg);

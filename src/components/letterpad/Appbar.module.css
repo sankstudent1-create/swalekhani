@@ -149,6 +149,27 @@
 .btnSaffron:active { transform: translateY(0); }
 .btnPrint { /* marker class: keeps Print visible on mobile */ }
 
+/* ── Overflow menu (Audit U15) ──
+   The + Endorse / + Copy To buttons are hidden on mobile
+   (btnGhost below); this ⋯ button carries them instead. Hidden
+   on desktop, where the full buttons fit. */
+.overflowWrap { display: none; position: relative; }
+.overflowBtn { padding: 6px 10px; font-size: 14px; line-height: 1; }
+.overflowMenu {
+  position: absolute; right: 0; top: calc(100% + 6px);
+  display: flex; flex-direction: column; min-width: 140px;
+  background: var(--st-input); border: 1px solid var(--st-border);
+  border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  padding: 4px; z-index: 100;
+}
+.overflowItem {
+  text-align: left; padding: 8px 10px; border-radius: 7px;
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--st-text);
+  font-family: inherit;
+}
+.overflowItem:hover { background: var(--st-chip-bg); }
+
 /* ── Responsive ── */
 @media (max-width: 900px) {
   .tag { display: none; }
@@ -164,4 +185,7 @@
   .btn { padding: 6px 10px; font-size: 11px; }
   .btnGhost { display: none; }
   .btnPrint, .btnSaffron { display: inline-flex !important; }
+  /* Audit U15: the overflow menu is the mobile home for the
+     hidden Endorse / Copy To buttons. */
+  .overflowWrap { display: block; }
 }

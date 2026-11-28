@@ -16,6 +16,9 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
  const [mode, setMode] = useState<SigMode>('draw');
  const [typedSig, setTypedSig] = useState('');
  const [drawing, setDrawing] = useState(false);
+ // Audit U13: Apply must not work on a blank signature. hasDrawn
+ // tracks whether any stroke landed on the canvas.
+ const [hasDrawn, setHasDrawn] = useState(false);
  const lastPos = useRef({ x: 0, y: 0 });
 
  // ── Init canvas ──────────────────────────────
@@ -66,6 +69,7 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
  ctx.lineTo(pos.x, pos.y);
  ctx.stroke();
  lastPos.current = pos;
+ setHasDrawn(true);
  e.preventDefault();
  }
 
@@ -78,6 +82,7 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
  ctx.fillStyle = '#f8f8f4';
  ctx.fillRect(0, 0, canvas.width, canvas.height);
  setTypedSig('');
+ setHasDrawn(false);
  }
 
  function handleApply() {
@@ -112,15 +117,17 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
 
  return (
  <div className={styles.wrap}>
- {/* Mode tabs */}
- <div className={styles.tabs}>
+ {/* Mode tabs — Audit U13: a tab only switches mode. The Upload
+     tab used to open the file picker as a side effect of the
+     switch, so merely looking at the tab fired the picker. The
+     picker now opens from its own button in the upload pane. */}
+ <div className={styles.tabs} role="tablist" aria-label="Signature mode">
  {(['draw','type','upload'] as SigMode[]).map(m => (
  <button key={m}
+ role="tab"
+ aria-selected={mode === m}
  className={`${styles.tab} ${mode === m ? styles.tabActive : ''}`}
- onClick={() => {
- setMode(m);
- if (m === 'upload') upRef.current?.click();
- }}>
+ onClick={() => setMode(m)}>
  {m === 'draw' ? '✏️ Draw' : m === 'type' ? '⌨️ Type' : '📎 Upload'}
  </button>
  ))}
@@ -135,6 +142,7 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
  width={272}
  height={86}
  className={styles.canvas}
+ aria-label="Draw your signature here"
  onMouseDown={onStart}
  onMouseMove={onMove}
  onMouseUp={onEnd}
@@ -152,18 +160,36 @@ export default function SignaturePad({ onApply, upRef }: SignaturePadProps) {
  className={styles.typedInput}
  value={typedSig}
  placeholder="Type signature…"
+ aria-label="Type your signature"
  onChange={e => setTypedSig(e.target.value)}
  />
  )}
 
- {/* Buttons */}
+ {/* Upload — its own picker button, not the tab */}
+ {mode === 'upload' && (
+ <div className={styles.uploadNote}>
+ <button type="button" className={`${styles.btn} ${styles.btnPrimary}`} onClick={() => upRef.current?.click()}>
+ 📎 Choose an image file
+ </button>
+ <div style={{ marginTop: 6 }}>A PNG or JPG of your signature, on a plain background.</div>
+ </div>
+ )}
+
+ {/* Buttons — Audit U13: Apply is disabled on a blank signature
+     (an empty canvas, or an empty typed name), so a blank image
+     can no longer be applied to the letter. */}
  <div className={styles.btns}>
  <button className={styles.btn} onClick={clearCanvas}>🗑 Clear</button>
- <button className={`${styles.btn} ${styles.btnPrimary}`} onClick={handleApply}>
+ <button
+ className={`${styles.btn} ${styles.btnPrimary}`}
+ onClick={handleApply}
+ disabled={mode === 'draw' ? !hasDrawn : mode === 'type' ? !typedSig.trim() : true}
+ title={mode === 'upload' ? 'Pick a file above to apply it' : undefined}
+ >
  ✓ Apply to Letter
  </button>
  </div>
- <div className={styles.hint}>Appears above name in the letter</div>
+ <div className={styles.hint}>Appears above name in the letter{mode === 'type' ? ' — typed in a script font' : ''}</div>
  </div>
  );
 }

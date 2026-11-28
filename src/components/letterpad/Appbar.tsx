@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────
 // components/letterpad/Appbar.tsx
 // ─────────────────────────────────────────────
-import React from 'react';
+import React, { useState } from 'react';
 import Link from 'next/link';
 import { PenTool } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
@@ -30,6 +30,10 @@ export default function Appbar({ onPrint, onPDF, onPNG, onToggleEndorse, onToggl
  const modelShort = lastModel
  ? lastModel.replace(/-versatile|-instant|-it|-preview/gi, '').replace('llama-', 'L').replace('gemma', 'G')
  : null;
+ // Audit U15: on mobile the + Endorse / + Copy To buttons are
+ // hidden (btnGhost) — they now live in this overflow menu, so
+ // they stay reachable instead of vanishing.
+ const [menuOpen, setMenuOpen] = useState(false);
 
  return (
  <header className={styles.bar}>
@@ -43,7 +47,7 @@ export default function Appbar({ onPrint, onPDF, onPNG, onToggleEndorse, onToggl
  </div>
  <div className={styles.tag}>🇮🇳 Business Edition</div>
  {modelShort && (
- <div className={styles.modelBadge} title={`Last generated via: ${lastModel}`}>
+ <div className={styles.modelBadge} title={`Last generated via: ${lastModel}`} aria-live="polite">
  ⚡ {modelShort}
  </div>
  )}
@@ -77,6 +81,22 @@ export default function Appbar({ onPrint, onPDF, onPNG, onToggleEndorse, onToggl
  </button>
  )}
  <button className={`${styles.btn} ${styles.btnSaffron}`} onClick={onPDF} disabled={pdfBusy}>{pdfBusy ? '⏳ Generating…' : '⬇ PDF'}</button>
+ <div className={styles.overflowWrap}>
+ <button
+ type="button"
+ className={`${styles.btn} ${styles.overflowBtn}`}
+ aria-label="More actions"
+ aria-expanded={menuOpen}
+ aria-haspopup="menu"
+ onClick={() => setMenuOpen(o => !o)}
+ >⋯</button>
+ {menuOpen && (
+ <div className={styles.overflowMenu} role="menu">
+ <button type="button" role="menuitem" className={styles.overflowItem} onClick={() => { setMenuOpen(false); onToggleEndorse(); }}>+ Endorse</button>
+ <button type="button" role="menuitem" className={styles.overflowItem} onClick={() => { setMenuOpen(false); onToggleCopy(); }}>+ Copy To</button>
+ </div>
+ )}
+ </div>
  </div>
  </header>
  );

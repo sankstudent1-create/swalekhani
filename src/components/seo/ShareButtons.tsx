@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { Share2, Copy, Check, Send } from 'lucide-react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 
 interface ShareButtonsProps {
  title: string;
@@ -10,6 +11,7 @@ interface ShareButtonsProps {
 }
 
 export default function ShareButtons({ title, url, description }: ShareButtonsProps) {
+ const { t } = useSiteLang();
  const [copied, setCopied] = useState(false);
 
  const shareUrl = typeof window !== 'undefined' 
@@ -39,8 +41,8 @@ export default function ShareButtons({ title, url, description }: ShareButtonsPr
  <Share2 className="w-4 h-4 text-brand-orange" />
  </div>
  <div>
- <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Share this Template</h4>
- <p className="text-xs text-slate-600 dark:text-white/60">Help colleagues & officers format official letters faster</p>
+ <h4 className="text-sm font-semibold text-slate-900 dark:text-white">{t.detailShared.shareTitle}</h4>
+ <p className="text-xs text-slate-600 dark:text-white/60">{t.detailShared.shareSub}</p>
  </div>
  </div>
 
@@ -52,7 +54,7 @@ export default function ShareButtons({ title, url, description }: ShareButtonsPr
  rel="noopener noreferrer"
  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-[#25D366]/15 hover:bg-[#25D366]/25 text-[#25D366] border border-[#25D366]/30 text-xs font-medium transition-all"
  >
- <span>WhatsApp</span>
+ <span>{t.detailShared.shareWhatsApp}</span>
  </a>
 
  {/* Telegram */}
@@ -63,7 +65,7 @@ export default function ShareButtons({ title, url, description }: ShareButtonsPr
  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-xl bg-[#0088cc]/15 hover:bg-[#0088cc]/25 text-[#29b6f6] border border-[#0088cc]/30 text-xs font-medium transition-all"
  >
  <Send className="w-3.5 h-3.5" />
- <span>Telegram</span>
+ <span>{t.detailShared.shareTelegram}</span>
  </a>
 
  {/* Copy Link */}
@@ -74,12 +76,12 @@ export default function ShareButtons({ title, url, description }: ShareButtonsPr
  {copied ? (
  <>
  <Check className="w-3.5 h-3.5 text-emerald-600" />
- <span className="text-emerald-600">Copied!</span>
+ <span className="text-emerald-600">{t.detailShared.shareCopied}</span>
  </>
  ) : (
  <>
  <Copy className="w-3.5 h-3.5" />
- <span>Copy Link</span>
+ <span>{t.detailShared.shareCopyLink}</span>
  </>
  )}
  </button>

@@ -4,18 +4,100 @@ import React, { useState, useMemo } from 'react';
 import Link from 'next/link';
 import { 
  Sparkles, Printer, Copy, Check, ArrowRight, 
- Layers, CheckCircle2, FileText, Globe, Palette, Download, Eye
+ Layers, CheckCircle2, FileText, Globe, Palette, Download, Eye, ShieldCheck
 } from 'lucide-react';
 import type { ProfessionTemplate } from '@/data/profession-templates';
 import { PROFESSION_TEMPLATES } from '@/data/profession-templates';
 import ShareButtons from '@/components/seo/ShareButtons';
 import FaqAccordion from '@/components/seo/FaqAccordion';
+import AdSlot from '@/components/AdSlot';
+import { useSiteLang } from '@/lib/site-i18n/context';
 
 interface Props {
  template: ProfessionTemplate;
+ adsEnabled: boolean;
 }
 
-export default function ProfessionTemplateClient({ template }: Props) {
+// Per-template dictionary prefixes in t.slugDetail, keyed by slug.
+const SLUG_PREFIX: Record<string, string> = {
+ 'advocate': 'advocate',
+ 'ca-accountant': 'caAccountant',
+ 'real-estate-dealer': 'realEstateDealer',
+ 'coaching-classes': 'coachingClasses',
+ 'clinic': 'clinic',
+ 'restaurant-hotel': 'restaurantHotel',
+ 'ngo-trust': 'ngoTrust',
+ 'contractor-builder': 'contractorBuilder',
+ 'housing-society': 'housingSociety',
+ 'freelancer': 'freelancer',
+};
+
+// Shorter prefixes for the badge/shortDesc card keys in t.templatesPage
+// (badge + shortDesc are byte-identical there, so they are not duplicated
+// in slugDetail).
+const TP_PREFIX: Record<string, string> = {
+ 'advocate': 'advocate',
+ 'ca-accountant': 'ca',
+ 'real-estate-dealer': 'realEstate',
+ 'coaching-classes': 'coaching',
+ 'clinic': 'clinic',
+ 'restaurant-hotel': 'restaurant',
+ 'ngo-trust': 'ngo',
+ 'contractor-builder': 'contractor',
+ 'housing-society': 'housing',
+ 'freelancer': 'freelancer',
+};
+
+export default function ProfessionTemplateClient({ template, adsEnabled }: Props) {
+ const { t } = useSiteLang();
+ const sd = t.slugDetail;
+ const tp = t.templatesPage;
+ const sdRec = sd as unknown as Record<string, string>;
+ const tpRec = tp as unknown as Record<string, string>;
+
+ const sdPrefix = SLUG_PREFIX[template.slug] ?? 'advocate';
+ const tpPrefix = TP_PREFIX[template.slug] ?? 'advocate';
+ const str = (key: string, fallback: string) => sdRec[key] ?? fallback;
+
+ // Translated identity of this template (fall back to the data values,
+ // which are identical in English).
+ const tProfession = str(`${sdPrefix}Profession`, template.profession);
+ const tTitle = str(`${sdPrefix}Title`, template.title);
+ const tIntro = str(`${sdPrefix}Intro`, template.introText);
+ const tBadge = tpRec[`${tpPrefix}Badge`] ?? template.badge;
+
+ // {profession} placeholder keys resolve against the translated
+ // profession name at render time.
+ const withProfession = (s: string) => s.replace('{profession}', tProfession);
+
+ // Indexed per-template strings (dictionary keys are 1-based).
+ const fieldLabels = template.fields.map((f, i) => str(`${sdPrefix}Field${i + 1}Label`, f.label));
+ const sampleTitles = template.sampleLetters.map((s, i) => str(`${sdPrefix}Sample${i + 1}Title`, s.title));
+ const sampleDescs = template.sampleLetters.map((s, i) => str(`${sdPrefix}Sample${i + 1}Desc`, s.description));
+ const guideTitles = template.formatGuide.map((g, i) => str(`${sdPrefix}Guide${i + 1}Title`, g.title));
+ const guideRules = template.formatGuide.map((g, i) => str(`${sdPrefix}Guide${i + 1}Rule`, g.rule));
+ const guideImportance = template.formatGuide.map((g, i) => str(`${sdPrefix}Guide${i + 1}Importance`, g.importance));
+ const faqItems = template.faqs.map((f, i) => ({
+ question: str(`${sdPrefix}Faq${i + 1}Q`, f.question),
+ answer: str(`${sdPrefix}Faq${i + 1}A`, f.answer),
+ }));
+
+ // Category label, mirroring the templates listing page.
+ const CAT_LABEL: Record<ProfessionTemplate['category'], string> = {
+ Legal: tp.catLegal,
+ Medical: tp.catMedical,
+ Business: tp.catBusiness,
+ Public: tp.catPublic,
+ Education: tp.catEducation,
+ };
+ const catLabel = (category: ProfessionTemplate['category']) => CAT_LABEL[category] ?? category;
+
+ // Translated identity of a *related* template (its own slug's keys).
+ const relProfession = (relSlug: string) =>
+ sdRec[`${SLUG_PREFIX[relSlug] ?? relSlug}Profession`] ?? PROFESSION_TEMPLATES[relSlug]?.profession ?? relSlug;
+ const relShortDesc = (relSlug: string) =>
+ tpRec[`${TP_PREFIX[relSlug] ?? relSlug}Desc`] ?? PROFESSION_TEMPLATES[relSlug]?.shortDesc ?? '';
+
  // Field values state
  const [fieldValues, setFieldValues] = useState<Record<string, string>>(() => {
  const initial: Record<string, string> = {};
@@ -111,16 +193,60 @@ export default function ProfessionTemplateClient({ template }: Props) {
 
  // Color options for live customizer
  const colorOptions = [
- { name: 'Original', hex: template.theme.primaryHex },
- { name: 'Royal Navy', hex: '#1e40af' },
- { name: 'Emerald', hex: '#059669' },
- { name: 'Crimson', hex: '#e11d48' },
- { name: 'Amber Gold', hex: '#d97706' },
- { name: 'Slate Dark', hex: '#334155' },
- { name: 'Purple', hex: '#7c3aed' },
+ { name: sd.colorOriginal, hex: template.theme.primaryHex },
+ { name: sd.colorRoyalNavy, hex: '#1e40af' },
+ { name: sd.colorEmerald, hex: '#059669' },
+ { name: sd.colorCrimson, hex: '#e11d48' },
+ { name: sd.colorAmberGold, hex: '#d97706' },
+ { name: sd.colorSlateDark, hex: '#334155' },
+ { name: sd.colorPurple, hex: '#7c3aed' },
  ];
 
  return (
+ <>
+ {/* Breadcrumb (moved from the server page so it can translate) */}
+ <nav className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-white/60 mb-8">
+ <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">{t.detailShared.breadcrumbHome}</Link>
+ <span>/</span>
+ <Link href="/templates" className="hover:text-slate-900 dark:hover:text-white transition-colors">{t.detailShared.breadcrumbTemplates}</Link>
+ <span>/</span>
+ <span className="text-slate-600 dark:text-white/70">{tProfession}</span>
+ </nav>
+
+ {/* Hero (moved from the server page so it can translate) */}
+ <div className="max-w-3xl mb-10">
+ <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-orange/10 border border-brand-orange/25 text-brand-orange text-[11px] font-bold uppercase tracking-wider mb-4">
+ <ShieldCheck className="w-3.5 h-3.5" />
+ {tBadge}
+ </span>
+ <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-[2.9rem] tracking-tight leading-[1.12] mb-4">
+ {tTitle}
+ </h1>
+ <p className="text-slate-600 dark:text-white/50 leading-relaxed mb-7">
+ {tIntro}
+ </p>
+ <div className="flex flex-wrap gap-3">
+ <Link
+ href={`/tools/letterpad-generator?template=${template.slug}`}
+ className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm shadow-[0_12px_30px_-10px_rgba(232,118,43,0.6)] hover:brightness-95 hover:-translate-y-0.5 transition-all"
+ >
+ <Sparkles className="w-4 h-4" />
+ {sd.customizeBtn}
+ <ArrowRight className="w-4 h-4" />
+ </Link>
+ <Link
+ href="/templates"
+ className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 font-bold text-sm hover:border-slate-300 dark:hover:border-white/25 transition-all"
+ >
+ <Layers className="w-4 h-4 text-brand-orange" />
+ {sd.allTemplatesBtn}
+ </Link>
+ </div>
+ </div>
+
+ {/* In-article Ad Slot */}
+ {adsEnabled && <AdSlot slotKey="content-top" label="Sponsored Content" />}
+
  <div className="space-y-12">
  {/* ── LIVE PREVIEW & CUSTOMIZER STUDIO GRID ── */}
  <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start not-prose">
@@ -131,10 +257,10 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div className="flex items-center gap-2">
  <Eye className="w-4 h-4 text-brand-orange" />
  <span className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-white/70">
- Interactive A4 Canvas Preview
+ {sd.canvasLabel}
  </span>
  </div>
- <div className="text-xs text-slate-500 dark:text-white/60 font-mono">210mm × 297mm (Standard A4)</div>
+ <div className="text-xs text-slate-500 dark:text-white/60 font-mono">{sd.canvasSize}</div>
  </div>
 
  {/* Printable Letterpad Canvas Container */}
@@ -238,8 +364,8 @@ export default function ProfessionTemplateClient({ template }: Props) {
 
  {/* Letterhead Footer Ribbon */}
  <div className="absolute bottom-4 left-6 right-6 border-t border-slate-200 dark:border-white/10 pt-2 flex justify-between text-[9.5px] text-slate-500 dark:text-white/60 font-mono">
- <span>Powered by Swalekhani • Official Letterpad Engine</span>
- <span>Confidential & Official Document</span>
+ <span>{sd.canvasFooterPowered}</span>
+ <span>{sd.canvasFooterConfidential}</span>
  </div>
  </div>
 
@@ -250,7 +376,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  className="flex-1 sm:flex-none inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-gradient-to-r from-orange-500 via-rose-500 to-amber-500 text-slate-900 dark:text-white font-semibold text-sm shadow-[0_10px_25px_rgba(249,115,22,0.3)] hover:shadow-[0_15px_35px_rgba(249,115,22,0.4)] hover:-translate-y-0.5 transition-all"
  >
  <Sparkles className="w-4 h-4" />
- <span>Use in Generator</span>
+ <span>{sd.useInGenerator}</span>
  <ArrowRight className="w-4 h-4" />
  </Link>
 
@@ -259,7 +385,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  className="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-slate-50 dark:bg-white/5 hover:bg-white/[0.1] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10 text-sm font-medium transition-all"
  >
  <Printer className="w-4 h-4 text-emerald-400" />
- <span>Print A4</span>
+ <span>{sd.printA4}</span>
  </button>
 
  <button
@@ -269,12 +395,12 @@ export default function ProfessionTemplateClient({ template }: Props) {
  {copied ? (
  <>
  <Check className="w-4 h-4 text-emerald-400" />
- <span className="text-emerald-600">Copied!</span>
+ <span className="text-emerald-600">{sd.copied}</span>
  </>
  ) : (
  <>
  <Copy className="w-4 h-4" />
- <span>Copy Letter Text</span>
+ <span>{sd.copyLetterText}</span>
  </>
  )}
  </button>
@@ -288,10 +414,10 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div className="border-b border-slate-200 dark:border-white/10 pb-4">
  <h3 className="text-lg font-heading font-bold text-slate-900 dark:text-white flex items-center gap-2">
  <Palette className="w-5 h-5 text-brand-orange" />
- Customize Letterpad Fields
+ {sd.customizeTitle}
  </h3>
  <p className="text-xs text-slate-600 dark:text-white/60 mt-1">
- Edit inputs below to update the live preview canvas in real-time.
+ {sd.customizeSub}
  </p>
  </div>
 
@@ -323,7 +449,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  {/* Theme Color Selector */}
  <div className="space-y-2">
  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-white/70">
- Letterhead Theme Color
+ {sd.themeColorLabel}
  </label>
  <div className="flex flex-wrap gap-2">
  {colorOptions.map(c => (
@@ -345,10 +471,10 @@ export default function ProfessionTemplateClient({ template }: Props) {
 
  {/* Dynamic Customizer Inputs based on template.fields */}
  <div className="space-y-3.5 max-h-[380px] overflow-y-auto pr-1">
- {template.fields.map(field => (
+ {template.fields.map((field, idx) => (
  <div key={field.id} className="space-y-1">
  <label className="text-xs font-medium text-slate-700 dark:text-white/80 block">
- {field.label}
+ {fieldLabels[idx]}
  </label>
  <input
  type={field.type || 'text'}
@@ -365,7 +491,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div className="space-y-2 pt-2 border-t border-slate-200 dark:border-white/10">
  <label className="text-xs font-semibold uppercase tracking-wider text-slate-600 dark:text-white/70 flex items-center gap-1.5">
  <FileText className="w-3.5 h-3.5 text-brand-orange" />
- Select Realistic Sample Draft
+ {sd.sampleSelectLabel}
  </label>
  <div className="space-y-1.5">
  {template.sampleLetters.map((s, idx) => (
@@ -378,8 +504,8 @@ export default function ProfessionTemplateClient({ template }: Props) {
  : 'bg-white dark:bg-[#0f131d] border-slate-200 dark:border-white/10 text-slate-600 dark:text-white/70 hover:bg-white/[0.05]'
  }`}
  >
- <div className="font-semibold text-slate-900 dark:text-white">{s.title}</div>
- <div className="text-[11px] text-slate-600 dark:text-white/60 truncate mt-0.5">{s.description}</div>
+ <div className="font-semibold text-slate-900 dark:text-white">{sampleTitles[idx]}</div>
+ <div className="text-[11px] text-slate-600 dark:text-white/60 truncate mt-0.5">{sampleDescs[idx]}</div>
  </button>
  ))}
  </div>
@@ -392,7 +518,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  className="w-full py-3 rounded-xl bg-white text-black font-semibold text-xs flex items-center justify-center gap-2 hover:bg-white/90 transition-all shadow-lg"
  >
  <Sparkles className="w-4 h-4 text-brand-orange" />
- <span>Open Full Studio with This Data</span>
+ <span>{sd.openFullStudioData}</span>
  </Link>
  </div>
 
@@ -406,7 +532,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div className="flex items-center gap-3">
  <FileText className="w-6 h-6 text-brand-orange" />
  <h2 className="text-2xl font-heading font-bold text-slate-900 dark:text-white">
- Realistic Sample Letters for {template.profession}
+ {withProfession(sd.samplesTitle)}
  </h2>
  </div>
 
@@ -415,9 +541,9 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div key={idx} className="p-6 rounded-2xl bg-white dark:bg-[#0f131d] border border-slate-200 dark:border-white/10 space-y-4 flex flex-col justify-between">
  <div className="space-y-3">
  <div className="inline-block px-2.5 py-1 rounded-lg bg-white/[0.05] dark:bg-[#0f131d]/[0.05] text-brand-orange font-mono text-xs font-semibold">
- Sample {idx + 1}: {sample.title}
+ {sd.sampleLabel} {idx + 1}: {sampleTitles[idx]}
  </div>
- <p className="text-xs text-slate-600 dark:text-white/60">{sample.description}</p>
+ <p className="text-xs text-slate-600 dark:text-white/60">{sampleDescs[idx]}</p>
  <div className="p-4 rounded-xl bg-black/40 border border-white/[0.05] text-xs font-mono text-slate-700 dark:text-white/80 space-y-2 max-h-48 overflow-y-auto">
  <div className="text-slate-600 dark:text-white/60">Subject: {sample.subject}</div>
  <div className="text-slate-600 dark:text-white/70 text-[11px] whitespace-pre-line">{sample.body[0]}</div>
@@ -432,13 +558,13 @@ export default function ProfessionTemplateClient({ template }: Props) {
  }}
  className="flex-1 py-2 rounded-xl bg-white/[0.05] dark:bg-[#0f131d]/[0.05] hover:bg-white/[0.1] text-slate-900 dark:text-white text-xs font-medium border border-slate-200 dark:border-white/10 transition-all"
  >
- Load in Canvas
+ {sd.loadInCanvas}
  </button>
  <Link
  href={`/tools/letterpad-generator?template=${template.slug}&sub=${encodeURIComponent(sample.subject)}&body=${encodeURIComponent(sample.body.join('\n\n'))}`}
  className="flex-1 py-2 rounded-xl bg-brand-orange/20 hover:bg-brand-orange/30 text-brand-orange text-xs font-semibold border border-brand-orange/30 text-center transition-all"
  >
- Edit with AI
+ {sd.editWithAI}
  </Link>
  </div>
  </div>
@@ -450,7 +576,7 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <section className="space-y-6">
  <h2 className="text-2xl font-heading font-bold text-slate-900 dark:text-white flex items-center gap-2.5">
  <CheckCircle2 className="w-6 h-6 text-emerald-400" />
- Format Guidelines & Statutory Rules for {template.profession}
+ {withProfession(sd.guideTitle)}
  </h2>
  
  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 not-prose">
@@ -461,11 +587,11 @@ export default function ProfessionTemplateClient({ template }: Props) {
  {idx + 1}
  </span>
  <span className="text-[10px] uppercase tracking-wider font-semibold text-emerald-700/80 bg-emerald-500/10 px-2 py-0.5 rounded-full">
- {guide.importance}
+ {guideImportance[idx]}
  </span>
  </div>
- <h3 className="text-sm font-semibold text-slate-900 dark:text-white pt-1">{guide.title}</h3>
- <p className="text-xs text-slate-600 dark:text-white/60 leading-relaxed">{guide.rule}</p>
+ <h3 className="text-sm font-semibold text-slate-900 dark:text-white pt-1">{guideTitles[idx]}</h3>
+ <p className="text-xs text-slate-600 dark:text-white/60 leading-relaxed">{guideRules[idx]}</p>
  </div>
  ))}
  </div>
@@ -480,9 +606,9 @@ export default function ProfessionTemplateClient({ template }: Props) {
 
  {/* ── FAQ ACCORDION WITH FAQPAGESCHEMA ── */}
  <FaqAccordion
- items={template.faqs}
- title={`${template.profession} Letterhead FAQs`}
- subtitle="Frequently asked questions on compliance, formatting, printing, and digital drafting."
+ items={faqItems}
+ title={withProfession(sd.faqTitle)}
+ subtitle={sd.faqSub}
  />
 
  {/* ── RELATED TEMPLATES SECTION ── */}
@@ -491,10 +617,10 @@ export default function ProfessionTemplateClient({ template }: Props) {
  <div className="flex items-center justify-between">
  <h2 className="text-xl font-heading font-bold text-slate-900 dark:text-white flex items-center gap-2">
  <Layers className="w-5 h-5 text-brand-orange" />
- Related Profession Letterheads
+ {sd.relatedSectionTitle}
  </h2>
  <Link href="/templates" className="text-xs text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white flex items-center gap-1">
- <span>View All Templates</span>
+ <span>{sd.viewAllTemplates}</span>
  <ArrowRight className="w-3.5 h-3.5" />
  </Link>
  </div>
@@ -510,13 +636,13 @@ export default function ProfessionTemplateClient({ template }: Props) {
  className="p-4 rounded-2xl bg-white dark:bg-[#0f131d] hover:bg-slate-50 dark:hover:bg-white/5 border border-slate-200 dark:border-white/10 hover:border-white/[0.15] transition-all group"
  >
  <span className="text-[10px] font-semibold text-brand-orange uppercase tracking-wider block mb-1">
- {rel.category}
+ {catLabel(rel.category)}
  </span>
  <h4 className="text-sm font-semibold text-slate-900 dark:text-white group-hover:text-brand-orange transition-colors">
- {rel.profession}
+ {relProfession(rel.slug)}
  </h4>
  <p className="text-xs text-slate-600 dark:text-white/60 line-clamp-2 mt-1">
- {rel.shortDesc}
+ {relShortDesc(rel.slug)}
  </p>
  </Link>
  );
@@ -528,20 +654,42 @@ export default function ProfessionTemplateClient({ template }: Props) {
  {/* ── BOTTOM CTA CARD ── */}
  <div className="p-8 sm:p-10 rounded-3xl bg-gradient-to-br from-orange-500/15 via-white/[0.02] to-amber-500/10 border border-slate-200 dark:border-white/10 text-center not-prose">
  <h3 className="text-2xl sm:text-3xl font-heading font-bold text-slate-900 dark:text-white mb-3">
- Draft Your Official {template.profession} Letterhead with AI
+ {withProfession(sd.ctaTitle)}
  </h3>
  <p className="text-sm sm:text-base text-slate-600 dark:text-white/60 max-w-xl mx-auto mb-6">
- Say goodbye to complex Word templates. Swalekhani formats and styles your official letterhead to perfection in seconds.
+ {sd.ctaText}
  </p>
  <Link
  href={generatorLink}
  className="inline-flex items-center gap-2 px-8 py-3.5 rounded-xl bg-white text-black font-semibold hover:bg-white/90 hover:scale-105 transition-all shadow-[0_0_25px_rgba(255,255,255,0.2)]"
  >
  <Sparkles className="w-4 h-4 text-brand-orange" />
- <span>Open Full Draft Studio</span>
+ <span>{sd.openFullDraftStudio}</span>
  </Link>
  </div>
 
  </div>
+
+ {/* ── RELATED TEMPLATES (moved from the server page so it can translate) ── */}
+ <div className="mt-16">
+ <h2 className="font-heading font-bold text-2xl tracking-tight mb-6">{sd.relatedTitle}</h2>
+ <div className="grid sm:grid-cols-3 gap-4">
+ {template.relatedSlugs.slice(0, 3).map((relSlug) => {
+ const rel = PROFESSION_TEMPLATES[relSlug];
+ if (!rel) return null;
+ return (
+ <Link
+ key={relSlug}
+ href={`/templates/${relSlug}`}
+ className="group p-5 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10 hover:border-brand-orange/40 hover:-translate-y-0.5 transition-all"
+ >
+ <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/60 mb-1.5">{catLabel(rel.category)}</p>
+ <h3 className="font-heading font-bold group-hover:text-brand-orange transition-colors">{relProfession(relSlug)}</h3>
+ </Link>
+ );
+ })}
+ </div>
+ </div>
+ </>
  );
 }

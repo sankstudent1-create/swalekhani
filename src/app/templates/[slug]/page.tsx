@@ -1,11 +1,8 @@
 import React from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
-import { Sparkles, Layers, ShieldCheck, ArrowRight } from 'lucide-react';
 import { PROFESSION_TEMPLATES, ALL_PROFESSION_SLUGS } from '@/data/profession-templates';
 import ProfessionTemplateClient from '@/components/templates/ProfessionTemplateClient';
-import AdSlot from '@/components/AdSlot';
 
 interface PageProps {
  params: Promise<{
@@ -69,7 +66,9 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
 
  const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
 
- // HowTo JSON-LD Structured Data Schema
+ // HowTo JSON-LD Structured Data Schema — intentionally left in
+ // English: this page is a server component and cannot read the
+ // client-side site language, so the structured data stays English.
  const howToSchema = {
  "@context": "https://schema.org",
  "@type": "HowTo",
@@ -99,6 +98,11 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  ]
  };
 
+ // All visible page chrome (breadcrumb, hero, related templates) now
+ // lives in ProfessionTemplateClient, which reads the in-house
+ // translation dictionary via useSiteLang(). This shell keeps only
+ // the server-side concerns: metadata, the JSON-LD above, and the
+ // ads flag passed down so the in-article slot keeps its position.
  return (
  <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-900 dark:text-white pt-28 pb-20">
  <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -109,72 +113,7 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  dangerouslySetInnerHTML={{ __html: JSON.stringify(howToSchema) }}
  />
 
- {/* Breadcrumb */}
- <nav className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-white/60 mb-8">
- <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">Home</Link>
- <span>/</span>
- <Link href="/templates" className="hover:text-slate-900 dark:hover:text-white transition-colors">Templates</Link>
- <span>/</span>
- <span className="text-slate-600 dark:text-white/70">{template.profession}</span>
- </nav>
-
- {/* Hero */}
- <div className="max-w-3xl mb-10">
- <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-brand-orange/10 border border-brand-orange/25 text-brand-orange text-[11px] font-bold uppercase tracking-wider mb-4">
- <ShieldCheck className="w-3.5 h-3.5" />
- {template.badge}
- </span>
- <h1 className="font-heading font-extrabold text-3xl sm:text-4xl lg:text-[2.9rem] tracking-tight leading-[1.12] mb-4">
- {template.title}
- </h1>
- <p className="text-slate-600 dark:text-white/50 leading-relaxed mb-7">
- {template.introText}
- </p>
- <div className="flex flex-wrap gap-3">
- <Link
- href={`/tools/letterpad-generator?template=${template.slug}`}
- className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-brand-orange text-white font-bold text-sm shadow-[0_12px_30px_-10px_rgba(232,118,43,0.6)] hover:brightness-95 hover:-translate-y-0.5 transition-all"
- >
- <Sparkles className="w-4 h-4" />
- Customize this template
- <ArrowRight className="w-4 h-4" />
- </Link>
- <Link
- href="/templates"
- className="inline-flex items-center gap-2 px-5 py-3.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 font-bold text-sm hover:border-slate-300 dark:hover:border-white/25 transition-all"
- >
- <Layers className="w-4 h-4 text-brand-orange" />
- All templates
- </Link>
- </div>
- </div>
-
- {/* In-article Ad Slot */}
- {adsEnabled && <AdSlot slotKey="content-top" label="Sponsored Content" />}
-
- {/* Interactive Customizer & Live Preview */}
- <ProfessionTemplateClient template={template} />
-
- {/* Related templates */}
- <div className="mt-16">
- <h2 className="font-heading font-bold text-2xl tracking-tight mb-6">Related templates</h2>
- <div className="grid sm:grid-cols-3 gap-4">
- {template.relatedSlugs.slice(0, 3).map((relSlug) => {
- const rel = PROFESSION_TEMPLATES[relSlug];
- if (!rel) return null;
- return (
- <Link
- key={relSlug}
- href={`/templates/${relSlug}`}
- className="group p-5 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10 hover:border-brand-orange/40 hover:-translate-y-0.5 transition-all"
- >
- <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/60 mb-1.5">{rel.category}</p>
- <h3 className="font-heading font-bold group-hover:text-brand-orange transition-colors">{rel.profession}</h3>
- </Link>
- );
- })}
- </div>
- </div>
+ <ProfessionTemplateClient template={template} adsEnabled={adsEnabled} />
 
  </div>
  </main>

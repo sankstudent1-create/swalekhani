@@ -2,6 +2,7 @@
 
 import React, { useState } from 'react';
 import { ChevronDown, HelpCircle } from 'lucide-react';
+import { useSiteLang } from '@/lib/site-i18n/context';
 
 export interface FaqItem {
  question: string;
@@ -19,6 +20,7 @@ export default function FaqAccordion({
  title = "Frequently Asked Questions",
  subtitle = "Everything you need to know about official formatting, standards, and Swalekhani."
 }: FaqAccordionProps) {
+ const { t } = useSiteLang();
  const [openIndex, setOpenIndex] = useState<number | null>(0);
 
  const toggleFaq = (index: number) => {
@@ -49,7 +51,7 @@ export default function FaqAccordion({
  <div className="mb-8">
  <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-brand-orange/10 border border-brand-orange/20 text-brand-orange text-xs font-semibold uppercase tracking-wider mb-3">
  <HelpCircle className="w-3.5 h-3.5" />
- <span>Knowledge Base & FAQs</span>
+ <span>{t.detailShared.faqEyebrow}</span>
  </div>
  <h3 className="text-2xl sm:text-3xl font-heading font-bold text-slate-900 dark:text-white mb-2">
  {title}

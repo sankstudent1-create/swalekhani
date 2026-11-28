@@ -268,19 +268,28 @@ function LetterpadGeneratorInner() {
  document.documentElement.style.setProperty('--paper-scale', '1');
  await new Promise(r => setTimeout(r, 250));
 
- // Footer pin (live 2026-11-28): the footer is pinned to the bottom
- // of the paper by flex `margin-top: auto`, and html2canvas 1.4.1
- // has no auto-margin distribution logic — it collapses the footer
- // up against the body (or off the canvas), so the PNG reads as
- // "footer missing" while the screen and the vector PDF are fine.
- // Resolve the auto margin to an explicit pixel value before the
- // capture, so html2canvas lays the footer out at the same place
- // the browser does; restore it right after.
+ // Footer pin (live 2026-11-28, v2): the footer is pinned by flex
+ // (body flex: 1 + margin-top: auto), and html2canvas 1.4.1 does
+ // not reproduce flex-grow/auto-margin — it drops the footer
+ // entirely. Verified on the ghydu3nfe preview: a PNG with filled
+ // footer fields had zero non-white pixels below y=1007 of 2246.
+ // The v1 margin fix did nothing because the body's flex: 1 already
+ // takes all free space, so the footer's computed margin-top is
+ // 0px. So for the capture only, pin the footer with absolute
+ // positioning (which html2canvas handles) and reserve its height
+ // as paper padding so the body does not slide under it; restore
+ // everything right after the capture.
  const footerEl = paperEl.querySelector('[data-footer="true"]') as HTMLElement | null;
- const savedFooterMargin = footerEl ? footerEl.style.marginTop : '';
+ const savedFooter = footerEl ? { position: footerEl.style.position, bottom: footerEl.style.bottom, left: footerEl.style.left, right: footerEl.style.right, marginTop: footerEl.style.marginTop } : null;
+ const savedPaperPadding = paperEl.style.paddingBottom;
  if (footerEl) {
-   const computed = window.getComputedStyle(footerEl).marginTop;
-   if (computed && computed !== '0px') footerEl.style.marginTop = computed;
+   const fh = footerEl.offsetHeight;
+   paperEl.style.paddingBottom = `${fh}px`;
+   footerEl.style.position = 'absolute';
+   footerEl.style.bottom = '0';
+   footerEl.style.left = '0';
+   footerEl.style.right = '0';
+   footerEl.style.marginTop = '0';
  }
 
  const canvas = await html2canvas(paperEl, {
@@ -294,7 +303,14 @@ function LetterpadGeneratorInner() {
  });
 
  document.documentElement.style.setProperty('--paper-scale', savedScale || '1');
- if (footerEl) footerEl.style.marginTop = savedFooterMargin;
+ if (footerEl && savedFooter) {
+   footerEl.style.position = savedFooter.position;
+   footerEl.style.bottom = savedFooter.bottom;
+   footerEl.style.left = savedFooter.left;
+   footerEl.style.right = savedFooter.right;
+   footerEl.style.marginTop = savedFooter.marginTop;
+ }
+ paperEl.style.paddingBottom = savedPaperPadding;
  markedNodes.forEach(el => el.removeAttribute('data-empty'));
 
  const imgData = canvas.toDataURL('image/png');
@@ -383,14 +399,20 @@ function LetterpadGeneratorInner() {
  document.documentElement.style.setProperty('--paper-scale', '1');
  await new Promise(r => setTimeout(r, 300));
 
- // Footer pin — same html2canvas margin-top: auto gap as the PNG
- // export (see generatePNG): resolve the auto margin to explicit
- // pixels before the capture, restore after.
+ // Footer pin v2 — same html2canvas flex gap as the PNG export
+ // (see generatePNG): pin the footer absolutely for the capture
+ // and reserve its height as paper padding; restore after.
  const footerEl = paperEl.querySelector('[data-footer="true"]') as HTMLElement | null;
- const savedFooterMargin = footerEl ? footerEl.style.marginTop : '';
+ const savedFooter = footerEl ? { position: footerEl.style.position, bottom: footerEl.style.bottom, left: footerEl.style.left, right: footerEl.style.right, marginTop: footerEl.style.marginTop } : null;
+ const savedPaperPadding = paperEl.style.paddingBottom;
  if (footerEl) {
-   const computed = window.getComputedStyle(footerEl).marginTop;
-   if (computed && computed !== '0px') footerEl.style.marginTop = computed;
+   const fh = footerEl.offsetHeight;
+   paperEl.style.paddingBottom = `${fh}px`;
+   footerEl.style.position = 'absolute';
+   footerEl.style.bottom = '0';
+   footerEl.style.left = '0';
+   footerEl.style.right = '0';
+   footerEl.style.marginTop = '0';
  }
 
  const canvas = await html2canvas(paperEl, {
@@ -404,7 +426,14 @@ function LetterpadGeneratorInner() {
  });
 
  document.documentElement.style.setProperty('--paper-scale', savedScale || '1');
- if (footerEl) footerEl.style.marginTop = savedFooterMargin;
+ if (footerEl && savedFooter) {
+   footerEl.style.position = savedFooter.position;
+   footerEl.style.bottom = savedFooter.bottom;
+   footerEl.style.left = savedFooter.left;
+   footerEl.style.right = savedFooter.right;
+   footerEl.style.marginTop = savedFooter.marginTop;
+ }
+ paperEl.style.paddingBottom = savedPaperPadding;
  markedNodes.forEach(el => el.removeAttribute('data-empty'));
 
  const A4_W = 210;

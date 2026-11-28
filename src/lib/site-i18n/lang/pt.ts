@@ -12,9 +12,14 @@ export const PT: SiteStrings = {
     footerTagline: "Estúdio de papel timbrado com IA",
     footerRights: "Todos os direitos reservados.",
     footerMadeWith: "Feito com carinho na Índia",
+    menuOpen: "Abrir menu",
+    menuClose: "Fechar menu",
+    langLabel: "Idioma do site",
+    langIndian: "Idiomas indianos",
+    langWorld: "Idiomas do mundo",
   },
   home: {
-    heroBadge: "Estúdio de cartas com IA · English · हिन्दी · मराठी",
+    heroBadge: "Estúdio de papel timbrado com IA · Escreva no seu idioma",
     heroTitleA: "Cartas que mostram que",
     heroTitleB: "você fala sério.",
     heroSubtitle:
@@ -42,6 +47,7 @@ export const PT: SiteStrings = {
     finalTitle: "Sua próxima carta está a dois minutos.",
     finalSub: "Escolha um timbrado, descreva sua carta, exporte o PDF. Sem conta, sem marca d'água, sem complicação.",
     finalCta: "Abrir o Estúdio",
+    finalBtn: "Comece a redigir — é grátis",
   },
   about: {
     title: "Sobre a Swalekhani",
@@ -77,5 +83,301 @@ export const PT: SiteStrings = {
     privacyTitle: "Política de privacidade",
     termsTitle: "Termos de serviço",
     intro: "Última atualização: 28 de novembro de 2026.",
+    lastUpdated: "Última atualização:",
+  },
+  faq: {
+    q1: "O Swalekhani é realmente grátis?",
+    a1:
+      "Sim. A redação, a formatação e a exportação de PDF A4 sem marca d'água são grátis — sem conta, sem teste, sem pegadinha.",
+    q2: "Minhas cartas e dados pessoais ficarão privados?",
+    a2:
+      "Tudo funciona dentro do seu navegador. Seus rascunhos, nomes e endereços nunca são enviados aos nossos servidores nem armazenados em nenhum banco de dados.",
+    q3: "Posso escrever em hindi ou marata?",
+    a3:
+      "Sim. A IA redige em inglês, hindi (हिन्दी) e marata (मराठी) com saudações formais e linhas de assunto adequadas a cada idioma.",
+    q4: "Posso imprimir no meu papel timbrado já impresso?",
+    a4:
+      "Sim. Desative o cabeçalho no Estúdio e só o corpo da carta será impresso — alinhado ao seu papel pré-impresso.",
+  },
+  templateCards: {
+    corporateName: "Timbrado corporativo",
+    corporateDesc: "Bloco de escritório registrado, linha CIN e tipografia executiva limpa.",
+    advocateName: "Escritório de advocacia",
+    advocateDesc: "Número de inscrição na OAB, jurisdição do tribunal e estilo formal de notificação.",
+    clinicName: "Clínica e hospital",
+    clinicDesc: "Painel de médicos, horários e layout pronto para receitas.",
+    caName: "Contador e contabilista",
+    caDesc: "Registro da firma, número de associado e formato pronto para UDIN.",
+    contractorName: "Empreiteiro e construtor",
+    contractorDesc: "GSTIN, credenciais de projeto e apresentação pronta para licitações.",
+    freelancerName: "Freelancer e consultor",
+    freelancerDesc: "Cabeçalho de marca pessoal com serviços e condições de pagamento.",
+  },
+  formatCards: {
+    rtiName: "Pedido RTI",
+    rtiDesc: "Formato da seção 6(1) com perguntas ponto a ponto e detalhes da taxa.",
+    complaintName: "Carta de reclamação",
+    complaintDesc: "Reclamações de consumidores que recebem resposta — com linha de escalonamento.",
+    leaveName: "Pedido de licença",
+    leaveDesc: "Licença casual, licença-prêmio e licença médica, com entrega de cargo.",
+    officeOrderName: "Ordem de serviço",
+    officeOrderDesc: "Transferências, alocação de funções e circulares internas.",
+  },
+  prompts: {
+    p1Lang: "Inglês",
+    p1Category: "Corporativo / RH",
+    p1Title: "Carta de oferta de emprego",
+    p1Prompt:
+      "Carta formal de oferta de emprego para uma vaga de engenheiro de software com data de admissão, detalhamento do CTC e condições do período de experiência",
+    p1Subject: "Oferta de emprego — Engenheiro de software.",
+    p2Lang: "Inglês",
+    p2Category: "Consumidor / Reclamação",
+    p2Title: "Reclamação por produto defeituoso",
+    p2Prompt:
+      "Reclamação formal a um varejista sobre um eletrodoméstico defeituoso entregue na semana passada, solicitando substituição em garantia",
+    p2Subject: "Reclamação sobre produto defeituoso — Solicitação de substituição.",
+    p3Lang: "Inglês",
+    p3Category: "Empresa / Fornecedor",
+    p3Title: "Acompanhamento de pagamento a fornecedor",
+    p3Prompt:
+      "Carta de acompanhamento educada mas firme a um fornecedor sobre o pagamento há muito pendente de uma fatura",
+    p3Subject: "Acompanhamento: pagamento da fatura n.º 4821.",
+    p4Lang: "Inglês / Jurídico",
+    p4Category: "Advogado / OAB",
+    p4Title: "Notificação extrajudicial (cheque sem fundos / art. 138)",
+    p4Prompt:
+      "Notificação extrajudicial conforme a seção 138 da Lei de Instrumentos Negociáveis por devolução de cheque por fundos insuficientes",
+    p4Subject: "Notificação extrajudicial conforme a seção 138 da Lei de Instrumentos Negociáveis de 1881.",
+  },
+  playground: {
+    viewAllTemplates: "Ver todos os 14+ modelos",
+    allFormats: "Todos os formatos",
+    describeOwn: "Ou descreva sua própria carta:",
+    describePlaceholder: "ex.: NOC para passaporte, pedido de aumento de salário…",
+    draftBtn: "Redigir",
+    livePreview: "Pré-visualização ao vivo",
+    copyText: "Copiar texto",
+    copied: "Copiado",
+    subjectLabel: "Assunto",
+    openInStudio: "Abrir no Estúdio",
+    privateNote: "Privado — os rascunhos nunca saem do seu navegador",
+  },
+  templatesPage: {
+    eyebrow: "Biblioteca de modelos",
+    searchPlaceholder: "Buscar profissões, ex.: advogado, clínica, empreiteiro…",
+    catAll: "Todas",
+    catLegal: "Jurídico",
+    catMedical: "Médico",
+    catBusiness: "Empresa",
+    catPublic: "Público",
+    catEducation: "Educação",
+    noMatch: "Nenhum modelo corresponde a",
+    resetFilters: "Redefinir filtros",
+    viewFormat: "Ver formato",
+    useIt: "Usar",
+    strip1Title: "Formatos de nível profissional",
+    strip1Desc: "Estruturados conforme as convenções da OAB, do ICAI e do conselho médico.",
+    strip2Title: "Hindi · Marata · Inglês",
+    strip2Desc: "Motor completo de fontes Devanagari com suporte a layout bilíngue.",
+    strip3Title: "PDF vetorial pronto para imprimir",
+    strip3Desc: "Exportação A4 com um clique — nítida em qualquer zoom, sem marca d'água.",
+    ctaTitle: "Precisa de um timbrado para a sua profissão?",
+    ctaText: "Conte-nos sua profissão ou tipo de negócio — adicionaremos um modelo sob medida à galeria.",
+    ctaBtn: "Solicitar um modelo",
+    advocateName: "Timbrado de advogado e profissional do direito",
+    advocateDesc:
+      "Formato padrão de timbrado jurídico para advogados do Tribunal Superior e de Distrito, consultores jurídicos e escritórios de advocacia, com numeração de inscrição na OAB.",
+    advocateBadge: "Padrão da OAB",
+    companyName: "Criador de timbrado de empresa online",
+    companyDesc:
+      "Papelaria corporativa em conformidade com a seção 12(3)(c), com CIN, GSTIN, escritório registrado e posicionamento do logotipo da marca.",
+    companyBadge: "MCA e Lei das Sociedades",
+    schoolName: "Timbrado acadêmico de escola e faculdade",
+    schoolDesc:
+      "Timbrado institucional com lema do brasão escolar, códigos de afiliação ao conselho e layouts de certificação de boa-fé.",
+    schoolBadge: "CBSE / ICSE / Conselho Estadual",
+    doctorName: "Timbrado de médico e receituário",
+    doctorDesc:
+      "Timbrado de receita em conformidade com o conselho médico, com horários da clínica, qualificação e bloco de sinais vitais.",
+    doctorBadge: "Ética NMC 2023",
+    shopName: "Timbrado de loja e varejo",
+    shopDesc:
+      "Papel comercial para empresas de comércio, lojas de varejo e atacadistas, com GSTIN, endereço e rodapé bancário.",
+    shopBadge: "Conforme MSME e GST",
+    caName: "Contador e firma de auditoria",
+    caDesc:
+      "Formato de timbrado profissional para contadores, firmas de auditoria, consultores fiscais e membros do ICAI, com linhas de citação FRN e UDIN.",
+    caBadge: "Conforme o ICAI",
+    realEstateName: "Corretor de imóveis e consultor imobiliário",
+    realEstateDesc:
+      "Modelo de timbrado comercial para corretores de imóveis, consultores imobiliários, agentes e consultores de habitação, com números de registro de agente RERA.",
+    realEstateBadge: "Conforme RERA",
+    coachingName: "Cursinho e academia",
+    coachingDesc:
+      "Design oficial de timbrado para institutos educacionais, academias de preparação, aulas particulares, centros IIT-JEE/NEET e academias de habilidades.",
+    coachingBadge: "Padrão acadêmico",
+    clinicName: "Policlínica e centro de saúde",
+    clinicDesc:
+      "Formato padrão de timbrado de saúde e receituário para policlínicas, centros de diagnóstico, clínicas odontológicas e centros de saúde multiespecialidade.",
+    clinicBadge: "Conforme NMC e CEA",
+    restaurantName: "Restaurante, hotel e hospitalidade",
+    restaurantDesc:
+      "Modelo de timbrado de hospitalidade para restaurantes, hotéis, resorts, cafés, salões de banquete e bufês, com números de licença FSSAI.",
+    restaurantBadge: "Conforme FSSAI",
+    ngoName: "ONG, organização sem fins lucrativos e fundação beneficente",
+    ngoDesc:
+      "Formato oficial de timbrado para ONGs, organizações sem fins lucrativos, fundações beneficentes, fundações e sociedades, com IDs 80G, 12A e NGO Darpan.",
+    ngoBadge: "Conforme 80G / 12A",
+    contractorName: "Empreiteiro civil e construtor",
+    contractorDesc:
+      "Timbrado comercial robusto para empreiteiros civis, construtores, incorporadoras de infraestrutura, empreiteiros elétricos e fornecedores PWD/CPWD.",
+    contractorBadge: "Registrado PWD / CPWD",
+    housingName: "Sociedade cooperativa habitacional (CHS)",
+    housingDesc:
+      "Formato padrão de timbrado oficial para sociedades cooperativas habitacionais (CHS), associações de proprietários de apartamentos (AOA) e associações de bem-estar de moradores (RWA).",
+    housingBadge: "Lei das Sociedades Cooperativas",
+    freelancerName: "Freelancer e consultor digital",
+    freelancerDesc:
+      "Formato de timbrado elegante e minimalista para freelancers, engenheiros de software, designers UI/UX, profissionais de marketing digital e consultores independentes.",
+    freelancerBadge: "Executivo moderno",
+  },
+  formatsPage: {
+    breadcrumbHome: "Início",
+    breadcrumbCurrent: "Biblioteca oficial de formatos",
+    eyebrow: "Formatos padrão estatutários e administrativos",
+    searchPlaceholder: "Buscar formatos (ex.: licença, RTI, reclamação, ordem de serviço, polícia)...",
+    catAll: "Todos",
+    catCorporate: "Corporativo e administrativo",
+    catHr: "RH e escritório",
+    catLegal: "Jurídico e público",
+    catBanking: "Banco e serviços",
+    noMatch: "Nenhum formato corresponde a",
+    resetFilters: "Redefinir filtros",
+    readGuide: "Ler guia",
+    draft: "Redigir",
+    openInStudioDraft: "Abrir no Estúdio e redigir",
+    faqTitle: "Perguntas frequentes sobre formatos oficiais",
+    faqSub: "Orientações sobre conformidade estatutária, redação em devanagari marata / hindi e normas legais.",
+    faq1Q: "O que torna os formatos do Swalekhani profissionais e conformes?",
+    faq1A:
+      "Todos os formatos seguem as convenções padrão da correspondência comercial indiana, incluindo numeração padrão de processos, alinhamento assunto-referência, parágrafos numerados e fechos de endosso adequados.",
+    faq2Q: "Posso redigir pedidos diretamente em marata (मराठी) ou hindi (हिन्दी)?",
+    faq2A:
+      "Sim. O Swalekhani conta com motores nativos de fontes Devanagari e assistentes de IA que produzem rascunhos oficiais autênticos e de alta formalidade em marata e hindi, prontos para imprimir.",
+    faq3Q: "Como baixo ou imprimo o documento concluído?",
+    faq3A:
+      "Depois de redigir sua carta no Estúdio, clique em «Download PDF» para obter um PDF vetorial A4 sem marca d'água e em alta resolução, ou em «Print» para enviá-la diretamente à impressora de timbrado do seu escritório.",
+    leaveTitle: "Pedido de licença (CL / EL / médica)",
+    leaveDesc: "Pedido padrão de licença casual, licença-prêmio e ausência médica, com entrega de cargo.",
+    leaveBadge: "Padrão de RH",
+    policeTitle: "Denúncia policial e carta formal de queixa",
+    policeDesc:
+      "Representação formal ao oficial responsável pela delegacia (SHO / inspetor de polícia) por perda não cognoscível, assédio cibernético ou queixas por perturbação.",
+    policeBadge: "Conforme CrPC / BNSS",
+    legalNoticeTitle: "Timbrado formal de notificação extrajudicial de advogado",
+    legalNoticeDesc:
+      "Estrutura de notificação extrajudicial com relato das instruções do cliente, matriz de fatos, advertência estatutária e prazo de notificação.",
+    legalNoticeBadge: "Padrão da OAB",
+    officeOrderTitle: "Formato de ordem de serviço e circular administrativa",
+    officeOrderDesc: "Ordem de serviço administrativa formal para transferências, alocação de funções e comitês internos.",
+    officeOrderBadge: "Padrão corporativo",
+    rtiTitle: "Pedido RTI (Formulário A) / माहिती अधिकार अर्ज",
+    rtiDesc:
+      "Formato estatutário de pedido de direito à informação (RTI) para oficiais de informação pública (PIO) centrais e estaduais, em inglês e marata.",
+    rtiBadge: "Lei RTI 2005 (art. 6(1))",
+    consumerTitle: "Carta de reclamação do consumidor",
+    consumerDesc:
+      "Formato formal de reclamação por produtos defeituosos, mau atendimento, disputas de faturamento e reivindicações de garantia.",
+    consumerBadge: "Formato de direitos do consumidor",
+    bankTitle: "Pedido bancário (conta, KYC, atualização de endereço)",
+    bankDesc:
+      "Correspondência oficial ao gerente do banco para transferência de conta, modificação de assinatura, sustação de cheque e documentação de empréstimo.",
+    bankBadge: "Formato do Ouvidor Bancário",
+    electricityTitle: "Carta de reclamação de eletricidade",
+    electricityDesc:
+      "Pedido ao fornecedor de eletricidade sobre medidores defeituosos, faturamento excessivo e nova ligação de energia.",
+    electricityBadge: "Formato de reclamação do consumidor",
+    bonafideTitle: "Formato de certificado de boa-fé de escola e faculdade",
+    bonafideDesc:
+      "Modelo padrão de certificado de boa-fé e de caráter para institutos educacionais, concessão estudantil e verificação de bolsa.",
+    bonafideBadge: "Padrão do conselho acadêmico",
+  },
+  contactPage: {
+    title: "Fale conosco",
+    subtitle: "Tem dúvidas ou sugestões? Adoraríamos ouvir você.",
+    methodEmail: "E-mail",
+    methodSupport: "Suporte",
+    methodSupportText: "Disponível 24/7",
+    methodWebsite: "Site",
+    helpTitle: "Como podemos ajudar",
+    help1Title: "Pedidos de modelos",
+    help1Text:
+      "Precisa de um formato de timbrado para uma profissão, departamento ou caso de uso que ainda não cobrimos? Escreva para advsanket01@gmail.com com os detalhes exatos do cabeçalho e o priorizaremos em nosso roteiro de modelos.",
+    help2Title: "Relatos de bugs e problemas de impressão",
+    help2Text:
+      "Se uma exportação em PDF ficar desalinhada, uma fonte não renderizar ou o estúdio se comportar mal no seu dispositivo, inclua seu navegador, seu dispositivo e uma captura de tela. A maioria dos problemas de renderização é corrigida em uma semana.",
+    help3Title: "Tempo de resposta",
+    help3Text:
+      "Respondemos a cada e-mail de suporte genuíno em até 2 dias úteis. Para perguntas rápidas, as seções de perguntas frequentes das nossas páginas de modelos geralmente já têm a resposta.",
+    help4Title: "Quem somos",
+    help4Text:
+      "O Swalekhani é criado e mantido pela SW InfoSystems (Sanket Wanve Technologies), um estúdio de software indiano independente que cria ferramentas práticas para educação, operações e fluxos de publicação.",
+    connectTitle: "Conecte-se conosco",
+    connectText: "Para consultas comerciais e colaborações, entre em contato pelos nossos canais oficiais.",
+    connectBtn: "Enviar um e-mail",
+  },
+  aboutBody: {
+    backToStudio: "Voltar ao Estúdio",
+    value1Title: "Redação inteligente",
+    value1Desc:
+      "Capacitando usuários com modelos de IA ultrarrápidos da Groq para compor cartas oficiais, pedidos e memorandos articulados em segundos.",
+    value2Title: "Formatos padronizados",
+    value2Desc:
+      "Criados seguindo padrões tipográficos profissionais de timbrados corporativos, jurídicos e institucionais.",
+    value3Title: "Bilíngue em primeiro lugar",
+    value3Desc:
+      "Suporte nativo para hindi (राजभाषा), inglês e cabeçalhos bilíngues lado a lado com tipografia Devanagari.",
+    value4Title: "Privacidade e velocidade",
+    value4Desc:
+      "Renderização no cliente, assinatura instantânea e exportação direta de PDF com precisão de pixel, sem armazenamento externo de arquivos.",
+    heritageTitle: "Herança da empresa",
+    heritageText:
+      "A SW InfoSystems é uma empresa de tecnologia consolidada com mais de 15 anos de experiência criando software para educação, operações, publicação e fluxos de trabalho digitais em toda a Índia.",
+    visionTitle: "A visão do Swalekhani",
+    visionText:
+      "O Swalekhani representa a evolução digital moderna do timbrado indiano tradicional («स्व-लेखनी»). Projetado para fechar a lacuna entre a velocidade da IA e o decoro administrativo rigoroso, permite tipografia bilíngue limpa, posicionamento de emblemas, numeração de endossos e exportações diretas de PDF A4.",
+    why1Title: "Copiloto de IA com rascunhos em tempo real",
+    why1Desc:
+      "Prompts inteligentes permitem gerar cartas oficiais completas, solicitar rascunhos ou respostas em segundos usando LLMs de ponta.",
+    why2Title: "Formatos corporativos e profissionais",
+    why2Desc:
+      "Modelos pré-configurados para empresas, startups, escritórios de advocacia, clínicas, institutos educacionais e timbrados pessoais.",
+    why3Title: "Alinhamento bilíngue de cabeçalho e logotipo",
+    why3Desc:
+      "Posicione sem esforço o logotipo da sua empresa e os títulos duplos em hindi/inglês com o equilíbrio tipográfico adequado.",
+    why4Title: "Controles de seção de endosso e cópia",
+    why4Desc:
+      "Suporte nativo para fluxos administrativos complexos, incluindo blocos de endosso, destinatários em cópia e listas de anexos / apensos.",
+    why5Title: "Bloco de assinatura digital integrado",
+    why5Desc: "Desenhe, envie ou ajuste sua assinatura diretamente no canvas sem sair do editor.",
+    why6Title: "100% de privacidade no cliente e exportação de PDF nítida",
+    why6Desc:
+      "O conteúdo da sua carta permanece no seu navegador. Gere PDFs A4 vetoriais prontos para imprimir, sem marcas d'água.",
+    contactTitle: "Entre em contato",
+    contactText: "Tem dúvidas ou comentários sobre o Swalekhani? Adoraríamos ouvir você.",
+    websiteLabel: "Site da empresa",
+    emailLabel: "Suporte por e-mail",
+    ctaTitle: "Pronto para criar seu timbrado?",
+    ctaText: "Abra o Estúdio de Timbrado Swalekhani agora e gere sua carta oficial em segundos.",
+    ctaBtn: "Abrir o Estúdio Swalekhani",
+    footer: "Um produto da SW InfoSystems. Todos os direitos reservados.",
+  },
+  offline: {
+    eyebrow: "Modo offline",
+    title: "Você está offline",
+    text:
+      "O Swalekhani está disponível offline para páginas e recursos em cache. Reconecte-se para acessar a redação em tempo real com IA e as atualizações.",
+    openStudio: "Abrir o Estúdio de Timbrado",
+    about: "Sobre o Swalekhani",
   },
 };

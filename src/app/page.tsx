@@ -22,135 +22,6 @@ interface SamplePrompt {
   preview: string;
 }
 
-const SAMPLE_PROMPTS: SamplePrompt[] = [
-  {
-    id: 'corporate-hr',
-    lang: 'English',
-    category: 'Corporate / HR',
-    title: 'Job Offer Letter',
-    prompt: 'Formal job offer letter for a software engineer role with joining date, CTC breakup, and probation terms',
-    subject: 'Offer of Employment — Software Engineer.',
-    preset: 'corporate',
-    preview: 'Dear Candidate, We are pleased to offer you the position of Software Engineer at our organisation. Your annual cost-to-company (CTC) will be as per the annexure, with a probation period of six months from your date of joining. Please confirm your acceptance by signing and returning a copy of this letter.'
-  },
-  {
-    id: 'client-complaint',
-    lang: 'English',
-    category: 'Consumer / Complaint',
-    title: 'Defective Product Complaint',
-    prompt: 'Formal complaint to a retailer about a defective appliance delivered last week, seeking replacement under warranty',
-    subject: 'Complaint Regarding Defective Product — Request for Replacement.',
-    preset: 'complaint',
-    preview: 'Dear Sir/Madam, I am writing to bring to your attention that the appliance delivered to my address on the above date stopped working within three days of installation. As the product is under warranty, I request an immediate replacement or a full refund of the purchase amount.'
-  },
-  {
-    id: 'vendor-payment',
-    lang: 'English',
-    category: 'Business / Vendor',
-    title: 'Vendor Payment Follow-up',
-    prompt: 'Polite but firm follow-up letter to a vendor regarding long-pending invoice payment',
-    subject: 'Follow-up: Payment Against Invoice No. 4821.',
-    preset: 'corporate',
-    preview: 'Dear Sir/Madam, This is to follow up on our invoice No. 4821 dated last month, which remains unpaid despite two earlier reminders. We request you to release the outstanding payment within seven working days to avoid any disruption in ongoing supplies.'
-  },
-  {
-    id: 'legal-notice',
-    lang: 'English / Legal',
-    category: 'Advocate / Bar Council',
-    title: 'Legal Notice (Cheque Dishonour / Sec 138)',
-    prompt: 'Statutory demand notice under Section 138 of Negotiable Instruments Act for cheque return due to insufficient funds',
-    subject: 'Statutory Demand Notice under Section 138 of the Negotiable Instruments Act, 1881.',
-    preset: 'legal',
-    template: 'advocate',
-    preview: 'Under instructions from and on behalf of my client, I hereby serve upon you this formal legal notice calling upon you to make payment of the cheque amount within 15 days of receipt of this notice, failing which criminal proceedings will be instituted.'
-  },
-];
-
-const TEMPLATE_CARDS = [
-  {
-    name: 'Corporate Letterhead',
-    desc: 'Registered office block, CIN line, and clean executive typography.',
-    href: '/tools/letterpad-generator?preset=corporate&tpl=A',
-    Icon: Building2,
-  },
-  {
-    name: 'Advocate Chambers',
-    desc: 'Enrolment number, court jurisdiction, and formal notice styling.',
-    href: '/tools/letterpad-generator?template=advocate',
-    Icon: Scale,
-  },
-  {
-    name: 'Clinic & Hospital',
-    desc: 'Doctor panel, timings, and prescription-ready layout.',
-    href: '/tools/letterpad-generator?template=clinic',
-    Icon: Stethoscope,
-  },
-  {
-    name: 'CA & Accountant',
-    desc: 'Firm registration, membership number, and UDIN-ready format.',
-    href: '/tools/letterpad-generator?template=ca-accountant',
-    Icon: Calculator,
-  },
-  {
-    name: 'Contractor & Builder',
-    desc: 'GSTIN, project credentials, and bid-ready presentation.',
-    href: '/tools/letterpad-generator?template=contractor-builder',
-    Icon: HardHat,
-  },
-  {
-    name: 'Freelancer & Consultant',
-    desc: 'Personal brand header with services and payment terms.',
-    href: '/tools/letterpad-generator?template=freelancer',
-    Icon: Briefcase,
-  },
-];
-
-const FORMAT_CARDS = [
-  {
-    name: 'RTI Application',
-    desc: 'Section 6(1) format with point-wise queries and fee details.',
-    href: '/formats/rti-application',
-    Icon: FileText,
-  },
-  {
-    name: 'Complaint Letter',
-    desc: 'Consumer complaints that get answered — with escalation line.',
-    href: '/formats/complaint-letter',
-    Icon: Megaphone,
-  },
-  {
-    name: 'Leave Application',
-    desc: 'Casual, earned, and medical leave with charge handover.',
-    href: '/formats/leave-application',
-    Icon: Clock,
-  },
-  {
-    name: 'Office Order',
-    desc: 'Transfers, duty allocation, and internal circulars.',
-    href: '/formats/office-order',
-    Icon: Award,
-  },
-];
-
-const FAQS = [
-  {
-    q: 'Is Swalekhani really free?',
-    a: 'Yes. Drafting, formatting, and unwatermarked A4 PDF export are free — no account, no trial, no catch.',
-  },
-  {
-    q: 'Will my letters and personal details stay private?',
-    a: 'Everything runs inside your browser. Your drafts, names, and addresses are never uploaded to our servers or stored in any database.',
-  },
-  {
-    q: 'Can I write in Hindi or Marathi?',
-    a: 'Yes. The AI drafts in English, Hindi (हिन्दी), and Marathi (मराठी) with proper formal salutations and subject lines for each language.',
-  },
-  {
-    q: 'Can I print on my existing printed letterhead paper?',
-    a: 'Yes. Toggle off the header in the Studio and only your letter body prints — aligned to your pre-printed stationery.',
-  },
-];
-
 function LetterVisual() {
   return (
     <div className="relative">
@@ -191,6 +62,123 @@ export default function HomePage() {
   const [activePromptIdx, setActivePromptIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
+
+  const SAMPLE_PROMPTS: SamplePrompt[] = [
+    {
+      id: 'corporate-hr',
+      lang: t.prompts.p1Lang,
+      category: t.prompts.p1Category,
+      title: t.prompts.p1Title,
+      prompt: t.prompts.p1Prompt,
+      subject: t.prompts.p1Subject,
+      preset: 'corporate',
+      preview: 'Dear Candidate, We are pleased to offer you the position of Software Engineer at our organisation. Your annual cost-to-company (CTC) will be as per the annexure, with a probation period of six months from your date of joining. Please confirm your acceptance by signing and returning a copy of this letter.'
+    },
+    {
+      id: 'client-complaint',
+      lang: t.prompts.p2Lang,
+      category: t.prompts.p2Category,
+      title: t.prompts.p2Title,
+      prompt: t.prompts.p2Prompt,
+      subject: t.prompts.p2Subject,
+      preset: 'complaint',
+      preview: 'Dear Sir/Madam, I am writing to bring to your attention that the appliance delivered to my address on the above date stopped working within three days of installation. As the product is under warranty, I request an immediate replacement or a full refund of the purchase amount.'
+    },
+    {
+      id: 'vendor-payment',
+      lang: t.prompts.p3Lang,
+      category: t.prompts.p3Category,
+      title: t.prompts.p3Title,
+      prompt: t.prompts.p3Prompt,
+      subject: t.prompts.p3Subject,
+      preset: 'corporate',
+      preview: 'Dear Sir/Madam, This is to follow up on our invoice No. 4821 dated last month, which remains unpaid despite two earlier reminders. We request you to release the outstanding payment within seven working days to avoid any disruption in ongoing supplies.'
+    },
+    {
+      id: 'legal-notice',
+      lang: t.prompts.p4Lang,
+      category: t.prompts.p4Category,
+      title: t.prompts.p4Title,
+      prompt: t.prompts.p4Prompt,
+      subject: t.prompts.p4Subject,
+      preset: 'legal',
+      template: 'advocate',
+      preview: 'Under instructions from and on behalf of my client, I hereby serve upon you this formal legal notice calling upon you to make payment of the cheque amount within 15 days of receipt of this notice, failing which criminal proceedings will be instituted.'
+    },
+  ];
+
+  const TEMPLATE_CARDS = [
+    {
+      name: t.templateCards.corporateName,
+      desc: t.templateCards.corporateDesc,
+      href: '/tools/letterpad-generator?preset=corporate&tpl=A',
+      Icon: Building2,
+    },
+    {
+      name: t.templateCards.advocateName,
+      desc: t.templateCards.advocateDesc,
+      href: '/tools/letterpad-generator?template=advocate',
+      Icon: Scale,
+    },
+    {
+      name: t.templateCards.clinicName,
+      desc: t.templateCards.clinicDesc,
+      href: '/tools/letterpad-generator?template=clinic',
+      Icon: Stethoscope,
+    },
+    {
+      name: t.templateCards.caName,
+      desc: t.templateCards.caDesc,
+      href: '/tools/letterpad-generator?template=ca-accountant',
+      Icon: Calculator,
+    },
+    {
+      name: t.templateCards.contractorName,
+      desc: t.templateCards.contractorDesc,
+      href: '/tools/letterpad-generator?template=contractor-builder',
+      Icon: HardHat,
+    },
+    {
+      name: t.templateCards.freelancerName,
+      desc: t.templateCards.freelancerDesc,
+      href: '/tools/letterpad-generator?template=freelancer',
+      Icon: Briefcase,
+    },
+  ];
+
+  const FORMAT_CARDS = [
+    {
+      name: t.formatCards.rtiName,
+      desc: t.formatCards.rtiDesc,
+      href: '/formats/rti-application',
+      Icon: FileText,
+    },
+    {
+      name: t.formatCards.complaintName,
+      desc: t.formatCards.complaintDesc,
+      href: '/formats/complaint-letter',
+      Icon: Megaphone,
+    },
+    {
+      name: t.formatCards.leaveName,
+      desc: t.formatCards.leaveDesc,
+      href: '/formats/leave-application',
+      Icon: Clock,
+    },
+    {
+      name: t.formatCards.officeOrderName,
+      desc: t.formatCards.officeOrderDesc,
+      href: '/formats/office-order',
+      Icon: Award,
+    },
+  ];
+
+  const FAQS = [
+    { q: t.faq.q1, a: t.faq.a1 },
+    { q: t.faq.q2, a: t.faq.a2 },
+    { q: t.faq.q3, a: t.faq.a3 },
+    { q: t.faq.q4, a: t.faq.a4 },
+  ];
 
   const currentPrompt = SAMPLE_PROMPTS[activePromptIdx];
   const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
@@ -264,7 +252,7 @@ export default function HomePage() {
               <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">{t.home.professionsTitle}</h2>
             </div>
             <Link href="/templates" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
-              View all 14+ templates <ChevronRight className="w-4 h-4" />
+              {t.playground.viewAllTemplates} <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -342,20 +330,20 @@ export default function HomePage() {
                 </button>
               ))}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10">
-                <label className="text-xs font-bold text-slate-600 dark:text-white/70 block mb-2">Or describe your own letter:</label>
+                <label className="text-xs font-bold text-slate-600 dark:text-white/70 block mb-2">{t.playground.describeOwn}</label>
                 <div className="flex gap-2">
                   <input
                     type="text"
                     value={customPrompt}
                     onChange={(e) => setCustomPrompt(e.target.value)}
-                    placeholder="e.g. NOC for passport, salary hike request…"
+                    placeholder={t.playground.describePlaceholder}
                     className="flex-1 bg-[#faf8f3] dark:bg-white/5 border border-slate-200 dark:border-white/10 rounded-xl px-3 py-2 text-xs placeholder-slate-400 dark:placeholder-white/30 focus:outline-none focus:border-brand-orange"
                   />
                   <Link
                     href={`/tools/letterpad-generator?sub=${encodeURIComponent(customPrompt || 'Letter')}`}
                     className="px-4 py-2 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 font-bold text-xs flex items-center gap-1.5 hover:opacity-90 transition-opacity"
                   >
-                    Draft <Send className="w-3 h-3" />
+                    {t.playground.draftBtn} <Send className="w-3 h-3" />
                   </Link>
                 </div>
               </div>
@@ -367,18 +355,18 @@ export default function HomePage() {
                     <span className="w-2.5 h-2.5 rounded-full bg-rose-400" />
                     <span className="w-2.5 h-2.5 rounded-full bg-amber-400" />
                     <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" />
-                    <span className="text-[11px] text-slate-500 dark:text-white/60 font-mono ml-2">Live preview</span>
+                    <span className="text-[11px] text-slate-500 dark:text-white/60 font-mono ml-2">{t.playground.livePreview}</span>
                   </div>
                   <button
                     onClick={handleCopy}
                     className="flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white px-3 py-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-all"
                   >
                     {copied ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                    {copied ? 'Copied' : 'Copy text'}
+                    {copied ? t.playground.copied : t.playground.copyText}
                   </button>
                 </div>
                 <div className="p-6 sm:p-8">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/60 mb-1">Subject</p>
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-slate-500 dark:text-white/60 mb-1">{t.playground.subjectLabel}</p>
                   <p className="text-sm font-bold mb-5">{currentPrompt.subject}</p>
                   <p className="text-sm text-slate-600 dark:text-white/70 leading-[1.9]">{currentPrompt.preview}</p>
                   <div className="mt-6 pt-5 border-t border-slate-100 dark:border-white/10 flex flex-wrap gap-3">
@@ -386,10 +374,10 @@ export default function HomePage() {
                       href={`/tools/letterpad-generator?preset=${currentPrompt.preset}${currentPrompt.template ? `&template=${currentPrompt.template}` : ''}&sub=${encodeURIComponent(currentPrompt.subject)}`}
                       className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-brand-orange text-white text-sm font-bold hover:brightness-95 transition-all"
                     >
-                      <Sparkles className="w-4 h-4" /> Open in Studio
+                      <Sparkles className="w-4 h-4" /> {t.playground.openInStudio}
                     </Link>
                     <span className="inline-flex items-center gap-1.5 text-xs text-slate-500 dark:text-white/60 font-medium self-center">
-                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Private — drafts never leave your browser
+                      <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> {t.playground.privateNote}
                     </span>
                   </div>
                 </div>
@@ -408,7 +396,7 @@ export default function HomePage() {
               <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight">{t.home.formatsTitle}</h2>
             </div>
             <Link href="/formats" className="inline-flex items-center gap-1.5 text-sm font-semibold text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">
-              All formats <ChevronRight className="w-4 h-4" />
+              {t.playground.allFormats} <ChevronRight className="w-4 h-4" />
             </Link>
           </div>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
@@ -466,7 +454,7 @@ export default function HomePage() {
                 className="inline-flex items-center gap-2 px-8 py-4 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white font-bold hover:scale-[1.03] transition-transform shadow-xl"
               >
                 <Sparkles className="w-5 h-5 text-brand-orange" />
-                Start drafting — it&apos;s free
+                {t.home.finalBtn}
                 <ArrowRight className="w-4 h-4" />
               </Link>
             </div>

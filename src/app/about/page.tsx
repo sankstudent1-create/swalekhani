@@ -67,33 +67,62 @@ const teamMembers: TeamMember[] = [
  },
 ];
 
-const values = [
- {
- icon: LightbulbIcon,
- title: "Intelligent Drafting",
- description: "Empowering users with ultra-fast Groq AI models to compose articulate official letters, applications, and memorandums in seconds.",
- },
- {
- icon: HeartIcon,
- title: "Standardized Formats",
- description: "Crafted following professional corporate, legal, and institutional letterpad typographical standards.",
- },
- {
- icon: UsersIcon,
- title: "Bilingual First",
- description: "Native support for Hindi (राजभाषा), English, and side-by-side bilingual headings with Devanagari typography.",
- },
- {
- icon: GlobeIcon,
- title: "Privacy & Speed",
- description: "Client-side rendering, instant signature signing, and direct pixel-perfect PDF export without external file storage.",
- },
-];
-
 export default function AboutPage() {
  const { t } = useSiteLang();
  const websiteUrl = process.env.NEXT_PUBLIC_COMPANY_WEBSITE ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://swalekhani.vercel.app";
  const websiteLabel = websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
+
+ // Values + why-choose items live inside the component: their
+ // text comes from the translations dictionary (t.aboutBody).
+ const values = [
+ {
+ icon: LightbulbIcon,
+ title: t.aboutBody.value1Title,
+ description: t.aboutBody.value1Desc,
+ },
+ {
+ icon: HeartIcon,
+ title: t.aboutBody.value2Title,
+ description: t.aboutBody.value2Desc,
+ },
+ {
+ icon: UsersIcon,
+ title: t.aboutBody.value3Title,
+ description: t.aboutBody.value3Desc,
+ },
+ {
+ icon: GlobeIcon,
+ title: t.aboutBody.value4Title,
+ description: t.aboutBody.value4Desc,
+ },
+ ];
+
+ const whyItems = [
+ {
+ title: t.aboutBody.why1Title,
+ desc: t.aboutBody.why1Desc,
+ },
+ {
+ title: t.aboutBody.why2Title,
+ desc: t.aboutBody.why2Desc,
+ },
+ {
+ title: t.aboutBody.why3Title,
+ desc: t.aboutBody.why3Desc,
+ },
+ {
+ title: t.aboutBody.why4Title,
+ desc: t.aboutBody.why4Desc,
+ },
+ {
+ title: t.aboutBody.why5Title,
+ desc: t.aboutBody.why5Desc,
+ },
+ {
+ title: t.aboutBody.why6Title,
+ desc: t.aboutBody.why6Desc,
+ },
+ ];
 
  return (
  <main className="min-h-screen">
@@ -105,7 +134,7 @@ export default function AboutPage() {
  <div className="space-y-6 animate-fade-in-up">
  <Link href="/" className="inline-flex items-center gap-2 text-sm font-medium hover:opacity-70 transition-opacity">
  <ArrowLeftIcon className="w-4 h-4" />
- Back to Studio
+ {t.aboutBody.backToStudio}
  </Link>
 
  <div className="space-y-4">
@@ -156,19 +185,19 @@ export default function AboutPage() {
  <div className="grid md:grid-cols-2 gap-8">
  <div className="space-y-4">
  <h3 className="text-xl font-semibold flex items-center gap-2">
- <span className="text-2xl">🏢</span> Company Heritage
+ <span className="text-2xl">🏢</span> {t.aboutBody.heritageTitle}
  </h3>
  <p className="text-foreground/75 leading-relaxed">
- SW InfoSystems is an established technology company with over 15 years of experience building software for education, operations, publishing, and digital workflows across India.
+ {t.aboutBody.heritageText}
  </p>
  </div>
 
  <div className="space-y-4">
  <h3 className="text-xl font-semibold flex items-center gap-2">
- <span className="text-2xl">✍️</span> The Swalekhani Vision
+ <span className="text-2xl">✍️</span> {t.aboutBody.visionTitle}
  </h3>
  <p className="text-foreground/75 leading-relaxed">
- Swalekhani represents the modern digital evolution of the traditional Indian letterpad ("स्व-लेखनी"). Designed to bridge the gap between AI speed and strict administrative decorum, it enables clean bilingual typography, emblem positioning, endorsement numbering, and direct A4 PDF exports.
+ {t.aboutBody.visionText}
  </p>
  </div>
  </div>
@@ -186,32 +215,7 @@ export default function AboutPage() {
  </div>
 
  <div className="grid gap-6">
- {[
- {
- title: "AI Co-Pilot with Real-Time Drafts",
- desc: "Intelligent prompts allow you to generate complete official letters, request drafts, or replies in seconds using cutting-edge LLMs.",
- },
- {
- title: "Corporate & Professional Formats",
- desc: "Preconfigured templates for Companies, Startups, Law Chambers, Clinics, Educational Institutes, and Personal letterheads.",
- },
- {
- title: "Bilingual Header & Logo Alignment",
- desc: "Effortlessly place your company logo and dual Hindi/English header titles with proper typographical balance.",
- },
- {
- title: "Endorsement & Copy-To Section Controls",
- desc: "Native support for complex administrative workflows including Endorsement Blocks, Copy To recipients, and Annexure / Enclosure listings.",
- },
- {
- title: "Built-In Digital Signature Pad",
- desc: "Draw, upload, or adjust your signature directly on the canvas without leaving the editor.",
- },
- {
- title: "100% Client-Side Privacy & Crisp PDF Export",
- desc: "Your letter content remains in your browser. Generate print-ready vector A4 PDFs without watermarks.",
- },
- ].map((item, idx) => (
+ {whyItems.map((item, idx) => (
  <div key={idx} className="flex gap-4 p-4 rounded-xl border border-foreground/10 hover:border-brand-orange/30 hover:bg-brand-orange/5 transition-all">
  <div className="flex-shrink-0">
  <div className="flex items-center justify-center h-10 w-10 rounded-md bg-gradient-to-r from-brand-orange to-brand-pink text-slate-900 dark:text-white font-semibold">
@@ -233,14 +237,14 @@ export default function AboutPage() {
  <section className="py-20 md:py-32 bg-gradient-to-br from-brand-orange/10 via-brand-pink/5 to-brand-sky/10 border-t border-foreground/10">
  <div className="mx-auto max-w-4xl px-4 md:px-6 text-center space-y-8">
  <div className="space-y-4">
- <h2 className="text-3xl md:text-4xl font-bold">Get in Touch</h2>
- <p className="text-lg text-foreground/70">Have questions or feedback on Swalekhani? We'd love to hear from you.</p>
+ <h2 className="text-3xl md:text-4xl font-bold">{t.aboutBody.contactTitle}</h2>
+ <p className="text-lg text-foreground/70">{t.aboutBody.contactText}</p>
  </div>
 
  <div className="grid md:grid-cols-2 gap-6 mt-12">
  <div className="p-6 rounded-xl border border-foreground/10 bg-background/50">
  <div className="text-3xl mb-3">🌐</div>
- <h3 className="font-semibold mb-2">Company Website</h3>
+ <h3 className="font-semibold mb-2">{t.aboutBody.websiteLabel}</h3>
  <p className="text-foreground/70">
  <a href={websiteUrl} target="_blank" rel="noopener noreferrer" className="hover:text-brand-orange transition-colors">
  {websiteLabel}
@@ -250,7 +254,7 @@ export default function AboutPage() {
 
  <div className="p-6 rounded-xl border border-foreground/10 bg-background/50">
  <div className="text-3xl mb-3">✉️</div>
- <h3 className="font-semibold mb-2">Email Support</h3>
+ <h3 className="font-semibold mb-2">{t.aboutBody.emailLabel}</h3>
  <p className="text-foreground/70">
  <a href="mailto:advsanket01@gmail.com" className="hover:text-brand-orange transition-colors">
  advsanket01@gmail.com
@@ -265,14 +269,14 @@ export default function AboutPage() {
  <section className="py-20 md:py-32 border-t border-foreground/10">
  <div className="mx-auto max-w-4xl px-4 md:px-6 text-center space-y-8">
  <div className="space-y-4">
- <h2 className="text-3xl md:text-4xl font-bold">Ready to Create Your Letterpad?</h2>
- <p className="text-lg text-foreground/70">Launch Swalekhani Letterpad Studio now and generate your official letter in seconds.</p>
+ <h2 className="text-3xl md:text-4xl font-bold">{t.aboutBody.ctaTitle}</h2>
+ <p className="text-lg text-foreground/70">{t.aboutBody.ctaText}</p>
  </div>
  <Link
  href="/"
  className="inline-flex items-center gap-2 px-10 py-5 text-lg font-semibold rounded-xl bg-gradient-to-r from-brand-orange to-brand-pink text-slate-900 dark:text-white hover:shadow-2xl hover:-translate-y-1 transition-all"
  >
- Open Swalekhani Studio
+ {t.aboutBody.ctaBtn}
  </Link>
  </div>
  </section>
@@ -281,7 +285,7 @@ export default function AboutPage() {
  <footer className="border-t border-foreground/10 py-12">
  <div className="mx-auto max-w-7xl px-4 md:px-6 text-center">
  <p className="text-sm text-foreground/60">
- &copy; 2026 Swalekhani. A product of SW InfoSystems. All rights reserved.
+ &copy; 2026 Swalekhani. {t.aboutBody.footer}
  </p>
  </div>
  </footer>

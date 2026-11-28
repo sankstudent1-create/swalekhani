@@ -1,4 +1,5 @@
 import { Metadata } from 'next';
+import LastUpdatedLine from '@/components/LastUpdatedLine';
 
 export const metadata: Metadata = {
  title: 'Privacy Policy',
@@ -12,7 +13,7 @@ export default function PrivacyPolicy() {
  return (
  <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-700 dark:text-white/80 p-8 pt-24 max-w-4xl mx-auto">
  <h1 className="text-4xl font-bold text-slate-900 dark:text-white mb-6">Privacy Policy</h1>
- <p className="mb-4">Last updated: {new Date().toLocaleDateString()}</p>
+ <LastUpdatedLine date={new Date().toLocaleDateString()} />
  
  <div className="space-y-6">
  <section>

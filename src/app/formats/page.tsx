@@ -24,13 +24,20 @@ interface FormatItem {
  tags: string[];
 }
 
-const OFFICIAL_FORMATS: FormatItem[] = [
+export default function FormatsIndexPage() {
+  const { t } = useSiteLang();
+ const [searchQuery, setSearchQuery] = useState("");
+ const [selectedCategory, setSelectedCategory] = useState("All");
+
+ const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
+
+ const OFFICIAL_FORMATS: FormatItem[] = useMemo(() => [
  {
  slug: 'leave-application',
- title: 'Leave Application (CL / EL / Medical)',
+ title: t.formatsPage.leaveTitle,
  category: 'HR & Office',
- badge: 'HR Standard',
- desc: 'Standard leave application for Casual Leave, Earned Leave, and Medical absence with charge handover.',
+ badge: t.formatsPage.leaveBadge,
+ desc: t.formatsPage.leaveDesc,
  guideUrl: '/formats/leave-application',
  generatorUrl: '/tools/letterpad-generator?preset=personal&sub=Application%20for%20Sanction%20of%20Earned%20Leave%20(EL)&tpl=A',
  icon: Clock,
@@ -40,10 +47,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'police-complaint',
- title: 'Police Complaint & Formal Grievance Letter',
+ title: t.formatsPage.policeTitle,
  category: 'Legal & Public',
- badge: 'CrPC / BNSS Compliant',
- desc: 'Formal representation to Station House Officer (SHO / Police Inspector) for non-cognizable loss, cyber harassment, or nuisance complaints.',
+ badge: t.formatsPage.policeBadge,
+ desc: t.formatsPage.policeDesc,
  generatorUrl: '/tools/letterpad-generator?preset=complaint&sub=Complaint%20Regarding%20Lost%20Documents%20/%20Public%20Nuisance',
  icon: Shield,
  image: '/illustrations/police-3d.jpg',
@@ -52,10 +59,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'advocate-legal-notice',
- title: 'Advocate Formal Legal Notice Letterhead',
+ title: t.formatsPage.legalNoticeTitle,
  category: 'Legal & Public',
- badge: 'Bar Council Standard',
- desc: 'Structured legal notice framework with client instructions recital, factual matrix, statutory warning, and notice period.',
+ badge: t.formatsPage.legalNoticeBadge,
+ desc: t.formatsPage.legalNoticeDesc,
  generatorUrl: '/tools/letterpad-generator?template=advocate',
  icon: FileText,
  image: '/illustrations/advocate-3d.jpg',
@@ -64,10 +71,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'office-order',
- title: 'Office Order & Admin Circular Format',
+ title: t.formatsPage.officeOrderTitle,
  category: 'Corporate & Admin',
- badge: 'Corporate Standard',
- desc: 'Formal administrative Office Order for transfers, duty allocations, and internal committees.',
+ badge: t.formatsPage.officeOrderBadge,
+ desc: t.formatsPage.officeOrderDesc,
  guideUrl: '/formats/office-order',
  generatorUrl: '/tools/letterpad-generator?preset=corporate&sub=OFFICE%20ORDER%20-%20Administrative%20Sanction&tpl=A',
  icon: Award,
@@ -76,10 +83,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'rti-application',
- title: 'RTI Application (Form A) / माहिती अधिकार अर्ज',
+ title: t.formatsPage.rtiTitle,
  category: 'Legal & Public',
- badge: 'RTI Act 2005 (Sec 6(1))',
- desc: 'Statutory Right to Information (RTI) application format for Central and State Public Information Officers (PIO) in English & Marathi.',
+ badge: t.formatsPage.rtiBadge,
+ desc: t.formatsPage.rtiDesc,
  guideUrl: '/formats/rti-application',
  generatorUrl: '/tools/letterpad-generator?preset=rti&sub=Application%20under%20Section%206(1)%20of%20RTI%20Act%202005&tpl=A',
  icon: Shield,
@@ -89,10 +96,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  {
  slug: 'consumer-complaint',
  guideUrl: '/formats/complaint-letter',
- title: 'Consumer Complaint Letter',
+ title: t.formatsPage.consumerTitle,
  category: 'Legal & Public',
- badge: 'Consumer Rights Format',
- desc: 'Formal complaint format for defective products, poor service, billing disputes, and warranty claims.',
+ badge: t.formatsPage.consumerBadge,
+ desc: t.formatsPage.consumerDesc,
  generatorUrl: '/tools/letterpad-generator?preset=complaint&sub=Complaint%20Regarding%20Defective%20Product%20/%20Deficient%20Service',
  icon: Landmark,
  gradient: 'from-amber-600/20 to-orange-500/10',
@@ -100,10 +107,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'bank-representation',
- title: 'Bank Application (Account, KYC, Address Update)',
+ title: t.formatsPage.bankTitle,
  category: 'Banking & Utility',
- badge: 'Banking Ombudsman Format',
- desc: 'Official bank manager correspondence for account transfer, signature modification, stop cheque, and loan documentation.',
+ badge: t.formatsPage.bankBadge,
+ desc: t.formatsPage.bankDesc,
  generatorUrl: '/tools/letterpad-generator?preset=personal&sub=Application%20for%20Change%20of%20Address%20and%20Contact%20Details%20in%20Bank%20Account',
  icon: Building2,
  gradient: 'from-cyan-500/20 to-blue-500/10',
@@ -111,10 +118,10 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'electricity-complaint',
- title: 'Electricity Complaint Letter',
+ title: t.formatsPage.electricityTitle,
  category: 'Banking & Utility',
- badge: 'Consumer Grievance Format',
- desc: 'Application to the electricity provider regarding faulty meters, excessive billing, and new power connection.',
+ badge: t.formatsPage.electricityBadge,
+ desc: t.formatsPage.electricityDesc,
  generatorUrl: '/tools/letterpad-generator?preset=complaint&sub=Application%20for%20Rectification%20of%20Faulty%20Electricity%20Meter%20and%20Billing',
  icon: FileCheck,
  gradient: 'from-yellow-500/20 to-amber-500/10',
@@ -122,25 +129,24 @@ const OFFICIAL_FORMATS: FormatItem[] = [
  },
  {
  slug: 'school-bonafide',
- title: 'School & College Bonafide Certificate Format',
+ title: t.formatsPage.bonafideTitle,
  category: 'HR & Office',
- badge: 'Academic Board Standard',
- desc: 'Standard Bonafide & Character certificate template for educational institutes, student concession, and scholarship verification.',
+ badge: t.formatsPage.bonafideBadge,
+ desc: t.formatsPage.bonafideDesc,
  generatorUrl: '/tools/letterpad-generator?preset=school&tpl=D',
  icon: UserCheck,
  gradient: 'from-teal-500/20 to-emerald-500/10',
  tags: ['Bonafide Certificate', 'Character Certificate', 'School', 'College Affiliation']
  }
-];
+], [t]);
 
-const CATEGORIES = ["All", "Corporate & Admin", "HR & Office", "Legal & Public", "Banking & Utility"];
-
-export default function FormatsIndexPage() {
-  const { t } = useSiteLang();
- const [searchQuery, setSearchQuery] = useState("");
- const [selectedCategory, setSelectedCategory] = useState("All");
-
- const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
+ const CATEGORIES = [
+   { value: "All", label: t.formatsPage.catAll },
+   { value: "Corporate & Admin", label: t.formatsPage.catCorporate },
+   { value: "HR & Office", label: t.formatsPage.catHr },
+   { value: "Legal & Public", label: t.formatsPage.catLegal },
+   { value: "Banking & Utility", label: t.formatsPage.catBanking },
+ ];
 
  const filteredFormats = useMemo(() => {
  return OFFICIAL_FORMATS.filter((fmt) => {
@@ -154,7 +160,7 @@ export default function FormatsIndexPage() {
 
  return matchesSearch && matchesCat;
  });
- }, [searchQuery, selectedCategory]);
+ }, [searchQuery, selectedCategory, OFFICIAL_FORMATS]);
 
  return (
  <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-900 dark:text-white pt-24 pb-20 selection:bg-brand-pink/30">
@@ -167,16 +173,16 @@ export default function FormatsIndexPage() {
  
  {/* Breadcrumb */}
  <nav className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-white/60 mb-6">
- <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">Home</Link>
+ <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">{t.formatsPage.breadcrumbHome}</Link>
  <span>/</span>
- <span className="text-slate-700 dark:text-white/80">Official Formats Library</span>
+ <span className="text-slate-700 dark:text-white/80">{t.formatsPage.breadcrumbCurrent}</span>
  </nav>
 
  {/* Hero Header */}
  <div className="text-center max-w-3xl mx-auto mb-12">
  <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/25 text-emerald-700 text-xs font-semibold uppercase tracking-wider mb-4">
  <Layers className="w-3.5 h-3.5" />
- <span>Statutory & Administrative Standard Formats</span>
+ <span>{t.formatsPage.eyebrow}</span>
  </div>
 
  <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold text-slate-900 dark:text-white tracking-tight mb-4 leading-tight">
@@ -199,7 +205,7 @@ export default function FormatsIndexPage() {
  type="text"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search formats (e.g. Leave, RTI, Complaint, Office Order, Police)..."
+ placeholder={t.formatsPage.searchPlaceholder}
  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-white dark:bg-[#0f131d] border border-slate-200 dark:border-white/10 text-sm text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-white/40 focus:outline-none focus:border-emerald-400 transition-colors shadow-lg"
  />
  </div>
@@ -208,15 +214,15 @@ export default function FormatsIndexPage() {
  <div className="flex flex-wrap justify-center gap-2 pt-2">
  {CATEGORIES.map((cat) => (
  <button
- key={cat}
- onClick={() => setSelectedCategory(cat)}
+ key={cat.value}
+ onClick={() => setSelectedCategory(cat.value)}
  className={`px-4 py-2 rounded-xl text-xs font-semibold tracking-wide border transition-all ${
- selectedCategory === cat
+ selectedCategory === cat.value
  ? 'bg-emerald-500 text-white border-emerald-400 shadow-[0_0_15px_rgba(16,185,129,0.3)]'
  : 'bg-white/[0.03] dark:bg-[#0f131d]/[0.03] text-slate-600 dark:text-white/70 border-slate-200 dark:border-white/10 hover:bg-slate-100 dark:hover:bg-white/10 hover:text-slate-900 dark:hover:text-white'
  }`}
  >
- {cat}
+ {cat.label}
  </button>
  ))}
  </div>
@@ -292,14 +298,14 @@ export default function FormatsIndexPage() {
  className="flex-1 py-2.5 px-3 rounded-xl bg-white/[0.05] dark:bg-[#0f131d]/[0.05] hover:bg-white/[0.1] text-slate-900 dark:text-white text-xs font-semibold border border-slate-200 dark:border-white/10 text-center transition-all flex items-center justify-center gap-1.5"
  >
  <BookOpen className="w-3.5 h-3.5 text-slate-600 dark:text-white/60" />
- <span>Read Guide</span>
+ <span>{t.formatsPage.readGuide}</span>
  </Link>
  <Link
  href={fmt.generatorUrl}
  className="py-2.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 text-xs font-semibold border border-emerald-500/30 text-center transition-all flex items-center justify-center gap-1.5"
  >
  <Sparkles className="w-3.5 h-3.5" />
- <span>Draft</span>
+ <span>{t.formatsPage.draft}</span>
  </Link>
  </>
  ) : (
@@ -308,7 +314,7 @@ export default function FormatsIndexPage() {
  className="w-full py-2.5 px-4 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-700 text-xs font-semibold border border-emerald-500/30 text-center transition-all flex items-center justify-center gap-1.5"
  >
  <Sparkles className="w-3.5 h-3.5" />
- <span>Open in Studio & Draft</span>
+ <span>{t.formatsPage.openInStudioDraft}</span>
  <ArrowRight className="w-3.5 h-3.5" />
  </Link>
  )}
@@ -322,12 +328,12 @@ export default function FormatsIndexPage() {
  {/* Empty State */}
  {filteredFormats.length === 0 && (
  <div className="text-center py-16 p-8 rounded-3xl bg-white dark:bg-[#0f131d] border border-slate-200 dark:border-white/10">
- <p className="text-slate-600 dark:text-white/60 text-sm">No formats matched &quot;{searchQuery}&quot;.</p>
+ <p className="text-slate-600 dark:text-white/60 text-sm">{t.formatsPage.noMatch} &quot;{searchQuery}&quot;.</p>
  <button
  onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
  className="mt-4 px-4 py-2 rounded-xl bg-white text-black text-xs font-semibold"
  >
- Reset Filters
+ {t.formatsPage.resetFilters}
  </button>
  </div>
  )}
@@ -336,27 +342,18 @@ export default function FormatsIndexPage() {
  <section className="mt-20 max-w-4xl mx-auto space-y-6">
  <div className="text-center mb-8">
  <h2 className="text-2xl sm:text-3xl font-heading font-bold text-slate-900 dark:text-white mb-2">
- Frequently Asked Questions on Official Formats
+ {t.formatsPage.faqTitle}
  </h2>
  <p className="text-sm text-slate-600 dark:text-white/60">
- Guidance on statutory compliance, Marathi / Hindi Devanagari drafting, and legal standards.
+ {t.formatsPage.faqSub}
  </p>
  </div>
 
  <div className="space-y-4">
  {[
- {
- q: "What makes Swalekhani's formats professional and compliant?",
- a: "All formats follow standard Indian business correspondence conventions, including standard file numbering, Subject-Reference alignment, numbered paragraphs, and appropriate closing endorsements."
- },
- {
- q: "Can I draft applications directly in Marathi (मराठी) or Hindi (हिन्दी)?",
- a: "Yes. Swalekhani features native Devanagari font engines and AI prompt assistants that produce authentic, high-formality Marathi and Hindi official drafts ready for print."
- },
- {
- q: "How do I download or print the completed document?",
- a: "Once you draft your letter in the Studio, click 'Download PDF' for an unwatermarked, high-resolution vector A4 PDF, or 'Print' to send directly to your connected office letterhead printer."
- }
+ { q: t.formatsPage.faq1Q, a: t.formatsPage.faq1A },
+ { q: t.formatsPage.faq2Q, a: t.formatsPage.faq2A },
+ { q: t.formatsPage.faq3Q, a: t.formatsPage.faq3A },
  ].map((faq, i) => (
  <div key={i} className="p-6 rounded-2xl bg-white dark:bg-[#0f131d] border border-slate-200 dark:border-white/10">
  <h3 className="text-base font-semibold text-slate-900 dark:text-white mb-2 flex items-start gap-2.5">

@@ -768,8 +768,11 @@ body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="tr
 @font-face { font-family: 'Noto Sans'; src: url('/fonts/NotoSans-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
 
 /* Per-language font: the body (and the heading font) follow
-   the script of the selected site language. */
-html[data-site-lang="hi"] body, html[data-site-lang="mr"] body { font-family: 'Noto Sans Devanagari', 'Poppins', sans-serif; }
+   the script of the selected site language. Devanagari
+   (Hindi/Marathi) uses Poppins first — it ships a Devanagari
+   subset (loaded in layout.tsx) and matches the site's
+   heading font — with Noto Sans Devanagari as the fallback. */
+html[data-site-lang="hi"] body, html[data-site-lang="mr"] body { font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif; }
 html[data-site-lang="bn"] body, html[data-site-lang="as"] body { font-family: 'Noto Sans Bengali', sans-serif; }
 html[data-site-lang="ta"] body { font-family: 'Noto Sans Tamil', sans-serif; }
 html[data-site-lang="te"] body { font-family: 'Noto Sans Telugu', sans-serif; }

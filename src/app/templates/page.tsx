@@ -8,7 +8,6 @@ import {
  Stethoscope, GraduationCap, Home, Users, ArrowRight, CheckCircle2,
  FileText, UtensilsCrossed, HardHat, Code2
 } from 'lucide-react';
-import { PROFESSION_TEMPLATES } from '@/data/profession-templates';
 import AdSlot from '@/components/AdSlot';
 
 interface GalleryTemplate {
@@ -26,14 +25,35 @@ interface GalleryTemplate {
  tags: string[];
 }
 
-const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
+export default function TemplatesGalleryPage() {
+  const { t } = useSiteLang();
+ const [searchQuery, setSearchQuery] = useState("");
+ const [selectedCategory, setSelectedCategory] = useState("All");
+
+ const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
+
+ // Category filter values stay English (they match tpl.category);
+ // only the displayed labels are translated.
+ const CATEGORIES = useMemo(() => [
+ { value: "All", label: t.templatesPage.catAll },
+ { value: "Legal", label: t.templatesPage.catLegal },
+ { value: "Medical", label: t.templatesPage.catMedical },
+ { value: "Business", label: t.templatesPage.catBusiness },
+ { value: "Public", label: t.templatesPage.catPublic },
+ { value: "Education", label: t.templatesPage.catEducation },
+ ], [t]);
+
+ // Built inside the component from t so search/filter works on the
+ // translated name / description / badge. Tags stay English as
+ // search keywords.
+ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = useMemo(() => [
  // 4 Core Established Templates
  {
  slug: 'advocate',
- name: 'Advocate & Legal Practitioner Letterhead',
+ name: t.templatesPage.advocateName,
  category: 'Legal',
- badge: 'Bar Council Standard',
- description: PROFESSION_TEMPLATES['advocate'].shortDesc,
+ badge: t.templatesPage.advocateBadge,
+ description: t.templatesPage.advocateDesc,
  href: '/templates/advocate',
  generatorHref: '/tools/letterpad-generator?template=advocate',
  icon: Scale,
@@ -44,10 +64,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'company-letterpad',
- name: 'Company Letterhead Maker Online',
+ name: t.templatesPage.companyName,
  category: 'Business',
- badge: 'MCA & Companies Act',
- description: 'Section 12(3)(c) compliant corporate stationery with CIN, GSTIN, registered office, and brand logo placement.',
+ badge: t.templatesPage.companyBadge,
+ description: t.templatesPage.companyDesc,
  href: '/templates/company-letterpad',
  generatorHref: '/tools/letterpad-generator?preset=company&tpl=B',
  icon: Building,
@@ -57,10 +77,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'school-letterpad',
- name: 'School & College Academic Letterhead',
+ name: t.templatesPage.schoolName,
  category: 'Education',
- badge: 'CBSE / ICSE / State Board',
- description: 'Institutional letterhead with school crest motto, board affiliation codes, and bonafide certification layouts.',
+ badge: t.templatesPage.schoolBadge,
+ description: t.templatesPage.schoolDesc,
  href: '/templates/school-letterpad',
  generatorHref: '/tools/letterpad-generator?preset=school&tpl=D',
  icon: GraduationCap,
@@ -70,10 +90,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'doctor-letterpad',
- name: 'Doctor Letterhead & Rx Prescription Pad',
+ name: t.templatesPage.doctorName,
  category: 'Medical',
- badge: 'NMC Ethics 2023',
- description: 'Medical council compliant Rx prescription letterhead with clinic timings, qualification, and vital stats block.',
+ badge: t.templatesPage.doctorBadge,
+ description: t.templatesPage.doctorDesc,
  href: '/templates/doctor-letterpad',
  generatorHref: '/tools/letterpad-generator?preset=doctor&tpl=C',
  icon: Stethoscope,
@@ -83,10 +103,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'shop-letterpad',
- name: 'Shop & Retail Business Letterhead',
+ name: t.templatesPage.shopName,
  category: 'Business',
- badge: 'MSME & GST Compliant',
- description: 'Commercial business pad for trade firms, retail shops, wholesale dealers with GSTIN, address, and bank footer.',
+ badge: t.templatesPage.shopBadge,
+ description: t.templatesPage.shopDesc,
  href: '/templates/shop-letterpad',
  generatorHref: '/tools/letterpad-generator?preset=shop&tpl=B',
  icon: Briefcase,
@@ -96,10 +116,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'ca-accountant',
- name: 'Chartered Accountant & Audit Firm',
+ name: t.templatesPage.caName,
  category: 'Legal',
- badge: 'ICAI Compliant',
- description: PROFESSION_TEMPLATES['ca-accountant'].shortDesc,
+ badge: t.templatesPage.caBadge,
+ description: t.templatesPage.caDesc,
  href: '/templates/ca-accountant',
  generatorHref: '/tools/letterpad-generator?template=ca-accountant',
  icon: FileText,
@@ -109,10 +129,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'real-estate-dealer',
- name: 'Real Estate & Property Consultant',
+ name: t.templatesPage.realEstateName,
  category: 'Business',
- badge: 'RERA Compliant',
- description: PROFESSION_TEMPLATES['real-estate-dealer'].shortDesc,
+ badge: t.templatesPage.realEstateBadge,
+ description: t.templatesPage.realEstateDesc,
  href: '/templates/real-estate-dealer',
  generatorHref: '/tools/letterpad-generator?template=real-estate-dealer',
  icon: Home,
@@ -122,10 +142,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'coaching-classes',
- name: 'Coaching Classes & Academy',
+ name: t.templatesPage.coachingName,
  category: 'Education',
- badge: 'Academic Standard',
- description: PROFESSION_TEMPLATES['coaching-classes'].shortDesc,
+ badge: t.templatesPage.coachingBadge,
+ description: t.templatesPage.coachingDesc,
  href: '/templates/coaching-classes',
  generatorHref: '/tools/letterpad-generator?template=coaching-classes',
  icon: GraduationCap,
@@ -135,10 +155,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'clinic',
- name: 'Polyclinic & Healthcare Centre',
+ name: t.templatesPage.clinicName,
  category: 'Medical',
- badge: 'NMC & CEA Compliant',
- description: PROFESSION_TEMPLATES['clinic'].shortDesc,
+ badge: t.templatesPage.clinicBadge,
+ description: t.templatesPage.clinicDesc,
  href: '/templates/clinic',
  generatorHref: '/tools/letterpad-generator?template=clinic',
  icon: Stethoscope,
@@ -148,10 +168,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'restaurant-hotel',
- name: 'Restaurant, Hotel & Hospitality',
+ name: t.templatesPage.restaurantName,
  category: 'Business',
- badge: 'FSSAI Compliant',
- description: PROFESSION_TEMPLATES['restaurant-hotel'].shortDesc,
+ badge: t.templatesPage.restaurantBadge,
+ description: t.templatesPage.restaurantDesc,
  href: '/templates/restaurant-hotel',
  generatorHref: '/tools/letterpad-generator?template=restaurant-hotel',
  icon: UtensilsCrossed,
@@ -161,10 +181,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'ngo-trust',
- name: 'NGO, Non-Profit & Charitable Trust',
+ name: t.templatesPage.ngoName,
  category: 'Public',
- badge: '80G / 12A Compliant',
- description: PROFESSION_TEMPLATES['ngo-trust'].shortDesc,
+ badge: t.templatesPage.ngoBadge,
+ description: t.templatesPage.ngoDesc,
  href: '/templates/ngo-trust',
  generatorHref: '/tools/letterpad-generator?template=ngo-trust',
  icon: Users,
@@ -174,10 +194,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'contractor-builder',
- name: 'Civil Contractor & Builder',
+ name: t.templatesPage.contractorName,
  category: 'Business',
- badge: 'PWD / CPWD Registered',
- description: PROFESSION_TEMPLATES['contractor-builder'].shortDesc,
+ badge: t.templatesPage.contractorBadge,
+ description: t.templatesPage.contractorDesc,
  href: '/templates/contractor-builder',
  generatorHref: '/tools/letterpad-generator?template=contractor-builder',
  icon: HardHat,
@@ -187,10 +207,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'housing-society',
- name: 'Co-operative Housing Society (CHS)',
+ name: t.templatesPage.housingName,
  category: 'Public',
- badge: 'Co-op Societies Act',
- description: PROFESSION_TEMPLATES['housing-society'].shortDesc,
+ badge: t.templatesPage.housingBadge,
+ description: t.templatesPage.housingDesc,
  href: '/templates/housing-society',
  generatorHref: '/tools/letterpad-generator?template=housing-society',
  icon: Building,
@@ -200,10 +220,10 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  },
  {
  slug: 'freelancer',
- name: 'Freelancer & Digital Consultant',
+ name: t.templatesPage.freelancerName,
  category: 'Business',
- badge: 'Modern Executive',
- description: PROFESSION_TEMPLATES['freelancer'].shortDesc,
+ badge: t.templatesPage.freelancerBadge,
+ description: t.templatesPage.freelancerDesc,
  href: '/templates/freelancer',
  generatorHref: '/tools/letterpad-generator?template=freelancer',
  icon: Code2,
@@ -211,16 +231,7 @@ const ALL_GALLERY_TEMPLATES: GalleryTemplate[] = [
  bgGlow: 'bg-violet-500/10',
  tags: ['Freelancer', 'Consultant', 'Software', 'Designer', 'Remote', 'Invoice']
  }
-];
-
-const CATEGORIES = ["All", "Legal", "Medical", "Business", "Public", "Education"];
-
-export default function TemplatesGalleryPage() {
-  const { t } = useSiteLang();
- const [searchQuery, setSearchQuery] = useState("");
- const [selectedCategory, setSelectedCategory] = useState("All");
-
- const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
+ ], [t]);
 
  const filteredTemplates = useMemo(() => {
  return ALL_GALLERY_TEMPLATES.filter((tpl) => {
@@ -234,7 +245,7 @@ export default function TemplatesGalleryPage() {
 
  return matchesSearch && matchesCategory;
  });
- }, [searchQuery, selectedCategory]);
+ }, [searchQuery, selectedCategory, ALL_GALLERY_TEMPLATES]);
 
  return (
  <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-900 dark:text-white pt-28 pb-20">
@@ -242,7 +253,7 @@ export default function TemplatesGalleryPage() {
 
  {/* Header */}
  <div className="text-center max-w-2xl mx-auto mb-10">
- <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Template library</p>
+ <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">{t.templatesPage.eyebrow}</p>
  <h1 className="font-heading font-extrabold text-4xl sm:text-5xl tracking-tight mb-4">{t.listing.templatesTitle}</h1>
  <p className="text-slate-600 dark:text-white/50 leading-relaxed">
  {t.listing.templatesSub}
@@ -260,22 +271,22 @@ export default function TemplatesGalleryPage() {
  type="text"
  value={searchQuery}
  onChange={(e) => setSearchQuery(e.target.value)}
- placeholder="Search professions, e.g. advocate, clinic, contractor…"
+ placeholder={t.templatesPage.searchPlaceholder}
  className="w-full pl-12 pr-4 py-3.5 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10 text-sm placeholder-slate-400 dark:placeholder-white/30 focus:outline-none focus:border-brand-orange shadow-sm transition-colors"
  />
  </div>
  <div className="flex flex-wrap justify-center gap-2">
  {CATEGORIES.map((cat) => (
  <button
- key={cat}
- onClick={() => setSelectedCategory(cat)}
+ key={cat.value}
+ onClick={() => setSelectedCategory(cat.value)}
  className={`px-4 py-2 rounded-full text-xs font-bold border transition-all ${
- selectedCategory === cat
+ selectedCategory === cat.value
  ? 'bg-slate-900 dark:bg-white text-white dark:text-slate-900 border-slate-900 dark:border-white'
  : 'bg-white dark:bg-white/5 text-slate-600 dark:text-white/60 border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25'
  }`}
  >
- {cat}
+ {cat.label}
  </button>
  ))}
  </div>
@@ -318,13 +329,13 @@ export default function TemplatesGalleryPage() {
  href={tpl.href}
  className="flex-1 py-2.5 rounded-xl text-[13px] font-bold text-center border border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/25 transition-colors"
  >
- View format
+ {t.templatesPage.viewFormat}
  </Link>
  <Link
  href={tpl.generatorHref}
  className="flex-1 py-2.5 rounded-xl text-[13px] font-bold text-center bg-brand-orange text-white hover:brightness-95 transition-all inline-flex items-center justify-center gap-1.5"
  >
- <Sparkles className="w-3.5 h-3.5" /> Use it
+ <Sparkles className="w-3.5 h-3.5" /> {t.templatesPage.useIt}
  </Link>
  </div>
  </div>
@@ -336,12 +347,12 @@ export default function TemplatesGalleryPage() {
  {/* Empty State */}
  {filteredTemplates.length === 0 && (
  <div className="text-center py-16 px-8 rounded-3xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10">
- <p className="text-slate-600 dark:text-white/50 text-sm mb-4">No templates matched &ldquo;{searchQuery}&rdquo;.</p>
+ <p className="text-slate-600 dark:text-white/50 text-sm mb-4">{t.templatesPage.noMatch} &ldquo;{searchQuery}&rdquo;.</p>
  <button
  onClick={() => { setSearchQuery(""); setSelectedCategory("All"); }}
  className="px-5 py-2.5 rounded-xl bg-slate-900 dark:bg-white text-white dark:text-slate-900 text-xs font-bold"
  >
- Reset filters
+ {t.templatesPage.resetFilters}
  </button>
  </div>
  )}
@@ -349,9 +360,9 @@ export default function TemplatesGalleryPage() {
  {/* Bottom strip */}
  <div className="mt-16 grid sm:grid-cols-3 gap-5">
  {[
- { title: 'Profession-grade formats', desc: 'Structured for Bar Council, ICAI, and medical council conventions.' },
- { title: 'Hindi · Marathi · English', desc: 'Full Devanagari font engine with bilingual layout support.' },
- { title: 'Print-ready vector PDF', desc: 'One-click A4 export — crisp at any zoom, no watermark.' },
+ { title: t.templatesPage.strip1Title, desc: t.templatesPage.strip1Desc },
+ { title: t.templatesPage.strip2Title, desc: t.templatesPage.strip2Desc },
+ { title: t.templatesPage.strip3Title, desc: t.templatesPage.strip3Desc },
  ].map((b) => (
  <div key={b.title} className="p-6 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10">
  <CheckCircle2 className="w-5 h-5 text-emerald-600 mb-3" />
@@ -365,13 +376,13 @@ export default function TemplatesGalleryPage() {
  <div className="mt-8 p-8 sm:p-10 rounded-[2rem] bg-slate-900 dark:bg-white text-center relative overflow-hidden">
  <div className="absolute -top-20 -right-20 w-64 h-64 bg-brand-orange/20 rounded-full blur-3xl" aria-hidden />
  <div className="relative">
- <h3 className="font-heading font-bold text-2xl text-white dark:text-slate-900 mb-2">Need a letterhead for your profession?</h3>
- <p className="text-sm text-white/60 dark:text-slate-600 max-w-md mx-auto mb-6">Tell us your profession or business type — we&apos;ll add a tailored template to the gallery.</p>
+ <h3 className="font-heading font-bold text-2xl text-white dark:text-slate-900 mb-2">{t.templatesPage.ctaTitle}</h3>
+ <p className="text-sm text-white/60 dark:text-slate-600 max-w-md mx-auto mb-6">{t.templatesPage.ctaText}</p>
  <a
  href="/contact"
  className="inline-flex items-center gap-2 px-6 py-3 rounded-xl bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-sm font-bold hover:scale-[1.03] transition-transform"
  >
- Request a template <ArrowRight className="w-4 h-4" />
+ {t.templatesPage.ctaBtn} <ArrowRight className="w-4 h-4" />
  </a>
  </div>
  </div>

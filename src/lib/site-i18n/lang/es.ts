@@ -12,9 +12,14 @@ export const ES: SiteStrings = {
     footerTagline: "Estudio de papel membretado con IA",
     footerRights: "Todos los derechos reservados.",
     footerMadeWith: "Hecho con cariño en la India",
+    menuOpen: "Abrir menú",
+    menuClose: "Cerrar menú",
+    langLabel: "Idioma del sitio",
+    langIndian: "Idiomas de la India",
+    langWorld: "Idiomas del mundo",
   },
   home: {
-    heroBadge: "Estudio de cartas con IA · English · हिन्दी · मराठी",
+    heroBadge: "Estudio de papel membretado con IA · Escribe en tu idioma",
     heroTitleA: "Cartas que dejan claro que",
     heroTitleB: "vas en serio.",
     heroSubtitle:
@@ -42,6 +47,7 @@ export const ES: SiteStrings = {
     finalTitle: "Tu próxima carta está a dos minutos.",
     finalSub: "Elige un membrete, describe tu carta, exporta el PDF. Sin cuenta, sin marca de agua, sin complicaciones.",
     finalCta: "Abrir el Estudio",
+    finalBtn: "Empieza a redactar — es gratis",
   },
   about: {
     title: "Acerca de Swalekhani",
@@ -77,5 +83,301 @@ export const ES: SiteStrings = {
     privacyTitle: "Política de privacidad",
     termsTitle: "Términos de servicio",
     intro: "Última actualización: 28 de noviembre de 2026.",
+    lastUpdated: "Última actualización:",
+  },
+  faq: {
+    q1: "¿Swalekhani es realmente gratis?",
+    a1:
+      "Sí. La redacción, el formato y la exportación de PDF A4 sin marca de agua son gratis: sin cuenta, sin prueba, sin letra pequeña.",
+    q2: "¿Mis cartas y datos personales se mantendrán privados?",
+    a2:
+      "Todo funciona dentro de tu navegador. Tus borradores, nombres y direcciones nunca se suben a nuestros servidores ni se guardan en ninguna base de datos.",
+    q3: "¿Puedo escribir en hindi o maratí?",
+    a3:
+      "Sí. La IA redacta en inglés, hindi (हिन्दी) y maratí (मराठी) con saludos formales y líneas de asunto adecuados para cada idioma.",
+    q4: "¿Puedo imprimir en mi papel membretado ya impreso?",
+    a4:
+      "Sí. Desactiva el encabezado en el Estudio y solo se imprimirá el cuerpo de la carta, alineado con tu papelería preimpresa.",
+  },
+  templateCards: {
+    corporateName: "Membrete corporativo",
+    corporateDesc: "Bloque de oficina registrada, línea CIN y tipografía ejecutiva limpia.",
+    advocateName: "Despacho de abogados",
+    advocateDesc: "Número de colegiación, jurisdicción del tribunal y estilo formal de notificación.",
+    clinicName: "Clínica y hospital",
+    clinicDesc: "Panel de médicos, horarios y formato listo para recetas.",
+    caName: "Contador y asesor fiscal",
+    caDesc: "Registro de la firma, número de colegiación y formato listo para UDIN.",
+    contractorName: "Contratista y constructor",
+    contractorDesc: "GSTIN, credenciales de proyecto y presentación lista para licitaciones.",
+    freelancerName: "Autónomo y consultor",
+    freelancerDesc: "Encabezado de marca personal con servicios y condiciones de pago.",
+  },
+  formatCards: {
+    rtiName: "Solicitud RTI",
+    rtiDesc: "Formato de la sección 6(1) con consultas punto por punto y detalles de la tasa.",
+    complaintName: "Carta de reclamación",
+    complaintDesc: "Reclamaciones de consumidores que obtienen respuesta, con línea de escalación.",
+    leaveName: "Solicitud de permiso",
+    leaveDesc: "Permiso casual, ganado y médico, con entrega de cargo.",
+    officeOrderName: "Orden de oficina",
+    officeOrderDesc: "Traslados, asignación de funciones y circulares internas.",
+  },
+  prompts: {
+    p1Lang: "Inglés",
+    p1Category: "Corporativo / RR. HH.",
+    p1Title: "Carta de oferta de empleo",
+    p1Prompt:
+      "Carta formal de oferta de empleo para un puesto de ingeniero de software con fecha de incorporación, desglose del CTC y condiciones del período de prueba",
+    p1Subject: "Oferta de empleo — Ingeniero de software.",
+    p2Lang: "Inglés",
+    p2Category: "Consumidor / Reclamación",
+    p2Title: "Reclamación por producto defectuoso",
+    p2Prompt:
+      "Reclamación formal a un minorista por un electrodoméstico defectuoso entregado la semana pasada, solicitando reemplazo en garantía",
+    p2Subject: "Reclamación por producto defectuoso — Solicitud de reemplazo.",
+    p3Lang: "Inglés",
+    p3Category: "Empresa / Proveedor",
+    p3Title: "Seguimiento de pago a proveedor",
+    p3Prompt:
+      "Carta de seguimiento educada pero firme a un proveedor sobre el pago pendiente de una factura desde hace tiempo",
+    p3Subject: "Seguimiento: pago de la factura n.º 4821.",
+    p4Lang: "Inglés / Legal",
+    p4Category: "Abogado / Colegio de Abogados",
+    p4Title: "Requerimiento legal (cheque sin fondos / art. 138)",
+    p4Prompt:
+      "Requerimiento legal conforme a la sección 138 de la Ley de Instrumentos Negociables por devolución de cheque por fondos insuficientes",
+    p4Subject: "Requerimiento legal conforme a la sección 138 de la Ley de Instrumentos Negociables de 1881.",
+  },
+  playground: {
+    viewAllTemplates: "Ver las más de 14 plantillas",
+    allFormats: "Todos los formatos",
+    describeOwn: "O describe tu propia carta:",
+    describePlaceholder: "p. ej., NOC para pasaporte, solicitud de aumento de sueldo…",
+    draftBtn: "Redactar",
+    livePreview: "Vista previa en vivo",
+    copyText: "Copiar texto",
+    copied: "Copiado",
+    subjectLabel: "Asunto",
+    openInStudio: "Abrir en el Estudio",
+    privateNote: "Privado: los borradores nunca salen de tu navegador",
+  },
+  templatesPage: {
+    eyebrow: "Biblioteca de plantillas",
+    searchPlaceholder: "Buscar profesiones, p. ej., abogado, clínica, contratista…",
+    catAll: "Todas",
+    catLegal: "Legal",
+    catMedical: "Médico",
+    catBusiness: "Empresa",
+    catPublic: "Público",
+    catEducation: "Educación",
+    noMatch: "Ninguna plantilla coincidió con",
+    resetFilters: "Restablecer filtros",
+    viewFormat: "Ver formato",
+    useIt: "Usar",
+    strip1Title: "Formatos de nivel profesional",
+    strip1Desc: "Estructurados según las convenciones del Colegio de Abogados, el ICAI y el consejo médico.",
+    strip2Title: "Hindi · Maratí · Inglés",
+    strip2Desc: "Motor de fuentes Devanagari completo con soporte de diseño bilingüe.",
+    strip3Title: "PDF vectorial listo para imprimir",
+    strip3Desc: "Exportación A4 con un clic: nítida a cualquier zoom, sin marca de agua.",
+    ctaTitle: "¿Necesitas un membrete para tu profesión?",
+    ctaText: "Cuéntanos tu profesión o tipo de negocio: añadiremos una plantilla a medida a la galería.",
+    ctaBtn: "Solicitar una plantilla",
+    advocateName: "Membrete de abogado y profesional del derecho",
+    advocateDesc:
+      "Formato estándar de membrete legal para abogados del Tribunal Superior y de Distrito, asesores jurídicos y despachos de abogados, con numeración de colegiación del Colegio de Abogados.",
+    advocateBadge: "Estándar del Colegio de Abogados",
+    companyName: "Creador de membretes de empresa en línea",
+    companyDesc:
+      "Papelería corporativa conforme a la sección 12(3)(c) con CIN, GSTIN, oficina registrada y colocación del logotipo de la marca.",
+    companyBadge: "MCA y Ley de Sociedades",
+    schoolName: "Membrete académico de escuela y universidad",
+    schoolDesc:
+      "Membrete institucional con lema del escudo escolar, códigos de afiliación a la junta y formatos de certificación de buena fe.",
+    schoolBadge: "CBSE / ICSE / Junta Estatal",
+    doctorName: "Membrete de médico y talonario de recetas",
+    doctorDesc:
+      "Membrete de recetas conforme al consejo médico, con horarios de la clínica, titulación y bloque de datos vitales.",
+    doctorBadge: "Ética NMC 2023",
+    shopName: "Membrete de tienda y comercio minorista",
+    shopDesc:
+      "Papel comercial para empresas comerciales, tiendas minoristas y mayoristas, con GSTIN, dirección y pie bancario.",
+    shopBadge: "Conforme a MSME y GST",
+    caName: "Contador público y firma de auditoría",
+    caDesc:
+      "Formato de membrete profesional para contadores públicos, firmas de auditoría, asesores fiscales y miembros del ICAI, con líneas de cita de FRN y UDIN.",
+    caBadge: "Conforme al ICAI",
+    realEstateName: "Agente inmobiliario y consultor de propiedades",
+    realEstateDesc:
+      "Plantilla de membrete comercial para agentes inmobiliarios, consultores de propiedades, agentes de bienes raíces y asesores de vivienda, con números de registro de agente RERA.",
+    realEstateBadge: "Conforme a RERA",
+    coachingName: "Academia y clases de preparación",
+    coachingDesc:
+      "Diseño de membrete oficial para institutos educativos, academias de preparación, clases particulares, centros IIT-JEE/NEET y academias de habilidades.",
+    coachingBadge: "Estándar académico",
+    clinicName: "Policlínica y centro de salud",
+    clinicDesc:
+      "Formato estándar de membrete sanitario y talonario de recetas para policlínicas, centros de diagnóstico, clínicas dentales y centros de salud multiespecialidad.",
+    clinicBadge: "Conforme a NMC y CEA",
+    restaurantName: "Restaurante, hotel y hostelería",
+    restaurantDesc:
+      "Plantilla de membrete de hostelería para restaurantes, hoteles, resorts, cafeterías, salones de banquetes y servicios de catering, con números de licencia FSSAI.",
+    restaurantBadge: "Conforme a FSSAI",
+    ngoName: "ONG, organización sin fines de lucro y fundación benéfica",
+    ngoDesc:
+      "Formato de membrete oficial para ONG, organizaciones sin fines de lucro, fundaciones benéficas, fundaciones y sociedades, con identificadores 80G, 12A y NGO Darpan.",
+    ngoBadge: "Conforme a 80G / 12A",
+    contractorName: "Contratista civil y constructor",
+    contractorDesc:
+      "Membrete comercial resistente para contratistas civiles, constructores, promotores de infraestructuras, contratistas eléctricos y proveedores PWD/CPWD.",
+    contractorBadge: "Registrado PWD / CPWD",
+    housingName: "Sociedad cooperativa de vivienda (CHS)",
+    housingDesc:
+      "Formato estándar de membrete oficial para sociedades cooperativas de vivienda (CHS), asociaciones de propietarios de apartamentos (AOA) y asociaciones de bienestar de residentes (RWA).",
+    housingBadge: "Ley de Sociedades Cooperativas",
+    freelancerName: "Autónomo y consultor digital",
+    freelancerDesc:
+      "Formato de membrete elegante y minimalista para autónomos, ingenieros de software, diseñadores UI/UX, profesionales de marketing digital y consultores independientes.",
+    freelancerBadge: "Ejecutivo moderno",
+  },
+  formatsPage: {
+    breadcrumbHome: "Inicio",
+    breadcrumbCurrent: "Biblioteca oficial de formatos",
+    eyebrow: "Formatos estándar estatutarios y administrativos",
+    searchPlaceholder: "Buscar formatos (p. ej., permiso, RTI, reclamación, orden de oficina, policía)...",
+    catAll: "Todos",
+    catCorporate: "Corporativo y administración",
+    catHr: "RR. HH. y oficina",
+    catLegal: "Legal y público",
+    catBanking: "Banca y servicios",
+    noMatch: "Ningún formato coincidió con",
+    resetFilters: "Restablecer filtros",
+    readGuide: "Leer guía",
+    draft: "Redactar",
+    openInStudioDraft: "Abrir en el Estudio y redactar",
+    faqTitle: "Preguntas frecuentes sobre los formatos oficiales",
+    faqSub: "Orientación sobre cumplimiento estatutario, redacción en devanagari maratí / hindi y normas legales.",
+    faq1Q: "¿Qué hace que los formatos de Swalekhani sean profesionales y conformes?",
+    faq1A:
+      "Todos los formatos siguen las convenciones estándar de correspondencia comercial india, incluida la numeración estándar de expedientes, la alineación asunto-referencia, los párrafos numerados y los cierres de refrendo adecuados.",
+    faq2Q: "¿Puedo redactar solicitudes directamente en maratí (मराठी) o hindi (हिन्दी)?",
+    faq2A:
+      "Sí. Swalekhani cuenta con motores de fuentes Devanagari nativos y asistentes de IA que producen borradores oficiales auténticos y de alta formalidad en maratí e hindi, listos para imprimir.",
+    faq3Q: "¿Cómo descargo o imprimo el documento terminado?",
+    faq3A:
+      "Una vez redactada la carta en el Estudio, haz clic en «Download PDF» para obtener un PDF vectorial A4 sin marca de agua y de alta resolución, o en «Print» para enviarla directamente a la impresora de membretes de tu oficina.",
+    leaveTitle: "Solicitud de permiso (CL / EL / médico)",
+    leaveDesc: "Solicitud estándar de permiso casual, permiso ganado y ausencia médica, con entrega de cargo.",
+    leaveBadge: "Estándar de RR. HH.",
+    policeTitle: "Denuncia policial y carta formal de reclamación",
+    policeDesc:
+      "Representación formal ante el oficial encargado de la comisaría (SHO / inspector de policía) por pérdida no cognoscible, acoso cibernético o quejas por molestias.",
+    policeBadge: "Conforme a CrPC / BNSS",
+    legalNoticeTitle: "Membrete formal de requerimiento legal de abogado",
+    legalNoticeDesc:
+      "Marco estructurado de requerimiento legal con relato de instrucciones del cliente, matriz de hechos, advertencia estatutaria y plazo de notificación.",
+    legalNoticeBadge: "Estándar del Colegio de Abogados",
+    officeOrderTitle: "Formato de orden de oficina y circular administrativa",
+    officeOrderDesc: "Orden de oficina administrativa formal para traslados, asignación de funciones y comités internos.",
+    officeOrderBadge: "Estándar corporativo",
+    rtiTitle: "Solicitud RTI (Formulario A) / माहिती अधिकार अर्ज",
+    rtiDesc:
+      "Formato estatutario de solicitud de derecho a la información (RTI) para funcionarios de información pública (PIO) centrales y estatales, en inglés y maratí.",
+    rtiBadge: "Ley RTI de 2005 (art. 6(1))",
+    consumerTitle: "Carta de reclamación de consumidor",
+    consumerDesc:
+      "Formato formal de reclamación por productos defectuosos, mal servicio, disputas de facturación y reclamaciones de garantía.",
+    consumerBadge: "Formato de derechos del consumidor",
+    bankTitle: "Solicitud bancaria (cuenta, KYC, actualización de dirección)",
+    bankDesc:
+      "Correspondencia oficial con el director del banco para transferencia de cuenta, modificación de firma, suspensión de cheque y documentación de préstamos.",
+    bankBadge: "Formato del Defensor del Cliente Bancario",
+    electricityTitle: "Carta de reclamación eléctrica",
+    electricityDesc:
+      "Solicitud al proveedor eléctrico por contadores defectuosos, facturación excesiva y nueva conexión eléctrica.",
+    electricityBadge: "Formato de reclamación del consumidor",
+    bonafideTitle: "Formato de certificado de buena fe escolar y universitario",
+    bonafideDesc:
+      "Plantilla estándar de certificado de buena fe y de carácter para institutos educativos, concesión estudiantil y verificación de becas.",
+    bonafideBadge: "Estándar de la junta académica",
+  },
+  contactPage: {
+    title: "Contáctanos",
+    subtitle: "¿Tienes preguntas o sugerencias? Nos encantaría escucharte.",
+    methodEmail: "Correo electrónico",
+    methodSupport: "Soporte",
+    methodSupportText: "Disponible 24/7",
+    methodWebsite: "Sitio web",
+    helpTitle: "Cómo podemos ayudarte",
+    help1Title: "Solicitudes de plantillas",
+    help1Text:
+      "¿Necesitas un formato de membrete para una profesión, departamento o caso de uso que aún no cubrimos? Escríbenos a advsanket01@gmail.com con los datos exactos del encabezado y lo priorizaremos en nuestra hoja de ruta de plantillas.",
+    help2Title: "Informes de errores y problemas de impresión",
+    help2Text:
+      "Si una exportación PDF se desalinea, una fuente no se muestra o el estudio se comporta mal en tu dispositivo, incluye tu navegador, tu dispositivo y una captura de pantalla. La mayoría de los problemas de renderizado se corrigen en una semana.",
+    help3Title: "Tiempo de respuesta",
+    help3Text:
+      "Respondemos a cada correo de soporte genuino en un plazo de 2 días laborables. Para preguntas rápidas, las secciones de preguntas frecuentes de nuestras páginas de plantillas suelen tener ya la respuesta.",
+    help4Title: "Quiénes somos",
+    help4Text:
+      "Swalekhani está creado y mantenido por SW InfoSystems (Sanket Wanve Technologies), un estudio de software indio independiente que crea herramientas prácticas para la educación, las operaciones y los flujos de publicación.",
+    connectTitle: "Conéctate con nosotros",
+    connectText: "Para consultas comerciales y colaboraciones, contáctanos a través de nuestros canales oficiales.",
+    connectBtn: "Enviar un correo",
+  },
+  aboutBody: {
+    backToStudio: "Volver al Estudio",
+    value1Title: "Redacción inteligente",
+    value1Desc:
+      "Potenciamos a los usuarios con modelos de IA ultrarrápidos de Groq para componer cartas oficiales, solicitudes y memorandos articulados en segundos.",
+    value2Title: "Formatos estandarizados",
+    value2Desc:
+      "Creados siguiendo estándares tipográficos profesionales de membretes corporativos, legales e institucionales.",
+    value3Title: "Bilingüe ante todo",
+    value3Desc:
+      "Soporte nativo para hindi (राजभाषा), inglés y encabezados bilingües lado a lado con tipografía Devanagari.",
+    value4Title: "Privacidad y velocidad",
+    value4Desc:
+      "Renderizado en el cliente, firma instantánea y exportación directa de PDF con precisión de píxel, sin almacenamiento externo de archivos.",
+    heritageTitle: "Herencia de la empresa",
+    heritageText:
+      "SW InfoSystems es una empresa tecnológica consolidada con más de 15 años de experiencia creando software para educación, operaciones, publicación y flujos de trabajo digitales en toda la India.",
+    visionTitle: "La visión de Swalekhani",
+    visionText:
+      "Swalekhani representa la evolución digital moderna del membrete indio tradicional («स्व-लेखनी»). Diseñado para cerrar la brecha entre la velocidad de la IA y el decoro administrativo estricto, permite tipografía bilingüe limpia, colocación de emblemas, numeración de refrendos y exportaciones directas de PDF A4.",
+    why1Title: "Copiloto de IA con borradores en tiempo real",
+    why1Desc:
+      "Las indicaciones inteligentes te permiten generar cartas oficiales completas, solicitar borradores o respuestas en segundos con LLM de vanguardia.",
+    why2Title: "Formatos corporativos y profesionales",
+    why2Desc:
+      "Plantillas preconfiguradas para empresas, startups, despachos de abogados, clínicas, institutos educativos y membretes personales.",
+    why3Title: "Alineación bilingüe de encabezado y logotipo",
+    why3Desc:
+      "Coloca sin esfuerzo el logotipo de tu empresa y los títulos duales en hindi e inglés con el equilibrio tipográfico adecuado.",
+    why4Title: "Controles de sección de refrendo y copia a",
+    why4Desc:
+      "Soporte nativo para flujos administrativos complejos, incluidos bloques de refrendo, destinatarios de copia y listados de anexos / adjuntos.",
+    why5Title: "Panel de firma digital integrado",
+    why5Desc: "Dibuja, sube o ajusta tu firma directamente en el lienzo sin salir del editor.",
+    why6Title: "100 % de privacidad en el cliente y exportación de PDF nítida",
+    why6Desc:
+      "El contenido de tu carta permanece en tu navegador. Genera PDF A4 vectoriales listos para imprimir, sin marcas de agua.",
+    contactTitle: "Ponte en contacto",
+    contactText: "¿Tienes preguntas o comentarios sobre Swalekhani? Nos encantaría escucharte.",
+    websiteLabel: "Sitio web de la empresa",
+    emailLabel: "Soporte por correo",
+    ctaTitle: "¿Listo para crear tu membrete?",
+    ctaText: "Abre ahora el Estudio de membretes de Swalekhani y genera tu carta oficial en segundos.",
+    ctaBtn: "Abrir el Estudio de Swalekhani",
+    footer: "Un producto de SW InfoSystems. Todos los derechos reservados.",
+  },
+  offline: {
+    eyebrow: "Modo sin conexión",
+    title: "Estás sin conexión",
+    text:
+      "Swalekhani está disponible sin conexión para páginas y recursos en caché. Vuelve a conectarte para acceder a la redacción en tiempo real con IA y a las actualizaciones.",
+    openStudio: "Abrir el Estudio de membretes",
+    about: "Acerca de Swalekhani",
   },
 };

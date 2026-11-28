@@ -19,7 +19,10 @@ export function siteFontFamily(lang: SiteLang): string | null {
   switch (lang) {
     case "hi":
     case "mr":
-      return "'Noto Sans Devanagari', 'Poppins', sans-serif";
+      // Poppins first for Devanagari — it ships a Devanagari
+      // subset (loaded in layout.tsx) and matches the site's
+      // heading font; Noto Sans Devanagari is the fallback.
+      return "'Poppins', 'Noto Sans Devanagari', sans-serif";
     case "bn":
     case "as":
       return "'Noto Sans Bengali', sans-serif";

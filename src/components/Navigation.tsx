@@ -82,7 +82,7 @@ export default function Navigation() {
  type="button"
  aria-expanded={isOpen}
  aria-controls="mobile-menu"
- aria-label={isOpen ? "Close menu" : "Open menu"}
+ aria-label={isOpen ? t.chrome.menuClose : t.chrome.menuOpen}
  onClick={() => setIsOpen(!isOpen)}
  className="p-2.5 rounded-xl bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/[0.06] transition-all backdrop-blur-md"
  >

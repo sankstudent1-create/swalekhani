@@ -1,42 +1,114 @@
-/* components/letterpad/AIChatAssistant.module.css */
+/* ── Swalekhani Studio · AI Chat Assistant ─────────────────────
+   Fresh design: fully theme-aware. */
+
 .chatContainer {
   position: fixed;
   bottom: 24px;
   right: 24px;
   width: 380px;
+  /* Firm minimum width (2026-11-28): the preview holds a 360px
+     minimum so it stays readable, and the modal is forced to the
+     same width — it must never squeeze narrower than the preview's
+     floor, or its input and buttons stop being usable. On a screen
+     narrower than 360px the modal holds 360px and the page scrolls
+     instead of the modal shrinking. */
+  min-width: 360px;
   max-width: calc(100vw - 48px);
-  background: white;
-  border-radius: 16px;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.15), 0 0 0 1px rgba(0,0,0,0.05);
+  background: var(--st-input);
+  border: 1px solid var(--st-border);
+  border-radius: 18px;
+  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.22);
   display: flex;
   flex-direction: column;
   z-index: 9999;
   overflow: hidden;
   transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
   font-family: var(--font-outfit), sans-serif;
+  color: var(--st-text);
 }
 
+/* Labelled trigger: a bare ✨ symbol told a new user nothing.
+   The closed pill now says what it does, in the same accent.
+   Audit U3: it is a real <button> now, so keyboard users can
+   open it (Enter/Space) and focus it — a div with role="button"
+   could not be opened from the keyboard.
+   REDESIGN (live 2026-11-28): the pill used to stack its icon
+   above its label — .chatContainer sets flex-direction: column
+   and .closed never overrode it, so the 44px icon and the 14px
+   label were crammed into a 60px-tall column and the text sat on
+   the pill's bottom edge. It is a horizontal pill now: icon and
+   label side by side, centred, with a proper gap. */
 .chatContainer.closed {
-  width: 60px;
-  height: 60px;
-  border-radius: 30px;
+  width: auto;
+  height: 56px;
+  border-radius: 28px;
   cursor: pointer;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.25);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 0 10px;
+  background: var(--st-accent);
+  border: none;
+  font: inherit;
+  color: #fff;
 }
 
 .chatContainer.closed:hover {
   transform: scale(1.05);
 }
 
+/* Audit U1: on a phone the 380px panel spanned nearly the whole
+   screen. Under 640px it becomes a full-width bottom sheet. */
+@media (max-width: 640px) {
+  .chatContainer {
+    left: 0;
+    right: 0;
+    bottom: 0;
+    width: 100%;
+    /* The 360px floor still applies to the bottom sheet: on a
+       screen narrower than 360px the sheet holds 360px (min-width
+       wins over max-width) and the page scrolls, instead of the
+       input and buttons squeezing narrower than the preview. */
+    min-width: 360px;
+    max-width: 100%;
+    max-height: 85vh;
+    border-radius: 18px 18px 0 0;
+  }
+  /* The Ask AI trigger stays a compact horizontal pill on a phone
+     — icon + label side by side, clear of the screen edge and of
+     the iPhone home indicator (safe-area). It must never cover the
+     letter paper's bottom edge, so it sits 16px up, not 24px. */
+  .chatContainer.closed {
+    height: 52px;
+    padding: 0 16px 0 8px;
+    gap: 6px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    right: 16px;
+  }
+  .closedIcon {
+    width: 36px;
+    height: 36px;
+    font-size: 20px;
+  }
+  .closedLabel {
+    font-size: 13px;
+  }
+}
+
 .chatHeader {
-  background: #111827;
-  color: white;
-  padding: 16px;
+  background: var(--st-accent);
+  color: #fff;
+  padding: 14px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-weight: 600;
-  cursor: pointer;
+  font-weight: 700;
+  font-size: 14px;
+  /* Audit U2: the header is no longer a close target — only the
+     ✕ button closes, so a stray tap on the title cannot dismiss
+     the panel mid-generation. */
 }
 
 .chatTitle {
@@ -48,23 +120,38 @@
 .closeBtn {
   background: transparent;
   border: none;
-  color: rgba(255,255,255,0.7);
+  color: rgba(255,255,255,0.8);
   cursor: pointer;
   font-size: 18px;
 }
 .closeBtn:hover {
-  color: white;
+  color: #fff;
 }
 
 .closedIcon {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 100%;
-  height: 100%;
+  width: 44px;
+  height: 44px;
   font-size: 24px;
-  color: white;
-  background: #111827;
+  color: #fff;
+  background: transparent;
+}
+
+.closedLabel {
+  color: #fff;
+  font-weight: 700;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.chatSubtitle {
+  font-size: 11px;
+  font-weight: 400;
+  opacity: 0.85;
+  margin-top: 2px;
+  line-height: 1.4;
 }
 
 .chatBody {
@@ -75,77 +162,221 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
-  background: #f9fafb;
+  background: var(--st-panel);
 }
 
 .message {
-  padding: 12px 16px;
-  border-radius: 12px;
-  font-size: 14px;
-  line-height: 1.5;
-  max-width: 85%;
+  padding: 11px 15px;
+  border-radius: 14px;
+  font-size: 13.5px;
+  line-height: 1.55;
+  max-width: 88%;
   word-wrap: break-word;
 }
 
 .userMsg {
-  background: #111827;
-  color: white;
+  background: var(--st-text);
+  color: var(--st-bg);
   align-self: flex-end;
-  border-bottom-right-radius: 2px;
+  border-bottom-right-radius: 4px;
 }
 
 .assistantMsg {
-  background: white;
-  color: #374151;
-  border: 1px solid #e5e7eb;
+  background: var(--st-input);
+  color: var(--st-text);
+  border: 1px solid var(--st-border);
   align-self: flex-start;
-  border-bottom-left-radius: 2px;
-  box-shadow: 0 1px 2px rgba(0,0,0,0.05);
+  border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06);
 }
 
 .errorMsg {
-  background: #fef2f2;
-  color: #991b1b;
-  border: 1px solid #f87171;
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  border: 1px solid rgba(220, 38, 38, 0.3);
+}
+:global(.dark) .errorMsg {
+  color: #f87171;
+  border-color: rgba(248, 113, 113, 0.4);
 }
 
 .chatInputArea {
   padding: 12px;
-  background: white;
-  border-top: 1px solid #e5e7eb;
+  background: var(--st-input);
+  border-top: 1px solid var(--st-border);
   display: flex;
   flex-direction: column;
   gap: 8px;
 }
 
+/* Options toggle (2026-11-28): on a very small screen the chips +
+   language bar + mode/type dropdowns collapse behind this one row,
+   so the input stays visible. It shows the current language and
+   mode, so the settings are visible even while collapsed. */
+.optionsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--st-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--st-text);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.optionsToggle:hover {
+  border-color: var(--st-border-strong);
+}
+.optionsSummary {
+  font-weight: 600;
+  color: var(--st-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.optionsBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.optionsCollapsed {
+  display: none;
+}
+
+/* Per-message action row: compact, under assistant messages only.
+   Kept small so the transcript stays readable. */
+.msgActions {
+  display: flex;
+  gap: 6px;
+  margin: 4px 0 2px 0;
+  align-self: flex-start;
+}
+
+.msgActionBtn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 12px;
+  border: 1px solid var(--st-chip-border);
+  background: var(--st-chip-bg);
+  color: var(--st-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.msgActionBtn:hover:not(:disabled) {
+  border-color: var(--st-accent);
+  color: var(--st-accent);
+}
+.msgActionBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* One-tap example prompts for first-time users */
+.exampleRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 2px 0;
+}
+.exampleLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--st-faint);
+  white-space: nowrap;
+}
+.exampleBtn {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 16px;
+  border: 1px dashed var(--st-border-strong);
+  background: transparent;
+  color: var(--st-muted);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.exampleBtn:hover {
+  border-color: var(--st-accent);
+  color: var(--st-accent);
+}
+
+/* Pending clarification question: the input area states plainly
+   that the next message answers the question, with Skip / New
+   prompt escapes. */
+.pendingBox {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--st-accent);
+  background: var(--st-accent-soft, rgba(23, 115, 95, 0.08));
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--st-text);
+}
+.pendingActions {
+  display: flex;
+  gap: 6px;
+}
+.pendingBtn {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 12px;
+  border: 1px solid var(--st-chip-border);
+  background: var(--st-input);
+  color: var(--st-muted);
+  cursor: pointer;
+}
+.pendingBtn:hover:not(:disabled) {
+  border-color: var(--st-accent);
+  color: var(--st-accent);
+}
+.pendingBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
 .chatInput {
   flex: 1;
   padding: 10px 14px;
-  border: 1px solid #d1d5db;
-  border-radius: 20px;
-  font-size: 14px;
+  border: 1.5px solid var(--st-border);
+  border-radius: 14px;
+  font-size: 13.5px;
   outline: none;
   font-family: inherit;
   resize: none;
-  color: #111827;
+  color: var(--st-text);
+  background: var(--st-bg);
 }
 .chatInput:focus {
-  border-color: #111827;
+  border-color: var(--st-accent);
+  box-shadow: 0 0 0 3px var(--st-accent-soft);
 }
+.chatInput::placeholder { color: var(--st-faint); }
 
 .actionButtons {
   display: flex;
-  gap: 4px;
+  gap: 6px;
 }
 
 .actionBtn {
   border: none;
-  border-radius: 20px;
-  padding: 0 12px;
-  font-weight: 600;
-  font-size: 13px;
+  border-radius: 12px;
+  padding: 8px 14px;
+  font-weight: 700;
+  font-size: 12.5px;
   cursor: pointer;
-  transition: all 0.2s;
+  transition: all 0.15s;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -156,20 +387,21 @@
 }
 
 .editBtn {
-  background: #f3f4f6;
-  color: #374151;
-  border: 1px solid #e5e7eb;
+  background: var(--st-chip-bg);
+  color: var(--st-muted);
+  border: 1px solid var(--st-chip-border);
 }
 .editBtn:hover:not(:disabled) {
-  background: #e5e7eb;
+  color: var(--st-text);
+  border-color: var(--st-border-strong);
 }
 
 .newBtn {
-  background: #111827;
-  color: white;
+  background: var(--st-accent);
+  color: #fff;
 }
 .newBtn:hover:not(:disabled) {
-  background: #374151;
+  filter: brightness(1.07);
 }
 
 .typingIndicator {
@@ -180,7 +412,7 @@
 .dot {
   width: 6px;
   height: 6px;
-  background: #9ca3af;
+  background: var(--st-faint);
   border-radius: 50%;
   animation: bounce 1.4s infinite ease-in-out both;
 }
@@ -189,6 +421,126 @@
 @keyframes bounce {
   0%, 80%, 100% { transform: scale(0); }
   40% { transform: scale(1); }
+}
+
+.chipsBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 4px 0 8px 0;
+}
+/* The chips used to be a horizontal scroll, so later prompts were
+   hidden until scrolled — on a phone most of them were invisible.
+   They wrap now, so every suggestion is visible without scrolling. */
+
+.chipsBar::-webkit-scrollbar-thumb {
+  background: var(--st-scroll);
+  border-radius: 4px;
+}
+
+.chip {
+  flex-shrink: 0;
+  font-size: 11px;
+  font-weight: 600;
+  padding: 4px 10px;
+  background: var(--st-chip-bg);
+  color: var(--st-muted);
+  border: 1px solid var(--st-chip-border);
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.chip:hover {
+  border-color: var(--st-accent);
+  color: var(--st-accent);
+}
+
+/* Mode + type selector row (audit M2/M3): two compact selects
+   under the language bar. Reuses the langBar layout. */
+.controlsRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 0 6px;
+  border-bottom: 1px solid var(--st-border);
+  margin-bottom: 6px;
+}
+.controlsRow select {
+  flex: 1;
+  min-width: 0;
+  font-size: 10px;
+  font-weight: 600;
+  padding: 4px 6px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: var(--st-input);
+  color: var(--st-text);
+  cursor: pointer;
+}
+
+/* Language selector toolbar */
+.langBar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--st-border);
+  margin-bottom: 6px;
+}
+/* The bar used to be a horizontal scroll with a hidden scrollbar,
+   so the last button ("Bilingual") was clipped at the panel's
+   right edge with no hint it could be scrolled to. It wraps now —
+   every language is visible without scrolling, at any width. */
+.langLabel {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--st-faint);
+  white-space: nowrap;
+  margin-right: 2px;
+}
+/* Language dropdown (live 2026-11-28): 25 languages no longer fit
+   as a row of buttons, so the bar is a native select — grouped
+   (Indian / World), full-width on small screens, no clipping. */
+.langSelect {
+  flex: 1 1 180px;
+  min-width: 0;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: var(--st-input);
+  color: var(--st-text);
+  cursor: pointer;
+}
+.langSelect:focus {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 1px;
+}
+.langBtn {
+  font-size: 10px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: 8px;
+  border: 1px solid var(--st-border);
+  background: var(--st-input);
+  color: var(--st-muted);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+.langBtn:hover {
+  border-color: var(--st-border-strong);
+  color: var(--st-text);
+}
+.langBtnActive {
+  background: var(--st-accent);
+  color: #fff;
+  border-color: var(--st-accent);
+  font-weight: 700;
 }
 
 @media print {

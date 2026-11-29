@@ -1,136 +1,221 @@
-/* components/letterpad/Appbar.module.css */
+/* ── Swalekhani Studio · Appbar ──────────────────────────────
+   Fresh design: clean, confident, fully theme-aware. */
 
-/* ── Full bar ──────────────────────────────────────────────── */
 .bar {
-  background: rgba(15, 19, 29, 0.85);
-  backdrop-filter: blur(12px);
-  border-bottom: 1px solid rgba(255,255,255,0.05);
-  color: #fff;
+  background: var(--st-bar-bg);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-bottom: 1px solid var(--st-bar-border);
+  color: var(--st-text);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: env(safe-area-inset-top, 0px) 14px 0 14px;
-  height: calc(52px + env(safe-area-inset-top, 0px));
+  padding: env(safe-area-inset-top, 0px) 16px 0 16px;
+  height: calc(56px + env(safe-area-inset-top, 0px));
   position: sticky;
   top: 0;
   z-index: 500;
-  box-shadow: 0 3px 16px rgba(0,0,0,.5);
-  gap: 8px;
+  box-shadow: var(--st-bar-shadow);
+  gap: 10px;
 }
 
-/* ── Left group ─────────────────────────────────────────────── */
+/* ── Left: brand ── */
 .left {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;        /* allow flex shrink */
+  gap: 10px;
+  min-width: 0;
   flex: 1;
 }
 
 .logo {
-  width: auto; height: 28px;
-  padding: 0 6px;
-  background: #FF6600;
-  border-radius: 4px;
-  display: flex; align-items: center; justify-content: center; gap: 2px;
-  font-family: 'Libre Baskerville', serif;
-  font-weight: 700; font-size: 14px; color: #fff;
+  width: 34px; height: 34px;
+  background: var(--st-accent);
+  border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  color: #fff;
   flex-shrink: 0;
+  box-shadow: 0 3px 10px var(--st-accent-soft);
 }
 .brandText { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
-.name { font-size: 14px; font-weight: 700; line-height: 1.1; white-space: nowrap; }
+.name { font-size: 15px; font-weight: 800; line-height: 1.1; white-space: nowrap; letter-spacing: -0.01em; }
 .swalekhaniName {
   font-family: var(--font-outfit), sans-serif;
-  color: #fff;
+  color: var(--st-text);
 }
 .marathiName {
   font-family: var(--font-yatra), serif;
-  color: rgba(255, 255, 255, 0.85);
+  color: var(--st-muted);
   font-size: 16px;
   transform: translateY(2px);
 }
-.tag  {
-  background: rgba(255,255,255,.07);
-  border: 1px solid rgba(255,255,255,.15);
-  border-radius: 3px;
-  padding: 2px 7px;
-  font-size: 8.5px;
-  color: rgba(255,255,255,.55);
-  letter-spacing: .05em;
+.tag {
+  background: var(--st-chip-bg);
+  border: 1px solid var(--st-chip-border);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--st-chip-text);
+  letter-spacing: .06em;
   text-transform: uppercase;
   white-space: nowrap;
   flex-shrink: 0;
 }
 
-/* Model badge — shows which Groq model was used */
+/* Model badge */
 .modelBadge {
-  background: rgba(74,222,128,.12);
-  border: 1px solid rgba(74,222,128,.3);
-  border-radius: 3px;
-  padding: 2px 7px;
-  font-size: 7px;
+  background: var(--st-accent-soft);
+  border: 1px solid var(--st-accent);
+  border-radius: 20px;
+  padding: 3px 10px;
+  font-size: 10px;
   font-family: 'DM Mono', monospace;
-  color: #4ade80;
-  letter-spacing: .04em;
+  font-weight: 700;
+  color: var(--st-accent);
+  letter-spacing: .03em;
   white-space: nowrap;
   flex-shrink: 0;
-  max-width: 120px;
+  max-width: 140px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
-/* ── Right action buttons ───────────────────────────────────── */
+/* ── Right: actions ── */
 .right {
   display: flex;
-  gap: 4px;
+  gap: 6px;
   align-items: center;
   flex-shrink: 0;
+}
+
+/* ── Language picker in the top bar (live 2026-11-28) ──
+   Same look as the font picker, but it must stay visible on
+   mobile (≤640px hides .fontPick) — the site-language switch
+   is the one header control a phone user reaches for. */
+.langPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.langSelect {
+  appearance: none;
+  background: var(--st-chip-bg);
+  color: var(--st-text);
+  border: 1.5px solid var(--st-border);
+  border-radius: 10px;
+  padding: 6px 26px 6px 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 168px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+@media (max-width: 640px) {
+  .langSelect { max-width: 110px; }
+}
+
+/* ── Font picker in the top bar ── */
+.fontPick {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.fontLabel {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--st-muted);
+  letter-spacing: .04em;
+  text-transform: uppercase;
+}
+.fontSelect {
+  appearance: none;
+  background: var(--st-chip-bg);
+  color: var(--st-text);
+  border: 1.5px solid var(--st-border);
+  border-radius: 10px;
+  padding: 6px 26px 6px 10px;
+  font-family: 'DM Sans', sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  max-width: 168px;
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 9px center;
 }
 .btn {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 5px 10px;
-  border-radius: 3px;
+  gap: 5px;
+  padding: 7px 13px;
+  border-radius: 10px;
   font-family: 'DM Sans', sans-serif;
-  font-size: 11px;
-  font-weight: 600;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
   border: none;
-  transition: all .13s;
+  transition: all .15s;
   white-space: nowrap;
 }
-.btnGhost { background: transparent; color: #fff; border: 1.5px solid rgba(255,255,255,.22); }
-.btnGhost:hover { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.5); }
-.btnSaffron { background: #FF6600; color: #fff; }
-.btnSaffron:hover { background: #d45500; }
-
-/* New-design preview link — kept visible on mobile, unlike the ghost buttons */
-.btnNewDesign {
-  background: rgba(255,255,255,.08);
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.btnGhost {
+  background: transparent;
+  color: var(--st-muted);
+  border: 1.5px solid var(--st-border);
+}
+.btnGhost:hover { color: var(--st-text); border-color: var(--st-border-strong); background: var(--st-chip-bg); }
+.btnSaffron {
+  background: var(--st-accent);
   color: #fff;
-  border: 1.5px solid rgba(255,255,255,.35);
-  text-decoration: none;
+  box-shadow: 0 3px 12px var(--st-accent-soft);
 }
-.btnNewDesign:hover { background: rgba(255,255,255,.16); border-color: rgba(255,255,255,.6); }
+.btnSaffron:hover { filter: brightness(1.07); transform: translateY(-1px); }
+.btnSaffron:active { transform: translateY(0); }
+.btnPrint { /* marker class: keeps Print visible on mobile */ }
 
-/* ── Responsive: hide non-essential items ───────────────────── */
+/* ── Overflow menu (Audit U15) ──
+   The + Endorse / + Copy To buttons are hidden on mobile
+   (btnGhost below); this ⋯ button carries them instead. Hidden
+   on desktop, where the full buttons fit. */
+.overflowWrap { display: none; position: relative; }
+.overflowBtn { padding: 6px 10px; font-size: 14px; line-height: 1; }
+.overflowMenu {
+  position: absolute; right: 0; top: calc(100% + 6px);
+  display: flex; flex-direction: column; min-width: 140px;
+  background: var(--st-input); border: 1px solid var(--st-border);
+  border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+  padding: 4px; z-index: 100;
+}
+.overflowItem {
+  text-align: left; padding: 8px 10px; border-radius: 7px;
+  background: none; border: none; cursor: pointer;
+  font-size: 12px; font-weight: 600; color: var(--st-text);
+  font-family: inherit;
+}
+.overflowItem:hover { background: var(--st-chip-bg); }
 
-/* Tablet: hide "Back to Tools" text label, keep icon */
+/* ── Responsive ── */
 @media (max-width: 900px) {
-  .tag     { display: none; }
+  .tag { display: none; }
 }
 
-/* Mobile: collapsed bar */
 @media (max-width: 640px) {
-  .bar { padding: 0 8px; height: 48px; gap: 6px; }
-  .logo { width: 24px; height: 24px; font-size: 10px; }
-  .name { font-size: 11px; }
-  .modelBadge { max-width: 70px; font-size: 6.5px; padding: 2px 4px; border-radius: 2px; }
-  .btn  { padding: 4px 8px; font-size: 10px; }
-
-  /* On mobile hide Endorse/Copy buttons — they're in the Edit tab sidebar */
+  .fontPick { display: none; }
+  .bar { padding: 0 10px; height: 52px; gap: 8px; }
+  .logo { width: 30px; height: 30px; border-radius: 8px; }
+  .name { font-size: 13px; }
+  .marathiName { display: none; }
+  .modelBadge { max-width: 84px; font-size: 9px; padding: 2px 8px; }
+  .btn { padding: 6px 10px; font-size: 11px; }
   .btnGhost { display: none; }
-  /* But keep Print, PDF and the New design link */
-  .btnPrint, .btnSaffron, .btnNewDesign { display: inline-flex !important; }
+  .btnPrint, .btnSaffron { display: inline-flex !important; }
+  /* Audit U15: the overflow menu is the mobile home for the
+     hidden Endorse / Copy To buttons. */
+  .overflowWrap { display: block; }
 }

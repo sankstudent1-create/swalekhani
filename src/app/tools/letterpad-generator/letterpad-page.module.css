@@ -1,6 +1,6 @@
 /* ── Page root ───────────────────────────────────────────────── */
 .letterpadRoot {
-  background: #c0bbb2;
+  background: var(--st-panel);
   min-height: 100vh;
 }
 
@@ -8,8 +8,8 @@
 .mobileTabBar {
   display: flex;
   align-items: center;
-  background: #111827;
-  border-bottom: 1px solid #1e293b;
+  background: var(--st-bar-bg);
+  border-bottom: 1px solid var(--st-bar-border);
   position: sticky;
   top: calc(52px + env(safe-area-inset-top, 0px));          /* desktop appbar height */
   z-index: 100;
@@ -23,7 +23,7 @@
   padding: 10px 8px;
   background: transparent;
   border: none;
-  color: rgba(255,255,255,.5);
+  color: var(--st-chip-text);
   font-size: 12px;
   font-family: 'DM Sans', sans-serif;
   font-weight: 600;
@@ -32,32 +32,32 @@
   letter-spacing: .02em;
   border-bottom: 2px solid transparent;
 }
-.mobileTab:hover { color: rgba(255,255,255,.8); }
+.mobileTab:hover { color: var(--st-text); }
 .mobileTabActive {
-  color: #FF6600 !important;
-  border-bottom-color: #FF6600;
-  background: rgba(255,102,0,.07);
+  color: var(--st-accent) !important;
+  border-bottom-color: var(--st-accent);
+  background: var(--st-accent-soft);
 }
 
 /* Quick-access Print/PDF in mobile tab bar */
 .mobileTabPrint {
   padding: 7px 10px;
-  background: rgba(255,255,255,.06);
+  background: var(--st-chip-bg);
   border: none;
-  border-left: 1px solid rgba(255,255,255,.1);
-  color: rgba(255,255,255,.7);
+  border-left: 1px solid var(--st-chip-border);
+  color: var(--st-chip-text);
   font-size: 14px;
   cursor: pointer;
   flex-shrink: 0;
   transition: background .12s;
   font-family: 'DM Sans', sans-serif;
 }
-.mobileTabPrint:hover { background: rgba(255,255,255,.12); color: #fff; }
+.mobileTabPrint:hover { background: var(--st-chip-bg); color: var(--st-text); }
 .mobileTabPDF {
-  background: rgba(255,102,0,.2);
-  color: #FF8C00;
+  background: var(--st-accent-soft);
+  color: var(--st-accent);
 }
-.mobileTabPDF:hover { background: rgba(255,102,0,.35); }
+.mobileTabPDF:hover { filter: brightness(0.95); }
 
 /* ── Utility ─────────────────────────────────────────────────── */
 .hidden { display: none !important; }
@@ -69,24 +69,20 @@
   min-height: calc(100vh - 52px);
 }
 
-/* ── Sidebar column is scrollable on its own ─────────────────── */
+/* ── Sidebar column scrolls with the page (no trapped scroll) ── */
 .sidebarCol {
-  height: calc(100vh - 52px);
-  overflow-y: auto;
-  position: sticky;
-  top: 52px;
-  background: #1a1a1a;
+  background: var(--st-bg);
+  border-right: 1px solid var(--st-bar-border);
 }
 
 /* ── Preview area ────────────────────────────────────────────── */
 .preview {
-  background: #c0bbb2;
+  background: var(--st-panel);
   display: flex;
   flex-direction: column;
   align-items: center;
   padding: 20px 16px 60px;
   gap: 12px;
-  overflow-y: auto;
   min-height: calc(100vh - 52px);
 }
 
@@ -102,7 +98,7 @@
 
 .previewLabel {
   font-size: 9px;
-  color: rgba(255,255,255,.5);
+  color: var(--st-chip-text);
   font-family: 'DM Mono', monospace;
   margin-right: auto;
 }
@@ -116,17 +112,17 @@
 
 .clearBtn {
   padding: 5px 12px;
-  background: rgba(255,255,255,.12);
-  border: 1px solid rgba(255,255,255,.2);
-  border-radius: 4px;
+  background: var(--st-chip-bg);
+  border: 1px solid var(--st-chip-border);
+  border-radius: 10px;
   font-size: 10.5px;
-  color: rgba(255,255,255,.75);
+  color: var(--st-chip-text);
   cursor: pointer;
   font-family: 'DM Sans', sans-serif;
   transition: all .15s;
   white-space: nowrap;
 }
-.clearBtn:hover { background: rgba(255,255,255,.2); color: #fff; }
+.clearBtn:hover { background: var(--st-chip-bg); color: var(--st-text); }
 
 /* ── Paper wrapper — scales on small screens ─────────────────── */
 .paperWrap {
@@ -145,7 +141,7 @@
   /* Page size — must come first */
   @page {
     size: A4 portrait;
-    margin: 5mm; /* Tiny margin to prevent edge cropping by hardware printers */
+    margin: 0mm !important;
   }
 
   /* Root bg becomes white */
@@ -168,15 +164,15 @@
   .letterpadRoot :global([class*="editHint"]) { display: none !important; }
 
   /* ── Layout reset ───────────────────────────────── */
-  .workspace    { display: block !important; }
-  .preview      { padding: 0 !important; background: #fff !important; gap: 0 !important; min-height: 0 !important; }
+  .workspace    { display: block !important; margin: 0 !important; padding: 0 !important; }
+  .preview      { padding: 0 !important; margin: 0 !important; background: #fff !important; gap: 0 !important; min-height: 0 !important; }
   
-  /* Allow natural 100% width for iOS print engine scaling */
+  /* Paper wrap locks to exact A4 width with zero margins */
   .paperWrap {
     position: relative !important;
     transform: none !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
     height: auto !important;
     margin: 0 auto !important;
     padding: 0 !important;
@@ -187,9 +183,9 @@
   /* Reset the child */
   .paperWrap > * {
     transform: none !important;
-    margin-bottom: 0 !important;
-    width: 100% !important;
-    max-width: 100% !important;
+    margin: 0 auto !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
   }
 
   /* ── Content clean-up ───────────────────────────── */
@@ -281,6 +277,11 @@
   .preview {
     padding: 8px 4px 30px;
     min-height: calc(100vh - 104px);
+    /* The paper holds a 360px minimum (scale floor 0.45), so on a
+       screen narrower than ~370px it is wider than the viewport —
+       let the preview scroll horizontally to it instead of clipping
+       the paper's right edge (the ≤900px rule hides overflow). */
+    overflow-x: auto;
   }
 
   /* Tighter paper scale on very small phones */

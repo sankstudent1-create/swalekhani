@@ -1,23 +1,71 @@
 @import "tailwindcss";
 
+/* Class-based dark mode (toggled via <html class="dark">) */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ── Studio theme variables (CSS-module components) ── */
 :root {
-  --background: #07090f;
-  --foreground: #e5e9f6;
-  --brand-orange: #f29a4a;
-  --brand-pink: #f06a9b;
-  --brand-sky: #67a9ff;
-  --brand-orange-light: #3b2617;
-  --brand-pink-light: #3a1f31;
-  --brand-sky-light: #1b2d47;
-  --accent-warm: #f0b05d;
-  --accent-cool: #6ab0ff;
-  --surface-1: #0f131d;
-  --surface-2: #151a26;
-  --surface-3: #1c2332;
-  --border-soft: rgba(255, 255, 255, 0.1);
+  --st-bg: #ffffff;
+  --st-panel: #efe9df;
+  --st-input: #ffffff;
+  --st-text: #1e293b;
+  --st-muted: #64748b;
+  --st-faint: #94a3b8;
+  --st-border: rgba(30, 41, 59, 0.14);
+  --st-border-strong: #cbd5e1;
+  --st-accent: #ea7c28;
+  --st-accent-soft: rgba(234, 124, 40, 0.08);
+  --st-scroll: #cbd5e1;
+  --st-bar-bg: rgba(255, 255, 255, 0.85);
+  --st-bar-border: rgba(30, 41, 59, 0.1);
+  --st-bar-shadow: 0 3px 16px rgba(0, 0, 0, 0.08);
+  --st-chip-bg: rgba(30, 41, 59, 0.05);
+  --st-chip-border: rgba(30, 41, 59, 0.14);
+  --st-chip-text: rgba(30, 41, 59, 0.55);
+}
+.dark {
+  --st-bg: #18223a;
+  --st-panel: #0f1827;
+  --st-input: #0f1827;
+  --st-text: #b8c8e8;
+  --st-muted: #5878a8;
+  --st-faint: #344e78;
+  --st-border: #293958;
+  --st-border-strong: #405898;
+  --st-accent: #ff6600;
+  --st-accent-soft: rgba(255, 102, 0, 0.06);
+  --st-scroll: #293958;
+  --st-bar-bg: rgba(15, 19, 29, 0.85);
+  --st-bar-border: rgba(255, 255, 255, 0.05);
+  --st-bar-shadow: 0 3px 16px rgba(0, 0, 0, 0.5);
+  --st-chip-bg: rgba(255, 255, 255, 0.07);
+  --st-chip-border: rgba(255, 255, 255, 0.15);
+  --st-chip-text: rgba(255, 255, 255, 0.55);
+}
+
+:root {
+  --background: #f7f5f1;
+  --foreground: #1e293b;
+  --brand-orange: #ea7c28;
+  --brand-pink: #e0528a;
+  --brand-sky: #3b82c4;
+  --brand-orange-light: #fdeeda;
+  --brand-pink-light: #fbdcea;
+  --brand-sky-light: #dbeafe;
+  --accent-warm: #d97a1f;
+  --accent-cool: #3b82c4;
+  --surface-1: #ffffff;
+  --surface-2: #f1ede6;
+  --surface-3: #e8e2d6;
+  --border-soft: rgba(30, 41, 59, 0.12);
   --site-combo-main: linear-gradient(96deg, var(--brand-orange) 0%, var(--brand-pink) 52%, var(--brand-sky) 100%);
   --site-combo-warm: linear-gradient(120deg, #f4aa66, #f27ea9);
   --site-combo-cool: linear-gradient(120deg, #7fb6ff, #c97bb7);
+}
+
+.dark {
+  --background: #0a0d13;
+  --foreground: #f1f5f9;
 }
 
 @theme inline {
@@ -31,9 +79,9 @@
 
 body {
   background:
-    radial-gradient(circle at 14% -8%, rgba(242, 154, 74, 0.22), transparent 42%),
-    radial-gradient(circle at 90% 18%, rgba(103, 169, 255, 0.18), transparent 36%),
-    radial-gradient(circle at 50% 100%, rgba(240, 106, 155, 0.16), transparent 48%),
+    radial-gradient(circle at 14% -8%, rgba(234, 124, 40, 0.10), transparent 42%),
+    radial-gradient(circle at 90% 18%, rgba(59, 130, 196, 0.08), transparent 36%),
+    radial-gradient(circle at 50% 100%, rgba(224, 82, 138, 0.07), transparent 48%),
     var(--background);
   color: var(--foreground);
   font-family: var(--font-inter), system-ui, -apple-system, sans-serif;
@@ -324,7 +372,9 @@ h1, h2, h3, h4, h5, h6 {
 .ui-success-overlay {
   position: fixed;
   inset: 0;
-  z-index: 70;
+  /* Audit U8: above the AI panel's z-index 9999, so a success
+     popup is never hidden behind the chat panel. */
+  z-index: 10000;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -337,10 +387,19 @@ h1, h2, h3, h4, h5, h6 {
   position: relative;
   width: min(32rem, 100%);
   border-radius: 1.2rem;
-  border: 1px solid rgba(229, 233, 246, 0.15);
-  background: linear-gradient(165deg, #26202f, #182234);
+  /* Audit U8: the background used to be a hardcoded dark gradient
+     in both themes, while the title is dark text in light mode
+     (near-black on dark). Light theme gets a light surface now;
+     the dark gradient is kept for dark mode only. */
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: linear-gradient(165deg, #ffffff, #f1f5f9);
   box-shadow: 0 26px 60px rgba(0, 0, 0, 0.52);
   animation: popupIn 240ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.dark .ui-success-popup {
+  border: 1px solid rgba(229, 233, 246, 0.15);
+  background: linear-gradient(165deg, #26202f, #182234);
 }
 
 .ui-success-popup:focus-visible {
@@ -407,10 +466,6 @@ h1, h2, h3, h4, h5, h6 {
   .animate-fade-in-up {
     animation: none !important;
   }
-}
-
-p {
-  color: rgba(229, 233, 246, 0.92);
 }
 
 /* Scrollbar styling */
@@ -565,11 +620,20 @@ body {
 }
 
 /* --- PDF Generation & Print Hiding Rules --- */
+/* NOTE (live 2026-11-28): this rule used to include
+   `body[data-generating-pdf="true"] [class*="footer"]`, which hid
+   EVERY element whose class contains "footer" — including the
+   footer itself (its CSS-module class is LetterPaper_footer__…).
+   That is why the PNG export had no footer at all (verified:
+   zero non-white pixels below y=1007 of 2246) even though the
+   footer rendered on screen. The intent was only to hide the
+   footer EDITING bar; that is already hidden by the specific
+   .footerHoverBar rule in LetterPaper.module.css, so the broad
+   [class*="footer"] line is removed, not narrowed. */
 body[data-generating-pdf="true"] [class*="logoPh"],
 body[data-generating-pdf="true"] [class*="resizeHandle"],
 body[data-generating-pdf="true"] [class*="delBtn"],
-body[data-generating-pdf="true"] [class*="editHint"],
-body[data-generating-pdf="true"] [class*="footer"] {
+body[data-generating-pdf="true"] [class*="editHint"] {
   display: none !important;
 }
 body[data-generating-pdf="true"] [class*="dlogo"] {
@@ -577,6 +641,29 @@ body[data-generating-pdf="true"] [class*="dlogo"] {
 }
 body[data-generating-pdf="true"] [class*="editable"] {
   border-bottom: none !important;
+  background: transparent !important;
+}
+body[data-generating-pdf="true"] [class*="editable"]:empty::before,
+body[data-generating-pdf="true"] .editable:empty::before,
+body[data-generating-pdf="true"] [data-empty="true"]::before {
+  content: none !important;
+  display: none !important;
+  color: transparent !important;
+  opacity: 0 !important;
+  visibility: hidden !important;
+}
+body[data-generating-pdf="true"] [class*="editable"]:empty,
+body[data-generating-pdf="true"] .editable:empty,
+body[data-generating-pdf="true"] [data-empty="true"] {
+  display: none !important;
+}
+body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"],
+body[data-generating-pdf="true"] .hideIfEmptyPrint {
+  display: none !important;
+}
+body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([class*="editable"]:empty),
+body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="true"]) {
+  display: none !important;
 }
 
 @media print {
@@ -591,5 +678,125 @@ body[data-generating-pdf="true"] [class*="editable"] {
   }
   [class*="editable"] {
     border-bottom: none !important;
+    background: transparent !important;
+  }
+  [class*="editable"]:empty::before,
+  .editable:empty::before {
+    content: none !important;
+    display: none !important;
+    color: transparent !important;
+    opacity: 0 !important;
+  }
+  [class*="editable"]:empty,
+  .editable:empty {
+    display: none !important;
+  }
+  [class*="hideIfEmptyPrint"],
+  .hideIfEmptyPrint {
+    display: none !important;
+  }
+  [class*="hideIfEmptyPrint"]:has([class*="editable"]:empty),
+  .hideIfEmptyPrint:has(.editable:empty) {
+    display: none !important;
+  }
+
+  /* Profession Template Page Print Optimization */
+  body:has(#printable-letterpad) {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  body:has(#printable-letterpad) nav,
+  body:has(#printable-letterpad) footer,
+  body:has(#printable-letterpad) [class*="AdSlot"],
+  body:has(#printable-letterpad) button,
+  body:has(#printable-letterpad) .not-prose:not(:has(#printable-letterpad)),
+  body:has(#printable-letterpad) h1,
+  body:has(#printable-letterpad) p,
+  body:has(#printable-letterpad) section {
+    display: none !important;
+  }
+  body:has(#printable-letterpad) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  #printable-letterpad {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 20mm !important;
+    box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    page-break-inside: avoid !important;
   }
 }
+
+
+
+/* ── In-house site fonts per language (live 2026-11-28) ──
+   The bundled Noto Sans fonts (public/fonts/, the same files
+   the PDF uses) served via @font-face — no external font
+   service. The SiteLangProvider sets html[data-site-lang],
+   and the rules below pick the font made for that script.
+   CJK has no bundled font (each ~8MB); those three use the
+   device's system CJK fonts. */
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('/fonts/NotoSansDevanagari-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Devanagari'; src: url('/fonts/NotoSansDevanagari-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Bengali'; src: url('/fonts/NotoSansBengali-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Bengali'; src: url('/fonts/NotoSansBengali-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('/fonts/NotoSansTamil-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Tamil'; src: url('/fonts/NotoSansTamil-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Telugu'; src: url('/fonts/NotoSansTelugu-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Telugu'; src: url('/fonts/NotoSansTelugu-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gujarati'; src: url('/fonts/NotoSansGujarati-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gujarati'; src: url('/fonts/NotoSansGujarati-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gurmukhi'; src: url('/fonts/NotoSansGurmukhi-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Gurmukhi'; src: url('/fonts/NotoSansGurmukhi-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Kannada'; src: url('/fonts/NotoSansKannada-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Kannada'; src: url('/fonts/NotoSansKannada-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Malayalam'; src: url('/fonts/NotoSansMalayalam-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Malayalam'; src: url('/fonts/NotoSansMalayalam-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Naskh Arabic'; src: url('/fonts/NotoNaskhArabic-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Naskh Arabic'; src: url('/fonts/NotoNaskhArabic-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Oriya'; src: url('/fonts/NotoSansOriya-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans Oriya'; src: url('/fonts/NotoSansOriya-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans'; src: url('/fonts/NotoSans-Regular.ttf') format('truetype'); font-weight: 400; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Noto Sans'; src: url('/fonts/NotoSans-Bold.ttf') format('truetype'); font-weight: 700; font-style: normal; font-display: swap; }
+
+/* Per-language font: the body (and the heading font) follow
+   the script of the selected site language. Devanagari
+   (Hindi/Marathi) uses Poppins first — it ships a Devanagari
+   subset (loaded in layout.tsx) and matches the site's
+   heading font — with Noto Sans Devanagari as the fallback. */
+html[data-site-lang="hi"] body, html[data-site-lang="mr"] body,
+html[data-site-lang="hi"] h1, html[data-site-lang="hi"] h2, html[data-site-lang="hi"] h3, html[data-site-lang="hi"] h4, html[data-site-lang="hi"] h5, html[data-site-lang="hi"] h6, html[data-site-lang="hi"] .font-heading, html[data-site-lang="mr"] h1, html[data-site-lang="mr"] h2, html[data-site-lang="mr"] h3, html[data-site-lang="mr"] h4, html[data-site-lang="mr"] h5, html[data-site-lang="mr"] h6, html[data-site-lang="mr"] .font-heading { font-family: 'Poppins', 'Noto Sans Devanagari', sans-serif; }
+html[data-site-lang="bn"] body, html[data-site-lang="as"] body,
+html[data-site-lang="bn"] h1, html[data-site-lang="bn"] h2, html[data-site-lang="bn"] h3, html[data-site-lang="bn"] h4, html[data-site-lang="bn"] h5, html[data-site-lang="bn"] h6, html[data-site-lang="bn"] .font-heading, html[data-site-lang="as"] h1, html[data-site-lang="as"] h2, html[data-site-lang="as"] h3, html[data-site-lang="as"] h4, html[data-site-lang="as"] h5, html[data-site-lang="as"] h6, html[data-site-lang="as"] .font-heading { font-family: 'Noto Sans Bengali', sans-serif; }
+html[data-site-lang="ta"] body,
+html[data-site-lang="ta"] h1, html[data-site-lang="ta"] h2, html[data-site-lang="ta"] h3, html[data-site-lang="ta"] h4, html[data-site-lang="ta"] h5, html[data-site-lang="ta"] h6, html[data-site-lang="ta"] .font-heading { font-family: 'Noto Sans Tamil', sans-serif; }
+html[data-site-lang="te"] body,
+html[data-site-lang="te"] h1, html[data-site-lang="te"] h2, html[data-site-lang="te"] h3, html[data-site-lang="te"] h4, html[data-site-lang="te"] h5, html[data-site-lang="te"] h6, html[data-site-lang="te"] .font-heading { font-family: 'Noto Sans Telugu', sans-serif; }
+html[data-site-lang="gu"] body,
+html[data-site-lang="gu"] h1, html[data-site-lang="gu"] h2, html[data-site-lang="gu"] h3, html[data-site-lang="gu"] h4, html[data-site-lang="gu"] h5, html[data-site-lang="gu"] h6, html[data-site-lang="gu"] .font-heading { font-family: 'Noto Sans Gujarati', sans-serif; }
+html[data-site-lang="pa"] body,
+html[data-site-lang="pa"] h1, html[data-site-lang="pa"] h2, html[data-site-lang="pa"] h3, html[data-site-lang="pa"] h4, html[data-site-lang="pa"] h5, html[data-site-lang="pa"] h6, html[data-site-lang="pa"] .font-heading { font-family: 'Noto Sans Gurmukhi', sans-serif; }
+html[data-site-lang="kn"] body,
+html[data-site-lang="kn"] h1, html[data-site-lang="kn"] h2, html[data-site-lang="kn"] h3, html[data-site-lang="kn"] h4, html[data-site-lang="kn"] h5, html[data-site-lang="kn"] h6, html[data-site-lang="kn"] .font-heading { font-family: 'Noto Sans Kannada', sans-serif; }
+html[data-site-lang="ml"] body,
+html[data-site-lang="ml"] h1, html[data-site-lang="ml"] h2, html[data-site-lang="ml"] h3, html[data-site-lang="ml"] h4, html[data-site-lang="ml"] h5, html[data-site-lang="ml"] h6, html[data-site-lang="ml"] .font-heading { font-family: 'Noto Sans Malayalam', sans-serif; }
+html[data-site-lang="ur"] body, html[data-site-lang="ar"] body,
+html[data-site-lang="ur"] h1, html[data-site-lang="ur"] h2, html[data-site-lang="ur"] h3, html[data-site-lang="ur"] h4, html[data-site-lang="ur"] h5, html[data-site-lang="ur"] h6, html[data-site-lang="ur"] .font-heading, html[data-site-lang="ar"] h1, html[data-site-lang="ar"] h2, html[data-site-lang="ar"] h3, html[data-site-lang="ar"] h4, html[data-site-lang="ar"] h5, html[data-site-lang="ar"] h6, html[data-site-lang="ar"] .font-heading { font-family: 'Noto Naskh Arabic', sans-serif; }
+html[data-site-lang="or"] body,
+html[data-site-lang="or"] h1, html[data-site-lang="or"] h2, html[data-site-lang="or"] h3, html[data-site-lang="or"] h4, html[data-site-lang="or"] h5, html[data-site-lang="or"] h6, html[data-site-lang="or"] .font-heading { font-family: 'Noto Sans Oriya', sans-serif; }
+html[data-site-lang="ru"] body,
+html[data-site-lang="ru"] h1, html[data-site-lang="ru"] h2, html[data-site-lang="ru"] h3, html[data-site-lang="ru"] h4, html[data-site-lang="ru"] h5, html[data-site-lang="ru"] h6, html[data-site-lang="ru"] .font-heading { font-family: 'Noto Sans', 'Outfit', sans-serif; }
+html[data-site-lang="zh"] body,
+html[data-site-lang="zh"] h1, html[data-site-lang="zh"] h2, html[data-site-lang="zh"] h3, html[data-site-lang="zh"] h4, html[data-site-lang="zh"] h5, html[data-site-lang="zh"] h6, html[data-site-lang="zh"] .font-heading { font-family: 'PingFang SC', 'Microsoft YaHei', 'Noto Sans SC', sans-serif; }
+html[data-site-lang="ja"] body,
+html[data-site-lang="ja"] h1, html[data-site-lang="ja"] h2, html[data-site-lang="ja"] h3, html[data-site-lang="ja"] h4, html[data-site-lang="ja"] h5, html[data-site-lang="ja"] h6, html[data-site-lang="ja"] .font-heading { font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; }
+html[data-site-lang="ko"] body,
+html[data-site-lang="ko"] h1, html[data-site-lang="ko"] h2, html[data-site-lang="ko"] h3, html[data-site-lang="ko"] h4, html[data-site-lang="ko"] h5, html[data-site-lang="ko"] h6, html[data-site-lang="ko"] .font-heading { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }

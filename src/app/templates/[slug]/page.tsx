@@ -55,7 +55,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  openGraph: {
  title: shortTitle,
  description: template.shortDesc,
- url: `https://swalekhani.vercel.app/templates/${slug}`,
+ url: `https://swalekhani.swinfosystems.tech/templates/${slug}`,
  images: ['/icon-512.png'],
  type: 'article',
  },
@@ -114,9 +114,9 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  "@context": "https://schema.org",
  "@type": "BreadcrumbList",
  itemListElement: [
- { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.vercel.app/" },
- { "@type": "ListItem", position: 2, name: "Letterhead Templates", item: "https://swalekhani.vercel.app/templates" },
- { "@type": "ListItem", position: 3, name: template.profession, item: `https://swalekhani.vercel.app/templates/${slug}` },
+ { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.swinfosystems.tech/" },
+ { "@type": "ListItem", position: 2, name: "Letterhead Templates", item: "https://swalekhani.swinfosystems.tech/templates" },
+ { "@type": "ListItem", position: 3, name: template.profession, item: `https://swalekhani.swinfosystems.tech/templates/${slug}` },
  ],
  };
 

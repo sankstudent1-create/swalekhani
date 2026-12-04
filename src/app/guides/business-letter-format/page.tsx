@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Business Letter Format & Writing Guide",
     description:
       "The standard business letter format — structure, sample outline, and mistakes to avoid — with a free letterpad generator.",
-    url: "https://swalekhani.vercel.app/guides/business-letter-format",
+    url: "https://swalekhani.swinfosystems.tech/guides/business-letter-format",
     images: ["/og/company-letterpad.png"],
     type: "article",
   },

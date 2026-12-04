@@ -10,7 +10,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Terms of Service',
  description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP.',
- url: 'https://swalekhani.vercel.app/terms',
+ url: 'https://swalekhani.swinfosystems.tech/terms',
  images: ['/icon-512.png'],
  type: 'website',
  },

@@ -17,7 +17,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: "Professional Letterpad Templates & Format Library",
  description: "Browse and customize corporate, academic, and business letterpads with AI drafting.",
- url: "https://swalekhani.vercel.app/templates",
+ url: "https://swalekhani.swinfosystems.tech/templates",
  images: ["/icon-512.png"],
  type: "website",
  },

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Contact Swalekhani — Support & Enquiries',
  description: 'Get help with Swalekhani letters, templates, and PDF export, or send a feature request.',
- url: 'https://swalekhani.vercel.app/contact',
+ url: 'https://swalekhani.swinfosystems.tech/contact',
  images: ['/icon-512.png'],
  type: 'website',
  },

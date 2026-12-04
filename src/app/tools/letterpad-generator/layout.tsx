@@ -19,7 +19,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Professional AI Letterpad Studio & Generator',
  description: 'AI-powered letterpad and document generator. Draft perfectly formatted corporate, business, and bilingual letters instantly.',
- url: 'https://swalekhani.vercel.app/tools/letterpad-generator',
+ url: 'https://swalekhani.swinfosystems.tech/tools/letterpad-generator',
  images: ['/icon-512.png'],
  type: 'website'
  },

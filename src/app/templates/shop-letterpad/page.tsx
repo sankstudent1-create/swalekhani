@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Shop Letterpad Design & Letterhead',
  description: 'Design a GST-ready shop letterhead and retail business pad with instant PDF export.',
- url: 'https://swalekhani.vercel.app/templates/shop-letterpad',
+ url: 'https://swalekhani.swinfosystems.tech/templates/shop-letterpad',
  images: ['/og/shop-letterpad.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Salary Certificate Request Letter",
     description:
       "Request a salary certificate from your employer with the right format — sample letter and checklist included.",
-    url: "https://swalekhani.vercel.app/guides/salary-certificate-request-letter",
+    url: "https://swalekhani.swinfosystems.tech/guides/salary-certificate-request-letter",
     images: ["/og/company-letterpad.png"],
     type: "article",
   },

@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     title: "Letter Writing Guides & Formats | Swalekhani",
     description:
       "Practical letter-writing guides with formats, sample outlines, and common mistakes — in English, Hindi, and Marathi.",
-    url: "https://swalekhani.vercel.app/guides",
+    url: "https://swalekhani.swinfosystems.tech/guides",
     images: ["/icon-512.png"],
     type: "website",
   },
@@ -63,8 +63,8 @@ export default function GuidesIndexPage() {
     "@context": "https://schema.org",
     "@type": "BreadcrumbList",
     itemListElement: [
-      { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.vercel.app/" },
-      { "@type": "ListItem", position: 2, name: "Guides", item: "https://swalekhani.vercel.app/guides" },
+      { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.swinfosystems.tech/" },
+      { "@type": "ListItem", position: 2, name: "Guides", item: "https://swalekhani.swinfosystems.tech/guides" },
     ],
   };
   return (

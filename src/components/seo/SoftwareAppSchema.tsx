@@ -9,12 +9,12 @@ export default function SoftwareAppSchema() {
  "applicationCategory": "BusinessApplication",
  "operatingSystem": "All (Web Browser, Windows, macOS, Android, iOS)",
  "description": "India's professional AI-powered letterpad generator and document drafting platform. Generate corporate, legal, bilingual Hindi-English, and personal letterpads with instant PDF export.",
- "url": "https://swalekhani.vercel.app/tools/letterpad-generator",
- "image": "https://swalekhani.vercel.app/icon-512.png",
+ "url": "https://swalekhani.swinfosystems.tech/tools/letterpad-generator",
+ "image": "https://swalekhani.swinfosystems.tech/icon-512.png",
  "author": {
  "@type": "Organization",
  "name": "SW InfoSystems",
- "url": "https://swalekhani.vercel.app"
+ "url": "https://swalekhani.swinfosystems.tech"
  },
  "offers": {
  "@type": "Offer",

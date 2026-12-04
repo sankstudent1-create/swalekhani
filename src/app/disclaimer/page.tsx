@@ -10,7 +10,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Disclaimer',
  description: 'Disclaimer for Swalekhani by Swinfosystems LLP — AI drafts must be reviewed before official or legal use.',
- url: 'https://swalekhani.vercel.app/disclaimer',
+ url: 'https://swalekhani.swinfosystems.tech/disclaimer',
  images: ['/icon-512.png'],
  type: 'website',
  },

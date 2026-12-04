@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'School Letterhead Format & Letterpad',
  description: 'Design an official school letterhead with affiliation number, motto and AI drafting.',
- url: 'https://swalekhani.vercel.app/templates/school-letterpad',
+ url: 'https://swalekhani.swinfosystems.tech/templates/school-letterpad',
  images: ['/og/school-letterpad.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

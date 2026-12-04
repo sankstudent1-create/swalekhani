@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Bank Letter Format & Writing Guide",
     description:
       "The standard bank letter format — structure, sample outline, and mistakes to avoid — with a free drafting tool.",
-    url: "https://swalekhani.vercel.app/guides/bank-letter-format",
+    url: "https://swalekhani.swinfosystems.tech/guides/bank-letter-format",
     images: ["/og/company-letterpad.png"],
     type: "article",
   },

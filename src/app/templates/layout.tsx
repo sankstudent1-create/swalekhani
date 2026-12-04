@@ -18,7 +18,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Professional Letterhead & Profession Template Library',
  description: 'Browse 12+ authentic, professionally structured letterheads for Indian professions and businesses.',
- url: 'https://swalekhani.vercel.app/templates',
+ url: 'https://swalekhani.swinfosystems.tech/templates',
  images: ['/icon-512.png'],
  type: 'website',
  },

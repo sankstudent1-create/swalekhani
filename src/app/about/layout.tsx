@@ -9,7 +9,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'About | AI Letterpad Studio',
  description: 'Learn about Swalekhani by Swinfosystems LLP — India’s modern AI-powered Letterpad Studio.',
- url: 'https://swalekhani.vercel.app/about',
+ url: 'https://swalekhani.swinfosystems.tech/about',
  images: ['/icon-512.png'],
  type: 'website',
  },

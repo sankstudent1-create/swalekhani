@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Legal Notice Format & Drafting Guide",
     description:
       "The standard legal notice format — structure, sample outline, and mistakes to avoid — with a free drafting tool.",
-    url: "https://swalekhani.vercel.app/guides/legal-notice-format",
+    url: "https://swalekhani.swinfosystems.tech/guides/legal-notice-format",
     images: ["/og/company-letterpad.png"],
     type: "article",
   },

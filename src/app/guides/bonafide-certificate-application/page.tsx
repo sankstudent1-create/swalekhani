@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Bonafide Certificate Application",
     description:
       "Apply for a bonafide certificate from your school or college — format, sample application, and checklist included.",
-    url: "https://swalekhani.vercel.app/guides/bonafide-certificate-application",
+    url: "https://swalekhani.swinfosystems.tech/guides/bonafide-certificate-application",
     images: ["/og/school-letterpad.png"],
     type: "article",
   },

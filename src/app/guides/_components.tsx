@@ -6,7 +6,7 @@ export interface GuideFaq {
   a: string;
 }
 
-const SITE_URL = "https://swalekhani.vercel.app";
+const SITE_URL = "https://swalekhani.swinfosystems.tech";
 
 /**
  * Shared chrome for /guides/* pages (server components only).

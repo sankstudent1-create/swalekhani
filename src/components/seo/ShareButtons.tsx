@@ -16,7 +16,7 @@ export default function ShareButtons({ title, url, description }: ShareButtonsPr
 
  const shareUrl = typeof window !== 'undefined' 
  ? (url || window.location.href) 
- : (url || 'https://swalekhani.vercel.app');
+ : (url || 'https://swalekhani.swinfosystems.tech');
 
  const shareText = `${title} - Free format & generator on Swalekhani:\n${shareUrl}`;
  const whatsappUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(shareText)}`;

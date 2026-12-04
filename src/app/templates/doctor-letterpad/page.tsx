@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Doctor Letterhead & Prescription Pad',
  description: 'Design an NMC-compliant doctor letterhead and prescription pad with clinic timings.',
- url: 'https://swalekhani.vercel.app/templates/doctor-letterpad',
+ url: 'https://swalekhani.swinfosystems.tech/templates/doctor-letterpad',
  images: ['/og/doctor-letterpad.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

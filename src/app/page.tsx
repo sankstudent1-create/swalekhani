@@ -196,8 +196,8 @@ export default function HomePage() {
     "@context": "https://schema.org",
     "@type": "Organization",
     name: "Swalekhani",
-    url: "https://swalekhani.vercel.app/",
-    logo: "https://swalekhani.vercel.app/icon-512.png",
+    url: "https://swalekhani.swinfosystems.tech/",
+    logo: "https://swalekhani.swinfosystems.tech/icon-512.png",
     description:
       "Swalekhani is an AI-powered letterpad and document generator by Swinfosystems LLP for corporate, personal, legal, and complaint letters in English, Hindi, and bilingual formats.",
     email: "advsanket01@gmail.com",
@@ -208,7 +208,7 @@ export default function HomePage() {
     "@context": "https://schema.org",
     "@type": "WebSite",
     name: "Swalekhani",
-    url: "https://swalekhani.vercel.app/",
+    url: "https://swalekhani.swinfosystems.tech/",
     inLanguage: ["en", "hi", "mr"],
     publisher: { "@type": "Organization", name: "Swalekhani" },
   };

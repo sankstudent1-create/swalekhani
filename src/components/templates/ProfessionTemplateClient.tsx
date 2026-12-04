@@ -601,7 +601,7 @@ export default function ProfessionTemplateClient({ template, adsEnabled }: Props
  <ShareButtons
  title={`${template.title} - Free Maker on Swalekhani`}
  description={template.shortDesc}
- url={`https://swalekhani.vercel.app/templates/${template.slug}`}
+ url={`https://swalekhani.swinfosystems.tech/templates/${template.slug}`}
  />
 
  {/* ── FAQ ACCORDION WITH FAQPAGESCHEMA ── */}

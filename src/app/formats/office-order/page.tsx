@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Office Order Format for Companies',
  description: 'Create a standard corporate office order for transfers, postings, promotions and sanctions.',
- url: 'https://swalekhani.vercel.app/formats/office-order',
+ url: 'https://swalekhani.swinfosystems.tech/formats/office-order',
  images: ['/og/office-order.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

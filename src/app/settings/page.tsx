@@ -13,7 +13,7 @@ export const metadata: Metadata = {
     title: "Notification & Email Settings | Swalekhani",
     description:
       "Turn Swalekhani notifications on or off, delete your push subscription, or unsubscribe from the newsletter — no account needed.",
-    url: "https://swalekhani.vercel.app/settings",
+    url: "https://swalekhani.swinfosystems.tech/settings",
     images: ["/icon-512.png"],
     type: "website",
   },
@@ -30,8 +30,8 @@ const breadcrumbJsonLd = {
   "@context": "https://schema.org",
   "@type": "BreadcrumbList",
   itemListElement: [
-    { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.vercel.app/" },
-    { "@type": "ListItem", position: 2, name: "Settings", item: "https://swalekhani.vercel.app/settings" },
+    { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.swinfosystems.tech/" },
+    { "@type": "ListItem", position: 2, name: "Settings", item: "https://swalekhani.swinfosystems.tech/settings" },
   ],
 };
 

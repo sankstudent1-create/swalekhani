@@ -69,7 +69,7 @@ const teamMembers: TeamMember[] = [
 
 export default function AboutPage() {
  const { t } = useSiteLang();
- const websiteUrl = process.env.NEXT_PUBLIC_COMPANY_WEBSITE ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://swalekhani.vercel.app";
+ const websiteUrl = process.env.NEXT_PUBLIC_COMPANY_WEBSITE ?? process.env.NEXT_PUBLIC_SITE_URL ?? "https://swalekhani.swinfosystems.tech";
  const websiteLabel = websiteUrl.replace(/^https?:\/\//, "").replace(/\/$/, "");
 
  // Values + why-choose items live inside the component: their

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     title: "Letter Formats | Swalekhani",
     description:
       "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more.",
-    url: "https://swalekhani.vercel.app/formats",
+    url: "https://swalekhani.swinfosystems.tech/formats",
     images: ["/icon-512.png"],
     type: "website",
   },

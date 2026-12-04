@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "Experience Letter Request Format",
     description:
       "Request an experience letter from your employer with the right format — sample letter and checklist included.",
-    url: "https://swalekhani.vercel.app/guides/experience-letter-request",
+    url: "https://swalekhani.swinfosystems.tech/guides/experience-letter-request",
     images: ["/og/company-letterpad.png"],
     type: "article",
   },

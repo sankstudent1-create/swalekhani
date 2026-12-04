@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Company Letterhead Maker Online',
  description: 'Design a professional company letterhead with logo, GSTIN details and AI drafting.',
- url: 'https://swalekhani.vercel.app/templates/company-letterpad',
+ url: 'https://swalekhani.swinfosystems.tech/templates/company-letterpad',
  images: ['/og/company-letterpad.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'Complaint Letter Format for Consumers',
  description: 'Draft a firm, professional complaint letter for products, services and billing disputes.',
- url: 'https://swalekhani.vercel.app/formats/complaint-letter',
+ url: 'https://swalekhani.swinfosystems.tech/formats/complaint-letter',
  images: ['/icon-512.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

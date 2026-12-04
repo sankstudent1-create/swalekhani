@@ -14,7 +14,7 @@ export const metadata: Metadata = {
  openGraph: {
  title: 'RTI Application Format — Section 6(1)',
  description: 'Draft an RTI application under Section 6(1) of the RTI Act 2005 with AI drafting.',
- url: 'https://swalekhani.vercel.app/formats/rti-application',
+ url: 'https://swalekhani.swinfosystems.tech/formats/rti-application',
  images: ['/og/rti-application.png'],
  type: 'article',
  },
@@ -43,7 +43,7 @@ function breadcrumbJsonLd(items: { name: string; url: string }[]) {
  return {
  '@context': 'https://schema.org',
  '@type': 'BreadcrumbList',
- itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.swinfosystems.tech${item.url}` })),
  };
 }
 

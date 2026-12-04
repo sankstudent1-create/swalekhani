@@ -81,34 +81,93 @@ failedEmails }` — counts only, never full bodies.
 projects already use (srotfinance, fin and swinfosystems all carry
 `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` env vars on Vercel; no Resend or
 other sender exists anywhere on the team). No new account was created.
-Transport is nodemailer, no hand-rolled SMTP.
+Transport is nodemailer, no hand-rolled SMTP. The sender is chosen
+purely by env vars — Gmail SMTP or Zoho SMTP both work with the same
+code (see `src/lib/newsletter-sender.ts`).
 
-**Not wired yet on swalekhani.** The endpoint is built and admin-gated,
-but the swalekhani Vercel project has NO `SMTP_*` vars — so it answers
-503 until they are set. Vercel never returns env values, so the values
-cannot be copied by an agent: **Sanket's step is to copy the SMTP values
-from a sister project (or the mail account) into the swalekhani project
-in Vercel → Settings → Environment Variables, preview + production, then
-redeploy.** Env names (never values):
-`SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURE` (`true`/`false`),
-`SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (the From address readers see —
-set it to a Swalekhani address, not a sister project's).
-`NEWSLETTER_ADMIN_SECRET` is optional: when unset, the route uses the
-existing `PUSH_TEST_ADMIN_SECRET`.
+**Zoho is the Swalekhani sender (2026-12-04).** The mailbox is
+hq@swinfosystems.tech (Mail Free, active; contact@swinfosystems.tech
+is an alias on it; MX/SPF/DKIM live). When the SMTP host is a Zoho
+host and `SMTP_FROM` is unset, the From header defaults to
+`Swalekhani <hq@swinfosystems.tech>`. See §"Zoho Mail sender — the
+credential Sanket must create" for the exact values and steps.
 
-**Why not Gmail / Zoho:** the Gmail connector is connected (account
+**Why not Gmail:** the Gmail connector is connected (account
 sanketwanveinfosystems@gmail.com, send scope granted) but it only runs
-from this machine's CLI — a Vercel server route cannot call it. Zoho is
-only a client-side opt-in form on swinfosystems.tech
-(`ma.zoho.in` widget); a Zoho web login is saved in the vault, but that
-is not an SMTP credential and must not be used as one. So SMTP on
-swalekhani is the sender, and the missing piece is only the env values.
+from this machine's CLI — a Vercel server route cannot call it. Gmail
+SMTP still works through this endpoint if the Gmail SMTP vars are set
+instead, but Zoho is the chosen sender. **A Zoho web login is NOT an
+SMTP credential** — the password Sanket types into mail.zoho.com must
+never be put in `SMTP_PASS`. What SMTP needs is a Zoho
+application-specific password (see below).
 
 **Test-send procedure** (only after the Supabase DDL has run — see item 1
 below — and SMTP vars are set): subscribe advsanket01@gmail.com via
 `POST /api/newsletter`, then call the send endpoint with `only:
 "advsanket01@gmail.com"` and a short test subject/body. One recipient,
 one email. Check the inbox, then the unsubscribe link in it.
+
+### Zoho Mail sender — the credential Sanket must create
+
+**Status 2026-12-04: BLOCKED on one credential.** The code is rewired
+for Zoho and proven on preview up to the point where a password is
+needed (dry-run works; a real send answers 503 naming the missing
+`SMTP_PASS`). **No real Zoho email has been sent yet** — no Zoho SMTP
+password exists in our access, and no agent can create one. Only
+Sanket can, from his own Zoho login. Do not claim Zoho sending works
+until a real send returns `sent > 0`.
+
+**What is needed — exactly one credential:** a Zoho
+**application-specific password** for the mailbox
+**hq@swinfosystems.tech**. It is a 12-character passcode Zoho
+generates for one application; it is shown once and can be revoked
+without changing the web login password. It is NOT the password Sanket
+types into mail.zoho.com, and that web password must never go into
+`SMTP_PASS`.
+
+**How to generate it (from Zoho's own docs):**
+1. Sign in to Zoho Accounts — accounts.zoho.in for an India-DC
+   account (accounts.zoho.com otherwise) — as hq@swinfosystems.tech.
+2. In the left menu click **Security**, then **App passwords**.
+3. Click **Generate New Password**. Enter a name for the application,
+   e.g. `Swalekhani newsletter`. Click **Generate**.
+4. Copy the 12-character password immediately — Zoho shows it only
+   once. (Enter it in clients without spaces.)
+5. If the account does not have multi-factor authentication on yet,
+   Zoho still recommends an app-specific password for email clients;
+   with MFA on, the web password will simply not work for SMTP at all.
+
+Sources (Zoho's own docs, fetched 2026-12-04):
+- SMTP settings — https://www.zoho.com/mail/help/zoho-smtp.html
+  (free-org users: smtp.zoho.com, port 465 SSL or 587 TLS; paid orgs
+  with a domain address: smtppro.zoho.com. The precise host for an
+  account, per data centre, is shown in Zoho Mail → Settings → Mail
+  Accounts → Server Configuration Details.)
+- App-specific passwords —
+  https://www.zoho.com/mail/help/adminconsole/two-factor-authentication.html
+  and https://help.zoho.com/portal/en/kb/accounts/manage-your-zoho-account/articles/securing-your-zoho-account
+
+**Vercel env vars to set (names only — never paste values in chat or
+git).** Set on **Preview + Production**, then redeploy. `SMTP_FROM`
+is optional: leave it unset and the From header becomes
+`Swalekhani <hq@swinfosystems.tech>` automatically.
+
+| Name | Value to set |
+|---|---|
+| `SMTP_HOST` | `smtp.zoho.in` (India data centre. If auth fails, check the exact host in Zoho Mail → Settings → Mail Accounts → Server Configuration Details — it may show `smtp.zoho.com` instead.) |
+| `SMTP_PORT` | `587` |
+| `SMTP_SECURE` | `false` (STARTTLS on 587; use `465` + `true` for implicit SSL instead) |
+| `SMTP_USER` | `hq@swinfosystems.tech` |
+| `SMTP_PASS` | the application-specific password from the steps above |
+| `SMTP_FROM` | optional — leave unset for the `Swalekhani <hq@swinfosystems.tech>` default |
+| `NEWSLETTER_ADMIN_SECRET` | optional — own admin secret for the send route; when unset it falls back to `PUSH_TEST_ADMIN_SECRET` |
+
+**After setting the vars:** subscribe advsanket01@gmail.com via
+`POST /api/newsletter`, then call the send endpoint with `only:
+"advsanket01@gmail.com"` and a short test subject/body. One recipient,
+one email. Check the inbox, then the unsubscribe link in it. A
+`502` naming authentication means the app password (or host) is
+wrong; a `503` naming `SMTP_PASS` means the var is still missing.
 
 ### Push
 
@@ -142,12 +201,12 @@ automatically, 503 VAPID not configured). Rate limit: 3 / hour per IP.
 | `VAPID_SUBJECT` | Vercel, all envs | Contact for the push service, e.g. `mailto:advsanket01@gmail.com`. |
 | `PUSH_TEST_ADMIN_SECRET` | Vercel, **Preview + Production** | Shared admin secret gating `/api/push/test` and (as fallback) `/api/newsletter/send` (`Authorization: Bearer <secret>`). Server-only, never in git. |
 | `NEWSLETTER_ADMIN_SECRET` | Vercel, preview + production (optional) | Own admin secret for the newsletter send route. When unset, the route falls back to `PUSH_TEST_ADMIN_SECRET`. |
-| `SMTP_HOST` | Vercel, preview + production | SMTP server for the newsletter sender (same account family as sister projects). |
-| `SMTP_PORT` | Vercel, preview + production | SMTP port, default 587 when unset. |
-| `SMTP_SECURE` | Vercel, preview + production | `true` for implicit TLS (port 465), `false` otherwise. |
-| `SMTP_USER` | Vercel, preview + production | SMTP login (username). |
-| `SMTP_PASS` | Vercel, preview + production | SMTP password / app password. Never in git, never in chat. |
-| `SMTP_FROM` | Vercel, preview + production | From address readers see, e.g. a Swalekhani address. |
+| `SMTP_HOST` | Vercel, preview + production | SMTP server for the newsletter sender. **Zoho: `smtp.zoho.in`** (India DC; confirm in Zoho Mail → Settings → Mail Accounts → Server Configuration Details). |
+| `SMTP_PORT` | Vercel, preview + production | SMTP port, default 587 when unset. Zoho: `587` (STARTTLS) or `465` (SSL). |
+| `SMTP_SECURE` | Vercel, preview + production | `true` for implicit TLS (port 465), `false` otherwise. Zoho on 587: `false`. |
+| `SMTP_USER` | Vercel, preview + production | SMTP login (username). **Zoho: `hq@swinfosystems.tech`** (full mailbox address). |
+| `SMTP_PASS` | Vercel, preview + production | SMTP password / app password. **Zoho: the application-specific password for hq@swinfosystems.tech — never the web login password.** Never in git, never in chat. |
+| `SMTP_FROM` | Vercel, preview + production (optional) | From address readers see. Leave unset on a Zoho host and it defaults to `Swalekhani <hq@swinfosystems.tech>`. |
 
 ### Generating VAPID keys (run on your own machine, once)
 
@@ -209,16 +268,21 @@ Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
    `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set in
    Vercel (preview + production). API shapes, rate limits, tokens and
    push IDs are unchanged from the JSON version.
-2. **Email sender: endpoint built, SMTP values missing.** `POST
-   /api/newsletter/send` (2026-12-04) is admin-gated, reads only
-   `subscribed` rows, appends the footer template per reader with their
-   own unsubscribe link, rate-limits, and logs counts only. It sends via
-   SMTP (nodemailer, same account family as the sister projects). But the
-   swalekhani Vercel project has no `SMTP_*` env vars, so the route
-   answers 503 and sends nothing until Sanket copies the SMTP values
-   into Vercel (preview + production) and redeploys — see §"Newsletter
-   send endpoint". Do **not** claim emails are being delivered until a
-   real send returns `sent > 0`.
+2. **Email sender: endpoint built and rewired for Zoho, one credential
+   missing.** `POST /api/newsletter/send` (2026-12-04) is admin-gated,
+   reads only `subscribed` rows, appends the footer template per reader
+   with their own unsubscribe link, rate-limits, verifies the SMTP
+   connection before sending (a bad host/password fails fast with one
+   clear 502), and logs counts only. It sends via SMTP (nodemailer)
+   and works with Gmail SMTP or Zoho SMTP depending on env. Zoho is
+   the chosen sender: `SMTP_HOST=smtp.zoho.in`, `SMTP_USER=
+   hq@swinfosystems.tech`, From defaults to `Swalekhani
+   <hq@swinfosystems.tech>`. The non-secret Zoho vars are set on
+   Preview; **`SMTP_PASS` is still missing** — it must be the Zoho
+   application-specific password for hq@swinfosystems.tech, created by
+   Sanket (see §"Zoho Mail sender"). Until it is set, the route
+   answers 503 naming it and sends nothing. Do **not** claim emails
+   are being delivered until a real send returns `sent > 0`.
 3. **No real content pushes yet.** `/api/push/test` sends a no-payload
    "ping"; the service worker shows a fixed test message. Sending a real
    titled message needs AES-GCM payload encryption (RFC 8291) — use the

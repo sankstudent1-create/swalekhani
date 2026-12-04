@@ -19,7 +19,15 @@
  * SENDER: SMTP via nodemailer, using the same env names as the sister
  * projects (srotfinance / fin / swinfosystems already run SMTP this way):
  *   SMTP_HOST, SMTP_PORT (default 587), SMTP_SECURE ("true"/"false"),
- *   SMTP_USER, SMTP_PASS, SMTP_FROM
+ *   SMTP_USER, SMTP_PASS, SMTP_FROM (optional — see below)
+ * The sender is chosen purely by env: Gmail SMTP or Zoho SMTP both work.
+ * Zoho is the Swalekhani sender (2026-12-04): host smtp.zoho.in, user
+ * hq@swinfosystems.tech, SMTP_PASS = a Zoho application-specific
+ * password (NOT the web login password). When the host is Zoho and
+ * SMTP_FROM is unset, From defaults to "Swalekhani
+ * <hq@swinfosystems.tech>". Full details + the credential Sanket must
+ * create: src/lib/newsletter-sender.ts and
+ * docs/push-newsletter-setup.md.
  * No sender is configured on swalekhani yet — until those vars are set in
  * Vercel, this route answers 503 naming exactly which are missing, and
  * NOTHING is sent. Do not claim a newsletter went out until this route
@@ -39,8 +47,12 @@
  *   503 — admin secret or SMTP not configured, or the store is down.
  */
 import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
 import { getAdminSecret, isAdminRequest } from '@/lib/admin-auth';
+import {
+  createNewsletterTransport,
+  describeSmtpError,
+  resolveSmtpConfig,
+} from '@/lib/newsletter-sender';
 import {
   isValidEmail,
   listSubscribedNewsletter,
@@ -52,7 +64,6 @@ const MAX_RECIPIENTS_PER_CALL = 500;
 const MAX_SUBJECT_CHARS = 200;
 const MAX_BODY_CHARS = 20_000;
 const SITE_URL = 'https://swalekhani.swinfosystems.tech';
-
 /** The required footer, with this reader's own unsubscribe link filled in. */
 function footerFor(email: string, token: string): string {
   const unsubscribeUrl = `${SITE_URL}/unsubscribe?email=${encodeURIComponent(email)}&token=${token}`;
@@ -63,10 +74,6 @@ function footerFor(email: string, token: string): string {
     `Unsubscribe in one click: ${unsubscribeUrl}`,
     'Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.',
   ].join('\n');
-}
-
-function missingEnv(names: string[]): string[] {
-  return names.filter((name) => !process.env[name]);
 }
 
 export async function POST(req: NextRequest) {
@@ -135,12 +142,13 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Sender config: nothing sends until SMTP is configured ──
-  const missingSmtp = missingEnv(['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']);
-  if (missingSmtp.length > 0 && dryRun !== true) {
+  // SMTP_FROM is optional (Zoho default From applies when unset).
+  const { config: smtpConfig, missing: missingSmtp } = resolveSmtpConfig();
+  if (!smtpConfig && dryRun !== true) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Email sender is not configured yet. Missing env var(s): ${missingSmtp.join(', ')}. Set them in Vercel (same SMTP account family as the sister projects) and redeploy. See docs/push-newsletter-setup.md.`,
+        error: `Email sender is not configured yet. Missing env var(s): ${missingSmtp.join(', ')}. For Zoho sending set SMTP_HOST=smtp.zoho.in, SMTP_USER=hq@swinfosystems.tech and SMTP_PASS to the Zoho application-specific password for that mailbox (never the web login password). See docs/push-newsletter-setup.md.`,
       },
       { status: 503 },
     );
@@ -191,16 +199,20 @@ export async function POST(req: NextRequest) {
   }
 
   // ── Real send, one email per reader (own unsubscribe link each) ──
-  const port = Number(process.env.SMTP_PORT ?? '587');
-  const transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST as string,
-    port: Number.isFinite(port) ? port : 587,
-    secure: process.env.SMTP_SECURE === 'true',
-    auth: {
-      user: process.env.SMTP_USER as string,
-      pass: process.env.SMTP_PASS as string,
-    },
-  });
+  // smtpConfig is set here: a non-dry-run request with missing SMTP vars
+  // already returned 503 above.
+  const transporter = createNewsletterTransport(smtpConfig!);
+
+  // Fail fast with ONE clear error instead of one failure per recipient:
+  // verify the connection + credentials before sending anything.
+  try {
+    await transporter.verify();
+  } catch (err) {
+    return NextResponse.json(
+      { ok: false, error: describeSmtpError(err) },
+      { status: 502 },
+    );
+  }
 
   let sent = 0;
   const failedEmails: string[] = [];
@@ -208,7 +220,7 @@ export async function POST(req: NextRequest) {
     const textWithFooter = `${text.trim()}\n\n${footerFor(reader.email, reader.token)}`;
     try {
       await transporter.sendMail({
-        from: process.env.SMTP_FROM as string,
+        from: smtpConfig!.from,
         to: reader.email,
         subject: subject.trim(),
         text: textWithFooter,

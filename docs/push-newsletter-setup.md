@@ -8,7 +8,7 @@ live, and what is deliberately NOT production-ready yet.
 
 | Piece | File |
 |---|---|
-| Shared store (newsletter + push) | `src/lib/subscriptions.ts` |
+| Shared store (newsletter + push) | `src/lib/subscriptions.ts` (Supabase-backed since 2026-12-04 migration; server-only client in `src/lib/supabase-server.ts`, SQL in `supabase/migrations/001_subscriptions.sql`) |
 | Newsletter subscribe | `src/app/api/newsletter/route.ts` (POST) |
 | Newsletter unsubscribe | `src/app/api/newsletter/unsubscribe/route.ts` (POST) |
 | Push subscribe / delete | `src/app/api/push/route.ts` (GET / POST / DELETE) |
@@ -25,12 +25,15 @@ Suggested homes: `NewsletterSignup` in the site footer, `PushSettings` in a
 Settings section or the footer. Nothing asks for notification permission
 until a user taps "Enable notifications" inside `PushSettings`.
 
-Verified before delivery: no database, no email sender, no push backend and
+Verified before delivery: no email sender, no push backend and
 no VAPID keys existed in the repo. The VAPID JWT signing in
 `src/app/api/push/test/route.ts` was round-trip verified locally (a freshly
 generated keypair signs a JWT that checks out against its public key).
 **Live delivery has not been proven yet** — that needs real keys + a real
 browser subscription (steps below).
+**2026-12-04 update:** the store is now Supabase (see §"What is NOT
+production-ready", item 1) — no database gap remains, but the migration SQL
+still has to be run once in the dashboard and the flows re-proven on preview.
 
 ## API reference
 
@@ -76,10 +79,11 @@ automatically, 503 VAPID not configured). Rate limit: 3 / hour per IP.
 
 | Name | Where | Purpose |
 |---|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Vercel, all envs | Shared swremote Supabase project URL (same as sister projects). |
+| `SUPABASE_SERVICE_ROLE_KEY` | Vercel, **preview + production** | Server-only key. Bypasses RLS; lives only in server routes, never in the browser, never in git. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Vercel, all envs | Public VAPID key. Sent to browsers; used to subscribe. |
 | `VAPID_PRIVATE_KEY` | Vercel, **Production only** | Private VAPID key. Signs test pushes. Never in the browser, never in git. |
 | `VAPID_SUBJECT` | Vercel, all envs | Contact for the push service, e.g. `mailto:advsanket01@gmail.com`. |
-| `SUBSCRIPTIONS_STORE_PATH` | optional | Override the JSON store file location. |
 
 ### Generating VAPID keys (run on your own machine, once)
 
@@ -132,14 +136,15 @@ Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
 
 ## What is NOT production-ready (Sanket's steps)
 
-1. **The store is a local JSON file, not a database.** `src/lib/subscriptions.ts`
-   keeps everything in one JSON file (`data/subscriptions.json` locally,
-   `/tmp/swalekhani-subscriptions.json` on Vercel). On Vercel serverless the
-   file is ephemeral and not shared between function instances — subscribers
-   can silently disappear after a redeploy. It is fine for proving the flows;
-   before inviting real users, move the store to a real database (Supabase
-   is already used by sister SWInfoSystems projects). The API shapes are
-   deliberately small so this is a one-file swap.
+1. **The store moved to Supabase on 2026-12-04** (was a local JSON file).
+   Tables `swalekhani_newsletter` + `swalekhani_push_subscriptions` in the
+   shared swremote project, RLS deny-by-default, server-only via
+   `SUPABASE_SERVICE_ROLE_KEY`. SQL:
+   `supabase/migrations/001_subscriptions.sql` — run it once in the
+   Supabase dashboard SQL Editor (idempotent, safe to re-run). Env vars
+   `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set in
+   Vercel (preview + production). API shapes, rate limits, tokens and
+   push IDs are unchanged from the JSON version.
 2. **There is no email sender.** Signup records consent and nothing is sent.
    The component says this honestly on screen. Before the first real
    newsletter, add a sender (e.g. Resend / your mail provider) and a
@@ -156,9 +161,9 @@ Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
    can trigger one test ping to that browser (rate-limited to 3/hour per
    IP). Before real users enable notifications, delete this route or put
    it behind an admin check.
-5. **`data/` is not gitignored yet.** Add `data/` to `.gitignore` (the
-   coordinator owns that file) so subscriber data is never committed.
-   The store file path can be overridden with `SUBSCRIPTIONS_STORE_PATH`.
+5. **No JSON store file any more.** The Supabase migration removed the
+   `data/subscriptions.json` store, so no subscriber data is ever written
+   to disk or git. (The old `SUBSCRIPTIONS_STORE_PATH` env var is gone.)
 6. **Components are English-only for now.** The site is 25 languages, but
    the dictionaries were outside this workstream's file list. The two new
    components and the unsubscribe page are English until a translation

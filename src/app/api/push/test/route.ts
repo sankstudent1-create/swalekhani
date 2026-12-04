@@ -5,11 +5,12 @@
  *
  * TEST-ONLY ROUTE. This exists so Sanket can prove, end to end, that
  * VAPID keys + the stored subscription + the service worker all work.
- * It is NOT a broadcast sender and it is NOT protected by a login:
- * anyone who knows a subscription ID can trigger one test ping to that
- * one browser (rate-limited to 3/hour per IP). Before real users are
- * invited to enable notifications, either delete this route or put it
- * behind an admin check. See docs/push-newsletter-setup.md.
+ * It is NOT a broadcast sender. It is gated by a shared admin secret:
+ * callers must send `Authorization: Bearer <PUSH_TEST_ADMIN_SECRET>`
+ * (env var, Preview + Production). Missing/wrong secret → 401; if the
+ * secret itself is not configured server-side the route fails closed
+ * with 503 rather than running open. Rate-limited to 3/hour per IP.
+ * See docs/push-newsletter-setup.md.
  *
  * HOW IT SENDS (no new dependencies):
  * The push has NO message body — it is a "ping". That is deliberate:
@@ -23,7 +24,8 @@
  * built-in crypto — no keys are ever committed; they come only from env.
  *
  * Env vars required (names only — never commit values):
- *   NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT
+ *   NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT,
+ *   PUSH_TEST_ADMIN_SECRET (the gate for this route)
  *
  * Responses:
  *   200 — push accepted by the push service (delivery to the device is
@@ -106,9 +108,37 @@ function buildVapidJwt(audience: string, subject: string): { jwt: string } {
   return { jwt: `${signingInput}.${b64u(signature)}` };
 }
 
+// ── Admin gate ───────────────────────────────────────────────────────────
+// Shared-secret gate: `Authorization: Bearer <PUSH_TEST_ADMIN_SECRET>`.
+// Compared in constant time. Fails closed when the secret is missing.
+function isAuthorized(req: NextRequest): boolean {
+  const secret = process.env.PUSH_TEST_ADMIN_SECRET;
+  if (!secret) return false;
+  const header = req.headers.get('authorization') ?? '';
+  const match = /^Bearer\s+(.+)$/.exec(header);
+  if (!match) return false;
+  const provided = Buffer.from(match[1]);
+  const expected = Buffer.from(secret);
+  if (provided.length !== expected.length) return false;
+  return crypto.timingSafeEqual(provided, expected);
+}
+
 // ── Route ────────────────────────────────────────────────────────────────
 
 export async function POST(req: NextRequest) {
+  if (!process.env.PUSH_TEST_ADMIN_SECRET) {
+    return NextResponse.json(
+      { ok: false, error: 'Push test is not configured yet (admin secret missing).' },
+      { status: 503 },
+    );
+  }
+  if (!isAuthorized(req)) {
+    return NextResponse.json(
+      { ok: false, error: 'Unauthorized. This test route requires the admin secret.' },
+      { status: 401 },
+    );
+  }
+
   const ip =
     req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
   if (!rateLimit(`push-test:${ip}`, 3, 60 * 60 * 1000)) {

@@ -132,9 +132,11 @@ export default async function AdminPage() {
   const subscribed = newsletter.filter((r) => r.status === 'subscribed');
   const unsubscribed = newsletter.filter((r) => r.status === 'unsubscribed');
 
-  const commitSha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) ?? 'unknown';
+  // API-upload preview deployments leave the git env vars empty rather
+  // than unset — treat an empty string as unknown, not as a blank.
+  const commitSha = process.env.VERCEL_GIT_COMMIT_SHA?.slice(0, 7) || 'unknown';
   const commitMessage =
-    process.env.VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.slice(0, 100) ?? 'unknown';
+    process.env.VERCEL_GIT_COMMIT_MESSAGE?.split('\n')[0]?.slice(0, 100) || 'unknown';
   const deployEnv = process.env.VERCEL_ENV ?? 'local';
   const deployUrl = process.env.VERCEL_URL ? `https://${process.env.VERCEL_URL}` : 'local';
 

@@ -28,10 +28,10 @@
  * <hq@swinfosystems.tech>". Full details + the credential Sanket must
  * create: src/lib/newsletter-sender.ts and
  * docs/push-newsletter-setup.md.
- * No sender is configured on swalekhani yet — until those vars are set in
- * Vercel, this route answers 503 naming exactly which are missing, and
- * NOTHING is sent. Do not claim a newsletter went out until this route
- * returns sent > 0.
+ * Until those vars are set in Vercel, this route answers 503 naming
+ * exactly which are missing, and NOTHING is sent. A bad host/password
+ * fails fast with one clear 502 from transporter.verify(). Do not
+ * claim a newsletter went out until this route returns sent > 0.
  *
  * SAFETY:
  * - Reads ONLY rows with status 'subscribed' from swalekhani_newsletter.

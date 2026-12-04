@@ -23,10 +23,10 @@ export const PT: SiteStrings = {
     heroTitleA: "Cartas que recebem",
     heroTitleB: "resposta.",
     heroSubtitle:
-      "O Swalekhani redige, formata e imprime cartas profissionais — corporativas, jurídicas, pessoais, reclamações, RTI — em segundos. Grátis para sempre, privado por design, sem cadastro.",
+      "O Swalekhani redige, formata e imprime cartas profissionais — corporativas, jurídicas, pessoais, reclamações, RTI — em segundos. Grátis para sempre, sem cadastro. Os rascunhos ficam no seu navegador; os rascunhos de IA são processados pela Groq (ver Política de privacidade).",
     ctaStart: "Abrir o Estúdio",
     ctaBrowseTemplates: "Ver modelos",
-    heroTrust: "Grátis para sempre · Sem cadastro · Funciona no seu navegador",
+    heroTrust: "Grátis para sempre · Sem cadastro · Os rascunhos ficam no seu navegador",
     professionsTitle: "Timbrados para cada profissão",
     professionsSub: "Modelos",
     stepsTitle: "Da página em branco ao PDF assinado em três passos",
@@ -52,7 +52,7 @@ export const PT: SiteStrings = {
   about: {
     title: "Sobre a Swalekhani",
     subtitle:
-      "O moderno estúdio de papel timbrado com IA da Índia e criador de documentos oficiais, desenvolvido pela SW InfoSystems.",
+      "O moderno estúdio de papel timbrado com IA da Índia e criador de documentos, desenvolvido pela Swinfosystems LLP.",
     missionTitle: "Nossa missão",
     missionText:
       "Redigir correspondência comercial formal, cartas de reclamação, pedidos RTI e papel timbrado profissional não deveria exigir formatação complexa do Word nem adivinhação. A Swalekhani combina a inteligência da IA com formatos comerciais indianos profissionais para tornar a redação simples para empresas, profissionais e particulares.",
@@ -82,7 +82,7 @@ export const PT: SiteStrings = {
     disclaimerTitle: "Aviso legal",
     privacyTitle: "Política de privacidade",
     termsTitle: "Termos de serviço",
-    cookiesTitle: "Cookie Policy",
+    cookiesTitle: "Política de cookies",
     intro: "Última atualização: 28 de novembro de 2026.",
     lastUpdated: "Última atualização:",
   },
@@ -92,7 +92,7 @@ export const PT: SiteStrings = {
       "Sim. A redação, a formatação e a exportação de PDF A4 sem marca d'água são grátis — sem conta, sem teste, sem pegadinha.",
     q2: "Minhas cartas e dados pessoais ficarão privados?",
     a2:
-      "Tudo funciona dentro do seu navegador. Seus rascunhos, nomes e endereços nunca são enviados aos nossos servidores nem armazenados em nenhum banco de dados.",
+      "Os rascunhos são guardados apenas no seu navegador. Se usar o Ask AI, o texto que enviar é enviado ao nosso fornecedor de IA (Groq) apenas para gerar o seu rascunho — consulte a nossa Política de privacidade para mais detalhes.",
     q3: "Posso escrever em hindi ou marata?",
     a3:
       "Sim. A IA redige em inglês, hindi (हिन्दी) e marata (मराठी) com saudações formais e linhas de assunto adequadas a cada idioma.",
@@ -161,7 +161,7 @@ export const PT: SiteStrings = {
     copied: "Copiado",
     subjectLabel: "Assunto",
     openInStudio: "Abrir no Estúdio",
-    privateNote: "Privado — os rascunhos nunca saem do seu navegador",
+    privateNote: "Os rascunhos ficam no seu navegador — os rascunhos de IA são enviados à Groq para serem gerados",
   },
   templatesPage: {
     eyebrow: "Biblioteca de modelos",
@@ -340,10 +340,10 @@ export const PT: SiteStrings = {
       "Suporte nativo para hindi (राजभाषा), inglês e cabeçalhos bilíngues lado a lado com tipografia Devanagari.",
     value4Title: "Privacidade e velocidade",
     value4Desc:
-      "Renderização no cliente, assinatura instantânea e exportação direta de PDF com precisão de pixel, sem armazenamento externo de arquivos.",
+      "Renderização no cliente, assinatura instantânea e exportação direta de PDF com precisão de pixel. Os rascunhos são guardados apenas no seu navegador; os rascunhos de IA são processados pela Groq (ver Política de privacidade).",
     heritageTitle: "Herança da empresa",
     heritageText:
-      "A SW InfoSystems é uma empresa de tecnologia consolidada com mais de 15 anos de experiência criando software para educação, operações, publicação e fluxos de trabalho digitais em toda a Índia.",
+      "A SW InfoSystems é uma empresa de tecnologia que cria software para educação, operações, publicação e fluxos de trabalho digitais em toda a Índia.",
     visionTitle: "A visão do Swalekhani",
     visionText:
       "O Swalekhani representa a evolução digital moderna do timbrado indiano tradicional («स्व-लेखनी»). Projetado para fechar a lacuna entre a velocidade da IA e o decoro administrativo rigoroso, permite tipografia bilíngue limpa, posicionamento de emblemas, numeração de endossos e exportações diretas de PDF A4.",
@@ -361,9 +361,8 @@ export const PT: SiteStrings = {
       "Suporte nativo para fluxos administrativos complexos, incluindo blocos de endosso, destinatários em cópia e listas de anexos / apensos.",
     why5Title: "Bloco de assinatura digital integrado",
     why5Desc: "Desenhe, envie ou ajuste sua assinatura diretamente no canvas sem sair do editor.",
-    why6Title: "100% de privacidade no cliente e exportação de PDF nítida",
-    why6Desc:
-      "O conteúdo da sua carta permanece no seu navegador. Gere PDFs A4 vetoriais prontos para imprimir, sem marcas d'água.",
+    why6Title: "Rascunhos privados e exportação de PDF nítida",
+    why6Desc: "Os rascunhos ficam no seu navegador — os rascunhos de IA são enviados à Groq para serem gerados Gere PDFs A4 vetoriais prontos para imprimir, sem marcas d'água.",
     contactTitle: "Entre em contato",
     contactText: "Tem dúvidas ou comentários sobre o Swalekhani? Adoraríamos ouvir você.",
     websiteLabel: "Site da empresa",

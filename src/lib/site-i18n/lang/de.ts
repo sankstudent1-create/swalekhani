@@ -23,10 +23,10 @@ export const DE: SiteStrings = {
     heroTitleA: "Briefe, die",
     heroTitleB: "Antworten erhalten.",
     heroSubtitle:
-      "Swalekhani entwirft, formatiert und druckt professionelle Briefe — geschäftlich, rechtlich, persönlich, Beschwerden, RTI — in Sekunden. Für immer kostenlos, privat durch Design, keine Anmeldung.",
+      "Swalekhani entwirft, formatiert und druckt professionelle Briefe — geschäftlich, rechtlich, persönlich, Beschwerden, RTI — in Sekunden. Für immer kostenlos, keine Anmeldung. Entwürfe bleiben in Ihrem Browser; KI-Entwürfe werden von Groq verarbeitet (siehe Datenschutzerklärung).",
     ctaStart: "Studio öffnen",
     ctaBrowseTemplates: "Vorlagen ansehen",
-    heroTrust: "Für immer kostenlos · Keine Anmeldung nötig · Läuft in Ihrem Browser",
+    heroTrust: "Für immer kostenlos · Keine Anmeldung nötig · Entwürfe bleiben in Ihrem Browser",
     professionsTitle: "Briefköpfe für jeden Beruf",
     professionsSub: "Vorlagen",
     stepsTitle: "Vom leeren Blatt zum unterschriebenen PDF in drei Schritten",
@@ -52,7 +52,7 @@ export const DE: SiteStrings = {
   about: {
     title: "Über Swalekhani",
     subtitle:
-      "Indiens modernes KI-gestütztes Briefpapier-Studio und Ersteller offizieller Dokumente, entwickelt von SW InfoSystems.",
+      "Indiens modernes KI-gestütztes Briefpapier-Studio und Dokumentenersteller, entwickelt von Swinfosystems LLP.",
     missionTitle: "Unsere Mission",
     missionText:
       "Das Verfassen formeller Geschäftskorrespondenz, Beschwerdebriefe, RTI-Anträge und professioneller Briefköpfe sollte keine komplexe Word-Formatierung oder Rätselraten erfordern. Swalekhani verbindet KI-Intelligenz mit professionellen indischen Geschäftsformaten, um das Verfassen für Unternehmen, Fachleute und Einzelpersonen mühelos zu machen.",
@@ -82,7 +82,7 @@ export const DE: SiteStrings = {
     disclaimerTitle: "Haftungsausschluss",
     privacyTitle: "Datenschutzerklärung",
     termsTitle: "Nutzungsbedingungen",
-    cookiesTitle: "Cookie Policy",
+    cookiesTitle: "Cookie-Richtlinie",
     intro: "Zuletzt aktualisiert am 28. November 2026.",
     lastUpdated: "Zuletzt aktualisiert:",
   },
@@ -92,7 +92,7 @@ export const DE: SiteStrings = {
       "Ja. Entwerfen, Formatieren und der Export von A4-PDFs ohne Wasserzeichen sind kostenlos — kein Konto, keine Testphase, kein Haken.",
     q2: "Bleiben meine Briefe und persönlichen Daten privat?",
     a2:
-      "Alles läuft in Ihrem Browser. Ihre Entwürfe, Namen und Adressen werden niemals auf unsere Server hochgeladen oder in einer Datenbank gespeichert.",
+      "Entwürfe werden nur in Ihrem Browser gespeichert. Wenn Sie Ask AI nutzen, wird der von Ihnen übermittelte Text nur zur Erstellung Ihres Entwurfs an unseren KI-Anbieter (Groq) gesendet — Details finden Sie in unserer Datenschutzerklärung.",
     q3: "Kann ich auf Hindi oder Marathi schreiben?",
     a3:
       "Ja. Die KI entwirft auf Englisch, Hindi (हिन्दी) und Marathi (मराठी) mit den passenden formellen Anreden und Betreffzeilen für jede Sprache.",
@@ -161,7 +161,7 @@ export const DE: SiteStrings = {
     copied: "Kopiert",
     subjectLabel: "Betreff",
     openInStudio: "Im Studio öffnen",
-    privateNote: "Privat — Entwürfe verlassen niemals Ihren Browser",
+    privateNote: "Entwürfe bleiben in Ihrem Browser — KI-Entwürfe werden zur Erstellung an Groq gesendet",
   },
   templatesPage: {
     eyebrow: "Vorlagenbibliothek",
@@ -342,10 +342,10 @@ export const DE: SiteStrings = {
       "Native Unterstützung für Hindi (राजभाषा), Englisch und nebeneinander angeordnete zweisprachige Kopfzeilen mit Devanagari-Typografie.",
     value4Title: "Datenschutz & Geschwindigkeit",
     value4Desc:
-      "Clientseitiges Rendering, sofortige Unterschrift und direkter pixelgenauer PDF-Export ohne externe Dateispeicherung.",
+      "Clientseitiges Rendering, sofortige Unterschrift und direkter pixelgenauer PDF-Export. Entwürfe werden nur in Ihrem Browser gespeichert; KI-Entwürfe werden von Groq verarbeitet (siehe Datenschutzerklärung).",
     heritageTitle: "Unternehmensgeschichte",
     heritageText:
-      "SW InfoSystems ist ein etabliertes Technologieunternehmen mit über 15 Jahren Erfahrung in der Entwicklung von Software für Bildung, Betrieb, Verlagswesen und digitale Arbeitsabläufe in ganz Indien.",
+      "SW InfoSystems ist ein Technologieunternehmen, das Software für Bildung, Betrieb, Verlagswesen und digitale Arbeitsabläufe in ganz Indien entwickelt.",
     visionTitle: "Die Swalekhani-Vision",
     visionText:
       "Swalekhani steht für die moderne digitale Weiterentwicklung des traditionellen indischen Briefkopfs („स्व-लेखनी“). Es wurde entwickelt, um die Lücke zwischen KI-Geschwindigkeit und striktem Verwaltungsprotokoll zu schließen, und ermöglicht saubere zweisprachige Typografie, Emblempositionierung, Vermerknummerierung und direkte A4-PDF-Exporte.",
@@ -364,9 +364,8 @@ export const DE: SiteStrings = {
     why5Title: "Integriertes digitales Unterschriftenfeld",
     why5Desc:
       "Zeichnen, hochladen oder passen Sie Ihre Unterschrift direkt auf der Leinwand an, ohne den Editor zu verlassen.",
-    why6Title: "100 % clientseitiger Datenschutz & gestochen scharfer PDF-Export",
-    why6Desc:
-      "Der Inhalt Ihres Briefes bleibt in Ihrem Browser. Erstellen Sie druckfertige Vektor-A4-PDFs ohne Wasserzeichen.",
+    why6Title: "Private Entwürfe & gestochen scharfer PDF-Export",
+    why6Desc: "Entwürfe bleiben in Ihrem Browser — KI-Entwürfe werden zur Erstellung an Groq gesendet Erstellen Sie druckfertige Vektor-A4-PDFs ohne Wasserzeichen.",
     contactTitle: "Kontakt aufnehmen",
     contactText: "Haben Sie Fragen oder Feedback zu Swalekhani? Wir freuen uns, von Ihnen zu hören.",
     websiteLabel: "Website des Unternehmens",

@@ -23,10 +23,10 @@ export const FR: SiteStrings = {
     heroTitleA: "Des lettres qui obtiennent",
     heroTitleB: "une réponse.",
     heroSubtitle:
-      "Swalekhani rédige, met en forme et imprime des lettres professionnelles — courriers d'entreprise, lettres juridiques, lettres personnelles, réclamations, RTI — en quelques secondes. Gratuit pour toujours, privé par conception, sans inscription.",
+      "Swalekhani rédige, met en forme et imprime des lettres professionnelles — courriers d'entreprise, lettres juridiques, lettres personnelles, réclamations, RTI — en quelques secondes. Gratuit pour toujours, sans inscription. Les brouillons restent dans votre navigateur ; les brouillons IA sont traités par Groq (voir Politique de confidentialité).",
     ctaStart: "Ouvrir le Studio",
     ctaBrowseTemplates: "Parcourir les modèles",
-    heroTrust: "Gratuit pour toujours · Aucune inscription · Fonctionne dans votre navigateur",
+    heroTrust: "Gratuit pour toujours · Aucune inscription · Les brouillons restent dans votre navigateur",
     professionsTitle: "Des en-têtes pour chaque métier",
     professionsSub: "Modèles",
     stepsTitle: "De la page blanche au PDF signé en trois étapes",
@@ -52,7 +52,7 @@ export const FR: SiteStrings = {
   about: {
     title: "À propos de Swalekhani",
     subtitle:
-      "Le studio moderne de papier à en-tête alimenté par l'IA en Inde et créateur de documents officiels, développé par SW InfoSystems.",
+      "Le studio moderne de papier à en-tête alimenté par l'IA en Inde et créateur de documents, développé par Swinfosystems LLP.",
     missionTitle: "Notre mission",
     missionText:
       "Rédiger une correspondance commerciale formelle, des lettres de plainte, des demandes RTI et des papiers à en-tête professionnels ne devrait pas exiger de mise en forme Word complexe ni de devinettes. Swalekhani associe l'intelligence de l'IA aux formats commerciaux indiens professionnels pour rendre la rédaction simple pour les entreprises, les professionnels et les particuliers.",
@@ -82,7 +82,7 @@ export const FR: SiteStrings = {
     disclaimerTitle: "Avertissement",
     privacyTitle: "Politique de confidentialité",
     termsTitle: "Conditions d'utilisation",
-    cookiesTitle: "Cookie Policy",
+    cookiesTitle: "Politique relative aux cookies",
     intro: "Dernière mise à jour : 28 novembre 2026.",
     lastUpdated: "Dernière mise à jour :",
   },
@@ -92,7 +92,7 @@ export const FR: SiteStrings = {
       "Oui. La rédaction, la mise en forme et l'export PDF A4 sans filigrane sont gratuits — sans compte, sans essai, sans piège.",
     q2: "Mes lettres et mes données personnelles resteront-elles privées ?",
     a2:
-      "Tout fonctionne dans votre navigateur. Vos brouillons, noms et adresses ne sont jamais envoyés sur nos serveurs ni stockés dans aucune base de données.",
+      "Les brouillons sont stockés uniquement dans votre navigateur. Si vous utilisez Ask AI, le texte que vous envoyez est transmis à notre fournisseur d'IA (Groq) uniquement pour générer votre brouillon — voir notre Politique de confidentialité pour plus de détails.",
     q3: "Puis-je écrire en hindi ou en marathi ?",
     a3:
       "Oui. L'IA rédige en anglais, hindi (हिन्दी) et marathi (मराठी) avec les formules de politesse et les lignes d'objet appropriées pour chaque langue.",
@@ -161,7 +161,7 @@ export const FR: SiteStrings = {
     copied: "Copié",
     subjectLabel: "Objet",
     openInStudio: "Ouvrir dans le Studio",
-    privateNote: "Privé — vos brouillons ne quittent jamais votre navigateur",
+    privateNote: "Les brouillons restent dans votre navigateur — les brouillons IA sont envoyés à Groq pour être générés",
   },
   templatesPage: {
     eyebrow: "Bibliothèque de modèles",
@@ -343,10 +343,10 @@ export const FR: SiteStrings = {
       "Prise en charge native de l'hindi (राजभाषा), de l'anglais et des en-têtes bilingues côte à côte avec typographie Devanagari.",
     value4Title: "Confidentialité et rapidité",
     value4Desc:
-      "Rendu côté client, signature instantanée et export PDF direct au pixel près, sans stockage externe de fichiers.",
+      "Rendu côté client, signature instantanée et export PDF direct au pixel près. Les brouillons sont stockés uniquement dans votre navigateur ; les brouillons IA sont traités par Groq (voir Politique de confidentialité).",
     heritageTitle: "Héritage de l'entreprise",
     heritageText:
-      "SW InfoSystems est une entreprise technologique établie avec plus de 15 ans d'expérience dans la création de logiciels pour l'éducation, les opérations, l'édition et les flux de travail numériques à travers l'Inde.",
+      "SW InfoSystems est une entreprise technologique qui crée des logiciels pour l'éducation, les opérations, l'édition et les flux de travail numériques à travers l'Inde.",
     visionTitle: "La vision de Swalekhani",
     visionText:
       "Swalekhani représente l'évolution numérique moderne du papier à en-tête indien traditionnel (« स्व-लेखनी »). Conçu pour combler le fossé entre la vitesse de l'IA et le décorum administratif strict, il permet une typographie bilingue soignée, le placement d'emblèmes, la numérotation des mentions et des exports PDF A4 directs.",
@@ -364,9 +364,8 @@ export const FR: SiteStrings = {
       "Prise en charge native des flux administratifs complexes, notamment les blocs de mention, les destinataires en copie et les listes d'annexes / pièces jointes.",
     why5Title: "Bloc de signature numérique intégré",
     why5Desc: "Dessinez, téléchargez ou ajustez votre signature directement sur le canevas sans quitter l'éditeur.",
-    why6Title: "100 % de confidentialité côté client et export PDF net",
-    why6Desc:
-      "Le contenu de votre lettre reste dans votre navigateur. Générez des PDF A4 vectoriels prêts à imprimer, sans filigrane.",
+    why6Title: "Brouillons privés et export PDF net",
+    why6Desc: "Les brouillons restent dans votre navigateur — les brouillons IA sont envoyés à Groq pour être générés Générez des PDF A4 vectoriels prêts à imprimer, sans filigrane.",
     contactTitle: "Contactez-nous",
     contactText: "Des questions ou des commentaires sur Swalekhani ? Nous serions ravis de vous entendre.",
     websiteLabel: "Site web de l'entreprise",

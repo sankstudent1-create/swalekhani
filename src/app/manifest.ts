@@ -10,8 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     scope: "/",
     start_url: "/",
     display: "standalone",
-    background_color: "#07090f",
-    theme_color: "#07090f",
+    background_color: "#faf8f3",
+    theme_color: "#faf8f3",
     orientation: "portrait",
     icons: [
       // "any" purpose first: Chrome's installability check requires at
@@ -46,15 +46,13 @@ export default function manifest(): MetadataRoute.Manifest {
   };
 }
 
-// NOTE (2026-12-04, workstream 3): theme_color / background_color are
-// still the dark brand colours (#07090f), while Sanket's taste — and
-// the site's default light theme (#faf8f3) — is calm and light. The
-// dark splash colour was kept deliberately: changing it is a branding
-// call, not a PWA fix. If the brand decision is to go light, change
-// both colours (and layout.tsx `viewport.themeColor`) to #faf8f3.
-// Also note: icon-192.png / icon-512.png have fully transparent
-// corners, so as maskable icons the artwork is cropped to the safe
-// zone and the corners show the background colour. For a proper
-// maskable icon the artwork should fill the full bleed with an
-// opaque background; the files were NOT regenerated here — that
-// needs a design export, not a code change.
+// NOTE (2026-12-04): theme_color / background_color are now the
+// site's light #faf8f3 (was dark #07090f, kept deliberately until
+// Sanket's call — the light site is the brand direction, so the
+// splash matches the light theme; layout.tsx `viewport.themeColor`
+// changed the same way). Also note: icon-192.png / icon-512.png
+// have fully transparent corners, so as maskable icons the artwork
+// is cropped to the safe zone and the corners show the background
+// colour. For a proper maskable icon the artwork should fill the
+// full bleed with an opaque background; the files were NOT
+// regenerated here — that needs a design export, not a code change.

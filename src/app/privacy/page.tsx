@@ -3,7 +3,7 @@ import LastUpdatedLine from '@/components/LastUpdatedLine';
 
 export const metadata: Metadata = {
  title: 'Privacy Policy',
- description: 'Privacy Policy for Swalekhani AI Letterpad Platform.',
+ description: 'How Swalekhani handles your data: drafts in your browser, AI drafts processed by Groq, newsletter and push subscriptions, and rights under the DPDP Act 2023.',
  alternates: {
  canonical: '/privacy',
  },

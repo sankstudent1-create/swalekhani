@@ -32,7 +32,7 @@ export default function CookiesPolicy() {
  <ul className="list-disc pl-6 mt-2 space-y-2">
  <li><strong>Google AdSense advertising cookies</strong> — Google uses cookies to serve ads based on your prior visits to our website or other websites, including personalised advertising. Google&apos;s use of advertising cookies enables it and its partners to serve ads to you based on your visit to our sites and/or other sites on the Internet.</li>
  </ul>
- <p className="mt-2">We do not use Google Analytics or any other analytics service, so no analytics cookies are set by us.</p>
+ <p className="mt-2">We do not use Google Analytics or any other analytics service, so no analytics cookies are set by us. The newsletter and push notifications do not use cookies either — see section 3.</p>
  </section>
 
  <section>
@@ -42,13 +42,17 @@ export default function CookiesPolicy() {
  <li><strong>Letter drafts</strong> — the letters you write and your AI chat history, so your work is still there when you return.</li>
  <li><strong>Language preference</strong> — the site language you selected.</li>
  <li><strong>Theme preference</strong> — light or dark mode.</li>
+ <li><strong>Push subscription ID</strong> — if you enable notifications, a visible ID (for example &ldquo;push_a1b2c3d4&rdquo;, stored as <code>swalekhani-push-id</code>) so Notification settings can show you what is stored about your browser. It holds no personal information, and clearing it does not delete the server-side subscription — use &ldquo;Delete my subscription entirely&rdquo; in Notification settings for that.</li>
  </ul>
  <p className="mt-2">Clearing your browser data deletes all of the above.</p>
+ <p className="mt-2">The site also installs a service worker (a small background script) so pages can work offline. It stores cached copies of pages on your device and handles notification taps. It collects nothing and sends nothing anywhere. You can remove it in your browser&apos;s site settings.</p>
+ <p className="mt-2">We never ask for notification permission when a page loads, and we show no pop-ups of our own. Notifications are only ever offered after you tap &ldquo;Enable notifications&rdquo; in Notification settings, and we do not repeat the request if you say no.</p>
  </section>
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">4. How to Control Cookies</h2>
  <p>You can opt out of personalised advertising by visiting <a href="https://myadcenter.google.com/" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also block or delete cookies at any time in your browser settings — the site will continue to work, although ads may be less relevant to you.</p>
+ <p className="mt-2">To stop the newsletter, tap the unsubscribe link at the bottom of any newsletter email, or visit <a href="/unsubscribe" className="text-blue-400 hover:underline">/unsubscribe</a> with the link from an email — no login needed. To stop notifications, turn them off in Notification settings, or delete the subscription entirely there; your browser&apos;s site settings can also block notifications for Swalekhani.</p>
  </section>
 
  <section>

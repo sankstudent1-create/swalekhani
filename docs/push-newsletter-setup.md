@@ -10,6 +10,7 @@ live, and what is deliberately NOT production-ready yet.
 |---|---|
 | Shared store (newsletter + push) | `src/lib/subscriptions.ts` (Supabase-backed since 2026-12-04 migration; server-only client in `src/lib/supabase-server.ts`, SQL in `supabase/migrations/001_subscriptions.sql`) |
 | Newsletter subscribe | `src/app/api/newsletter/route.ts` (POST) |
+| Newsletter send (admin-only) | `src/app/api/newsletter/send/route.ts` (POST) — SMTP via nodemailer; see §"Newsletter send endpoint" |
 | Newsletter unsubscribe | `src/app/api/newsletter/unsubscribe/route.ts` (POST) |
 | Push subscribe / delete | `src/app/api/push/route.ts` (GET / POST / DELETE) |
 | Push test-send (VAPID ping) | `src/app/api/push/test/route.ts` (POST) |
@@ -34,6 +35,9 @@ browser subscription (steps below).
 **2026-12-04 update:** the store is now Supabase (see §"What is NOT
 production-ready", item 1) — no database gap remains, but the migration SQL
 still has to be run once in the dashboard and the flows re-proven on preview.
+The newsletter send endpoint is also built (see §"Newsletter send endpoint")
+but sends nothing until SMTP values are set in Vercel; the admin gate was
+verified locally (no/wrong secret → 401, right secret → past the gate).
 
 ## API reference
 
@@ -53,6 +57,58 @@ Rate limit: 10 / 10 min per IP.
 
 `GET /unsubscribe?email=...&token=...` — the page calls the API on load and
 shows the confirmation. The link itself is the one click.
+
+`POST /api/newsletter/send` — send a newsletter to subscribed readers.
+**Admin-only.** Caller must send the admin secret as
+`Authorization: Bearer <secret>` (see `src/lib/admin-auth.ts`:
+`NEWSLETTER_ADMIN_SECRET`, falling back to the shared
+`PUSH_TEST_ADMIN_SECRET` — same pattern as `/api/push/test`). No secret /
+wrong secret → 401; no secret configured at all → 503. Never open.
+Request: `{ "subject": "…", "body": "…", "dryRun": false, "only": "a@b.com" }`
+(`subject` 1–200 chars, `body` 1–20,000 chars plain text. `dryRun: true`
+reads the store and reports who would get the mail but sends nothing.
+`only` sends to that one subscribed address only — the test-send path;
+404 when it is not subscribed.) The required footer (below) is appended
+per reader with that reader's own unsubscribe link.
+Reads ONLY rows with status `subscribed`. Max 500 recipients per call.
+Rate limit: 2 sends / hour per IP. Returns `{ ok, sent, failed, total,
+failedEmails }` — counts only, never full bodies.
+503 when SMTP is not configured yet (names the missing vars).
+
+### Newsletter send endpoint (2026-12-04)
+
+**Sender chosen: SMTP** — the same SMTP account family the sister
+projects already use (srotfinance, fin and swinfosystems all carry
+`SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` env vars on Vercel; no Resend or
+other sender exists anywhere on the team). No new account was created.
+Transport is nodemailer, no hand-rolled SMTP.
+
+**Not wired yet on swalekhani.** The endpoint is built and admin-gated,
+but the swalekhani Vercel project has NO `SMTP_*` vars — so it answers
+503 until they are set. Vercel never returns env values, so the values
+cannot be copied by an agent: **Sanket's step is to copy the SMTP values
+from a sister project (or the mail account) into the swalekhani project
+in Vercel → Settings → Environment Variables, preview + production, then
+redeploy.** Env names (never values):
+`SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURE` (`true`/`false`),
+`SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` (the From address readers see —
+set it to a Swalekhani address, not a sister project's).
+`NEWSLETTER_ADMIN_SECRET` is optional: when unset, the route uses the
+existing `PUSH_TEST_ADMIN_SECRET`.
+
+**Why not Gmail / Zoho:** the Gmail connector is connected (account
+sanketwanveinfosystems@gmail.com, send scope granted) but it only runs
+from this machine's CLI — a Vercel server route cannot call it. Zoho is
+only a client-side opt-in form on swinfosystems.tech
+(`ma.zoho.in` widget); a Zoho web login is saved in the vault, but that
+is not an SMTP credential and must not be used as one. So SMTP on
+swalekhani is the sender, and the missing piece is only the env values.
+
+**Test-send procedure** (only after the Supabase DDL has run — see item 1
+below — and SMTP vars are set): subscribe advsanket01@gmail.com via
+`POST /api/newsletter`, then call the send endpoint with `only:
+"advsanket01@gmail.com"` and a short test subject/body. One recipient,
+one email. Check the inbox, then the unsubscribe link in it.
 
 ### Push
 
@@ -82,8 +138,16 @@ automatically, 503 VAPID not configured). Rate limit: 3 / hour per IP.
 | `NEXT_PUBLIC_SUPABASE_URL` | Vercel, all envs | Shared swremote Supabase project URL (same as sister projects). |
 | `SUPABASE_SERVICE_ROLE_KEY` | Vercel, **preview + production** | Server-only key. Bypasses RLS; lives only in server routes, never in the browser, never in git. |
 | `NEXT_PUBLIC_VAPID_PUBLIC_KEY` | Vercel, all envs | Public VAPID key. Sent to browsers; used to subscribe. |
-| `VAPID_PRIVATE_KEY` | Vercel, **Production only** | Private VAPID key. Signs test pushes. Never in the browser, never in git. |
+| `VAPID_PRIVATE_KEY` | Vercel, **Preview + Production** | Private VAPID key. Signs test pushes. Never in the browser, never in git. |
 | `VAPID_SUBJECT` | Vercel, all envs | Contact for the push service, e.g. `mailto:advsanket01@gmail.com`. |
+| `PUSH_TEST_ADMIN_SECRET` | Vercel, **Preview + Production** | Shared admin secret gating `/api/push/test` and (as fallback) `/api/newsletter/send` (`Authorization: Bearer <secret>`). Server-only, never in git. |
+| `NEWSLETTER_ADMIN_SECRET` | Vercel, preview + production (optional) | Own admin secret for the newsletter send route. When unset, the route falls back to `PUSH_TEST_ADMIN_SECRET`. |
+| `SMTP_HOST` | Vercel, preview + production | SMTP server for the newsletter sender (same account family as sister projects). |
+| `SMTP_PORT` | Vercel, preview + production | SMTP port, default 587 when unset. |
+| `SMTP_SECURE` | Vercel, preview + production | `true` for implicit TLS (port 465), `false` otherwise. |
+| `SMTP_USER` | Vercel, preview + production | SMTP login (username). |
+| `SMTP_PASS` | Vercel, preview + production | SMTP password / app password. Never in git, never in chat. |
+| `SMTP_FROM` | Vercel, preview + production | From address readers see, e.g. a Swalekhani address. |
 
 ### Generating VAPID keys (run on your own machine, once)
 
@@ -145,22 +209,28 @@ Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
    `NEXT_PUBLIC_SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` are set in
    Vercel (preview + production). API shapes, rate limits, tokens and
    push IDs are unchanged from the JSON version.
-2. **There is no email sender.** Signup records consent and nothing is sent.
-   The component says this honestly on screen. Before the first real
-   newsletter, add a sender (e.g. Resend / your mail provider) and a
-   send endpoint that reads the store, sends to `subscribed` addresses
-   only, and uses the footer template above. Do **not** claim emails are
-   being delivered until that exists.
+2. **Email sender: endpoint built, SMTP values missing.** `POST
+   /api/newsletter/send` (2026-12-04) is admin-gated, reads only
+   `subscribed` rows, appends the footer template per reader with their
+   own unsubscribe link, rate-limits, and logs counts only. It sends via
+   SMTP (nodemailer, same account family as the sister projects). But the
+   swalekhani Vercel project has no `SMTP_*` env vars, so the route
+   answers 503 and sends nothing until Sanket copies the SMTP values
+   into Vercel (preview + production) and redeploys — see §"Newsletter
+   send endpoint". Do **not** claim emails are being delivered until a
+   real send returns `sent > 0`.
 3. **No real content pushes yet.** `/api/push/test` sends a no-payload
    "ping"; the service worker shows a fixed test message. Sending a real
    titled message needs AES-GCM payload encryption (RFC 8291) — use the
    standard `web-push` npm package (`npm install web-push`) for that, do
    not hand-roll it. The service worker already handles a JSON body
    `{ title, body, url }` when one arrives.
-4. **`/api/push/test` is unprotected.** Anyone who knows a subscription ID
-   can trigger one test ping to that browser (rate-limited to 3/hour per
-   IP). Before real users enable notifications, delete this route or put
-   it behind an admin check.
+4. **`/api/push/test` is gated (2026-12-04).** It requires
+   `Authorization: Bearer <PUSH_TEST_ADMIN_SECRET>` (Vercel env,
+   Preview + Production) and returns 401 without it; it fails closed
+   with 503 if the secret itself is not configured. Rate-limited to
+   3/hour per IP. Before real users enable notifications, consider
+   deleting this route anyway — the gate is for testing, not a login.
 5. **No JSON store file any more.** The Supabase migration removed the
    `data/subscriptions.json` store, so no subscriber data is ever written
    to disk or git. (The old `SUBSCRIPTIONS_STORE_PATH` env var is gone.)

@@ -1,0 +1,239 @@
+/**
+ * POST /api/newsletter/send — send a newsletter to subscribed readers.
+ *
+ * ADMIN-ONLY. The caller must send `Authorization: Bearer <admin secret>`
+ * (see src/lib/admin-auth.ts — NEWSLETTER_ADMIN_SECRET, falling back
+ * to the shared PUSH_TEST_ADMIN_SECRET, same pattern as /api/push/test).
+ * No secret, wrong secret, or no secret configured at all: 401 / 503.
+ * This route is NEVER open.
+ *
+ * Body: { subject: string, body: string, dryRun?: boolean, only?: string }
+ * - `subject` (1–200 chars) and `body` (1–20,000 chars, plain text) are
+ *   the newsletter itself. The required footer (docs/push-newsletter-setup.md)
+ *   is appended per reader, with THAT reader's own unsubscribe link.
+ * - `dryRun: true` reads the store and reports who would get the mail, but
+ *   sends nothing. Use it to prove the store + template before a real send.
+ * - `only: "someone@example.com"` sends to that one subscribed address
+ *   only — the test-send path. 404 when that address is not subscribed.
+ *
+ * SENDER: SMTP via nodemailer, using the same env names as the sister
+ * projects (srotfinance / fin / swinfosystems already run SMTP this way):
+ *   SMTP_HOST, SMTP_PORT (default 587), SMTP_SECURE ("true"/"false"),
+ *   SMTP_USER, SMTP_PASS, SMTP_FROM
+ * No sender is configured on swalekhani yet — until those vars are set in
+ * Vercel, this route answers 503 naming exactly which are missing, and
+ * NOTHING is sent. Do not claim a newsletter went out until this route
+ * returns sent > 0.
+ *
+ * SAFETY:
+ * - Reads ONLY rows with status 'subscribed' from swalekhani_newsletter.
+ *   Unsubscribed addresses are never mailed (the do-not-email list).
+ * - Max 500 recipients per call. Rate limit: 2 sends / hour per IP.
+ * - Logs and returns counts only (sent / failed / total) plus the list of
+ *   failed addresses for retry. Full email bodies are never logged.
+ *
+ * Responses:
+ *   200 — { ok, sent, failed, total, failedEmails } (or dry-run report)
+ *   400 — bad subject/body/only.  401 — missing or wrong admin secret.
+ *   404 — `only` address is not subscribed.  429 — rate limit.
+ *   503 — admin secret or SMTP not configured, or the store is down.
+ */
+import { NextRequest, NextResponse } from 'next/server';
+import nodemailer from 'nodemailer';
+import { getAdminSecret, isAdminRequest } from '@/lib/admin-auth';
+import {
+  isValidEmail,
+  listSubscribedNewsletter,
+  normalizeEmail,
+  rateLimit,
+} from '@/lib/subscriptions';
+
+const MAX_RECIPIENTS_PER_CALL = 500;
+const MAX_SUBJECT_CHARS = 200;
+const MAX_BODY_CHARS = 20_000;
+const SITE_URL = 'https://swalekhani.vercel.app';
+
+/** The required footer, with this reader's own unsubscribe link filled in. */
+function footerFor(email: string, token: string): string {
+  const unsubscribeUrl = `${SITE_URL}/unsubscribe?email=${encodeURIComponent(email)}&token=${token}`;
+  return [
+    '---',
+    'Swalekhani — Letters that get answers.',
+    'You are getting this because you asked for one short email a month from Swalekhani.',
+    `Unsubscribe in one click: ${unsubscribeUrl}`,
+    'Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.',
+  ].join('\n');
+}
+
+function missingEnv(names: string[]): string[] {
+  return names.filter((name) => !process.env[name]);
+}
+
+export async function POST(req: NextRequest) {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+
+  // ── Admin gate (before anything else, including the rate limit) ──
+  if (!getAdminSecret()) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error:
+          'Admin secret is not configured. Set NEWSLETTER_ADMIN_SECRET (or PUSH_TEST_ADMIN_SECRET) in Vercel env. See docs/push-newsletter-setup.md.',
+      },
+      { status: 503 },
+    );
+  }
+  if (!isAdminRequest(req)) {
+    return NextResponse.json(
+      { ok: false, error: 'Admin secret required.' },
+      { status: 401 },
+    );
+  }
+
+  if (!rateLimit(`newsletter-send:${ip}`, 2, 60 * 60 * 1000)) {
+    return NextResponse.json(
+      { ok: false, error: 'Newsletter sends are limited to 2 per hour from one address.' },
+      { status: 429 },
+    );
+  }
+
+  let body: unknown;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
+  }
+  const { subject, body: text, dryRun, only } = (body ?? {}) as {
+    subject?: unknown;
+    body?: unknown;
+    dryRun?: unknown;
+    only?: unknown;
+  };
+
+  if (typeof subject !== 'string' || subject.trim().length === 0 || subject.length > MAX_SUBJECT_CHARS) {
+    return NextResponse.json(
+      { ok: false, error: `Give a subject of 1–${MAX_SUBJECT_CHARS} characters.` },
+      { status: 400 },
+    );
+  }
+  if (typeof text !== 'string' || text.trim().length === 0 || text.length > MAX_BODY_CHARS) {
+    return NextResponse.json(
+      { ok: false, error: `Give a plain-text body of 1–${MAX_BODY_CHARS} characters.` },
+      { status: 400 },
+    );
+  }
+  let onlyEmail: string | undefined;
+  if (only !== undefined) {
+    if (typeof only !== 'string' || !isValidEmail(normalizeEmail(only))) {
+      return NextResponse.json(
+        { ok: false, error: '`only` must be a single valid email address.' },
+        { status: 400 },
+      );
+    }
+    onlyEmail = normalizeEmail(only);
+  }
+
+  // ── Sender config: nothing sends until SMTP is configured ──
+  const missingSmtp = missingEnv(['SMTP_HOST', 'SMTP_USER', 'SMTP_PASS', 'SMTP_FROM']);
+  if (missingSmtp.length > 0 && dryRun !== true) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Email sender is not configured yet. Missing env var(s): ${missingSmtp.join(', ')}. Set them in Vercel (same SMTP account family as the sister projects) and redeploy. See docs/push-newsletter-setup.md.`,
+      },
+      { status: 503 },
+    );
+  }
+
+  // ── Recipients: subscribed rows only, from the Supabase store ──
+  let recipients;
+  try {
+    recipients = await listSubscribedNewsletter();
+  } catch (err) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Could not read the subscriber store: ${err instanceof Error ? err.message : 'store error'}`,
+      },
+      { status: 503 },
+    );
+  }
+  if (onlyEmail) {
+    recipients = recipients.filter((r) => r.email === onlyEmail);
+    if (recipients.length === 0) {
+      return NextResponse.json(
+        { ok: false, error: 'That address is not subscribed.' },
+        { status: 404 },
+      );
+    }
+  }
+  if (recipients.length > MAX_RECIPIENTS_PER_CALL) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: `Too many recipients in one call (${recipients.length} subscribed, max ${MAX_RECIPIENTS_PER_CALL}). Send in batches.`,
+      },
+      { status: 400 },
+    );
+  }
+
+  // ── Dry run: prove store + template, send nothing ──
+  if (dryRun === true) {
+    return NextResponse.json({
+      ok: true,
+      dryRun: true,
+      wouldSend: recipients.length,
+      recipients: recipients.map((r) => r.email),
+      subject: subject.trim(),
+      message: `Dry run — nothing was sent. ${recipients.length} subscribed address(es) would get this subject.`,
+    });
+  }
+
+  // ── Real send, one email per reader (own unsubscribe link each) ──
+  const port = Number(process.env.SMTP_PORT ?? '587');
+  const transporter = nodemailer.createTransport({
+    host: process.env.SMTP_HOST as string,
+    port: Number.isFinite(port) ? port : 587,
+    secure: process.env.SMTP_SECURE === 'true',
+    auth: {
+      user: process.env.SMTP_USER as string,
+      pass: process.env.SMTP_PASS as string,
+    },
+  });
+
+  let sent = 0;
+  const failedEmails: string[] = [];
+  for (const reader of recipients) {
+    const textWithFooter = `${text.trim()}\n\n${footerFor(reader.email, reader.token)}`;
+    try {
+      await transporter.sendMail({
+        from: process.env.SMTP_FROM as string,
+        to: reader.email,
+        subject: subject.trim(),
+        text: textWithFooter,
+      });
+      sent += 1;
+    } catch {
+      // Per-recipient failure: record the address, keep going.
+      failedEmails.push(reader.email);
+    }
+  }
+
+  // Counts only — never log bodies.
+  console.log(
+    `[newsletter-send] subject="${subject.trim().slice(0, 80)}" total=${recipients.length} sent=${sent} failed=${failedEmails.length}`,
+  );
+
+  return NextResponse.json({
+    ok: failedEmails.length === 0,
+    sent,
+    failed: failedEmails.length,
+    total: recipients.length,
+    failedEmails,
+    message:
+      failedEmails.length === 0
+        ? `Newsletter sent to ${sent} subscribed reader(s).`
+        : `Sent to ${sent} of ${recipients.length} — ${failedEmails.length} failed.`,
+  });
+}

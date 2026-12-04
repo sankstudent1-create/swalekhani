@@ -254,6 +254,17 @@ export async function unsubscribeNewsletter(
   return { ok: true };
 }
 
+export async function listSubscribedNewsletter(): Promise<NewsletterRecord[]> {
+  const supabase = getSupabaseServer();
+  const { data, error } = await supabase
+    .from('swalekhani_newsletter')
+    .select('*')
+    .eq('status', 'subscribed')
+    .order('email', { ascending: true });
+  if (error) throw new Error(`Supabase newsletter list failed: ${error.message}`);
+  return (data as NewsletterRow[]).map(toNewsletterRecord);
+}
+
 export async function findNewsletter(email: string): Promise<NewsletterRecord | undefined> {
   const supabase = getSupabaseServer();
   const { data, error } = await supabase

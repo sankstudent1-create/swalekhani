@@ -194,7 +194,7 @@ link filled in. The unsubscribe URL is built per subscriber as
 ---
 Swalekhani — Letters that get answers.
 You are getting this because you asked for one short email a month from Swalekhani.
-Unsubscribe in one click: https://swalekhani.vercel.app/unsubscribe?email=<email>&token=<token>
+Unsubscribe in one click: https://swalekhani.swinfosystems.tech/unsubscribe?email=<email>&token=<token>
 Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
 ```
 

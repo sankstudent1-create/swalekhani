@@ -53,7 +53,7 @@ export default function ContactContent() {
  <Globe className="text-cyan-400 w-6 h-6" />
  </div>
  <h3 className="font-semibold mb-2">{c.methodWebsite}</h3>
- <p className="text-sm text-slate-600 dark:text-white/60">swalekhani.vercel.app</p>
+ <p className="text-sm text-slate-600 dark:text-white/60">swalekhani.swinfosystems.tech</p>
  </div>
  </div>
 

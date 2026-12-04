@@ -51,7 +51,7 @@ import {
 const MAX_RECIPIENTS_PER_CALL = 500;
 const MAX_SUBJECT_CHARS = 200;
 const MAX_BODY_CHARS = 20_000;
-const SITE_URL = 'https://swalekhani.vercel.app';
+const SITE_URL = 'https://swalekhani.swinfosystems.tech';
 
 /** The required footer, with this reader's own unsubscribe link filled in. */
 function footerFor(email: string, token: string): string {

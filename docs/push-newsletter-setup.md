@@ -109,13 +109,22 @@ one email. Check the inbox, then the unsubscribe link in it.
 
 ### Zoho Mail sender — the credential Sanket must create
 
-**Status 2026-12-04: BLOCKED on one credential.** The code is rewired
-for Zoho and proven on preview up to the point where a password is
-needed (dry-run works; a real send answers 503 naming the missing
-`SMTP_PASS`). **No real Zoho email has been sent yet** — no Zoho SMTP
-password exists in our access, and no agent can create one. Only
-Sanket can, from his own Zoho login. Do not claim Zoho sending works
-until a real send returns `sent > 0`.
+**Status 2026-12-04: BLOCKED on one credential — and on a sender
+swap.** The code is rewired for Zoho and proven on preview up to the
+point where a password is needed (dry-run works; the Zoho
+host/user/password resolution is unit-tested locally 15/15). **No real
+Zoho email has been sent yet** — no Zoho SMTP password exists in our
+access, and no agent can create one. Only Sanket can, from his own
+Zoho login. Separately, the swalekhani Vercel project ALREADY carries
+`SMTP_*` vars on Preview + Production (set 2026-12-04 17:23 UTC,
+values unknown to any agent — most likely the Gmail values from the
+sister project, per the old instruction to copy them). Those vars were
+NOT overwritten: switching the sender to Zoho means replacing
+`SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` in Vercel with the Zoho values
+below — Sanket's step, after creating the app password. Until then a
+real send attempt would use the existing (unknown) sender, so no real
+send was attempted on preview. Do not claim Zoho sending works until
+a real send returns `sent > 0` with the Zoho vars in place.
 
 **What is needed — exactly one credential:** a Zoho
 **application-specific password** for the mailbox
@@ -277,12 +286,18 @@ Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
    and works with Gmail SMTP or Zoho SMTP depending on env. Zoho is
    the chosen sender: `SMTP_HOST=smtp.zoho.in`, `SMTP_USER=
    hq@swinfosystems.tech`, From defaults to `Swalekhani
-   <hq@swinfosystems.tech>`. The non-secret Zoho vars are set on
-   Preview; **`SMTP_PASS` is still missing** — it must be the Zoho
-   application-specific password for hq@swinfosystems.tech, created by
-   Sanket (see §"Zoho Mail sender"). Until it is set, the route
-   answers 503 naming it and sends nothing. Do **not** claim emails
-   are being delivered until a real send returns `sent > 0`.
+   <hq@swinfosystems.tech>`. **But the switch has not happened yet:**
+   Preview + Production already carry `SMTP_*` vars (set 2026-12-04
+   17:23 UTC, values unknown — most likely Gmail, per the old
+   instruction to copy the sister project's values), and they were
+   deliberately NOT overwritten. Sanket's steps are: (1) create the
+   Zoho app-specific password (see §"Zoho Mail sender"), (2) replace
+   `SMTP_HOST` / `SMTP_USER` / `SMTP_PASS` in Vercel (Preview +
+   Production) with the Zoho values and redeploy. Until then the route
+   would send through the existing (unknown) sender — so no real send
+   was attempted on preview. Do **not** claim emails are being
+   delivered until a real send returns `sent > 0` with Zoho vars in
+   place.
 3. **No real content pushes yet.** `/api/push/test` sends a no-payload
    "ping"; the service worker shows a fixed test message. Sending a real
    titled message needs AES-GCM payload encryption (RFC 8291) — use the

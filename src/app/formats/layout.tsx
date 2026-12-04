@@ -4,7 +4,9 @@ import type { Metadata } from "next";
 // Previously it inherited the homepage title/description and canonical,
 // which told Google it was a duplicate of the homepage.
 export const metadata: Metadata = {
-  title: "Letter Formats | Swalekhani",
+  // Root layout applies the " | Swalekhani" title template, so give the
+  // base title only — "Letter Formats | Swalekhani | Swalekhani" otherwise.
+  title: "Letter Formats",
   description:
     "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more. Pick a format, fill it in, and export a clean A4 PDF.",
   alternates: {

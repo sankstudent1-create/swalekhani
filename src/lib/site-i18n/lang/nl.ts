@@ -58,7 +58,7 @@ export const NL: SiteStrings = {
       "Het opstellen van formele zakelijke correspondentie, klachtbrieven, RTI-aanvragen en professioneel briefpapier zou geen complexe Word-opmaak of giswerk moeten vereisen. Swalekhani combineert AI-intelligentie met professionele Indiase zakelijke formaten om opstellen moeiteloos te maken voor bedrijven, professionals en particulieren.",
     whatTitle: "Over SW InfoSystems",
     whatText:
-      "Betrouwbare softwareoplossingen sinds 2008",
+      "Betrouwbare softwareoplossingen",
     promiseTitle: "Waarom Swalekhani kiezen?",
     promiseText:
       "Speciaal ontworpen voor het schrijven van officiële, departementale en persoonlijke brieven",

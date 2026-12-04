@@ -60,7 +60,7 @@ export const EN: SiteStrings = {
       "Drafting formal business correspondence, complaint letters, RTI applications, and professional letterpads shouldn't require complex Word formatting or guesswork. Swalekhani combines AI intelligence with professional Indian business formats to make drafting effortless for companies, professionals, and individuals.",
     whatTitle: "About SW InfoSystems",
     whatText:
-      "Building trusted software solutions since 2008",
+      "Building trusted software solutions",
     promiseTitle: "Why Choose Swalekhani?",
     promiseText:
       "Designed specifically for official, departmental, and personal letter writing",

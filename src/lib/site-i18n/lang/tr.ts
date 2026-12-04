@@ -58,7 +58,7 @@ export const TR: SiteStrings = {
       "Resmî iş yazışmaları, şikâyet mektupları, RTI başvuruları ve profesyonel antetli kâğıtlar hazırlamak karmaşık Word biçimlendirmesi veya tahmin gerektirmemelidir. Swalekhani, yapay zekâ zekâsını profesyonel Hint iş formatlarıyla birleştirerek şirketler, profesyoneller ve bireyler için taslak hazırlamayı zahmetsiz kılar.",
     whatTitle: "SW InfoSystems Hakkında",
     whatText:
-      "2008'den beri güvenilir yazılım çözümleri üretiyor",
+      "güvenilir yazılım çözümleri üretiyor",
     promiseTitle: "Neden Swalekhani'yi seçmelisiniz?",
     promiseText:
       "Resmî, departman ve kişisel mektup yazımı için özel olarak tasarlandı",

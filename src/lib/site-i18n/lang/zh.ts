@@ -58,7 +58,7 @@ export const ZH: SiteStrings = {
       "起草正式商务信函、投诉信、RTI 申请和专业信纸不应需要复杂的 Word 排版或猜测。Swalekhani 将 AI 智能与专业的印度商务格式相结合，让企业、专业人士和个人轻松起草。",
     whatTitle: "关于 SW InfoSystems",
     whatText:
-      "自 2008 年以来构建值得信赖的软件解决方案",
+      "构建值得信赖的软件解决方案",
     promiseTitle: "为什么选择 Swalekhani？",
     promiseText:
       "专为官方、部门和个人信函写作而设计",

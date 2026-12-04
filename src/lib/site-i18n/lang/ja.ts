@@ -58,7 +58,7 @@ export const JA: SiteStrings = {
       "正式なビジネス文書、苦情状、RTI申請、プロのレターパッドの作成に、複雑なWordの書式設定や推測は不要であるべきです。Swalekhani はAIの知能とプロのインド式ビジネスフォーマットを組み合わせ、企業、専門家、個人の起草を簡単にします。",
     whatTitle: "SW InfoSystems について",
     whatText:
-      "2008年から信頼できるソフトウェアソリューションを構築",
+      "信頼できるソフトウェアソリューションを構築",
     promiseTitle: "なぜ Swalekhani を選ぶのか？",
     promiseText:
       "公式・部署・個人の手紙作成のために特別に設計",

@@ -58,7 +58,7 @@ export const KO: SiteStrings = {
       "공식 비즈니스 서신, 민원 서신, RTI 신청서, 전문 레터헤드를 작성하는 데 복잡한 Word 서식이나 추측이 필요해서는 안 됩니다. Swalekhani는 AI 지능과 전문적인 인도 비즈니스 형식을 결합해 기업, 전문가, 개인이 쉽게 초안을 작성할 수 있게 합니다.",
     whatTitle: "SW InfoSystems 소개",
     whatText:
-      "2008년부터 신뢰할 수 있는 소프트웨어 솔루션 구축",
+      "신뢰할 수 있는 소프트웨어 솔루션 구축",
     promiseTitle: "Swalekhani를 선택해야 하는 이유?",
     promiseText:
       "공식, 부서, 개인 서신 작성을 위해 특별히 설계됨",

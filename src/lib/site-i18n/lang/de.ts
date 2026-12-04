@@ -58,7 +58,7 @@ export const DE: SiteStrings = {
       "Das Verfassen formeller Geschäftskorrespondenz, Beschwerdebriefe, RTI-Anträge und professioneller Briefköpfe sollte keine komplexe Word-Formatierung oder Rätselraten erfordern. Swalekhani verbindet KI-Intelligenz mit professionellen indischen Geschäftsformaten, um das Verfassen für Unternehmen, Fachleute und Einzelpersonen mühelos zu machen.",
     whatTitle: "Über SW InfoSystems",
     whatText:
-      "Zuverlässige Softwarelösungen seit 2008",
+      "Zuverlässige Softwarelösungen",
     promiseTitle: "Warum Swalekhani wählen?",
     promiseText:
       "Speziell für offizielle, behördliche und persönliche Briefgestaltung konzipiert",

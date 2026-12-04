@@ -58,7 +58,7 @@ export const IT: SiteStrings = {
       "Redigere corrispondenza commerciale formale, lettere di reclamo, richieste RTI e carta intestata professionale non dovrebbe richiedere formattazione Word complessa o supposizioni. Swalekhani unisce l'intelligenza dell'IA ai formati commerciali indiani professionali per rendere la redazione semplice per aziende, professionisti e privati.",
     whatTitle: "Informazioni su SW InfoSystems",
     whatText:
-      "Soluzioni software affidabili dal 2008",
+      "Soluzioni software affidabili",
     promiseTitle: "Perché scegliere Swalekhani?",
     promiseText:
       "Progettato specificamente per la scrittura di lettere ufficiali, dipartimentali e personali",

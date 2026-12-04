@@ -46,3 +46,6 @@ gds-leave-nextjs.zip
 
 # PDF render harness (local verification tool)
 scripts/.pdf-harness.bundle.mjs
+
+# local subscription store (newsletter + push) — never commit subscriber data
+/data/

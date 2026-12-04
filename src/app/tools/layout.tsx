@@ -12,12 +12,12 @@ export const metadata: Metadata = {
  "corporate letterhead maker"
  ],
  alternates: {
- canonical: "/tools",
+ canonical: "/templates",
  },
  openGraph: {
  title: "Professional Letterpad Templates & Format Library",
  description: "Browse and customize corporate, academic, and business letterpads with AI drafting.",
- url: "https://swalekhani.vercel.app/tools",
+ url: "https://swalekhani.vercel.app/templates",
  images: ["/icon-512.png"],
  type: "website",
  },

@@ -1,6 +1,7 @@
 "use client";
 import Link from 'next/link';
 import { Layers } from 'lucide-react';
+import NewsletterSignup from '@/components/NewsletterSignup';
 import { useSiteLang } from '@/lib/site-i18n/context';
 
 export default function Footer() {
@@ -36,6 +37,12 @@ export default function Footer() {
             <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.termsTitle}</Link>
             <Link href="/cookies" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.cookiesTitle}</Link>
             <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.disclaimerTitle}</Link>
+            <Link href="/settings" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Settings</Link>
+          </div>
+        </div>
+        <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/10">
+          <div className="mx-auto max-w-md">
+            <NewsletterSignup />
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/10 text-center">

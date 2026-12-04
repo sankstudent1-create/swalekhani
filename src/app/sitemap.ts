@@ -43,7 +43,7 @@ const routes: { path: string; priority: number; changeFrequency: "always" | "hou
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://swalekhani.vercel.app";
+  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://swalekhani.swinfosystems.tech";
 
   return routes.map((r) => ({
     url: `${siteUrl}${r.path}`,

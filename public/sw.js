@@ -1,9 +1,14 @@
-const CACHE_NAME = "swalekhani-shell-v1";
+const CACHE_NAME = "swalekhani-shell-v2";
 const OFFLINE_URL = "/offline";
 const APP_SHELL = [
   "/",
   "/offline",
-  "/tools",
+  // "/tools" was removed 2026-12-04: next.config.ts 308-redirects it to
+  // /templates, so caching it stored a redirect, not a page. Cache the
+  // real destinations instead: the template gallery and the studio
+  // (the highest-priority page in sitemap.ts).
+  "/templates",
+  "/tools/letterpad-generator",
   "/about",
   "/manifest.webmanifest",
   "/favicon.ico",
@@ -17,7 +22,16 @@ const APP_SHELL = [
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
+  // cache.addAll() is atomic: one failed URL (a 404, a redirect loop,
+  // an offline first visit) aborts the whole install. Cache each URL
+  // individually so one bad entry can no longer break offline support.
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) =>
+      Promise.all(
+        APP_SHELL.map((url) => cache.add(url).catch(() => undefined))
+      )
+    )
+  );
   self.skipWaiting();
 });
 
@@ -61,6 +75,61 @@ self.addEventListener("fetch", (event) => {
           return response;
         })
         .catch(() => caches.match("/icon-192.png"));
+    })
+  );
+});
+
+/* ──────────────────────────────────────────────────────────────────────────
+   WORKSTREAM 4 (2026-12-04) — Web Push handlers. APPENDED ONLY; nothing
+   above this block was changed. (Workstream 3 owns the cache logic above —
+   this section only handles `push` and `notificationclick`.)
+   - `push`: shows a notification. With no message body (the /api/push/test
+     ping) it shows a fixed test message. With a JSON body { title, body,
+     url } it shows that instead. Real content pushes need the `web-push`
+     package — see docs/push-newsletter-setup.md.
+   - `notificationclick`: focuses an already-open Swalekhani tab, or opens
+     the notification's URL (home page by default). Closing the
+     notification dismisses it; no tracking is sent anywhere.
+   ────────────────────────────────────────────────────────────────────────── */
+self.addEventListener("push", (event) => {
+  let title = "Test notification from Swalekhani";
+  let body = "Notifications are working. You can turn them off any time in Notification settings.";
+  let url = "/";
+
+  if (event.data) {
+    try {
+      const data = event.data.json();
+      if (typeof data.title === "string" && data.title) title = data.title;
+      if (typeof data.body === "string" && data.body) body = data.body;
+      if (typeof data.url === "string" && data.url.startsWith("/")) url = data.url;
+    } catch {
+      // Non-JSON push body: keep the default test message.
+    }
+  }
+
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: "/icon-192.png",
+      badge: "/icon-192.png",
+      data: { url },
+    })
+  );
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = (event.notification.data && event.notification.data.url) || "/";
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((clients) => {
+      for (const client of clients) {
+        if ("focus" in client) {
+          client.navigate(url);
+          return client.focus();
+        }
+      }
+      if (self.clients.openWindow) return self.clients.openWindow(url);
+      return undefined;
     })
   );
 });

@@ -16,6 +16,7 @@ import { Outfit, Poppins, JetBrains_Mono, Yatra_One } from "next/font/google";
 import Script from "next/script";
 import AdSlot from "@/components/AdSlot";
 import PwaRegister from "@/components/PwaRegister";
+import EngagementPrompts from "@/components/EngagementPrompts";
 import Navigation from "@/components/Navigation";
 import Footer from "@/components/Footer";
 import { SiteLangProvider } from "@/lib/site-i18n/context";
@@ -64,7 +65,7 @@ export const metadata: Metadata = {
  default: "Swalekhani | Professional AI Letterpad Generator",
  template: "%s | Swalekhani",
  },
- description: "Swalekhani is a premium, AI-powered letterpad generator. Generate perfectly formatted corporate, personal, legal, and complaint letters instantly in English, Hindi, and bilingual formats using advanced AI.",
+ description: "Swalekhani is an AI-powered letterpad generator. Create corporate, personal, legal, and complaint letters instantly in English, Hindi, and more.",
  keywords: [
  "Swalekhani",
  "Swalekhani letterpad generator",
@@ -170,6 +171,7 @@ export default function RootLayout({
  />
  ) : null}
  <PwaRegister />
+ <EngagementPrompts />
  <SiteLangProvider>
  <Navigation />
  {adsEnabled ? <AdSlot slotKey="global-top" label="Global Top Banner" /> : null}

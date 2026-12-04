@@ -1315,18 +1315,31 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
         ) : null}
 
         {/* Footer — NO brand text (Issue 1). Paper footer content
-            (dept • city–PIN • contact), every page, in the letter's
-            own font. No page number (audit S15). */}
-        {showFooter ? (
+            (dept • city–PIN • contact), once at the end of the
+            letter, in the letter's own font — like the paper
+            (S20, 2026-12-04: the old `fixed` footer repeated on
+            every page). No page number (audit S15). The render-prop
+            wrapper returns the footer only on the last page; the
+            totals round supplies the real totalPages, so the check
+            is exact. View's `render` type omits totalPages, hence
+            the cast — the runtime passes it. */}
+        <View
+          render={(props) => {
+            const { pageNumber, totalPages } = props as unknown as {
+              pageNumber: number;
+              totalPages: number;
+            };
+            if (pageNumber !== totalPages) return null;
+            return showFooter ? (
           fDesign === 'tricolor' ? (
-            <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 0, paddingTop: 0 }]}>
+            <View style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: 0, paddingTop: 0 }]}>
               <View style={styles.footerTricolorGreen} />
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 10.5, paddingTop: 8, paddingHorizontal: 8, flexWrap: 'wrap' }}>
                 {footerCells}
               </View>
             </View>
           ) : fDesign === 'executive' ? (
-              <View fixed style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch' }]}>
+              <View style={[styles.footer, footerStyle, { fontFamily, flexDirection: 'column', alignItems: 'stretch' }]}>
                 <View style={{ flexDirection: 'row', justifyContent: 'space-between', borderBottomWidth: 0.5, borderBottomColor: '#e2e8f0', paddingBottom: 3, flexWrap: 'wrap' }}>
                   <View style={{ flexGrow: 0, flexShrink: 1, flexBasis: 'auto' }}>
                     {/* Executive dept is uppercased on the paper
@@ -1350,7 +1363,7 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
                 </View>
               </View>
             ) : fDesign === 'minimal' ? (
-              <View fixed style={[styles.footer, footerStyle, { fontFamily, justifyContent: 'center' }]}>
+              <View style={[styles.footer, footerStyle, { fontFamily, justifyContent: 'center' }]}>
                 <View style={styles.footerTextCell}>
                   <SegText fonts={scriptFonts} text={footerContent} style={[styles.footerText, { fontFamily, textAlign: 'center' }]} />
                 </View>
@@ -1363,11 +1376,13 @@ export function LetterPdfDocument({ state }: { state: AppState }) {
               // row let the texts overlap instead of wrapping. With
               // wrap, the overflowing cell drops to a second line
               // whole instead of colliding.
-              <View fixed style={[styles.footer, footerStyle, { fontFamily, flexWrap: 'wrap' }]}>
+              <View style={[styles.footer, footerStyle, { fontFamily, flexWrap: 'wrap' }]}>
                 {footerCells}
               </View>
             )
-        ) : null}
+            ) : null;
+          }}
+        />
       </Page>
     </Document>
   );

@@ -15,6 +15,7 @@ import type { Metadata, Viewport } from "next";
 import { Outfit, Poppins, JetBrains_Mono, Yatra_One } from "next/font/google";
 import Script from "next/script";
 import AdSlot from "@/components/AdSlot";
+import GoogleAnalytics from "@/components/GoogleAnalytics";
 import PwaRegister from "@/components/PwaRegister";
 import EngagementPrompts from "@/components/EngagementPrompts";
 import Navigation from "@/components/Navigation";
@@ -170,6 +171,7 @@ export default function RootLayout({
  src={`https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=${adClient}`}
  />
  ) : null}
+ <GoogleAnalytics />
  <PwaRegister />
  <EngagementPrompts />
  <SiteLangProvider>

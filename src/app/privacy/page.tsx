@@ -3,7 +3,7 @@ import LastUpdatedLine from '@/components/LastUpdatedLine';
 
 export const metadata: Metadata = {
  title: 'Privacy Policy',
- description: 'How Swalekhani handles your data: drafts in your browser, AI drafts processed by Groq, newsletter and push subscriptions, and rights under the DPDP Act 2023.',
+ description: 'How Swalekhani handles your data: drafts in your browser, AI drafts processed by Groq, newsletter and push subscriptions, advertising and analytics (Google AdSense and Google Analytics), and rights under the DPDP Act 2023.',
  alternates: {
  canonical: '/privacy',
  },
@@ -24,6 +24,7 @@ export default function PrivacyPolicy() {
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">1. Information We Collect</h2>
  <p>Swalekhani has no accounts and no sign-up. The only information you provide is the text you type into the letterpad yourself — names, addresses, order numbers, and other details that belong in your letter. Two things are entirely opt-in, and only happen if you explicitly ask for them: the newsletter and browser notifications, described in section 2 below. We never add you to either one silently.</p>
+ <p className="mt-2">Separately, Google Analytics (when configured for this site) and our hosting provider record anonymous usage data, described in sections 5 and 6. Neither sees the text of your letters.</p>
  <p className="mt-2">When you use the Ask AI feature, the text you submit is sent to our AI provider, Groq, as described in section 2 below. If you only type, format, and export a letter without using Ask AI, your letter text never leaves your browser.</p>
  </section>
 
@@ -47,13 +48,14 @@ export default function PrivacyPolicy() {
  </section>
 
  <section>
- <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">5. Advertising Cookies (Google AdSense)</h2>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">5. Advertising and Analytics (Google AdSense and Google Analytics)</h2>
  <p>We may display ads served by Google AdSense. Google uses cookies to serve ads based on your prior visits to our website or other websites.</p>
  <ul className="list-disc pl-6 mt-2 space-y-2">
  <li>Google&apos;s use of advertising cookies enables it and its partners to serve ads to our users based on their visit to our sites and/or other sites on the Internet.</li>
  <li>Users may opt out of personalized advertising by visiting <a href="https://myadcenter.google.com/" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Ads Settings</a>.</li>
  </ul>
- <p className="mt-2">We do not use Google Analytics or any other analytics service. See our <a href="/cookies" className="text-blue-400 hover:underline">Cookies Policy</a> for the full list of cookies and local storage this site uses.</p>
+ <p className="mt-2">We also use Google Analytics 4 to understand how visitors use Swalekhani — for example, which pages are visited and roughly how many visitors we get. <strong>Analytics only runs when it has been configured for this site: if no Google Analytics ID is set, no analytics script loads and no analytics cookies are set.</strong> When it is configured, Google Analytics sets cookies (such as <code>_ga</code>) and records page views, approximate location (city level, from your IP address), and device and browser information. It does not collect the text of your letters, your name, or your email address. Google may process this data on servers outside India; see Google&apos;s own privacy policy for details.</p>
+ <p className="mt-2">You can opt out of Google Analytics on all websites with the <a href="https://tools.google.com/dlpage/gaoptout" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Google Analytics Opt-out Add-on</a>, or by blocking cookies in your browser settings — the site will continue to work. See our <a href="/cookies" className="text-blue-400 hover:underline">Cookies Policy</a> for the full list of cookies and local storage this site uses.</p>
  </section>
 
  <section>

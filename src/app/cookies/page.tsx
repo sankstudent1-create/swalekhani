@@ -28,11 +28,12 @@ export default function CookiesPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">2. Cookies This Site Uses</h2>
- <p>Swalekhani itself sets no cookies. The only cookies that may be set when you visit are advertising cookies from Google AdSense, when ads are shown:</p>
+ <p>Swalekhani itself sets no cookies. Cookies may be set by the third-party services below, only when they are configured and in use:</p>
  <ul className="list-disc pl-6 mt-2 space-y-2">
  <li><strong>Google AdSense advertising cookies</strong> — Google uses cookies to serve ads based on your prior visits to our website or other websites, including personalised advertising. Google&apos;s use of advertising cookies enables it and its partners to serve ads to you based on your visit to our sites and/or other sites on the Internet.</li>
+ <li><strong>Google Analytics 4 cookies</strong> — when analytics is configured for this site, Google sets cookies such as <code>_ga</code> and <code>_ga_&lt;measurement-id&gt;</code> to tell repeat visits apart and to count page views. These cookies collect no letter text and no name or email address. If analytics is not configured, no analytics cookies are set at all.</li>
  </ul>
- <p className="mt-2">We do not use Google Analytics or any other analytics service, so no analytics cookies are set by us. The newsletter and push notifications do not use cookies either — see section 3.</p>
+ <p className="mt-2">The newsletter and push notifications do not use cookies either — see section 3.</p>
  </section>
 
  <section>
@@ -51,7 +52,7 @@ export default function CookiesPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">4. How to Control Cookies</h2>
- <p>You can opt out of personalised advertising by visiting <a href="https://myadcenter.google.com/" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also block or delete cookies at any time in your browser settings — the site will continue to work, although ads may be less relevant to you.</p>
+ <p>You can opt out of personalised advertising by visiting <a href="https://myadcenter.google.com/" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Google Ads Settings</a>. You can also opt out of Google Analytics on all websites with the <a href="https://tools.google.com/dlpage/gaoptout" className="text-blue-400 hover:underline" target="_blank" rel="noopener noreferrer">Google Analytics Opt-out Add-on</a>. You can also block or delete cookies at any time in your browser settings — the site will continue to work, although ads may be less relevant to you.</p>
  <p className="mt-2">To stop the newsletter, tap the unsubscribe link at the bottom of any newsletter email, or visit <a href="/unsubscribe" className="text-blue-400 hover:underline">/unsubscribe</a> with the link from an email — no login needed. To stop notifications, turn them off in Notification settings, or delete the subscription entirely there; your browser&apos;s site settings can also block notifications for Swalekhani.</p>
  </section>
 

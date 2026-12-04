@@ -6,7 +6,7 @@ import type { Metadata } from "next";
 export const metadata: Metadata = {
   // Root layout applies the " | Swalekhani" title template, so give the
   // base title only — "Letter Formats | Swalekhani | Swalekhani" otherwise.
-  title: "Letter Formats",
+  title: "Letter Formats — Office, RTI, Complaint & Leave",
   description:
     "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more. Pick a format, fill it in, and export a clean A4 PDF.",
   alternates: {
@@ -17,6 +17,15 @@ export const metadata: Metadata = {
     description:
       "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more.",
     url: "https://swalekhani.vercel.app/formats",
+    images: ["/icon-512.png"],
+    type: "website",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Letter Formats | Swalekhani",
+    description:
+      "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more.",
+    images: ["/icon-512.png"],
   },
 };
 

@@ -1,36 +1,65 @@
-import React from 'react';
 import type { Metadata } from 'next';
+import { EN } from '@/lib/site-i18n/lang/en';
 import LeaveContent from './LeaveContent';
 
 export const metadata: Metadata = {
- title: 'Leave Application Format | Corporate HR & Office Leave Letter Maker',
- description: 'Download and generate Leave Application Formats online. Standard formats for Casual Leave (CL), Earned Leave (EL), Medical Leave, Maternity Leave, and Sick Leave for corporate staff and professionals.',
+ title: 'Leave Application Format for Employees',
+ description: 'Leave application format for casual, earned, medical and maternity leave. Create a standard HR-ready leave letter and export a clean A4 PDF.',
  keywords: [
- 'leave application format',
- 'leave application format for office employees',
- 'casual leave application format in english',
- 'earned leave application format for employees',
- 'medical leave application letter',
- 'office leave application format'
+ 'leave application format', 'casual leave application format', 'earned leave application format', 'medical leave application format', 'sick leave application format', 'leave letter format for office'
  ],
  alternates: {
  canonical: '/formats/leave-application',
  },
  openGraph: {
- title: 'Leave Application Format | Corporate HR & Office Leave Letter Maker',
- description: 'Create standard Casual Leave, Earned Leave, and Medical Leave applications for corporate and private offices.',
+ title: 'Leave Application Format for Employees',
+ description: 'Create a standard leave application for casual, earned, medical and maternity leave.',
  url: 'https://swalekhani.vercel.app/formats/leave-application',
- images: ['/og/leave-application.svg'],
+ images: ['/og/leave-application.png'],
  type: 'article',
  },
  twitter: {
  card: 'summary_large_image',
- title: 'Leave Application Format | Corporate HR & Office Leave Letter Maker',
- description: 'Leave application letter generator with charge handover and AI drafting.',
- images: ['/og/leave-application.svg'],
+ title: 'Leave Application Format for Employees',
+ description: 'Leave application format for casual, earned and medical leave.',
+ images: ['/og/leave-application.png'],
  },
 };
 
+// FAQPage + BreadcrumbList JSON-LD. The visible FAQ answers live in the
+// English dictionary (EN.formatLeave); structured data stays English, matching
+// the HowTo JSON-LD precedent on the profession template pages.
+function faqJsonLd(section: Record<string, string>) {
+ const mainEntity = [];
+ for (let i = 1; i <= 12; i++) {
+ const q = section[`faq${i}Q`];
+ const a = section[`faq${i}A`];
+ if (q && a) mainEntity.push({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } });
+ }
+ return { '@context': 'https://schema.org', '@type': 'FAQPage', mainEntity };
+}
+
+function breadcrumbJsonLd(items: { name: string; url: string }[]) {
+ return {
+ '@context': 'https://schema.org',
+ '@type': 'BreadcrumbList',
+ itemListElement: items.map((item, i) => ({ '@type': 'ListItem', position: i + 1, name: item.name, item: `https://swalekhani.vercel.app${item.url}` })),
+ };
+}
+
 export default function LeaveApplicationPage() {
- return <LeaveContent />;
+ const section = EN.formatLeave as unknown as Record<string, string>;
+ const faq = faqJsonLd(section);
+ const breadcrumb = breadcrumbJsonLd([
+ { name: 'Home', url: '/' },
+ { name: 'Letter Formats', url: '/formats' },
+ { name: 'Leave Application Format', url: '/formats/leave-application' },
+ ]);
+ return (
+ <>
+ <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq) }} />
+ <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+ <LeaveContent />
+ </>
+ );
 }

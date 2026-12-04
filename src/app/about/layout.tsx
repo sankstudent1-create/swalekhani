@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
  title: 'About | AI Letterpad Studio & Document Creator',
- description: 'Learn about Swalekhani by Swinfosystems LLP — India’s modern AI-powered Letterpad Studio & Document Creator supporting bilingual Hindi-English typography and Groq AI drafting.',
+ description: 'Learn about Swalekhani by Swinfosystems LLP — India’s AI-powered Letterpad Studio & Document Creator with bilingual Hindi-English letters.',
  alternates: {
  canonical: '/about',
  },

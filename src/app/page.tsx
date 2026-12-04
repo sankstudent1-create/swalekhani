@@ -189,8 +189,40 @@ export default function HomePage() {
     setTimeout(() => setCopied(false), 2000);
   };
 
+  // Organization + WebSite JSON-LD. Kept in English: this is a client
+  // component and cannot read the server-side language; the home title /
+  // description live in the root layout, which is outside this pass.
+  const orgSchema = {
+    "@context": "https://schema.org",
+    "@type": "Organization",
+    name: "Swalekhani",
+    url: "https://swalekhani.vercel.app/",
+    logo: "https://swalekhani.vercel.app/icon-512.png",
+    description:
+      "Swalekhani is an AI-powered letterpad and document generator by Swinfosystems LLP for corporate, personal, legal, and complaint letters in English, Hindi, and bilingual formats.",
+    email: "advsanket01@gmail.com",
+    parentOrganization: { "@type": "Organization", name: "Swinfosystems LLP" },
+    sameAs: [],
+  };
+  const webSiteSchema = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: "Swalekhani",
+    url: "https://swalekhani.vercel.app/",
+    inLanguage: ["en", "hi", "mr"],
+    publisher: { "@type": "Organization", name: "Swalekhani" },
+  };
+
   return (
     <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-900 dark:text-white font-sans overflow-x-hidden">
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+      />
 
       {/* ── HERO ── */}
       <section className="relative pt-32 pb-16 sm:pt-40 sm:pb-24">

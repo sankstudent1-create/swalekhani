@@ -2,8 +2,8 @@ import { Metadata } from 'next';
 import GeneratorGuide from './GeneratorGuide';
 
 export const metadata: Metadata = {
- title: 'Professional AI Letterpad Studio & Document Generator',
- description: 'Swalekhani is India\'s premier AI-powered letterpad generator. Draft perfectly formatted corporate, bilingual Hindi-English, and professional letters instantly with Groq AI and direct vector PDF export.',
+ title: 'AI Letterpad Studio & Document Generator',
+ description: 'Swalekhani is India\'s AI-powered letterpad generator. Draft corporate, bilingual Hindi-English, and professional letters instantly and export print-ready PDFs.',
  keywords: [
  "swalekhani",
  "letterpad generator",

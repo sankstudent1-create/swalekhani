@@ -3,9 +3,22 @@ import LastUpdatedLine from '@/components/LastUpdatedLine';
 
 export const metadata: Metadata = {
  title: 'Disclaimer',
- description: 'Disclaimer and Legal Terms for Swalekhani AI Letterpad Platform.',
+ description: 'Disclaimer for Swalekhani by Swinfosystems LLP. AI drafts are a starting point — always review letters before sending them for official or legal use.',
  alternates: {
  canonical: '/disclaimer',
+ },
+ openGraph: {
+ title: 'Disclaimer',
+ description: 'Disclaimer for Swalekhani by Swinfosystems LLP — AI drafts must be reviewed before official or legal use.',
+ url: 'https://swalekhani.vercel.app/disclaimer',
+ images: ['/icon-512.png'],
+ type: 'website',
+ },
+ twitter: {
+ card: 'summary_large_image',
+ title: 'Disclaimer | Swalekhani',
+ description: 'Disclaimer for Swalekhani by Swinfosystems LLP — review AI drafts before official or legal use.',
+ images: ['/icon-512.png'],
  },
 };
 

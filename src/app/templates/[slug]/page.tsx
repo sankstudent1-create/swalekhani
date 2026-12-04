@@ -26,8 +26,20 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  };
  }
 
+ // Data titles run 50–63 chars; the root layout appends " | Swalekhani",
+ // which pushed every rendered title to 63–76 chars (truncated in SERPs).
+ // Shorten to "<Profession> Letterhead Format" and set it absolute so the
+ // rendered title stays ≤ 50 chars. Data file itself is untouched.
+ const shortBase = (() => {
+ const base = template.title.split(" | ")[0];
+ return base.includes("Pad Maker") || base.includes("Maker")
+ ? base.split(" & ")[0]
+ : base;
+ })();
+ const shortTitle = `${shortBase} | Swalekhani`;
+
  return {
- title: template.title,
+ title: { absolute: shortTitle },
  description: template.shortDesc,
  keywords: [
  template.targetKeyword,
@@ -41,7 +53,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  canonical: `/templates/${slug}`,
  },
  openGraph: {
- title: template.title,
+ title: shortTitle,
  description: template.shortDesc,
  url: `https://swalekhani.vercel.app/templates/${slug}`,
  images: ['/icon-512.png'],
@@ -49,7 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  },
  twitter: {
  card: 'summary_large_image',
- title: template.title,
+ title: shortTitle,
  description: template.shortDesc,
  images: ['/icon-512.png'],
  },
@@ -98,6 +110,16 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  ]
  };
 
+ const breadcrumbSchema = {
+ "@context": "https://schema.org",
+ "@type": "BreadcrumbList",
+ itemListElement: [
+ { "@type": "ListItem", position: 1, name: "Home", item: "https://swalekhani.vercel.app/" },
+ { "@type": "ListItem", position: 2, name: "Letterhead Templates", item: "https://swalekhani.vercel.app/templates" },
+ { "@type": "ListItem", position: 3, name: template.profession, item: `https://swalekhani.vercel.app/templates/${slug}` },
+ ],
+ };
+
  // All visible page chrome (breadcrumb, hero, related templates) now
  // lives in ProfessionTemplateClient, which reads the in-house
  // translation dictionary via useSiteLang(). This shell keeps only
@@ -111,6 +133,12 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  <script
  type="application/ld+json"
  dangerouslySetInnerHTML={{ __html: JSON.stringify(howToSchema) }}
+ />
+
+ {/* BreadcrumbList JSON-LD Injection */}
+ <script
+ type="application/ld+json"
+ dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
  />
 
  <ProfessionTemplateClient template={template} adsEnabled={adsEnabled} />

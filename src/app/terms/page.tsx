@@ -3,9 +3,22 @@ import LastUpdatedLine from '@/components/LastUpdatedLine';
 
 export const metadata: Metadata = {
  title: 'Terms of Service',
- description: 'Terms of Service for Swalekhani AI Letterpad Platform.',
+ description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP. Read the rules for using our letter templates, AI drafting, and PDF export.',
  alternates: {
  canonical: '/terms',
+ },
+ openGraph: {
+ title: 'Terms of Service',
+ description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP.',
+ url: 'https://swalekhani.vercel.app/terms',
+ images: ['/icon-512.png'],
+ type: 'website',
+ },
+ twitter: {
+ card: 'summary_large_image',
+ title: 'Terms of Service | Swalekhani',
+ description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP.',
+ images: ['/icon-512.png'],
  },
 };
 

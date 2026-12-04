@@ -26,12 +26,20 @@ const routes: { path: string; priority: number; changeFrequency: "always" | "hou
   { path: "/formats/rti-application", priority: 0.9, changeFrequency: "weekly", lastModified: "2026-11-29" },
   { path: "/formats/complaint-letter", priority: 0.9, changeFrequency: "weekly", lastModified: "2026-11-29" },
   { path: "/formats/leave-application", priority: 0.9, changeFrequency: "weekly", lastModified: "2026-11-29" },
+  { path: "/guides", priority: 0.85, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/business-letter-format", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/salary-certificate-request-letter", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/experience-letter-request", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/legal-notice-format", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/bank-letter-format", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/guides/bonafide-certificate-application", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
   { path: "/about", priority: 0.7, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly", lastModified: "2026-11-29" },
   { path: "/privacy", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/terms", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/disclaimer", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/cookies", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
+  { path: "/settings", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
 ];
 
 export default function sitemap(): MetadataRoute.Sitemap {

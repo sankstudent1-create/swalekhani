@@ -82,6 +82,7 @@ export const OR: SiteStrings = {
     disclaimerTitle: "ଦାୟିତ୍ୱ ଅସ୍ୱୀକାର",
     privacyTitle: "ଗୋପନୀୟତା ନୀତି",
     termsTitle: "ସେବା ସର୍ତ୍ତାବଳୀ",
+    cookiesTitle: "Cookie Policy",
     intro: "ଶେଷ ଅଦ୍ୟତନ 28 ନଭେମ୍ବର 2026।",
     lastUpdated: "ଶେଷ ଅଦ୍ୟତନ:",
   },

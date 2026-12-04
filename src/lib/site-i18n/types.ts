@@ -117,6 +117,7 @@ export interface LegalStrings {
   disclaimerTitle: string;
   privacyTitle: string;
   termsTitle: string;
+  cookiesTitle: string;
   intro: string;
   lastUpdated: string;
 }

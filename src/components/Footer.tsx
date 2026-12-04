@@ -34,12 +34,13 @@ export default function Footer() {
           <div className="flex gap-6 text-[13px] font-medium">
             <Link href="/privacy" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.privacyTitle}</Link>
             <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.termsTitle}</Link>
+            <Link href="/cookies" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.cookiesTitle}</Link>
             <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.disclaimerTitle}</Link>
           </div>
         </div>
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/10 text-center">
           <p className="text-xs text-slate-600 dark:text-white/50">
-            © {new Date().getFullYear()} Swalekhani by SW InfoSystems. {t.chrome.footerRights}
+            © {new Date().getFullYear()} Swalekhani by Swinfosystems LLP. {t.chrome.footerRights}
           </p>
         </div>
       </div>

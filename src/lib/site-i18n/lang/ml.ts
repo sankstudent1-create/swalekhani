@@ -82,6 +82,7 @@ export const ML: SiteStrings = {
     disclaimerTitle: "നിരാകരണം",
     privacyTitle: "സ്വകാര്യതാ നയം",
     termsTitle: "സേവന നിബന്ധനകൾ",
+    cookiesTitle: "Cookie Policy",
     intro: "അവസാനം അപ്ഡേറ്റ് ചെയ്തത് 28 നവംബർ 2026.",
     lastUpdated: "അവസാനം അപ്ഡേറ്റ് ചെയ്തത്:",
   },

@@ -82,6 +82,7 @@ export const ZH: SiteStrings = {
     disclaimerTitle: "免责声明",
     privacyTitle: "隐私政策",
     termsTitle: "服务条款",
+    cookiesTitle: "Cookie Policy",
     intro: "最后更新于 2026 年 11 月 28 日。",
     lastUpdated: "最后更新：",
   },

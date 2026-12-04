@@ -82,6 +82,7 @@ export const GU: SiteStrings = {
     disclaimerTitle: "અસ્વીકરણ",
     privacyTitle: "ગોપનીયતા નીતિ",
     termsTitle: "સેવાની શરતો",
+    cookiesTitle: "Cookie Policy",
     intro: "છેલ્લે અપડેટ કરેલ: 28 નવેમ્બર 2026.",
     lastUpdated: "છેલ્લે અપડેટ કરેલ:",
   },

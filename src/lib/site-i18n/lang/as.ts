@@ -83,6 +83,7 @@ export const AS: SiteStrings = {
     disclaimerTitle: "দায়বদ্ধতা অস্বীকাৰ",
     privacyTitle: "গোপনীয়তা নীতি",
     termsTitle: "সেৱাৰ চৰ্তাৱলী",
+    cookiesTitle: "Cookie Policy",
     intro: "শেষবাৰ আপডেট 28 নৱেম্বৰ 2026।",
     lastUpdated: "শেষবাৰ আপডেট:",
   },

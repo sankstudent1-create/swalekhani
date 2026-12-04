@@ -82,6 +82,7 @@ export const HI: SiteStrings = {
     disclaimerTitle: "अस्वीकरण",
     privacyTitle: "गोपनीयता नीति",
     termsTitle: "सेवा की शर्तें",
+    cookiesTitle: "Cookie Policy",
     intro: "अंतिम अद्यतन 28 नवंबर 2026।",
     lastUpdated: "अंतिम अद्यतन:",
   },

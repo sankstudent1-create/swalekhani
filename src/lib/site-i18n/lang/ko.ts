@@ -82,6 +82,7 @@ export const KO: SiteStrings = {
     disclaimerTitle: "면책 조항",
     privacyTitle: "개인정보처리방침",
     termsTitle: "이용 약관",
+    cookiesTitle: "Cookie Policy",
     intro: "최종 업데이트: 2026년 11월 28일.",
     lastUpdated: "최종 업데이트:",
   },

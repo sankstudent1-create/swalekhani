@@ -82,6 +82,7 @@ export const RU: SiteStrings = {
     disclaimerTitle: "Отказ от ответственности",
     privacyTitle: "Политика конфиденциальности",
     termsTitle: "Условия использования",
+    cookiesTitle: "Cookie Policy",
     intro: "Последнее обновление: 28 ноября 2026 г.",
     lastUpdated: "Последнее обновление:",
   },

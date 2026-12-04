@@ -29,7 +29,7 @@ const nextConfig: NextConfig = {
 
     return deletedToolSlugs.map((slug) => ({
       source: `/tools/${slug}`,
-      destination: '/tools',
+      destination: '/templates',
       permanent: true,
     })).concat(
       // Gov templates removed in the corporate-focus redesign — send to the gallery
@@ -40,6 +40,14 @@ const nextConfig: NextConfig = {
           permanent: true,
         }),
       ),
+      // Conventional legal URLs — send to the short canonical pages
+      [
+        { source: '/privacy-policy', destination: '/privacy', permanent: true },
+        { source: '/terms-of-use', destination: '/terms', permanent: true },
+        { source: '/cookie-policy', destination: '/cookies', permanent: true },
+        // Legacy tools index — retired; the gallery lives at /templates
+        { source: '/tools', destination: '/templates', permanent: true },
+      ],
     );
   },
 };

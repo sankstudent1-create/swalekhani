@@ -82,6 +82,7 @@ export const TA: SiteStrings = {
     disclaimerTitle: "பொறுப்புத் துறப்பு",
     privacyTitle: "தனியுரிமைக் கொள்கை",
     termsTitle: "சேவை விதிமுறைகள்",
+    cookiesTitle: "Cookie Policy",
     intro: "கடைசியாகப் புதுப்பிக்கப்பட்டது 28 நவம்பர் 2026.",
     lastUpdated: "கடைசியாகப் புதுப்பிக்கப்பட்டது:",
   },

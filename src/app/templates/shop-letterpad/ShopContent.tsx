@@ -61,7 +61,7 @@ export default function ShopContent() {
  <nav className="flex items-center gap-2 text-xs font-medium text-slate-600 dark:text-white/60 mb-6">
  <Link href="/" className="hover:text-slate-900 dark:hover:text-white transition-colors">{d.breadcrumbHome}</Link>
  <span>/</span>
- <Link href="/tools" className="hover:text-slate-900 dark:hover:text-white transition-colors">{d.breadcrumbTemplates}</Link>
+ <Link href="/templates" className="hover:text-slate-900 dark:hover:text-white transition-colors">{d.breadcrumbTemplates}</Link>
  <span>/</span>
  <span className="text-slate-700 dark:text-white/80">{s.breadcrumbCurrent}</span>
  </nav>
@@ -93,7 +93,7 @@ export default function ShopContent() {
  </Link>
 
  <Link
- href="/tools"
+ href="/templates"
  className="inline-flex items-center gap-2 px-6 py-3.5 rounded-xl bg-white dark:bg-[#0f131d] hover:bg-slate-100 dark:hover:bg-white/10 text-slate-700 dark:text-white/80 hover:text-slate-900 dark:hover:text-white border border-slate-200 dark:border-white/10 text-sm font-medium transition-all"
  >
  <Layers className="w-4 h-4" />

@@ -82,6 +82,7 @@ export const TE: SiteStrings = {
     disclaimerTitle: "నిరాకరణ",
     privacyTitle: "గోప్యతా విధానం",
     termsTitle: "సేవా నిబంధనలు",
+    cookiesTitle: "Cookie Policy",
     intro: "చివరిగా నవీకరించబడింది: 28 నవంబర్ 2026.",
     lastUpdated: "చివరిగా నవీకరించబడింది:",
   },

@@ -25,7 +25,7 @@ export const metadata: Metadata = {
  twitter: {
  card: 'summary_large_image',
  title: 'School Letterhead Format & Principal Academic Letterpad',
- description: 'Official academic letterpad generator for schools, colleges, and university departments.',
+ description: 'Academic letterpad generator for schools, colleges, and university departments.',
  images: ['/og/school-letterpad.svg'],
  },
 };

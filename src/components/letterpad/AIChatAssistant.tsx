@@ -590,6 +590,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         <div>
           <div className={styles.chatTitle}>✨ Ask AI to draft your letter</div>
           <div className={styles.chatSubtitle}>Describe your letter in plain words — AI drafts it on the paper for you to review.</div>
+          <div className={styles.chatSubtitle}>AI drafts can be inaccurate — check names, dates and numbers before using.</div>
         </div>
         <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <button

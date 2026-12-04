@@ -84,6 +84,7 @@ export const UR: SiteStrings = {
     disclaimerTitle: "اعلان دستبرداری",
     privacyTitle: "رازداری کی پالیسی",
     termsTitle: "سروس کی شرائط",
+    cookiesTitle: "Cookie Policy",
     intro: "آخری بار 28 نومبر 2026 کو اپ ڈیٹ کیا گیا۔",
     lastUpdated: "آخری بار اپ ڈیٹ کیا گیا:",
   },

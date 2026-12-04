@@ -82,6 +82,7 @@ export const PT: SiteStrings = {
     disclaimerTitle: "Aviso legal",
     privacyTitle: "Política de privacidade",
     termsTitle: "Termos de serviço",
+    cookiesTitle: "Cookie Policy",
     intro: "Última atualização: 28 de novembro de 2026.",
     lastUpdated: "Última atualização:",
   },

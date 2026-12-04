@@ -82,6 +82,7 @@ export const JA: SiteStrings = {
     disclaimerTitle: "免責事項",
     privacyTitle: "プライバシーポリシー",
     termsTitle: "利用規約",
+    cookiesTitle: "Cookie Policy",
     intro: "最終更新日：2026年11月28日。",
     lastUpdated: "最終更新：",
   },

@@ -82,6 +82,7 @@ export const MR: SiteStrings = {
     disclaimerTitle: "अस्वीकरण",
     privacyTitle: "गोपनीयता धोरण",
     termsTitle: "सेवेच्या अटी",
+    cookiesTitle: "Cookie Policy",
     intro: "शेवटचे अद्यतन 28 नोव्हेंबर 2026.",
     lastUpdated: "शेवटचे अद्यतन:",
   },

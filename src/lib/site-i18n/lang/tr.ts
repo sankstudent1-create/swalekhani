@@ -82,6 +82,7 @@ export const TR: SiteStrings = {
     disclaimerTitle: "Yasal Uyarı",
     privacyTitle: "Gizlilik Politikası",
     termsTitle: "Hizmet Şartları",
+    cookiesTitle: "Cookie Policy",
     intro: "Son güncelleme: 28 Kasım 2026.",
     lastUpdated: "Son güncelleme:",
   },

@@ -57,7 +57,7 @@ interface TeamMember {
 const teamMembers: TeamMember[] = [
  {
  name: "SW InfoSystems",
- role: "Founded 2008",
+ role: "Technology company",
  description: "Established tech company specializing in practical software products for education, operations, publishing, and enterprise workflows.",
  },
  {

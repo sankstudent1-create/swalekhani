@@ -82,6 +82,7 @@ export const AR: SiteStrings = {
     disclaimerTitle: "إخلاء المسؤولية",
     privacyTitle: "سياسة الخصوصية",
     termsTitle: "شروط الخدمة",
+    cookiesTitle: "Cookie Policy",
     intro: "آخر تحديث 28 نوفمبر 2026.",
     lastUpdated: "آخر تحديث:",
   },

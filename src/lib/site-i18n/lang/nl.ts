@@ -82,6 +82,7 @@ export const NL: SiteStrings = {
     disclaimerTitle: "Disclaimer",
     privacyTitle: "Privacybeleid",
     termsTitle: "Servicevoorwaarden",
+    cookiesTitle: "Cookie Policy",
     intro: "Laatst bijgewerkt op 28 november 2026.",
     lastUpdated: "Laatst bijgewerkt:",
   },

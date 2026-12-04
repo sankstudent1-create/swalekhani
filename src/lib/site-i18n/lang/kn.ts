@@ -82,6 +82,7 @@ export const KN: SiteStrings = {
     disclaimerTitle: "ಹಕ್ಕು ನಿರಾಕರಣೆ",
     privacyTitle: "ಗೌಪ್ಯತಾ ನೀತಿ",
     termsTitle: "ಸೇವಾ ನಿಯಮಗಳು",
+    cookiesTitle: "Cookie Policy",
     intro: "ಕೊನೆಯದಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ 28 ನವೆಂಬರ್ 2026.",
     lastUpdated: "ಕೊನೆಯದಾಗಿ ನವೀಕರಿಸಲಾಗಿದೆ:",
   },

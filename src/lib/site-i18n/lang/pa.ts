@@ -82,6 +82,7 @@ export const PA: SiteStrings = {
     disclaimerTitle: "ਅਸਵੀਕਰਨ",
     privacyTitle: "ਨਿੱਜਤਾ ਨੀਤੀ",
     termsTitle: "ਸੇਵਾ ਦੀਆਂ ਸ਼ਰਤਾਂ",
+    cookiesTitle: "Cookie Policy",
     intro: "ਆਖ਼ਰੀ ਵਾਰ ਅੱਪਡੇਟ ਕੀਤਾ ਗਿਆ: 28 ਨਵੰਬਰ 2026।",
     lastUpdated: "ਆਖ਼ਰੀ ਵਾਰ ਅੱਪਡੇਟ ਕੀਤਾ ਗਿਆ:",
   },

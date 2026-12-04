@@ -82,6 +82,7 @@ export const BN: SiteStrings = {
     disclaimerTitle: "দাবিত্যাগ",
     privacyTitle: "গোপনীয়তা নীতি",
     termsTitle: "পরিষেবার শর্তাবলি",
+    cookiesTitle: "Cookie Policy",
     intro: "সর্বশেষ হালনাগাদ ২৮ নভেম্বর ২০২৬।",
     lastUpdated: "সর্বশেষ হালনাগাদ:",
   },

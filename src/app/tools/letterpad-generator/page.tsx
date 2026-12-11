@@ -208,7 +208,11 @@ function LetterpadGeneratorInner() {
  if (vw <= 640) return Math.max(0.45, (vw - 16) / 794);
  if (vw <= 900) return Math.max(0.65, (vw - 32) / 794);
  const availW = vw - 310 - 40; // sidebar + preview padding
- const availH = vh - 52 - 20 - 46 - 24; // appbar + padding + toolbar + breathing room
+ // Measure the real toolbar height (it wraps on narrower
+ // screens) instead of guessing — a guessed 46px left the
+ // paper bottom 63px below the fold on a 1920x959 screen.
+ const toolbarH = document.querySelector('[data-preview-top]')?.getBoundingClientRect().height ?? 46;
+ const availH = vh - 56 - 20 - toolbarH - 12 - 24; // appbar + padding + toolbar + gap + breathing room
  return Math.max(0.5, Math.min(1, availW / 794, availH / 1123));
  }
  useEffect(() => {
@@ -543,7 +547,7 @@ function LetterpadGeneratorInner() {
  {/* ── PREVIEW AREA ── */}
  <main className={`${styles.preview} ${isMobile && mobileTab !== 'preview' ? styles.hidden : ''}`}>
  {/* Toolbar row */}
- <div className={`${styles.previewTop} ${isMobile ? styles.previewTopMobile : ''}`}>
+ <div data-preview-top className={`${styles.previewTop} ${isMobile ? styles.previewTopMobile : ''}`}>
  {!isMobile && (
  <span className={styles.previewLabel}>
  📄 A4 · Live Inline Editor · Real-time Sidebar Binding · Groq AI

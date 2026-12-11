@@ -149,15 +149,11 @@
   .workspace { align-items: start; }
   .preview {
     position: sticky;
-    top: 52px;
-    height: calc(100dvh - 52px);
+    top: 56px;
+    height: calc(100dvh - 56px);
     min-height: 0;
     overflow-y: auto;
     padding-bottom: 24px;
-  }
-  .previewTop {
-    width: calc(794px * var(--paper-scale, 1));
-    max-width: 100%;
   }
 }
 

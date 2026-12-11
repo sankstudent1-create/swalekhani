@@ -124,12 +124,41 @@
 }
 .clearBtn:hover { background: var(--st-chip-bg); color: var(--st-text); }
 
-/* ── Paper wrapper — scales on small screens ─────────────────── */
+/* ── Paper wrapper — scales to fit EVERY screen (2026-12-12) ──
+   --paper-scale is computed in page.tsx: phones by width,
+   laptop/desktop fit the full A4 page height+width at 100%
+   zoom. Layout size = scaled size; negative margin collapses
+   the unscaled height the transform leaves behind. */
 .paperWrap {
-  width: 100%;
-  max-width: 840px;
-  /* Scale the paper down smoothly on screen sizes < 840px */
-  transform-origin: top center;
+  width: calc(794px * var(--paper-scale, 1));
+  margin: 0 auto;
+  position: relative;
+  overflow: hidden;
+  margin-bottom: calc(-1123px * (1 - var(--paper-scale, 1)));
+  flex-shrink: 0;
+}
+.paperInner {
+  width: 794px;
+  transform: scale(var(--paper-scale, 1));
+  transform-origin: top left;
+}
+
+/* Laptop/desktop: the preview sticks beside the scrolling
+   sidebar, exactly one screen tall, full paper always visible. */
+@media (min-width: 901px) {
+  .workspace { align-items: start; }
+  .preview {
+    position: sticky;
+    top: 52px;
+    height: calc(100dvh - 52px);
+    min-height: 0;
+    overflow-y: auto;
+    padding-bottom: 24px;
+  }
+  .previewTop {
+    width: calc(794px * var(--paper-scale, 1));
+    max-width: 100%;
+  }
 }
 
 /* ═══════════════════════════════════════════════════════════════

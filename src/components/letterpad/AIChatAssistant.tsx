@@ -211,6 +211,28 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     return () => window.removeEventListener('keydown', onKey);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
+  // Adaptive modal (2026-12-12): track the visual viewport while
+  // open so the dialog centres in the space actually visible —
+  // phone keyboard open, split screen, small laptop window.
+  useEffect(() => {
+    if (!isOpen) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => {
+      document.documentElement.style.setProperty('--ai-vvh', `${vv.height}px`);
+      document.documentElement.style.setProperty('--ai-vv-top', `${vv.offsetTop}px`);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      document.documentElement.style.removeProperty('--ai-vvh');
+      document.documentElement.style.removeProperty('--ai-vv-top');
+    };
+  }, [isOpen]);
+
   // Return focus to the trigger when the panel closes — but not on
   // first mount, when it was never open (that would steal focus
   // from the page on load).

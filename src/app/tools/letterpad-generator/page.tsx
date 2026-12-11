@@ -195,28 +195,35 @@ function LetterpadGeneratorInner() {
  const [isMobile, setIsMobile] = useState(false);
 
  // ── Responsive paper scale ───────────────────
- // Firm minimum width (2026-11-28): the paper never scales below
- // 0.45, so it never renders narrower than ~357px — the smallest
- // width at which the letter stays readable. Below that viewport
- // width the paper holds its size and the preview scrolls
- // horizontally (see .preview overflow-x at ≤480px) instead of
- // shrinking further to unreadable text. The AI modal is forced to
- // the same 360px floor, so preview and modal never squeeze
- // narrower than each other.
+ // The paper adapts to EVERY screen (2026-12-12): phones scale
+ // by width (floor 0.45 so text stays readable, preview scrolls
+ // sideways below that); laptop/desktop fit the FULL A4 page on
+ // screen at 100% zoom — width minus the sidebar AND height
+ // minus appbar/toolbar — so nobody has to drop browser zoom to
+ // 80% just to see the whole letter.
+ function computePaperScale() {
+ const vw = window.innerWidth;
+ const vh = window.innerHeight;
+ if (vw <= 480) return Math.max(0.45, (vw - 12) / 794);
+ if (vw <= 640) return Math.max(0.45, (vw - 16) / 794);
+ if (vw <= 900) return Math.max(0.65, (vw - 32) / 794);
+ const availW = vw - 310 - 40; // sidebar + preview padding
+ const availH = vh - 52 - 20 - 46 - 24; // appbar + padding + toolbar + breathing room
+ return Math.max(0.5, Math.min(1, availW / 794, availH / 1123));
+ }
  useEffect(() => {
  function updateScale() {
- const vw = window.innerWidth;
- const mobile = vw <= 900;
- setIsMobile(mobile);
- let scale = 1;
- if (vw <= 480) scale = Math.max(0.45, (vw - 12) / 794);
- else if (vw <= 640) scale = Math.max(0.45, (vw - 16) / 794);
- else if (vw <= 900) scale = Math.max(0.65, (vw - 32) / 794);
- document.documentElement.style.setProperty('--paper-scale', String(scale.toFixed(3)));
+ setIsMobile(window.innerWidth <= 900);
+ document.documentElement.style.setProperty('--paper-scale', String(computePaperScale().toFixed(3)));
  }
  updateScale();
  window.addEventListener('resize', updateScale);
- return () => window.removeEventListener('resize', updateScale);
+ window.addEventListener('orientationchange', updateScale);
+ return () => {
+ window.removeEventListener('resize', updateScale);
+ window.removeEventListener('orientationchange', updateScale);
+ };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
  }, []);
 
  // ── Insert Numbered Paragraph (Defect B Fix) ──
@@ -435,12 +442,7 @@ function LetterpadGeneratorInner() {
  document.documentElement.style.setProperty('--paper-scale', '1');
  window.print();
  setTimeout(() => {
- const vw = window.innerWidth;
- let scale = 1;
- if (vw <= 480) scale = Math.max(0.35, (vw - 12) / 794);
- else if (vw <= 640) scale = Math.max(0.42, (vw - 16) / 794);
- else if (vw <= 900) scale = Math.max(0.65, (vw - 32) / 794);
- document.documentElement.style.setProperty('--paper-scale', String(scale.toFixed(3)));
+ document.documentElement.style.setProperty('--paper-scale', String(computePaperScale().toFixed(3)));
  }, 800);
  }
 

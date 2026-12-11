@@ -66,11 +66,10 @@
   }
 }
 
-/* ── Centred modal (2026-12-11) ────────────────────────────────
-   Backdrop click closes. The panel is at most HALF the screen
-   tall (50dvh) and never wider than 480px, centred on every
-   screen including Android — the letter stays visible around
-   it instead of being covered. */
+/* ── Centred modal (2026-12-11, 80% 2026-12-12) ───────────────
+   Backdrop click closes. The panel is 80% of the screen tall
+   (80dvh, his sizing) and never wider than 600px, centred on
+   every screen including Android. */
 .backdrop {
   position: fixed;
   inset: 0;
@@ -90,9 +89,9 @@
 }
 
 .modalPanel {
-  width: min(480px, calc(100vw - 32px));
-  height: 50dvh;
-  max-height: 50dvh;
+  width: min(600px, calc(100vw - 32px));
+  height: 80dvh;
+  max-height: 80dvh;
   background: var(--st-input);
   border: 1px solid var(--st-border);
   border-radius: 20px;

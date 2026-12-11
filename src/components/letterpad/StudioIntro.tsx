@@ -76,14 +76,15 @@ export default function StudioIntro({ aiLang }: { aiLang?: string }) {
               (s: any) => s.segment as string
             )
           : Array.from(full);
-      // Typing time follows the text size, capped so it is
-      // never long: roughly 0.7–1.6s of typing.
-      const typeMs = Math.min(1600, Math.max(700, graphemes.length * 32));
+      // Typing time follows the text size (2026-12-12: slower,
+      // so the user can actually read it as it types):
+      // roughly 1.1–2.4s of typing, then a full read hold.
+      const typeMs = Math.min(2400, Math.max(1100, graphemes.length * 48));
       const stepMs = typeMs / graphemes.length;
       graphemes.forEach((_, i) => {
         later(stepMs * (i + 1), () => setTyped(i + 1));
       });
-      later(typeMs + 480, () => {
+      later(typeMs + 1600, () => {
         setPhase("hold");
         later(60, () => {
           // Fly: measure the star and the Ask AI pill, then

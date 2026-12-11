@@ -9,14 +9,21 @@
   display: grid;
   place-items: center;
   pointer-events: none;
+  /* Clear background (2026-12-12): a real dim + blur behind the
+     intro so the star and line stand out from the studio
+     instead of floating over the letter. */
   background:
-    radial-gradient(560px 360px at 50% 46%, rgba(234, 124, 40, 0.14), rgba(234, 124, 40, 0) 70%),
-    rgba(15, 23, 42, 0.16);
+    radial-gradient(620px 400px at 50% 46%, rgba(234, 124, 40, 0.2), rgba(234, 124, 40, 0) 70%),
+    rgba(15, 23, 42, 0.42);
+  backdrop-filter: blur(5px);
+  -webkit-backdrop-filter: blur(5px);
   animation: introIn 0.35s ease both;
-  transition: background 0.45s ease;
+  transition: background 0.45s ease, backdrop-filter 0.45s ease;
 }
 .overlayFading {
   background: rgba(15, 23, 42, 0);
+  backdrop-filter: blur(0);
+  -webkit-backdrop-filter: blur(0);
 }
 
 @keyframes introIn {
@@ -28,9 +35,29 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 20px;
-  padding: 0 24px;
+  gap: 22px;
+  /* Frosted panel behind the star + line (2026-12-12): the
+     intro reads clearly on any letter underneath. It fades
+     away as the star flies to the corner. */
+  padding: 38px 44px 34px;
+  margin: 0 18px;
+  border-radius: 30px;
+  background: color-mix(in srgb, var(--st-input, #ffffff) 82%, transparent);
+  border: 1px solid var(--st-border, rgba(30, 41, 59, 0.14));
+  box-shadow: 0 30px 70px rgba(15, 23, 42, 0.3);
   text-align: center;
+  transition: background 0.4s ease, border-color 0.4s ease, box-shadow 0.4s ease;
+}
+.overlayFading .centre {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+@media (max-width: 560px) {
+  .centre {
+    padding: 30px 24px 26px;
+    border-radius: 24px;
+  }
 }
 
 .starWrap {
@@ -95,11 +122,8 @@
   line-height: 1.35;
   letter-spacing: 0.01em;
   color: var(--st-text, #1e293b);
-  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55), 0 10px 34px rgba(255, 255, 255, 0.65);
+  text-shadow: none;
   transition: opacity 0.32s ease, transform 0.32s ease;
-}
-:global(.dark) .line {
-  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.75);
 }
 .lineFading {
   opacity: 0;

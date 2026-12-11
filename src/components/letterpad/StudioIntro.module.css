@@ -13,10 +13,10 @@
      intro so the star and line stand out from the studio
      instead of floating over the letter. */
   background:
-    radial-gradient(620px 400px at 50% 46%, rgba(234, 124, 40, 0.2), rgba(234, 124, 40, 0) 70%),
-    rgba(15, 23, 42, 0.42);
-  backdrop-filter: blur(5px);
-  -webkit-backdrop-filter: blur(5px);
+    radial-gradient(620px 400px at 50% 46%, rgba(234, 124, 40, 0.12), rgba(234, 124, 40, 0) 70%),
+    rgba(15, 23, 42, 0.48);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
   animation: introIn 0.35s ease both;
   transition: background 0.45s ease, backdrop-filter 0.45s ease;
 }
@@ -42,7 +42,7 @@
   padding: 38px 44px 34px;
   margin: 0 18px;
   border-radius: 30px;
-  background: color-mix(in srgb, var(--st-input, #ffffff) 82%, transparent);
+  background: color-mix(in srgb, var(--st-input, #ffffff) 88%, transparent);
   border: 1px solid var(--st-border, rgba(30, 41, 59, 0.14));
   box-shadow: 0 30px 70px rgba(15, 23, 42, 0.3);
   text-align: center;

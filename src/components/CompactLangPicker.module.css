@@ -1,0 +1,172 @@
+/* Compact language picker (2026-12-11): one small pill in the
+   header on every page. Colours come from the studio --st-*
+   variables (defined site-wide in globals.css, dark-aware),
+   with light fallbacks so it also sits correctly in the site
+   header. The label collapses to the language code on a small
+   screen, so the pill never disturbs the other header items. */
+
+.root {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 36px;
+  padding: 0 9px 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--st-border, rgba(30, 41, 59, 0.14));
+  background: var(--st-input, #ffffff);
+  color: var(--st-text, #1e293b);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background 0.15s ease, transform 0.15s ease;
+}
+.pill:hover {
+  border-color: var(--st-border-strong, #cbd5e1);
+}
+.pill:active {
+  transform: scale(0.97);
+}
+.pill:focus-visible {
+  outline: 2px solid var(--st-accent, #ea7c28);
+  outline-offset: 2px;
+}
+
+.globe {
+  flex-shrink: 0;
+  color: var(--st-accent, #ea7c28);
+}
+
+.labelFull {
+  max-width: 96px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.labelCode {
+  display: none;
+  letter-spacing: 0.03em;
+}
+
+.chevron {
+  flex-shrink: 0;
+  opacity: 0.55;
+  transition: transform 0.18s ease;
+}
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* Small screen: globe + code only (~62px wide), so the logo,
+   theme toggle and menu button keep their space. */
+@media (max-width: 560px) {
+  .pill {
+    height: 34px;
+    padding: 0 8px;
+    gap: 4px;
+    font-size: 12px;
+  }
+  .labelFull {
+    display: none;
+  }
+  .labelCode {
+    display: inline;
+  }
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 1200;
+  width: 252px;
+  max-width: calc(100vw - 24px);
+  max-height: min(62dvh, 430px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: 16px;
+  border: 1px solid var(--st-border, rgba(30, 41, 59, 0.14));
+  background: var(--st-input, #ffffff);
+  color: var(--st-text, #1e293b);
+  box-shadow: 0 18px 44px rgba(15, 23, 42, 0.22);
+  animation: langMenuIn 0.16s ease both;
+  scrollbar-width: thin;
+}
+
+@keyframes langMenuIn {
+  from {
+    opacity: 0;
+    transform: translateY(-5px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.groupLabel {
+  padding: 10px 10px 4px;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--st-faint, #94a3b8);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.item:hover {
+  background: var(--st-chip-bg, rgba(30, 41, 59, 0.05));
+}
+.itemActive {
+  background: var(--st-accent-soft, rgba(234, 124, 40, 0.1));
+  font-weight: 700;
+}
+.itemNative {
+  flex-shrink: 0;
+}
+.itemEnglish {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 500;
+  color: var(--st-muted, #64748b);
+}
+.itemCheck {
+  flex-shrink: 0;
+  color: var(--st-accent, #ea7c28);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu {
+    animation: none;
+  }
+  .chevron,
+  .pill {
+    transition: none;
+  }
+}

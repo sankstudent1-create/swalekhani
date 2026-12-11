@@ -737,6 +737,62 @@ body[data-generating-pdf="true"] [class*="hideIfEmptyPrint"]:has([data-empty="tr
 
 
 
+/* ── Studio print isolation (2026-12-11) ─────────────────────
+   The Print button must print ONLY the letter. The studio page
+   also carries the guide section below it (GeneratorGuide in
+   the route layout), the site footer, prompts and popups — the
+   old chrome-hiding list missed those, so "other details"
+   printed along with the letter. When #print-area (the paper)
+   exists, hide every element that is not the paper, an
+   ancestor of it, or inside it. That covers present and
+   future page furniture in one rule. */
+@media print {
+  body:has(#print-area) *:not(:has(#print-area)):not(#print-area):not(#print-area *) {
+    display: none !important;
+  }
+  /* Ancestors of the paper: plain block flow, no spacing,
+     backgrounds, transforms or clipping — the paper starts
+     at the top of the printed page at exact A4 width. */
+  body:has(#print-area),
+  body:has(#print-area) *:has(#print-area) {
+    display: block !important;
+    position: static !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    transform: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+  }
+  #print-area {
+    width: 210mm !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    transform: none !important;
+    overflow: visible !important;
+  }
+  #print-area > * {
+    transform: none !important;
+    width: 210mm !important;
+    max-width: 210mm !important;
+    margin: 0 auto !important;
+  }
+  /* Editing affordances inside the paper never print. */
+  #print-area button,
+  #print-area [class*="HoverBar"],
+  #print-area [class*="hoverBar"] {
+    display: none !important;
+  }
+  @page {
+    size: A4 portrait;
+    margin: 0;
+  }
+}
+
 /* ── In-house site fonts per language (live 2026-11-28) ──
    The bundled Noto Sans fonts (public/fonts/, the same files
    the PDF uses) served via @font-face — no external font

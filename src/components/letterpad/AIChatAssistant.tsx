@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useLayoutEffect } from 'react';
 import type { AppState, LetterForm, AILetterData } from '@/types/letterpad';
 import { MISSING_FIELD_LABELS, LANG_META, ALL_LANGS, type AILang } from '@/lib/letterpad/typeProtocols';
 import { AI_LETTER_TYPES } from '@/lib/letterpad/constants';
@@ -70,14 +70,47 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, onAiLang, onAiMode }: AIChatAssistantProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [input, setInput] = useState('');
-  // Collapsible options (2026-11-28): on a very small screen the
-  // chips (18 of them) + language bar + mode/type dropdowns fill
-  // the whole modal and push the input off-screen, so they collapse
-  // behind one "Options" toggle. It starts collapsed at ≤480px
-  // (the input and the chat are what the user needs first) and open
-  // above that. The toggle always shows the current language and
-  // mode, so the settings are visible even while collapsed.
-  const [optionsOpen, setOptionsOpen] = useState(() => typeof window !== 'undefined' ? window.innerWidth > 480 : true);
+  // Collapsible options (2026-11-28, 15% rule 2026-12-11): the
+  // chips + language bar + mode/type dropdowns collapse behind
+  // one "Options" toggle. The modal is now at most half the
+  // screen tall, so on open the options are measured: if they
+  // would take more than 15% of the modal's height they start
+  // hidden (the toggle still shows the current language and
+  // mode). The user can always expand them by hand — that
+  // choice is respected until the modal is reopened.
+  const [optionsOpen, setOptionsOpen] = useState(true);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const optionsBodyRef = useRef<HTMLDivElement>(null);
+  const userToggledOptionsRef = useRef(false);
+  const openModal = () => {
+    userToggledOptionsRef.current = false;
+    setOptionsOpen(true); // measured pre-paint below; auto-collapses if >15%
+    setIsOpen(true);
+  };
+  useLayoutEffect(() => {
+    if (!isOpen || !optionsOpen || userToggledOptionsRef.current) return;
+    const modal = modalRef.current;
+    const body = optionsBodyRef.current;
+    if (!modal || !body) return;
+    if (body.scrollHeight > modal.clientHeight * 0.15) setOptionsOpen(false);
+  }, [isOpen, optionsOpen]);
+  useEffect(() => {
+    if (!isOpen) return;
+    const onResize = () => {
+      if (userToggledOptionsRef.current) return;
+      const modal = modalRef.current;
+      const body = optionsBodyRef.current;
+      if (!modal || !body) return;
+      // Re-measure from the natural height even while collapsed.
+      const prev = body.style.display;
+      body.style.display = 'flex';
+      const h = body.scrollHeight;
+      body.style.display = prev;
+      setOptionsOpen(h <= modal.clientHeight * 0.15);
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [isOpen]);
   const [selectedLang, setSelectedLang] = useState<'auto' | AILang>('auto');
   // The modal's language follows the site language (state.aiLang),
   // the same way selectedMode follows state.aiMode above. Without
@@ -566,6 +599,32 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
     else void doGenerate(prompt);
   }
 
+  // ── Smart suggestions (2026-12-11, intelligence) ─────────────
+  // The chip row reads the paper: with no letter yet it offers
+  // starters; once a letter exists it offers the edits a user
+  // actually wants next — formal tone, shorten, grammar, the
+  // missing subject, the missing details (as [bracket]
+  // placeholders, never invented facts), and translation into
+  // the current language. One tap sends the edit.
+  const bodyText = (state.form.body || '').trim();
+  const hasBody = bodyText.length >= 40;
+  const smartMissing = hasBody ? liveMissing(state.form) : [];
+  const targetLangCode = uiLangFor(selectedLang === 'auto' ? state.aiLang : selectedLang);
+  const smartChips: { label: string; kind: 'edit' | 'generate'; text: string }[] = hasBody
+    ? [
+        { label: '✨ Make formal', kind: 'edit', text: 'Rewrite this letter in a more formal, professional tone. Keep all facts, names, dates and numbers exactly the same.' },
+        { label: '✂️ Shorten', kind: 'edit', text: 'Shorten this letter — keep every important point, name, date and number, but make it crisp and to the point.' },
+        { label: '📝 Fix grammar', kind: 'edit', text: 'Fix grammar, spelling and punctuation in this letter. Do not change the meaning, facts, names, dates or numbers.' },
+        ...(!(state.form.sub || '').trim()
+          ? [{ label: '📌 Add subject', kind: 'edit' as const, text: 'Write a clear one-line subject for this letter and put it in the subject field.' }]
+          : []),
+        ...(smartMissing.length
+          ? [{ label: '🧩 Fill missing details', kind: 'edit' as const, text: `This letter is missing: ${smartMissing.map((f: string) => MISSING_FIELD_LABELS[f] || f).join(', ')}. Add clearly marked [bracket] placeholders for exactly those missing details in the right places, so I can replace them. Do not invent real names, dates or numbers.` }]
+          : []),
+        { label: `🌐 ${LANG_META[targetLangCode].nativeName}`, kind: 'edit', text: `Translate the whole letter into ${LANG_META[targetLangCode].name}, keeping the same format, names, dates and numbers.` },
+      ]
+    : EXAMPLE_PROMPTS.map((c) => ({ ...c, kind: 'generate' as const }));
+
   if (!isOpen) {
     // Labelled trigger (design clarity): the old trigger was a bare
     // ✨ symbol, which a new user could not be expected to
@@ -575,27 +634,32 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         type="button"
         ref={triggerRef}
         className={`${styles.chatContainer} ${styles.closed}`}
-        onClick={() => setIsOpen(true)}
-        aria-label="Ask AI to draft your letter"
+        data-ask-ai-trigger
+        onClick={openModal}
+        aria-label={ui.askAi}
       >
         <span className={styles.closedIcon}>✨</span>
-        <span className={styles.closedLabel}>Ask AI</span>
+        <span className={styles.closedLabel}>{ui.askAi}</span>
       </button>
     );
   }
 
   return (
-    <div className={styles.chatContainer} role="dialog" aria-label="Ask AI to draft your letter">
+    <div
+      className={styles.backdrop}
+      onMouseDown={e => { if (e.target === e.currentTarget) closeModal(); }}
+    >
+    <div ref={modalRef} className={styles.modalPanel} role="dialog" aria-modal="true" aria-label={ui.askAi}>
       <div className={styles.chatHeader}>
         <div>
-          <div className={styles.chatTitle}>✨ Ask AI to draft your letter</div>
-          <div className={styles.chatSubtitle}>Describe your letter in plain words — AI drafts it on the paper for you to review.</div>
-          <div className={styles.chatSubtitle}>AI drafts can be inaccurate — check names, dates and numbers before using.</div>
+          <div className={styles.chatTitle}>✨ {ui.askAi}</div>
+          <div className={styles.chatSubtitle}>{ui.aiSubtitle}</div>
+          <div className={styles.chatSubtitle}>{ui.aiWarning}</div>
         </div>
         <span style={{ display: 'flex', gap: 4, alignItems: 'center' }}>
           <button
             type="button"
-            className={styles.closeBtn}
+            className={styles.iconBtn}
             title="Clear chat history"
             aria-label="Clear chat history"
             onClick={e => { e.stopPropagation(); clearChat(); }}
@@ -692,7 +756,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         <button
           type="button"
           className={styles.optionsToggle}
-          onClick={() => setOptionsOpen(o => !o)}
+          onClick={() => { userToggledOptionsRef.current = true; setOptionsOpen(o => !o); }}
           aria-expanded={optionsOpen}
           title={optionsOpen ? 'Hide options' : 'Show options'}
         >
@@ -703,7 +767,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
             {selectedMode === 'full' ? 'Entire Letterhead' : 'Body & Content Only'}
           </span>
         </button>
-        <div className={optionsOpen ? styles.optionsBody : `${styles.optionsBody} ${styles.optionsCollapsed}`}>
+        <div ref={optionsBodyRef} className={optionsOpen ? styles.optionsBody : `${styles.optionsBody} ${styles.optionsCollapsed}`}>
         {/* Audit M8: one prompt row, not two. The 15 quick chips and
             the 3 "try it" examples used to sit in separate rows and
             only filled the input. Now they are a single row and a
@@ -778,6 +842,25 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
         </div>
         </div>{/* optionsBody — the chips + language + mode/type collapse together */}
 
+        {/* Smart suggestions: context-aware one-tap actions that
+            read the paper (starters when empty, edits when a
+            letter exists). Always visible, one row, scrolls
+            sideways on a phone. */}
+        <div className={styles.smartChips} aria-label="AI suggestions">
+          {smartChips.map((chip, idx) => (
+            <button
+              key={idx}
+              type="button"
+              className={`${styles.chip} ${styles.smartChip}`}
+              onClick={() => void send(chip.kind, chip.text)}
+              title={chip.text}
+              disabled={isLoading}
+            >
+              {chip.label}
+            </button>
+          ))}
+        </div>
+
         {/* Pending-question indicator: while a question is pending,
             sending is an ANSWER by default. Skip leaves the fields
             blank (live line keeps warning); New prompt discards
@@ -819,7 +902,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
               void send(looksLikeFreshBrief(input.trim()) ? 'generate' : 'edit');
             }
           }}
-          placeholder={ui.inputPlaceholder}
+          placeholder={hasBody ? ui.editPlaceholder : ui.inputPlaceholder}
           disabled={isLoading}
         />
         <div className={styles.actionButtons}>
@@ -846,6 +929,7 @@ export default function AIChatAssistant({ state, onSetForm, onFillAI, onAiType, 
           )}
         </div>
       </div>
+    </div>
     </div>
   );
 }

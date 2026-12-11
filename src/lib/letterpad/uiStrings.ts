@@ -33,6 +33,11 @@ export interface UiStrings {
   generate: string;
   generating: string;
   // AI modal
+  askAi: string;
+  aiIntro: string;
+  aiSubtitle: string;
+  aiWarning: string;
+  editPlaceholder: string;
   greeting: string;
   langLabel: string;
   tryExample: string;
@@ -50,6 +55,11 @@ export interface UiStrings {
 }
 
 const EN: UiStrings = {
+  askAi: "Ask AI",
+  aiIntro: "An AI assistant is here to help you write",
+  aiSubtitle: "Describe your letter in plain words — AI drafts it on the paper for you to review.",
+  aiWarning: "AI drafts can be inaccurate — check names, dates and numbers before using.",
+  editPlaceholder: "Ask AI to improve this letter…",
   letterType: 'Letter Type',
   generationMode: 'AI Generation Mode',
   modeContent: 'Body & Content Only',
@@ -73,6 +83,11 @@ const EN: UiStrings = {
 };
 
 const MR: UiStrings = {
+  askAi: "AI ला विचारा",
+  aiIntro: "तुमच्या मदतीसाठी AI सहाय्यक इथे आहे",
+  aiSubtitle: "तुमचे पत्र सोप्या शब्दांत सांगा — AI ते कागदावर तयार करेल, तुम्ही तपासून घ्या.",
+  aiWarning: "AI मसुद्यात चुका असू शकतात — वापरण्यापूर्वी नावे, तारखा आणि आकडे तपासा.",
+  editPlaceholder: "हे पत्र सुधारण्यासाठी AI ला सांगा…",
   letterType: 'पत्राचा प्रकार',
   generationMode: 'AI निर्मिती पद्धत',
   modeContent: 'फक्त मजकूर',
@@ -96,6 +111,11 @@ const MR: UiStrings = {
 };
 
 const HI: UiStrings = {
+  askAi: "AI से पूछें",
+  aiIntro: "आपकी मदद के लिए AI सहायक यहाँ है",
+  aiSubtitle: "अपना पत्र आसान शब्दों में बताएँ — AI उसे कागज़ पर तैयार करेगा, आप जाँच लें।",
+  aiWarning: "AI ड्राफ्ट में गलतियाँ हो सकती हैं — उपयोग से पहले नाम, तारीख़ें और संख्याएँ जाँच लें।",
+  editPlaceholder: "इस पत्र को बेहतर बनाने के लिए AI से कहें…",
   letterType: 'पत्र का प्रकार',
   generationMode: 'AI निर्माण मोड',
   modeContent: 'केवल मुख्य भाग',
@@ -119,6 +139,11 @@ const HI: UiStrings = {
 };
 
 const BN: UiStrings = {
+  askAi: "AI-কে জিজ্ঞাসা করুন",
+  aiIntro: "আপনার সাহায্যের জন্য AI সহকারী এখানে আছে",
+  aiSubtitle: "সহজ ভাষায় আপনার চিঠির কথা বলুন — AI কাগজে খসড়া তৈরি করে দেবে, আপনি দেখে নিন।",
+  aiWarning: "AI খসড়ায় ভুল থাকতে পারে — ব্যবহারের আগে নাম, তারিখ ও সংখ্যা যাচাই করুন।",
+  editPlaceholder: "এই চিঠিটি আরও ভালো করতে AI-কে বলুন…",
   letterType: 'পত্রের ধরন',
   generationMode: 'AI তৈরির পদ্ধতি',
   modeContent: 'শুধুমাত্র মূল অংশ',
@@ -142,6 +167,11 @@ const BN: UiStrings = {
 };
 
 const TA: UiStrings = {
+  askAi: "AI-யிடம் கேளுங்கள்",
+  aiIntro: "உங்களுக்கு உதவ AI உதவியாளர் இங்கே இருக்கிறார்",
+  aiSubtitle: "உங்கள் கடிதத்தை எளிய வார்த்தைகளில் சொல்லுங்கள் — AI அதை காகிதத்தில் வரைந்து தரும், நீங்கள் சரிபார்க்கலாம்.",
+  aiWarning: "AI வரைவுகளில் தவறுகள் இருக்கலாம் — பயன்படுத்தும் முன் பெயர்கள், தேதிகள், எண்களைச் சரிபார்க்கவும்.",
+  editPlaceholder: "இந்தக் கடிதத்தை மேம்படுத்த AI-யிடம் சொல்லுங்கள்…",
   letterType: 'கடித வகை',
   generationMode: 'AI உருவாக்க முறை',
   modeContent: 'உடல் மற்றும் உள்ளடக்கம் மட்டும்',
@@ -165,6 +195,11 @@ const TA: UiStrings = {
 };
 
 const TE: UiStrings = {
+  askAi: "AI ని అడగండి",
+  aiIntro: "మీకు సహాయం చేయడానికి AI సహాయకుడు ఇక్కడ ఉన్నాడు",
+  aiSubtitle: "మీ ఉత్తరాన్ని సులభమైన మాటల్లో చెప్పండి — AI దాన్ని కాగితంపై రాస్తుంది, మీరు చూసుకోండి.",
+  aiWarning: "AI ముసాయిదాల్లో తప్పులు ఉండవచ్చు — వాడే ముందు పేర్లు, తేదీలు, సంఖ్యలు తనిఖీ చేయండి.",
+  editPlaceholder: "ఈ ఉత్తరాన్ని మెరుగుపరచమని AI ని అడగండి…",
   letterType: 'లేఖ రకం',
   generationMode: 'AI రూపొందే విధానం',
   modeContent: 'ముఖ్య భాగం మాత్రమే',
@@ -188,6 +223,11 @@ const TE: UiStrings = {
 };
 
 const GU: UiStrings = {
+  askAi: "AI ને પૂછો",
+  aiIntro: "તમારી મદદ માટે AI સહાયક અહીં છે",
+  aiSubtitle: "તમારો પત્ર સરળ શબ્દોમાં કહો — AI તેને કાગળ પર તૈયાર કરશે, તમે ચકાસી લો.",
+  aiWarning: "AI ડ્રાફ્ટમાં ભૂલો હોઈ શકે છે — વાપરતા પહેલાં નામ, તારીખો અને આંકડા ચકાસો.",
+  editPlaceholder: "આ પત્ર સુધારવા AI ને કહો…",
   letterType: 'પત્રનો પ્રકાર',
   generationMode: 'AI બનાવવાની રીત',
   modeContent: 'ફક્ત મુખ્ય ભાગ',
@@ -211,6 +251,11 @@ const GU: UiStrings = {
 };
 
 const PA: UiStrings = {
+  askAi: "AI ਨੂੰ ਪੁੱਛੋ",
+  aiIntro: "ਤੁਹਾਡੀ ਮਦਦ ਲਈ AI ਸਹਾਇਕ ਇੱਥੇ ਹੈ",
+  aiSubtitle: "ਆਪਣਾ ਪੱਤਰ ਸੌਖੇ ਸ਼ਬਦਾਂ ਵਿੱਚ ਦੱਸੋ — AI ਇਸਨੂੰ ਕਾਗਜ਼ ਉੱਤੇ ਤਿਆਰ ਕਰੇਗਾ, ਤੁਸੀਂ ਜਾਂਚ ਲਓ।",
+  aiWarning: "AI ਡਰਾਫਟ ਵਿੱਚ ਗਲਤੀਆਂ ਹੋ ਸਕਦੀਆਂ ਹਨ — ਵਰਤਣ ਤੋਂ ਪਹਿਲਾਂ ਨਾਂ, ਤਰੀਕਾਂ ਅਤੇ ਅੰਕੜੇ ਜਾਂਚੋ।",
+  editPlaceholder: "ਇਸ ਪੱਤਰ ਨੂੰ ਬਿਹਤਰ ਬਣਾਉਣ ਲਈ AI ਨੂੰ ਕਹੋ…",
   letterType: 'ਪੱਤਰ ਦੀ ਕਿਸਮ',
   generationMode: 'AI ਬਣਾਉਣ ਦਾ ਢੰਗ',
   modeContent: 'ਸਿਰਫ਼ ਮੁੱਖ ਭਾਗ',
@@ -234,6 +279,11 @@ const PA: UiStrings = {
 };
 
 const KN: UiStrings = {
+  askAi: "AI ಅನ್ನು ಕೇಳಿ",
+  aiIntro: "ನಿಮ್ಮ ಸಹಾಯಕ್ಕಾಗಿ AI ಸಹಾಯಕ ಇಲ್ಲಿದ್ದಾರೆ",
+  aiSubtitle: "ನಿಮ್ಮ ಪತ್ರವನ್ನು ಸರಳ ಮಾತುಗಳಲ್ಲಿ ಹೇಳಿ — AI ಅದನ್ನು ಕಾಗದದ ಮೇಲೆ ಬರೆಯುತ್ತದೆ, ನೀವು ಪರಿಶೀಲಿಸಿ.",
+  aiWarning: "AI ಕರಡುಗಳಲ್ಲಿ ತಪ್ಪುಗಳಿರಬಹುದು — ಬಳಸುವ ಮೊದಲು ಹೆಸರುಗಳು, ದಿನಾಂಕಗಳು, ಸಂಖ್ಯೆಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.",
+  editPlaceholder: "ಈ ಪತ್ರವನ್ನು ಉತ್ತಮಗೊಳಿಸಲು AI ಗೆ ಹೇಳಿ…",
   letterType: 'ಪತ್ರದ ಪ್ರಕಾರ',
   generationMode: 'AI ರಚನೆಯ ವಿಧಾನ',
   modeContent: 'ಮುಖ್ಯ ಭಾಗ ಮಾತ್ರ',
@@ -257,6 +307,11 @@ const KN: UiStrings = {
 };
 
 const ML: UiStrings = {
+  askAi: "AI-യോട് ചോദിക്കുക",
+  aiIntro: "നിങ്ങളെ സഹായിക്കാൻ AI സഹായി ഇവിടെയുണ്ട്",
+  aiSubtitle: "നിങ്ങളുടെ കത്ത് ലളിതമായ വാക്കുകളിൽ പറയൂ — AI അത് കടലാസിൽ തയ്യാറാക്കും, നിങ്ങൾ പരിശോധിക്കൂ.",
+  aiWarning: "AI ഡ്രാഫ്റ്റുകളിൽ തെറ്റുകൾ ഉണ്ടാകാം — ഉപയോഗിക്കുന്നതിന് മുമ്പ് പേരുകൾ, തീയതികൾ, അക്കങ്ങൾ പരിശോധിക്കുക.",
+  editPlaceholder: "ഈ കത്ത് മെച്ചപ്പെടുത്താൻ AI-യോട് പറയൂ…",
   letterType: 'കത്തിന്റെ തരം',
   generationMode: 'AI നിർമ്മാണ രീതി',
   modeContent: 'ഉള്ളടക്കം മാത്രം',
@@ -280,6 +335,11 @@ const ML: UiStrings = {
 };
 
 const UR: UiStrings = {
+  askAi: "AI سے پوچھیں",
+  aiIntro: "آپ کی مدد کے لیے AI معاون یہاں موجود ہے",
+  aiSubtitle: "اپنا خط آسان الفاظ میں بتائیں — AI اسے کاغذ پر تیار کرے گا، آپ جانچ لیں۔",
+  aiWarning: "AI مسودوں میں غلطیاں ہو سکتی ہیں — استعمال سے پہلے نام، تاریخیں اور اعداد جانچ لیں۔",
+  editPlaceholder: "اس خط کو بہتر بنانے کے لیے AI سے کہیں…",
   letterType: 'خط کی قسم',
   generationMode: 'AI تیاری کا طریقہ',
   modeContent: 'صرف متن',
@@ -303,6 +363,11 @@ const UR: UiStrings = {
 };
 
 const OR: UiStrings = {
+  askAi: "AI କୁ ପଚାରନ୍ତୁ",
+  aiIntro: "ଆପଣଙ୍କୁ ସାହାଯ୍ୟ କରିବାକୁ AI ସହାୟକ ଏଠାରେ ଅଛନ୍ତି",
+  aiSubtitle: "ଆପଣଙ୍କ ଚିଠି ସରଳ ଶବ୍ଦରେ କୁହନ୍ତୁ — AI ତାହାକୁ କାଗଜରେ ତିଆରି କରିବ, ଆପଣ ଯାଞ୍ଚ କରନ୍ତୁ।",
+  aiWarning: "AI ଖସଡ଼ାରେ ଭୁଲ ଥାଇପାରେ — ବ୍ୟବହାର ପୂର୍ବରୁ ନାମ, ତାରିଖ ଓ ସଂଖ୍ୟା ଯାଞ୍ଚ କରନ୍ତୁ।",
+  editPlaceholder: "ଏହି ଚିଠିକୁ ଉନ୍ନତ କରିବାକୁ AI କୁ କୁହନ୍ତୁ…",
   letterType: 'ଚିଠିର ପ୍ରକାର',
   generationMode: 'AI ତିଆରି ପଦ୍ଧତି',
   modeContent: 'କେବଳ ମୁଖ୍ୟ ଭାଗ',
@@ -326,6 +391,11 @@ const OR: UiStrings = {
 };
 
 const AS: UiStrings = {
+  askAi: "AI-ক সোধক",
+  aiIntro: "আপোনাক সহায় কৰিবলৈ AI সহায়ক ইয়াত আছে",
+  aiSubtitle: "আপোনাৰ চিঠিখন সহজ ভাষাত কওক — AI য়ে কাগজত খচৰা তৈয়াৰ কৰিব, আপুনি চাই লওক।",
+  aiWarning: "AI খচৰাত ভুল থাকিব পাৰে — ব্যৱহাৰৰ আগতে নাম, তাৰিখ আৰু সংখ্যা পৰীক্ষা কৰক।",
+  editPlaceholder: "এই চিঠিখন উন্নত কৰিবলৈ AI-ক কওক…",
   letterType: 'চিঠিৰ ধৰণ',
   generationMode: 'AI সৃষ্টিৰ পদ্ধতি',
   modeContent: 'কেৱল মূল অংশ',
@@ -349,6 +419,11 @@ const AS: UiStrings = {
 };
 
 const ES: UiStrings = {
+  askAi: "Preguntar a la IA",
+  aiIntro: "Un asistente de IA está aquí para ayudarte a escribir",
+  aiSubtitle: "Describe tu carta en palabras sencillas: la IA la redacta en el papel para que la revises.",
+  aiWarning: "Los borradores de IA pueden tener errores: revisa nombres, fechas y números antes de usarlos.",
+  editPlaceholder: "Pide a la IA que mejore esta carta…",
   letterType: 'Tipo de carta',
   generationMode: 'Modo de generación de IA',
   modeContent: 'Solo cuerpo y contenido',
@@ -372,6 +447,11 @@ const ES: UiStrings = {
 };
 
 const FR: UiStrings = {
+  askAi: "Demander à l'IA",
+  aiIntro: "Un assistant IA est là pour vous aider à écrire",
+  aiSubtitle: "Décrivez votre lettre en mots simples — l'IA la rédige sur le papier, à vous de la relire.",
+  aiWarning: "Les brouillons IA peuvent contenir des erreurs — vérifiez noms, dates et chiffres avant usage.",
+  editPlaceholder: "Demandez à l'IA d'améliorer cette lettre…",
   letterType: 'Type de lettre',
   generationMode: 'Mode de génération IA',
   modeContent: 'Corps et contenu uniquement',
@@ -395,6 +475,11 @@ const FR: UiStrings = {
 };
 
 const DE: UiStrings = {
+  askAi: "KI fragen",
+  aiIntro: "Ein KI-Assistent hilft dir beim Schreiben",
+  aiSubtitle: "Beschreibe deinen Brief in einfachen Worten — die KI entwirft ihn auf dem Papier, du prüfst ihn.",
+  aiWarning: "KI-Entwürfe können Fehler enthalten — prüfe Namen, Daten und Zahlen vor dem Gebrauch.",
+  editPlaceholder: "Bitte die KI, diesen Brief zu verbessern…",
   letterType: 'Briefart',
   generationMode: 'KI-Erstellungsmodus',
   modeContent: 'Nur Text und Inhalt',
@@ -418,6 +503,11 @@ const DE: UiStrings = {
 };
 
 const PT: UiStrings = {
+  askAi: "Perguntar à IA",
+  aiIntro: "Um assistente de IA está aqui para ajudar você a escrever",
+  aiSubtitle: "Descreva sua carta em palavras simples — a IA redige no papel para você revisar.",
+  aiWarning: "Rascunhos de IA podem ter erros — confira nomes, datas e números antes de usar.",
+  editPlaceholder: "Peça à IA para melhorar esta carta…",
   letterType: 'Tipo de carta',
   generationMode: 'Modo de geração de IA',
   modeContent: 'Somente corpo e conteúdo',
@@ -441,6 +531,11 @@ const PT: UiStrings = {
 };
 
 const AR: UiStrings = {
+  askAi: "اسأل الذكاء الاصطناعي",
+  aiIntro: "مساعد ذكاء اصطناعي هنا لمساعدتك في الكتابة",
+  aiSubtitle: "صِف رسالتك بكلمات بسيطة — سيكتبها الذكاء الاصطناعي على الورق لتراجعها.",
+  aiWarning: "قد تحتوي مسودات الذكاء الاصطناعي على أخطاء — تحقق من الأسماء والتواريخ والأرقام قبل الاستخدام.",
+  editPlaceholder: "اطلب من الذكاء الاصطناعي تحسين هذه الرسالة…",
   letterType: 'نوع الرسالة',
   generationMode: 'وضع إنشاء الذكاء الاصطناعي',
   modeContent: 'النص والمحتوى فقط',
@@ -464,6 +559,11 @@ const AR: UiStrings = {
 };
 
 const RU: UiStrings = {
+  askAi: "Спросить ИИ",
+  aiIntro: "ИИ-помощник здесь, чтобы помочь вам писать",
+  aiSubtitle: "Опишите письмо простыми словами — ИИ составит его на бумаге, а вы проверите.",
+  aiWarning: "Черновики ИИ могут содержать ошибки — проверяйте имена, даты и числа перед использованием.",
+  editPlaceholder: "Попросите ИИ улучшить это письмо…",
   letterType: 'Тип письма',
   generationMode: 'Режим генерации ИИ',
   modeContent: 'Только текст и содержание',
@@ -487,6 +587,11 @@ const RU: UiStrings = {
 };
 
 const ZH: UiStrings = {
+  askAi: "问 AI",
+  aiIntro: "AI 助手在这里帮你写作",
+  aiSubtitle: "用简单的话描述你的信——AI 会在纸上起草，供你检查。",
+  aiWarning: "AI 草稿可能有误——使用前请核对姓名、日期和数字。",
+  editPlaceholder: "让 AI 改进这封信…",
   letterType: '信件类型',
   generationMode: 'AI 生成模式',
   modeContent: '仅正文内容',
@@ -510,6 +615,11 @@ const ZH: UiStrings = {
 };
 
 const JA: UiStrings = {
+  askAi: "AIに聞く",
+  aiIntro: "AIアシスタントが文章作成をお手伝いします",
+  aiSubtitle: "手紙の内容を簡単な言葉で伝えてください。AIが紙の上に下書きします。確認してください。",
+  aiWarning: "AIの下書きには誤りがある場合があります。使用前に名前・日付・数字を確認してください。",
+  editPlaceholder: "AIにこの手紙を良くしてもらう…",
   letterType: '書簡の種類',
   generationMode: 'AI生成モード',
   modeContent: '本文のみ',
@@ -533,6 +643,11 @@ const JA: UiStrings = {
 };
 
 const KO: UiStrings = {
+  askAi: "AI에게 묻기",
+  aiIntro: "AI 도우미가 글쓰기를 도와드립니다",
+  aiSubtitle: "편지 내용을 쉬운 말로 설명하세요. AI가 종이에 초안을 작성하면 확인하시면 됩니다.",
+  aiWarning: "AI 초안에는 오류가 있을 수 있습니다. 사용 전에 이름, 날짜, 숫자를 확인하세요.",
+  editPlaceholder: "AI에게 이 편지를 다듬어 달라고 하세요…",
   letterType: '편지 종류',
   generationMode: 'AI 생성 모드',
   modeContent: '본문만',
@@ -556,6 +671,11 @@ const KO: UiStrings = {
 };
 
 const IT: UiStrings = {
+  askAi: "Chiedi all'IA",
+  aiIntro: "Un assistente IA è qui per aiutarti a scrivere",
+  aiSubtitle: "Descrivi la tua lettera con parole semplici: l'IA la scrive sul foglio e tu la controlli.",
+  aiWarning: "Le bozze IA possono contenere errori: controlla nomi, date e numeri prima dell'uso.",
+  editPlaceholder: "Chiedi all'IA di migliorare questa lettera…",
   letterType: 'Tipo di lettera',
   generationMode: 'Modalità di generazione IA',
   modeContent: 'Solo corpo e contenuto',
@@ -579,6 +699,11 @@ const IT: UiStrings = {
 };
 
 const TR: UiStrings = {
+  askAi: "Yapay zekâya sor",
+  aiIntro: "Bir yapay zekâ asistanı yazmanıza yardım etmek için burada",
+  aiSubtitle: "Mektubunuzu basit kelimelerle anlatın — yapay zekâ kâğıda taslağını yazar, siz kontrol edersiniz.",
+  aiWarning: "Yapay zekâ taslaklarında hata olabilir — kullanmadan önce isimleri, tarihleri ve sayıları kontrol edin.",
+  editPlaceholder: "Yapay zekâdan bu mektubu iyileştirmesini isteyin…",
   letterType: 'Mektup Türü',
   generationMode: 'YZ Oluşturma Modu',
   modeContent: 'Yalnızca Gövde ve İçerik',
@@ -602,6 +727,11 @@ const TR: UiStrings = {
 };
 
 const NL: UiStrings = {
+  askAi: "Vraag AI",
+  aiIntro: "Een AI-assistent helpt je hier met schrijven",
+  aiSubtitle: "Beschrijf je brief in eenvoudige woorden — AI zet hem op papier, jij controleert hem.",
+  aiWarning: "AI-concepten kunnen fouten bevatten — controleer namen, datums en getallen voor gebruik.",
+  editPlaceholder: "Vraag AI om deze brief te verbeteren…",
   letterType: 'Type brief',
   generationMode: 'AI-generatiemodus',
   modeContent: 'Alleen tekst en inhoud',

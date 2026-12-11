@@ -6,7 +6,8 @@ import Link from 'next/link';
 import { PenTool } from 'lucide-react';
 import ThemeToggle from '@/components/ThemeToggle';
 import { FONT_OPTIONS } from '@/lib/letterpad/constants';
-import { ALL_LANGS, LANG_META, type AILang } from '@/lib/letterpad/typeProtocols';
+import { type AILang } from '@/lib/letterpad/typeProtocols';
+import CompactLangPicker from '@/components/CompactLangPicker';
 import { uiStrings, uiLangFor } from '@/lib/letterpad/uiStrings';
 import type { FontClass } from '@/types/letterpad';
 import styles from './Appbar.module.css';
@@ -72,28 +73,14 @@ export default function Appbar({ onPrint, onPDF, onPNG, onToggleEndorse, onToggl
      the single language for the whole site, so the header, the
      sidebar, the AI modal and the letters all switch together. */}
  {onAiLang && (
- <label className={styles.langPick} title={ui.language}>
- <span className={styles.fontLabel} aria-hidden="true">🌐</span>
- <select
- className={styles.langSelect}
+ <CompactLangPicker
  value={aiLang}
- onChange={e => onAiLang(e.target.value as AILang)}
- aria-label={ui.language}
- >
- <option value="en">{LANG_META.en.nativeName} ({LANG_META.en.name})</option>
- <optgroup label="Indian languages">
- {ALL_LANGS.filter(c => ['hi','mr','bn','ta','te','gu','pa','kn','ml','ur','or','as'].includes(c)).map(c => (
- <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
- ))}
- </optgroup>
- <optgroup label="World languages">
- {ALL_LANGS.filter(c => ['es','fr','de','pt','ar','ru','zh','ja','ko','it','tr','nl'].includes(c)).map(c => (
- <option key={c} value={c}>{LANG_META[c].nativeName} ({LANG_META[c].name})</option>
- ))}
- </optgroup>
- <option value="bi">🌐 Bilingual (English + मराठी / हिन्दी)</option>
- </select>
- </label>
+ onChange={code => onAiLang(code as AILang)}
+ ariaLabel={ui.language}
+ indianLabel="Indian languages"
+ worldLabel="World languages"
+ includeBilingual
+ />
  )}
  {onFont && (
  <label className={styles.fontPick} title="Letter font — remembered on this device">

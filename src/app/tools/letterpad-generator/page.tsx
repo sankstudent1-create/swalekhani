@@ -9,6 +9,7 @@ import Sidebar from '@/components/letterpad/Sidebar';
 import LetterPaper from '@/components/letterpad/LetterPaper';
 import EditToolbar from '@/components/letterpad/EditToolbar';
 import AIChatAssistant from '@/components/letterpad/AIChatAssistant';
+import StudioIntro from '@/components/letterpad/StudioIntro';
 import SuccessPopup from '@/components/SuccessPopup';
 import SoftwareAppSchema from '@/components/seo/SoftwareAppSchema';
 import { useLetterState } from '@/hooks/useLetterState';
@@ -612,6 +613,9 @@ function LetterpadGeneratorInner() {
  </div>
  
  <AIChatAssistant state={state} onSetForm={setForm} onFillAI={fillFromAI} onAiType={setAiType} onAiLang={setAiLang} onAiMode={setAiMode} />
+ {/* Opening animation (2026-12-11): centred star + typed line in
+     the current language, then the star flies to the Ask AI pill. */}
+ <StudioIntro aiLang={state.aiLang} />
  <SoftwareAppSchema />
  </div>
  );

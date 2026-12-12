@@ -290,8 +290,8 @@
   .outputBar .btn, .outputBar .btnGhost { flex: 1; }
 }
 
-.cardActions { display: flex; gap: 8px; flex-wrap: wrap; }
-.cardActions > * { flex: 1; white-space: nowrap; }
+.cardActions { display: flex; gap: 8px; flex-wrap: nowrap; }
+.cardActions > * { flex: 1 1 0; min-width: 0; white-space: nowrap; padding-left: 8px; padding-right: 8px; }
 .loginStats { display: flex; gap: 26px; margin-top: 34px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.3); }
 .loginStats b { display: block; font-family: var(--font-outfit), sans-serif; font-size: 21px; }
 .loginStats span { font-size: 12px; opacity: .9; }

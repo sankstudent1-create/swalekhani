@@ -15,7 +15,7 @@ import {
 import styles from './dashboard.module.css';
 import {
   IconRocket, IconDatabase, IconMail, IconChart, IconCake,
-  IconX, IconArrowRight, IconUsers, IconSparkles,
+  IconX, IconArrowRight, IconUsers, IconSparkles, IconKey,
 } from './icons';
 
 interface LoginLog {
@@ -98,6 +98,7 @@ export default function DashboardHomePage() {
   // Today's birthdays from any date-of-birth column.
   const today = new Date();
   const birthdays: string[] = [];
+  let birthdayDbId = '';
   for (const db of databases) {
     const dobCol = db.columns.find(
       (c) => c.type === 'date' && /birth|dob/i.test(c.label)
@@ -112,6 +113,7 @@ export default function DashboardHomePage() {
       const month = iso ? parseInt(iso[1]) : m ? parseInt(m[2]) : 0;
       if (day === today.getDate() && month === today.getMonth() + 1) {
         birthdays.push(nameCol ? row[nameCol.key] || 'Someone' : 'Someone');
+        if (!birthdayDbId) birthdayDbId = db.id;
       }
     }
   }
@@ -165,15 +167,21 @@ export default function DashboardHomePage() {
 
       <h1 className={styles.h1}>Creative Director dashboard</h1>
       <p className={styles.sub}>
-        Write once, personalise for everyone, print or download in one click.
+        Write once, personalise for everyone, print, download or email in one click.
       </p>
 
       {birthdays.length > 0 && (
         <div className={styles.notice}>
           <IconCake size={18} />
           <span>
-            <strong>Today&apos;s birthdays:</strong> {birthdays.join(', ')} — create a birthday
-            campaign and print their letters today.
+            <strong>Today&apos;s birthdays:</strong> {birthdays.join(', ')} — birthday letters
+            are ready to prepare in one click.{' '}
+            <Link
+              href={`/dashboard/campaigns?db=${birthdayDbId}&starter=birthday&birthday=1`}
+              style={{ fontWeight: 700 }}
+            >
+              Prepare birthday letters
+            </Link>
           </span>
         </div>
       )}
@@ -182,7 +190,7 @@ export default function DashboardHomePage() {
         <Link href="/dashboard/campaigns" className={`${styles.card} ${styles.tile}`}>
           <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconRocket size={24} /></div>
           <h3>Create Campaign</h3>
-          <p>Write or AI-write a letter, attach your data, filter people, print all personalised letters.</p>
+          <p>Write or AI-write a letter, attach your data, filter people, print or email all personalised letters.</p>
           <span className={styles.tileGo}>Start campaign <IconArrowRight size={14} /></span>
         </Link>
         <Link href="/dashboard/databases" className={`${styles.card} ${styles.tile}`}>
@@ -197,8 +205,14 @@ export default function DashboardHomePage() {
           <p>Save sender name, designation, header, footer and signature once, reuse in every campaign.</p>
           <span className={styles.tileGo}>Manage profiles <IconArrowRight size={14} /></span>
         </Link>
+        <Link href="/dashboard/credentials" className={`${styles.card} ${styles.tile}`}>
+          <div className={`${styles.iconBadge} ${styles.iconRose}`}><IconKey size={24} /></div>
+          <h3>Manage Credentials</h3>
+          <p>Connect your own email (SMTP) once — settings auto-detect, password encrypted — then email campaigns directly.</p>
+          <span className={styles.tileGo}>Connect email <IconArrowRight size={14} /></span>
+        </Link>
         <div className={styles.card}>
-          <div className={`${styles.iconBadge} ${styles.iconRose}`}><IconChart size={24} /></div>
+          <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconChart size={24} /></div>
           <h3 style={{ margin: '0 0 10px', fontSize: 16, fontFamily: 'var(--font-outfit), sans-serif' }}>Your usage</h3>
           <div style={{ display: 'flex', gap: 22 }}>
             <span>

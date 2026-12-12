@@ -1,0 +1,112 @@
+/** AI data analysis for campaigns: given columns + a sample of rows,
+ *  Groq returns plain-language insights and structured filter
+ *  suggestions the UI can apply in one tap. Suggestions are validated
+ *  against the real columns before returning. Human approves — AI
+ *  never sends anything itself. */
+import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
+
+export const maxDuration = 60;
+
+const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'];
+const OPS = ['eq', 'neq', 'contains', 'gt', 'lt', 'empty', 'notempty', 'birthday_today'];
+
+interface Column {
+  key: string;
+  label: string;
+  type: string;
+}
+
+export async function POST(req: Request) {
+  try {
+    await requireDashboardUser(req);
+    const b = (await req.json()) as {
+      columns?: Column[];
+      rows?: Record<string, string>[];
+      rowCount?: number;
+      question?: string;
+    };
+    const columns = b.columns || [];
+    const rows = (b.rows || []).slice(0, 40);
+    if (!columns.length || !rows.length) throw new Error('Attach a database with people first.');
+    const apiKey = process.env.GROQ_API_KEY;
+    if (!apiKey) throw new Error('AI is not configured on this deployment.');
+
+    const prompt = [
+      'You analyse a people database for a letter campaign tool (bank, school, business use).',
+      `Columns: ${columns.map((c) => `${c.key} (${c.label}, ${c.type})`).join(', ')}`,
+      `Total people: ${b.rowCount ?? rows.length}. Sample rows (JSON):`,
+      JSON.stringify(rows).slice(0, 6000),
+      b.question ? `User question: ${b.question}` : '',
+      '',
+      'Reply with ONLY valid JSON, no markdown fences:',
+      '{"insights":["short factual insight about this data", "..."],',
+      ' "suggestions":[{"label":"Only male candidates","column":"gender","op":"eq","value":"male","reason":"why this group matters"}]}',
+      `Rules: op must be one of ${OPS.join(', ')}. column must be an exact column key above.`,
+      'value is a string (empty for empty/notempty/birthday_today). Give 3-5 insights and 3-6 suggestions.',
+      'Think like an officer: defaulters/overdue amounts, due dates passed, missing email/phone,',
+      'birthdays today, city/gender groups, high-value customers. Never invent columns or values',
+      'that do not appear in the sample. Amounts in Indian format.',
+    ]
+      .filter(Boolean)
+      .join('\n');
+
+    let content = '';
+    let lastError: Error | null = null;
+    for (const model of MODELS) {
+      try {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), 35_000);
+        const res = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            model,
+            messages: [{ role: 'user', content: prompt }],
+            max_tokens: 1400,
+            temperature: 0.3,
+          }),
+          signal: controller.signal,
+        });
+        clearTimeout(timer);
+        if (!res.ok) throw new Error(`AI service error (${res.status}).`);
+        const data = await res.json();
+        content = data.choices?.[0]?.message?.content || '';
+        if (content) break;
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error('AI failed.');
+      }
+    }
+    if (!content) throw lastError || new Error('AI analysis failed. Please try again.');
+
+    const jsonText = content.replace(/```json|```/g, '').trim();
+    const start = jsonText.indexOf('{');
+    const end = jsonText.lastIndexOf('}');
+    let parsed: { insights?: unknown; suggestions?: unknown } = {};
+    try {
+      parsed = JSON.parse(jsonText.slice(start, end + 1));
+    } catch {
+      throw new Error('AI returned an unreadable analysis. Please try again.');
+    }
+    const keys = new Set(columns.map((c) => c.key));
+    const insights = Array.isArray(parsed.insights)
+      ? parsed.insights.filter((i): i is string => typeof i === 'string').slice(0, 5)
+      : [];
+    const suggestions = (Array.isArray(parsed.suggestions) ? parsed.suggestions : [])
+      .filter(
+        (s): s is { label: string; column: string; op: string; value?: unknown; reason?: unknown } =>
+          !!s &&
+          typeof s === 'object' &&
+          keys.has((s as { column?: string }).column || '') &&
+          OPS.includes((s as { op?: string }).op || '')
+      )
+      .slice(0, 6)
+      .map((s) => ({
+        label: String(s.label || 'Suggested filter').slice(0, 90),
+        reason: String(s.reason || '').slice(0, 200),
+        filter: { column: s.column, op: s.op, value: String(s.value ?? '') },
+      }));
+    return Response.json({ insights, suggestions });
+  } catch (err) {
+    return apiError(err);
+  }
+}

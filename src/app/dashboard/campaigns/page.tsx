@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   applyFilters,
+  dashboardApi,
   getDashboardClient,
   logUsage,
   mergeFields,
@@ -21,7 +22,7 @@ import {
 import styles from '../dashboard.module.css';
 import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
-  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap,
+  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend,
 } from '../icons';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
@@ -50,6 +51,7 @@ const OPS: { value: CampaignFilter['op']; label: string }[] = [
   { value: 'lt', label: 'less than' },
   { value: 'empty', label: 'is empty' },
   { value: 'notempty', label: 'is not empty' },
+  { value: 'birthday_today', label: 'birthday is today' },
 ];
 
 function CampaignBuilder() {
@@ -70,6 +72,10 @@ function CampaignBuilder() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [aiInsights, setAiInsights] = useState<string[]>([]);
+  const [aiSuggestions, setAiSuggestions] = useState<
+    { label: string; reason: string; filter: CampaignFilter }[]
+  >([]);
 
   useEffect(() => {
     (async () => {
@@ -88,6 +94,19 @@ function CampaignBuilder() {
       if (def) setProfileId((cur) => cur || def.id);
       const existing = cs.find((x) => x.id === params.get('id'));
       if (existing) loadCampaign(existing);
+      if (params.get('starter') === 'birthday' && !existing) {
+        const st = STARTERS[1];
+        setName("Today's birthday letters");
+        setSubject(st.subject);
+        setBody(st.body);
+      }
+      if (params.get('birthday') === '1') {
+        const target = ((d.data as PeopleDatabase[]) ?? []).find(
+          (x) => x.id === params.get('db')
+        );
+        const dobCol = target?.columns.find((c) => /birth|dob/i.test(c.label + c.key));
+        if (dobCol) setFilters([{ column: dobCol.key, op: 'birthday_today', value: '' }]);
+      }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -259,12 +278,86 @@ function CampaignBuilder() {
     }
   }
 
+  const emailColumn = db?.columns.find((c) => c.type === 'email' || /email/i.test(c.key));
+  const nameColumn = db?.columns.find((c) => /^(name|full_name|customer_name)$/i.test(c.key));
+  const emailable = emailColumn
+    ? recipients.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((r[emailColumn.key] || '').trim()))
+    : [];
+
+  async function emailAll() {
+    if (!db || !emailColumn || emailable.length === 0) {
+      setError('No selected person has a valid email address. Check the email column in your database.');
+      return;
+    }
+    if (!body.trim()) {
+      setError('Write the letter first.');
+      return;
+    }
+    if (
+      !confirm(
+        `Email this letter to ${emailable.length} people from your saved SMTP credential? Each person gets their own personalised letter.`
+      )
+    )
+      return;
+    setBusy('email');
+    setError('');
+    try {
+      const id = await save('ready');
+      const signature = profile
+        ? `\n\nYours faithfully,\n${profile.signature_name || profile.name}${profile.designation ? `\n${profile.designation}` : ''}${profile.organisation ? `\n${profile.organisation}` : ''}`
+        : '';
+      const letters = emailable.map((r) => ({
+        email: r[emailColumn.key].trim(),
+        name: nameColumn ? r[nameColumn.key] : '',
+        subject: mergeFields(subject, r),
+        body: mergeFields(body, r) + signature,
+      }));
+      const result = await dashboardApi<{ sent: number; failed: number; from: string }>(
+        '/api/dashboard/send-campaign',
+        { method: 'POST', body: JSON.stringify({ campaignId: id, letters }) }
+      );
+      await logUsage('emails_sent', result.sent);
+      setNotice(
+        `Emailed ${result.sent} personalised letters from ${result.from}` +
+          (result.failed ? ` — ${result.failed} failed (see Credentials / try again).` : '. All delivered to SMTP.')
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Email sending failed.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function aiAnalyse() {
+    if (!db) return;
+    setBusy('analyse');
+    setError('');
+    try {
+      const result = await dashboardApi<{
+        insights: string[];
+        suggestions: { label: string; reason: string; filter: CampaignFilter }[];
+      }>('/api/dashboard/ai-analyze', {
+        method: 'POST',
+        body: JSON.stringify({ columns: db.columns, rows: db.rows.slice(0, 40), rowCount: db.row_count }),
+      });
+      setAiInsights(result.insights);
+      setAiSuggestions(result.suggestions);
+      if (!result.insights.length && !result.suggestions.length) {
+        setNotice('AI found no strong patterns in this data yet.');
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI analysis failed.');
+    } finally {
+      setBusy('');
+    }
+  }
+
   return (
     <>
       <h1 className={styles.h1}>Create Campaign</h1>
       <p className={styles.sub}>
         Write once with merge fields like <code>{'{name}'}</code>, attach your data, filter people,
-        then print or download every personalised letter in one click.
+        then print, download or email every personalised letter in one click.
       </p>
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}>{notice}</div>}
@@ -412,6 +505,36 @@ function CampaignBuilder() {
                 ))}
               </div>
             )}
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 12 }}>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} disabled={busy === 'analyse'} onClick={aiAnalyse}>
+                <IconSparkles size={14} /> {busy === 'analyse' ? 'AI is analysing…' : 'AI analyse this data'}
+              </button>
+              <span className={styles.muted}>AI reads patterns (defaulters, dues, birthdays) and suggests groups — you approve.</span>
+            </div>
+            {aiInsights.length > 0 && (
+              <div className={styles.notice} style={{ display: 'block' }}>
+                <strong>AI insights</strong>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {aiInsights.map((ins, i) => (
+                    <li key={i}>{ins}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {aiSuggestions.length > 0 && (
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
+                {aiSuggestions.map((sug, i) => (
+                  <button
+                    key={i}
+                    className={styles.chip}
+                    title={sug.reason}
+                    onClick={() => setFilters((f) => [...f, sug.filter])}
+                  >
+                    <IconSparkles size={13} /> {sug.label}
+                  </button>
+                ))}
+              </div>
+            )}
             {filters.map((f, i) => (
               <div key={i} className={styles.row} style={{ marginBottom: 10 }}>
                 <select
@@ -438,7 +561,7 @@ function CampaignBuilder() {
                     <option key={o.value} value={o.value}>{o.label}</option>
                   ))}
                 </select>
-                {f.op !== 'empty' && f.op !== 'notempty' && (
+                {f.op !== 'empty' && f.op !== 'notempty' && f.op !== 'birthday_today' && (
                   <input
                     className={styles.input}
                     value={f.value}
@@ -534,12 +657,16 @@ function CampaignBuilder() {
           <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
             {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
+          <button className={styles.btn} disabled={!!busy} onClick={emailAll}>
+            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length})</>}
+          </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}
           </button>
         </div>
         <p className={styles.muted} style={{ marginBottom: 0 }}>
-          Email sending via your own SMTP comes in Phase 2.
+          Email goes through your own SMTP — set it up once in{' '}
+          <Link href="/dashboard/credentials">Manage Credentials</Link>. Maximum 200 emails per send.
         </p>
       </div>
     </>

@@ -193,3 +193,20 @@ export const IconGradCap = ({ size = 18, className }: P) =>
       <path d="M22 9v5" />
     </>
   ));
+
+export const IconKey = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="7.5" cy="15.5" r="4.5" />
+      <path d="M11 12 20 3" />
+      <path d="M16 7l3 3" />
+    </>
+  ));
+
+export const IconSend = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M22 2 11 13" />
+      <path d="M22 2 15 22l-4-9-9-4Z" />
+    </>
+  ));

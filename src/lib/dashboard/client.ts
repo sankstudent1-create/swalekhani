@@ -67,7 +67,7 @@ export interface PeopleDatabase {
 
 export interface CampaignFilter {
   column: string;
-  op: 'eq' | 'neq' | 'contains' | 'gt' | 'lt' | 'empty' | 'notempty';
+  op: 'eq' | 'neq' | 'contains' | 'gt' | 'lt' | 'empty' | 'notempty' | 'birthday_today';
   value: string;
 }
 
@@ -120,6 +120,17 @@ export function applyFilters(rows: DbRow[], filters: CampaignFilter[]): DbRow[] 
           return raw === '';
         case 'notempty':
           return raw !== '';
+        case 'birthday_today': {
+          // Date-of-birth column: month+day equals today (any year).
+          const m = raw.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/) ||
+            raw.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
+          if (!m) return false;
+          const isYmd = m[1].length === 4;
+          const month = parseInt(isYmd ? m[2] : m[2], 10);
+          const day = parseInt(isYmd ? m[3] : m[1], 10);
+          const now = new Date();
+          return month === now.getMonth() + 1 && day === now.getDate();
+        }
         default:
           return true;
       }
@@ -265,4 +276,78 @@ export async function logUsage(kind: string, count = 1): Promise<void> {
   } catch {
     /* usage logging must never block the user's work */
   }
+}
+
+
+export interface SmtpCredential {
+  id: string;
+  name: string;
+  from_name: string;
+  from_email: string;
+  host: string;
+  port: number;
+  secure: boolean;
+  username: string;
+  is_default: boolean;
+  last_tested_at: string | null;
+  last_test_ok: boolean | null;
+  created_at: string;
+}
+
+/** Auto-detect SMTP settings from an email address (Phase 2 credentials). */
+export function detectSmtp(email: string): {
+  host: string; port: number; secure: boolean; username: string; hint: string;
+} {
+  const e = email.trim().toLowerCase();
+  const domain = e.split('@')[1] || '';
+  const known: Record<string, { host: string; hint: string }> = {
+    'gmail.com': { host: 'smtp.gmail.com', hint: 'Gmail needs an App Password (Google Account → Security → App passwords), not your normal password.' },
+    'googlemail.com': { host: 'smtp.gmail.com', hint: 'Gmail needs an App Password, not your normal password.' },
+    'outlook.com': { host: 'smtp-mail.outlook.com', hint: 'Outlook/Hotmail: use port 587 with STARTTLS (secure off).' },
+    'hotmail.com': { host: 'smtp-mail.outlook.com', hint: 'Outlook/Hotmail: use port 587 with STARTTLS (secure off).' },
+    'live.com': { host: 'smtp-mail.outlook.com', hint: 'Outlook: use port 587 with STARTTLS (secure off).' },
+    'yahoo.com': { host: 'smtp.mail.yahoo.com', hint: 'Yahoo needs an App Password from Account Security.' },
+    'yahoo.in': { host: 'smtp.mail.yahoo.com', hint: 'Yahoo needs an App Password from Account Security.' },
+    'zoho.com': { host: 'smtp.zoho.com', hint: 'Zoho: use an App Password if 2FA is on.' },
+    'zoho.in': { host: 'smtp.zoho.in', hint: 'Zoho India: use an App Password if 2FA is on.' },
+    'rediffmail.com': { host: 'smtp.rediffmail.com', hint: '' },
+  };
+  if (known[domain]) {
+    const outlook = domain.includes('outlook') || domain.includes('hotmail') || domain === 'live.com';
+    return {
+      host: known[domain].host,
+      port: outlook ? 587 : 465,
+      secure: !outlook,
+      username: e,
+      hint: known[domain].hint,
+    };
+  }
+  return {
+    host: domain ? `smtp.${domain}` : '',
+    port: 465,
+    secure: true,
+    username: e,
+    hint: domain
+      ? `Guessed smtp.${domain} for your domain mail — check your hosting panel if the test fails (common alternatives: mail.${domain}, port 587).`
+      : '',
+  };
+}
+
+/** Call a dashboard server API with the signed-in user's access token. */
+export async function dashboardApi<T>(path: string, init?: RequestInit): Promise<T> {
+  const supabase = getDashboardClient();
+  const { data } = await supabase.auth.getSession();
+  const token = data.session?.access_token;
+  if (!token) throw new Error('Please log in again.');
+  const res = await fetch(path, {
+    ...init,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`,
+      ...(init?.headers || {}),
+    },
+  });
+  const json = (await res.json().catch(() => ({}))) as T & { error?: string };
+  if (!res.ok) throw new Error(json.error || `Request failed (${res.status}).`);
+  return json;
 }

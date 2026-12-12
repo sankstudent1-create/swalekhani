@@ -9,13 +9,14 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
-import { IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen } from './icons';
+import { IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen, IconKey } from './icons';
 
 const NAV = [
   { href: '/dashboard', label: 'Home', Icon: IconHome },
   { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
   { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
   { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
+  { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

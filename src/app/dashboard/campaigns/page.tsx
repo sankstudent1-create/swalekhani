@@ -1,0 +1,529 @@
+'use client';
+
+/**
+ * Create Campaign: write/AI letter → attach database → merge fields →
+ * conditions/filters → per-person preview → print / download all PDFs.
+ */
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import {
+  applyFilters,
+  getDashboardClient,
+  logUsage,
+  mergeFields,
+  suggestFilters,
+  type Campaign,
+  type CampaignFilter,
+  type CommProfile,
+  type PeopleDatabase,
+} from '@/lib/dashboard/client';
+import styles from '../dashboard.module.css';
+
+const STARTERS: { label: string; subject: string; body: string }[] = [
+  {
+    label: '🏦 Loan reminder',
+    subject: 'Reminder: Loan repayment of ₹{loan_amount}',
+    body: 'Dear {name},\n\nThis is a gentle reminder that your loan amount of ₹{loan_amount} was due on {due_date}. We request you to please clear the pending amount at the earliest to avoid additional charges and to keep your credit record clean.\n\nIf you have already paid, please ignore this letter. For any difficulty, visit our office — we will help you with a suitable plan.',
+  },
+  {
+    label: '🎂 Birthday wishes',
+    subject: 'Happy Birthday, {name}!',
+    body: 'Dear {name},\n\nWishing you a very happy birthday! May this year bring you good health, happiness and success.\n\nThank you for being a valued member of our family. We look forward to serving you always.',
+  },
+  {
+    label: '🎓 Fee reminder',
+    subject: 'Fee reminder for {name}',
+    body: 'Dear Parent,\n\nThis is to remind you that the fee for {name} is pending. Kindly pay at the school office before the due date to avoid late fees.\n\nThank you for your cooperation.',
+  },
+];
+
+const OPS: { value: CampaignFilter['op']; label: string }[] = [
+  { value: 'eq', label: 'is' },
+  { value: 'neq', label: 'is not' },
+  { value: 'contains', label: 'contains' },
+  { value: 'gt', label: 'greater than' },
+  { value: 'lt', label: 'less than' },
+  { value: 'empty', label: 'is empty' },
+  { value: 'notempty', label: 'is not empty' },
+];
+
+function CampaignBuilder() {
+  const params = useSearchParams();
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [profiles, setProfiles] = useState<CommProfile[]>([]);
+  const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
+  const [campaignId, setCampaignId] = useState<string | null>(params.get('id'));
+  const [name, setName] = useState('Untitled campaign');
+  const [subject, setSubject] = useState('');
+  const [body, setBody] = useState('');
+  const [profileId, setProfileId] = useState('');
+  const [databaseId, setDatabaseId] = useState(params.get('db') ?? '');
+  const [filters, setFilters] = useState<CampaignFilter[]>([]);
+  const [previewIdx, setPreviewIdx] = useState(0);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [busy, setBusy] = useState('');
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const bodyRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    (async () => {
+      const supabase = getDashboardClient();
+      const [c, p, d] = await Promise.all([
+        supabase.from('cd_campaigns').select('*').order('updated_at', { ascending: false }),
+        supabase.from('cd_communication_profiles').select('*').order('created_at', { ascending: false }),
+        supabase.from('cd_databases').select('*').order('created_at', { ascending: false }),
+      ]);
+      const cs = (c.data as Campaign[]) ?? [];
+      const ps = (p.data as CommProfile[]) ?? [];
+      setCampaigns(cs);
+      setProfiles(ps);
+      setDatabases((d.data as PeopleDatabase[]) ?? []);
+      const def = ps.find((x) => x.is_default) ?? ps[0];
+      if (def) setProfileId((cur) => cur || def.id);
+      const existing = cs.find((x) => x.id === params.get('id'));
+      if (existing) loadCampaign(existing);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function loadCampaign(c: Campaign) {
+    setCampaignId(c.id);
+    setName(c.name);
+    setSubject(c.subject);
+    setBody(c.body);
+    setProfileId(c.comm_profile_id ?? '');
+    setDatabaseId(c.database_id ?? '');
+    setFilters(c.filters ?? []);
+    setPreviewIdx(0);
+  }
+
+  function newCampaign() {
+    setCampaignId(null);
+    setName('Untitled campaign');
+    setSubject('');
+    setBody('');
+    setFilters([]);
+    setPreviewIdx(0);
+    setNotice('');
+  }
+
+  const db = databases.find((d) => d.id === databaseId) ?? null;
+  const profile = profiles.find((p) => p.id === profileId) ?? null;
+  const recipients = useMemo(
+    () => (db ? applyFilters(db.rows, filters) : []),
+    [db, filters]
+  );
+  const previewRow = recipients[Math.min(previewIdx, Math.max(recipients.length - 1, 0))];
+  const suggestions = useMemo(() => (db ? suggestFilters(db) : []), [db]);
+
+  function insertField(key: string) {
+    const ta = bodyRef.current;
+    const tag = `{${key}}`;
+    if (!ta) {
+      setBody((b) => b + tag);
+      return;
+    }
+    const start = ta.selectionStart ?? body.length;
+    const next = body.slice(0, start) + tag + body.slice(ta.selectionEnd ?? start);
+    setBody(next);
+    requestAnimationFrame(() => {
+      ta.focus();
+      ta.setSelectionRange(start + tag.length, start + tag.length);
+    });
+  }
+
+  async function save(status = 'draft'): Promise<string | null> {
+    const supabase = getDashboardClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) throw new Error('Please log in again.');
+    const payload = {
+      user_id: auth.user.id,
+      name: name.trim() || 'Untitled campaign',
+      subject,
+      body,
+      comm_profile_id: profileId || null,
+      database_id: databaseId || null,
+      filters,
+      status,
+      recipient_count: recipients.length,
+      updated_at: new Date().toISOString(),
+    };
+    if (campaignId) {
+      const { error: err } = await supabase.from('cd_campaigns').update(payload).eq('id', campaignId);
+      if (err) throw err;
+      return campaignId;
+    }
+    const { data, error: err } = await supabase
+      .from('cd_campaigns')
+      .insert(payload)
+      .select('id')
+      .single();
+    if (err) throw err;
+    setCampaignId(data.id);
+    await logUsage('campaign_created');
+    return data.id;
+  }
+
+  async function onSave() {
+    setBusy('save');
+    setError('');
+    try {
+      await save();
+      setNotice('Campaign saved.');
+      const { data } = await getDashboardClient()
+        .from('cd_campaigns')
+        .select('*')
+        .order('updated_at', { ascending: false });
+      setCampaigns((data as Campaign[]) ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function aiWrite() {
+    if (!aiPrompt.trim()) {
+      setError('Tell the AI what letter to write, e.g. “loan reminder for defaulters, polite but firm”.');
+      return;
+    }
+    setBusy('ai');
+    setError('');
+    try {
+      const fields = db ? db.columns.map((c) => `{${c.key}}`).join(', ') : '{name}';
+      const res = await fetch('/api/generate-letter', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          description: `${aiPrompt.trim()}. This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. Start the body with a salutation using {name} if available.`,
+          language: 'en',
+          generationMode: 'content',
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || 'AI generation failed.');
+      const data = json.data ?? json;
+      if (data.subject || data.sub) setSubject(data.subject || data.sub);
+      const salutation = data.salutation || data.sal || '';
+      const closing = data.closing || data.cls || '';
+      setBody([salutation, data.body || '', closing].filter(Boolean).join('\n\n'));
+      setNotice('AI letter ready — check the merge fields, then preview.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI generation failed.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function output(mode: 'print' | 'download') {
+    if (!db || recipients.length === 0) {
+      setError('Choose a database and make sure at least one person matches your filters.');
+      return;
+    }
+    if (!body.trim()) {
+      setError('Write the letter first.');
+      return;
+    }
+    setBusy(mode);
+    setError('');
+    try {
+      await save('ready');
+      const { buildCampaignPdf } = await import('@/lib/dashboard/pdf');
+      const blob = await buildCampaignPdf({ subject, body, profile, recipients });
+      const url = URL.createObjectURL(blob);
+      if (mode === 'download') {
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${(name || 'campaign').replace(/[^\w-]+/g, '-')}-letters.pdf`;
+        a.click();
+        await logUsage('letters_downloaded', recipients.length);
+        setNotice(`Downloaded ${recipients.length} personalised letters in one PDF.`);
+      } else {
+        window.open(url, '_blank');
+        await logUsage('letters_printed', recipients.length);
+        setNotice(
+          `Opened ${recipients.length} letters as a PDF — press Print there for one-click printing of all.`
+        );
+      }
+      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create the PDF.');
+    } finally {
+      setBusy('');
+    }
+  }
+
+  return (
+    <>
+      <h1 className={styles.h1}>Create Campaign</h1>
+      <p className={styles.sub}>
+        Write once with merge fields like <code>{'{name}'}</code>, attach your data, filter people,
+        then print or download every personalised letter in one click.
+      </p>
+      {error && <div className={styles.error}>{error}</div>}
+      {notice && <div className={styles.notice}>{notice}</div>}
+
+      {campaigns.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
+          <button className={styles.chip} onClick={newCampaign}>＋ New campaign</button>
+          {campaigns.map((c) => (
+            <button key={c.id} className={styles.chip} onClick={() => loadCampaign(c)}>
+              {c.name} ({c.recipient_count})
+            </button>
+          ))}
+        </div>
+      )}
+
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>1 · Letter</h2>
+        <div className={styles.field}>
+          <label className={styles.label}>Campaign name</label>
+          <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} />
+        </div>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+          {STARTERS.map((s) => (
+            <button
+              key={s.label}
+              className={styles.chip}
+              onClick={() => {
+                setSubject(s.subject);
+                setBody(s.body);
+              }}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+        <div className={styles.row}>
+          <div className={styles.field} style={{ flex: 3 }}>
+            <label className={styles.label}>✦ AI write — describe the letter</label>
+            <input
+              className={styles.input}
+              value={aiPrompt}
+              onChange={(e) => setAiPrompt(e.target.value)}
+              placeholder="e.g. Loan reminder for defaulters, polite but firm, in English"
+            />
+          </div>
+          <div className={styles.field} style={{ flex: 1, alignSelf: 'end' }}>
+            <button className={styles.btn} disabled={busy === 'ai'} onClick={aiWrite}>
+              {busy === 'ai' ? 'Writing…' : '✦ AI write letter'}
+            </button>
+          </div>
+        </div>
+        <div className={styles.field}>
+          <label className={styles.label}>Subject</label>
+          <input className={styles.input} value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Subject — merge fields work here too" />
+        </div>
+        <div className={styles.field}>
+          <label className={styles.label}>Letter body</label>
+          <textarea
+            ref={bodyRef}
+            className={styles.textarea}
+            rows={9}
+            value={body}
+            onChange={(e) => setBody(e.target.value)}
+            placeholder={'Dear {name},\n\nWrite your letter here. Tap a field below to insert personal data.'}
+          />
+        </div>
+        {db && (
+          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+            <span className={styles.muted} style={{ alignSelf: 'center' }}>Insert field:</span>
+            {db.columns.map((c) => (
+              <button key={c.key} className={styles.chip} onClick={() => insertField(c.key)}>
+                {`{${c.key}}`}
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
+
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>2 · Data &amp; sender</h2>
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <label className={styles.label}>Database</label>
+            <select className={styles.select} value={databaseId} onChange={(e) => { setDatabaseId(e.target.value); setFilters([]); setPreviewIdx(0); }}>
+              <option value="">— Choose database —</option>
+              {databases.map((d) => (
+                <option key={d.id} value={d.id}>
+                  {d.name} ({d.row_count} people)
+                </option>
+              ))}
+            </select>
+            {databases.length === 0 && (
+              <p className={styles.muted}>
+                No databases yet — <Link href="/dashboard/databases">import CSV / Excel first</Link>.
+              </p>
+            )}
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Communication profile (sender)</label>
+            <select className={styles.select} value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+              <option value="">— No sender profile —</option>
+              {profiles.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.organisation || p.name || 'Profile'}
+                  {p.is_default ? ' (default)' : ''}
+                </option>
+              ))}
+            </select>
+            {profiles.length === 0 && (
+              <p className={styles.muted}>
+                <Link href="/dashboard/profiles">Create a sender profile</Link> for header, footer and signature.
+              </p>
+            )}
+          </div>
+        </div>
+
+        {db && (
+          <>
+            <h3 style={{ fontSize: 15, margin: '10px 0 8px' }}>
+              Conditions — {recipients.length} of {db.row_count} people selected
+            </h3>
+            {suggestions.length > 0 && (
+              <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
+                <span className={styles.muted} style={{ alignSelf: 'center' }}>✦ Smart suggestions:</span>
+                {suggestions.map((s, i) => (
+                  <button
+                    key={i}
+                    className={styles.chip}
+                    onClick={() => setFilters((f) => [...f, s.filter])}
+                  >
+                    {s.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {filters.map((f, i) => (
+              <div key={i} className={styles.row} style={{ marginBottom: 10 }}>
+                <select
+                  className={styles.select}
+                  value={f.column}
+                  onChange={(e) =>
+                    setFilters((all) => all.map((x, j) => (j === i ? { ...x, column: e.target.value } : x)))
+                  }
+                >
+                  {db.columns.map((c) => (
+                    <option key={c.key} value={c.key}>{c.label}</option>
+                  ))}
+                </select>
+                <select
+                  className={styles.select}
+                  value={f.op}
+                  onChange={(e) =>
+                    setFilters((all) =>
+                      all.map((x, j) => (j === i ? { ...x, op: e.target.value as CampaignFilter['op'] } : x))
+                    )
+                  }
+                >
+                  {OPS.map((o) => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </select>
+                {f.op !== 'empty' && f.op !== 'notempty' && (
+                  <input
+                    className={styles.input}
+                    value={f.value}
+                    placeholder="Value, e.g. male / Gangamasla / 10000"
+                    onChange={(e) =>
+                      setFilters((all) => all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))
+                    }
+                  />
+                )}
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  style={{ flex: '0 0 auto' }}
+                  onClick={() => setFilters((all) => all.filter((_, j) => j !== i))}
+                >
+                  ✕ Remove
+                </button>
+              </div>
+            ))}
+            <button
+              className={`${styles.btnGhost} ${styles.btnSmall}`}
+              onClick={() =>
+                setFilters((f) => [...f, { column: db.columns[0]?.key ?? '', op: 'eq', value: '' }])
+              }
+            >
+              ＋ Add condition
+            </button>
+          </>
+        )}
+      </div>
+
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <h2 style={{ marginTop: 0, fontSize: 17 }}>3 · Preview &amp; output</h2>
+        {db && previewRow ? (
+          <>
+            <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} disabled={previewIdx <= 0} onClick={() => setPreviewIdx((i) => i - 1)}>
+                ← Previous
+              </button>
+              <strong>
+                Letter {Math.min(previewIdx + 1, recipients.length)} of {recipients.length}
+              </strong>
+              <button
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                disabled={previewIdx >= recipients.length - 1}
+                onClick={() => setPreviewIdx((i) => i + 1)}
+              >
+                Next →
+              </button>
+            </div>
+            <div className={styles.letterPreview}>
+              {profile?.organisation && (
+                <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 17 }}>{profile.organisation}</div>
+              )}
+              {profile?.header_text && (
+                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 12.5 }}>{profile.header_text}</div>
+              )}
+              <hr style={{ border: 'none', borderTop: '2px solid #f26a36', margin: '14px 0' }} />
+              {subject && <div style={{ fontWeight: 700, marginBottom: 12 }}>Subject: {mergeFields(subject, previewRow)}</div>}
+              <div>{mergeFields(body || '(letter body is empty)', previewRow)}</div>
+              {profile && (profile.signature_name || profile.name) && (
+                <div style={{ marginTop: 30 }}>
+                  Yours faithfully,
+                  <div style={{ marginTop: 36, fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
+                  {profile.designation && <div>{profile.designation}</div>}
+                </div>
+              )}
+              {profile?.footer_text && (
+                <div style={{ marginTop: 34, paddingTop: 8, borderTop: '1px solid #e2e8f0', textAlign: 'center', color: '#64748b', fontSize: 11.5 }}>
+                  {profile.footer_text}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          <p className={styles.muted}>
+            Choose a database above to preview real personalised letters here.
+          </p>
+        )}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+          <button className={styles.btn} disabled={!!busy} onClick={() => output('print')}>
+            {busy === 'print' ? 'Preparing…' : `🖨 Print all (${recipients.length})`}
+          </button>
+          <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
+            {busy === 'download' ? 'Preparing…' : `⬇ Download PDF (${recipients.length})`}
+          </button>
+          <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
+            {busy === 'save' ? 'Saving…' : 'Save campaign'}
+          </button>
+        </div>
+        <p className={styles.muted} style={{ marginBottom: 0 }}>
+          Email sending via your own SMTP comes in Phase 2.
+        </p>
+      </div>
+    </>
+  );
+}
+
+export default function CampaignsPage() {
+  return (
+    <Suspense fallback={<p className={styles.muted}>Loading campaign builder…</p>}>
+      <CampaignBuilder />
+    </Suspense>
+  );
+}

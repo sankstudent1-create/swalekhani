@@ -22,7 +22,8 @@
     "react-dom": "19.2.3",
     "react-image-crop": "^11.0.10",
     "react-pdf": "^9.1.1",
-    "react-rnd": "^10.4.1"
+    "react-rnd": "^10.4.1",
+    "read-excel-file": "^9.3.26"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",

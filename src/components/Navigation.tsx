@@ -26,7 +26,7 @@ export default function Navigation() {
  }, [isOpen]);
 
  // Hide site nav on full-screen tool pages that have their own appbar
- const FULLSCREEN_TOOLS = ['/tools/letterpad-generator'];
+ const FULLSCREEN_TOOLS = ['/tools/letterpad-generator', '/dashboard'];
  const isFullscreen = FULLSCREEN_TOOLS.some(p => pathname === p || pathname.startsWith(p + '/'));
  if (isFullscreen) return null;
 

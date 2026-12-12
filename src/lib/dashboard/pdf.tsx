@@ -3,17 +3,36 @@
  * print-ready PDF. Uses the same @react-pdf/renderer as the studio.
  */
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, pdf } from '@react-pdf/renderer';
+import { Document, Page, Text, View, StyleSheet, Font, pdf } from '@react-pdf/renderer';
 import { mergeFields, type CommProfile, type DbRow } from './client';
 
+// Real fonts with the ₹ glyph + Devanagari fallback — the built-in
+// Times-Roman rendered ₹ as a superscript 1 in the first live test.
+const ORIGIN = typeof window !== 'undefined' ? window.location.origin : '';
+Font.register({
+  family: 'CampaignSerif',
+  fonts: [
+    { src: `${ORIGIN}/fonts/LiberationSerif-Regular.ttf` },
+    { src: `${ORIGIN}/fonts/LiberationSerif-Bold.ttf`, fontWeight: 'bold' },
+  ],
+});
+Font.register({
+  family: 'CampaignDeva',
+  fonts: [
+    { src: `${ORIGIN}/fonts/NotoSansDevanagari-Regular.ttf` },
+    { src: `${ORIGIN}/fonts/NotoSansDevanagari-Bold.ttf`, fontWeight: 'bold' },
+  ],
+});
+const SERIF = ['CampaignSerif', 'CampaignDeva'] as unknown as string;
+
 const s = StyleSheet.create({
-  page: { padding: 56, fontFamily: 'Times-Roman', fontSize: 12, lineHeight: 1.6, color: '#111827' },
+  page: { padding: 56, fontFamily: SERIF, fontSize: 12, lineHeight: 1.6, color: '#111827' },
   header: { textAlign: 'center', marginBottom: 6 },
-  org: { fontSize: 17, fontWeight: 'bold', fontFamily: 'Times-Bold' },
+  org: { fontSize: 17, fontWeight: 'bold' },
   headerLine: { fontSize: 10.5, color: '#475569' },
   rule: { borderBottom: '1.5pt solid #f26a36', marginVertical: 12 },
   date: { textAlign: 'right', fontSize: 11, marginBottom: 14 },
-  subject: { fontFamily: 'Times-Bold', marginBottom: 14 },
+  subject: { fontWeight: 'bold', marginBottom: 14 },
   body: { marginBottom: 10, textAlign: 'justify' },
   sign: { marginTop: 36 },
   footer: {
@@ -76,7 +95,7 @@ function LetterPage({
       {profile && (profile.signature_name || profile.name) && (
         <View style={s.sign}>
           <Text>Yours faithfully,</Text>
-          <Text style={{ marginTop: 34, fontFamily: 'Times-Bold' }}>
+          <Text style={{ marginTop: 34, fontWeight: 'bold' }}>
             {profile.signature_name || profile.name}
           </Text>
           {!!profile.designation && <Text>{profile.designation}</Text>}

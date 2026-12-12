@@ -339,7 +339,11 @@ export async function dashboardApi<T>(path: string, init?: RequestInit): Promise
   const { data } = await supabase.auth.getSession();
   const token = data.session?.access_token;
   if (!token) throw new Error('Please log in again.');
-  const res = await fetch(path, {
+  const bust =
+    !init?.method || init.method === 'GET'
+      ? `${path}${path.includes('?') ? '&' : '?'}_t=${Date.now()}`
+      : path;
+  const res = await fetch(bust, {
     cache: 'no-store',
     ...init,
     headers: {

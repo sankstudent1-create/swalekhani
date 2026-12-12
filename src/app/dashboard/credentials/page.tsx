@@ -74,7 +74,6 @@ export default function CredentialsPage() {
       ]);
       setForm({ ...form, password: '', name: '' });
       setNotice('Credential saved securely. Now tap "Send test" to verify it works.');
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save credential.');
     } finally {
@@ -111,7 +110,6 @@ export default function CredentialsPage() {
       await dashboardApi(`/api/dashboard/smtp?id=${id}`, { method: 'DELETE' });
       setCreds((cur) => cur.filter((c) => c.id !== id));
       setNotice('Credential deleted.');
-      await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete.');
     }

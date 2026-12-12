@@ -16,7 +16,10 @@ export async function GET(req: Request) {
       .order('is_default', { ascending: false })
       .order('created_at', { ascending: true });
     if (error) throw error;
-    return Response.json({ credentials: data ?? [] });
+    return Response.json(
+      { credentials: data ?? [] },
+      { headers: { 'Cache-Control': 'no-store, max-age=0' } }
+    );
   } catch (err) {
     return apiError(err);
   }

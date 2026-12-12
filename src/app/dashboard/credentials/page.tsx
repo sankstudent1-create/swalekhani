@@ -61,10 +61,17 @@ export default function CredentialsPage() {
     setError('');
     setNotice('');
     try {
-      await dashboardApi('/api/dashboard/smtp', {
-        method: 'POST',
-        body: JSON.stringify({ ...form, port: parseInt(form.port, 10) || 465 }),
-      });
+      const { credential } = await dashboardApi<{ credential: SmtpCredential }>(
+        '/api/dashboard/smtp',
+        {
+          method: 'POST',
+          body: JSON.stringify({ ...form, port: parseInt(form.port, 10) || 465 }),
+        }
+      );
+      setCreds((cur) => [
+        credential,
+        ...cur.map((c) => (credential.is_default ? { ...c, is_default: false } : c)),
+      ]);
       setForm({ ...form, password: '', name: '' });
       setNotice('Credential saved securely. Now tap "Send test" to verify it works.');
       await load();
@@ -102,6 +109,7 @@ export default function CredentialsPage() {
     setConfirmDelete('');
     try {
       await dashboardApi(`/api/dashboard/smtp?id=${id}`, { method: 'DELETE' });
+      setCreds((cur) => cur.filter((c) => c.id !== id));
       setNotice('Credential deleted.');
       await load();
     } catch (err) {

@@ -315,14 +315,16 @@ function CampaignBuilder() {
         subject: mergeFields(subject, r),
         body: mergeFields(body, r) + signature,
       }));
-      const result = await dashboardApi<{ sent: number; failed: number; from: string }>(
+      const result = await dashboardApi<{ sent: number; failed: number; from: string; failures?: { email: string; error: string }[] }>(
         '/api/dashboard/send-campaign',
         { method: 'POST', body: JSON.stringify({ campaignId: id, letters }) }
       );
       await logUsage('emails_sent', result.sent);
       setNotice(
         `Emailed ${result.sent} personalised letters from ${result.from}` +
-          (result.failed ? ` — ${result.failed} failed (see Credentials / try again).` : '. All delivered to SMTP.')
+          (result.failed
+            ? ` — ${result.failed} failed. First error: ${result.failures?.[0]?.error || 'unknown'}`
+            : '. All delivered to SMTP.')
       );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Email sending failed.');

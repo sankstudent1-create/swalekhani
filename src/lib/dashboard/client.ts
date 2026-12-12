@@ -340,6 +340,7 @@ export async function dashboardApi<T>(path: string, init?: RequestInit): Promise
   const token = data.session?.access_token;
   if (!token) throw new Error('Please log in again.');
   const res = await fetch(path, {
+    cache: 'no-store',
     ...init,
     headers: {
       'Content-Type': 'application/json',

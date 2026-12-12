@@ -2,6 +2,8 @@
  *  never returned — list responses exclude password_enc. */
 import { requireDashboardUser, encryptSecret, apiError } from '@/lib/dashboard/server';
 
+export const dynamic = 'force-dynamic';
+
 const SAFE_FIELDS =
   'id,name,from_name,from_email,host,port,secure,username,is_default,last_tested_at,last_test_ok,created_at';
 

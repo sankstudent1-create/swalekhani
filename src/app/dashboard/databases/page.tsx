@@ -98,6 +98,12 @@ export default function DatabasesPage() {
   }
 
   async function loadSample() {
+    const existing = databases.find((d) => d.name === 'Sample customers');
+    if (existing) {
+      setSelected(existing);
+      setNotice('Sample data is already in your account — showing it below.');
+      return;
+    }
     setBusy(true);
     setError('');
     try {
@@ -173,7 +179,7 @@ export default function DatabasesPage() {
               <br />
               {db.columns.map((c) => c.label).join(', ')}
             </p>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <div className={styles.cardActions}>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setSelected(db)}>
                 <IconEye size={15} /> View people
               </button>

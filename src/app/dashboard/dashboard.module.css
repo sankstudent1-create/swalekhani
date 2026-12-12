@@ -46,7 +46,7 @@
   align-items: center;
   gap: 16px;
   padding: 10px 20px;
-  background: color-mix(in srgb, var(--cd-surface) 86%, transparent);
+  background: color-mix(in srgb, var(--cd-surface) 94%, transparent);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--cd-border);
@@ -180,9 +180,15 @@
 }
 
 /* ── Table ───────────────────────────────────────────────────── */
-.tableWrap { overflow-x: auto; border: 1px solid var(--cd-border); border-radius: 16px; background: var(--cd-surface); box-shadow: var(--cd-shadow); }
-.table { border-collapse: collapse; width: 100%; font-size: 13.5px; }
-.table th, .table td { padding: 11px 14px; text-align: left; border-bottom: 1px solid var(--cd-border); white-space: nowrap; }
+.tableWrap {
+  overflow-x: auto; border: 1px solid var(--cd-border); border-radius: 16px;
+  background: var(--cd-surface); box-shadow: var(--cd-shadow);
+  scrollbar-width: thin; scrollbar-color: var(--cd-faint) transparent;
+}
+.tableWrap::-webkit-scrollbar { height: 8px; }
+.tableWrap::-webkit-scrollbar-thumb { background: var(--cd-faint); border-radius: 8px; }
+.table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 13.5px; }
+.table th, .table td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--cd-border); white-space: nowrap; }
 .table th { background: var(--cd-surface-2); font-weight: 700; color: var(--cd-muted); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
 .table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--cd-surface-2) 45%, transparent); }
 .table tbody tr:hover { background: var(--cd-accent-soft); }
@@ -283,3 +289,9 @@
   .outputBar { bottom: 10px; }
   .outputBar .btn, .outputBar .btnGhost { flex: 1; }
 }
+
+.cardActions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cardActions > * { flex: 1; white-space: nowrap; }
+.loginStats { display: flex; gap: 26px; margin-top: 34px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.3); }
+.loginStats b { display: block; font-family: var(--font-outfit), sans-serif; font-size: 21px; }
+.loginStats span { font-size: 12px; opacity: .9; }

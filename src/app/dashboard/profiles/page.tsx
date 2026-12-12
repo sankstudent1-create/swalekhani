@@ -105,7 +105,7 @@ export default function ProfilesPage() {
             <p className={styles.muted} style={{ margin: '0 0 12px' }}>
               {[p.phone, p.email, p.address].filter(Boolean).join(' · ')}
             </p>
-            <div style={{ display: 'flex', gap: 8 }}>
+            <div className={styles.cardActions}>
               <button
                 className={`${styles.btnGhost} ${styles.btnSmall}`}
                 onClick={() => {

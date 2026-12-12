@@ -80,6 +80,11 @@ export default function DashboardLoginPage() {
           <span><IconCheck size={15} /></span>
           Your data stays in your account only — anyone can join free
         </div>
+        <div className={styles.loginStats}>
+          <div><b>25</b><span>languages</span></div>
+          <div><b>1 click</b><span>bulk letters</span></div>
+          <div><b>Free</b><span>letter studio</span></div>
+        </div>
       </section>
 
       <section className={`${styles.card} ${styles.loginCard}`}>

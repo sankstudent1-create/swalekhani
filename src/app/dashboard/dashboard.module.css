@@ -46,7 +46,7 @@
   align-items: center;
   gap: 16px;
   padding: 10px 20px;
-  background: color-mix(in srgb, var(--cd-surface) 94%, transparent);
+  background: var(--cd-surface);
   backdrop-filter: blur(14px);
   -webkit-backdrop-filter: blur(14px);
   border-bottom: 1px solid var(--cd-border);

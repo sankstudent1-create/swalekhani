@@ -181,10 +181,10 @@ export default function DatabasesPage() {
             </p>
             <div className={styles.cardActions}>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setSelected(db)}>
-                <IconEye size={15} /> View people
+                <IconEye size={15} /> View
               </button>
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`}>
-                <IconRocket size={15} /> Create campaign
+                <IconRocket size={15} /> Campaign
               </Link>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(db.id)}>
                 <IconTrash /> Delete

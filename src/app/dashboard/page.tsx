@@ -174,7 +174,7 @@ export default function DashboardHomePage() {
         <div className={styles.notice}>
           <IconCake size={18} />
           <span>
-            <strong>Today&apos;s birthdays:</strong> {birthdays.join(', ')} — birthday letters
+            <strong>Today&apos;s birthdays:</strong> {[...new Set(birthdays)].join(', ')} — birthday letters
             are ready to prepare in one click.{' '}
             <Link
               href={`/dashboard/campaigns?db=${birthdayDbId}&starter=birthday&birthday=1`}

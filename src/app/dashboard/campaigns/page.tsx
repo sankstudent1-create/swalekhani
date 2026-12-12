@@ -72,6 +72,7 @@ function CampaignBuilder() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
+  const [confirmEmail, setConfirmEmail] = useState(false);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
     { label: string; reason: string; filter: CampaignFilter }[]
@@ -293,12 +294,14 @@ function CampaignBuilder() {
       setError('Write the letter first.');
       return;
     }
-    if (
-      !confirm(
-        `Email this letter to ${emailable.length} people from your saved SMTP credential? Each person gets their own personalised letter.`
-      )
-    )
+    if (!confirmEmail) {
+      setConfirmEmail(true);
+      setNotice(
+        `Ready to email ${emailable.length} people from your saved SMTP credential — each gets their own personalised letter. Tap "Confirm email" to send.`
+      );
       return;
+    }
+    setConfirmEmail(false);
     setBusy('email');
     setError('');
     try {
@@ -658,7 +661,7 @@ function CampaignBuilder() {
             {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
           <button className={styles.btn} disabled={!!busy} onClick={emailAll}>
-            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length})</>}
+            {busy === 'email' ? 'Emailing…' : confirmEmail ? <><IconSend size={16} /> Confirm email ({emailable.length})</> : <><IconSend size={16} /> Email all ({emailable.length})</>}
           </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}

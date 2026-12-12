@@ -25,6 +25,7 @@ export default function CredentialsPage() {
     is_default: true,
   });
   const [hint, setHint] = useState('');
+  const [confirmDelete, setConfirmDelete] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -94,7 +95,11 @@ export default function CredentialsPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm('Delete this SMTP credential? Campaigns will need another one to email.')) return;
+    if (confirmDelete !== id) {
+      setConfirmDelete(id);
+      return;
+    }
+    setConfirmDelete('');
     try {
       await dashboardApi(`/api/dashboard/smtp?id=${id}`, { method: 'DELETE' });
       await load();
@@ -160,8 +165,12 @@ export default function CredentialsPage() {
                 >
                   <IconSend size={14} /> {busy === c.id ? 'Sending…' : 'Send test'}
                 </button>
-                <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(c.id)}>
-                  <IconTrash /> Delete
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  style={confirmDelete === c.id ? { background: '#dc2626', color: '#fff', borderColor: '#dc2626' } : undefined}
+                  onClick={() => remove(c.id)}
+                >
+                  <IconTrash /> {confirmDelete === c.id ? 'Tap again to delete' : 'Delete'}
                 </button>
               </div>
             </div>

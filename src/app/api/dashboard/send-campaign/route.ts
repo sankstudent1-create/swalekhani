@@ -34,13 +34,14 @@ export async function POST(req: Request) {
       throw new Error('Maximum 200 emails per send. Apply a filter to split the list.');
     }
 
-    let query = supabase.from('cd_smtp_credentials').select('*');
-    query = b.credentialId
-      ? query.eq('id', b.credentialId)
-      : query.order('is_default', { ascending: false }).order('created_at', { ascending: true });
-    const { data, error } = await query.limit(1);
+    const { data, error } = await supabase.from('cd_smtp_credentials').select('*');
     if (error) throw error;
-    const row = (data?.[0] || null) as SmtpRow | null;
+    const all = (data ?? []) as SmtpRow[];
+    const row =
+      (b.credentialId ? all.find((r) => r.id === b.credentialId) : undefined) ??
+      all.find((r) => r.is_default) ??
+      all[0] ??
+      null;
     if (!row) {
       throw new Error('No SMTP credential saved yet. Add one in Manage Credentials first.');
     }

@@ -65,9 +65,14 @@ export async function DELETE(req: Request) {
     const { supabase } = await requireDashboardUser(req);
     const id = new URL(req.url).searchParams.get('id');
     if (!id) throw new Error('Missing credential id.');
-    const { error } = await supabase.from('cd_smtp_credentials').delete().eq('id', id);
+    const { data, error } = await supabase
+      .from('cd_smtp_credentials')
+      .delete()
+      .eq('id', id)
+      .select('id');
     if (error) throw error;
-    return Response.json({ ok: true });
+    if (!data?.length) throw new Error('Credential not found or already deleted.');
+    return Response.json({ ok: true, deleted: data.length });
   } catch (err) {
     return apiError(err);
   }

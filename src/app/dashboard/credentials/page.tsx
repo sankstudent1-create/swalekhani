@@ -102,6 +102,7 @@ export default function CredentialsPage() {
     setConfirmDelete('');
     try {
       await dashboardApi(`/api/dashboard/smtp?id=${id}`, { method: 'DELETE' });
+      setNotice('Credential deleted.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not delete.');

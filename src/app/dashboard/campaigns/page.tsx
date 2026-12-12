@@ -17,12 +17,13 @@ import {
   type Campaign,
   type CampaignFilter,
   type CommProfile,
+  type DbRow as DbRowLike,
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
-  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend,
+  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat,
 } from '../icons';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
@@ -73,6 +74,7 @@ function CampaignBuilder() {
   const [notice, setNotice] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [confirmEmail, setConfirmEmail] = useState(false);
+  const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
     { label: string; reason: string; filter: CampaignFilter }[]
@@ -284,6 +286,16 @@ function CampaignBuilder() {
   const emailable = emailColumn
     ? recipients.filter((r) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((r[emailColumn.key] || '').trim()))
     : [];
+  const phoneColumn = db?.columns.find((c) => c.type === 'phone' || /phone|mobile|whatsapp/i.test(c.key));
+  const whatsappable = phoneColumn
+    ? recipients.filter((r) => (r[phoneColumn.key] || '').replace(/\D/g, '').length >= 10)
+    : [];
+  function waLink(row: DbRowLike): string {
+    const digits = (row[phoneColumn!.key] || '').replace(/\D/g, '');
+    const intl = digits.length === 10 ? `91${digits}` : digits;
+    const text = mergeFields(body, row);
+    return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
+  }
 
   async function emailAll() {
     if (!db || !emailColumn || emailable.length === 0) {
@@ -665,10 +677,44 @@ function CampaignBuilder() {
           <button className={styles.btn} disabled={!!busy} onClick={emailAll}>
             {busy === 'email' ? 'Emailing…' : confirmEmail ? <><IconSend size={16} /> Confirm email ({emailable.length})</> : <><IconSend size={16} /> Email all ({emailable.length})</>}
           </button>
+          <button className={styles.btnGhost} disabled={!!busy} onClick={() => setShowWhatsApp((v) => !v)}>
+            <IconChat size={16} /> WhatsApp ({whatsappable.length})
+          </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}
           </button>
         </div>
+        {showWhatsApp && (
+          <div style={{ marginTop: 16 }}>
+            <p className={styles.muted} style={{ marginTop: 0 }}>
+              WhatsApp opens a chat with the personalised letter ready — tap send for each person.
+              (Bulk WhatsApp API sending needs a WhatsApp Business account, coming in a later phase.)
+            </p>
+            {whatsappable.length === 0 ? (
+              <p className={styles.muted}>No selected person has a valid phone number.</p>
+            ) : (
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                {whatsappable.slice(0, 100).map((r, i) => (
+                  <a
+                    key={i}
+                    className={styles.chip}
+                    href={body.trim() ? waLink(r) : undefined}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={(e) => {
+                      if (!body.trim()) {
+                        e.preventDefault();
+                        setError('Write the letter first.');
+                      }
+                    }}
+                  >
+                    <IconChat size={13} /> {nameColumn ? r[nameColumn.key] : r[phoneColumn!.key]}
+                  </a>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
         <p className={styles.muted} style={{ marginBottom: 0 }}>
           Email goes through your own SMTP — set it up once in{' '}
           <Link href="/dashboard/credentials">Manage Credentials</Link>. Maximum 200 emails per send.

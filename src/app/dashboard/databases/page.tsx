@@ -7,6 +7,7 @@ import {
   getDashboardClient,
   logUsage,
   parseCsv,
+  parseSqlInserts,
   tableToDatabase,
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
@@ -26,6 +27,9 @@ export default function DatabasesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
+  const [sqlText, setSqlText] = useState('');
+  const [showSql, setShowSql] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState('');
 
   async function load() {
     const { data, error: err } = await getDashboardClient()
@@ -117,8 +121,11 @@ export default function DatabasesPage() {
   }
 
   async function remove(id: string) {
-    if (!confirm('Delete this database and all its people? Campaigns using it will keep their letter text.'))
+    if (confirmDelete !== id) {
+      setConfirmDelete(id);
       return;
+    }
+    setConfirmDelete('');
     const { error: err } = await getDashboardClient().from('cd_databases').delete().eq('id', id);
     if (err) setError(err.message);
     else {
@@ -127,11 +134,32 @@ export default function DatabasesPage() {
     }
   }
 
+  async function importSql() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const { header, rows } = parseSqlInserts(sqlText);
+      if (!rows.length)
+        throw new Error(
+          'No INSERT rows found. Paste SQL like: INSERT INTO customers (name, phone, email) VALUES (\'Ramesh\', \'98765\', \'r@example.com\');'
+        );
+      await saveDatabase(name.trim() || 'SQL import', 'sql', header, rows);
+      setSqlText('');
+      setName('');
+      setShowSql(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'SQL import failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <>
       <h1 className={styles.h1}>Manage Databases</h1>
       <p className={styles.sub}>
-        Import your people — customers, members, students — from CSV or Excel. First row should be
+        Import your people — customers, members, students — from CSV, Excel or SQL. First row should be
         column names like <code>name, phone, email, village, amount</code>.
       </p>
       {error && <div className={styles.error}>{error}</div>}
@@ -163,11 +191,39 @@ export default function DatabasesPage() {
             <button className={styles.btnGhost} disabled={busy} onClick={loadSample}>
               <IconSparkles size={16} /> Try sample data
             </button>
+            <button className={styles.btnGhost} disabled={busy} onClick={() => setShowSql((v) => !v)}>
+              Import from SQL
+            </button>
           </div>
         </div>
-        <p className={styles.muted} style={{ margin: 0 }}>
-          Your data stays in your account only — nobody else can see it.
-        </p>
+        {showSql && (
+          <div style={{ marginTop: 16 }}>
+            <div className={styles.field}>
+              <label className={styles.label}>
+                Paste SQL INSERT data (from MySQL / PostgreSQL / phpMyAdmin export)
+              </label>
+              <textarea
+                className={`${styles.textarea} ${styles.mono}`}
+                rows={6}
+                value={sqlText}
+                onChange={(e) => setSqlText(e.target.value)}
+                placeholder={"INSERT INTO customers (name, phone, email, loan_amount) VALUES\n('Ramesh Patil', '9876543210', 'ramesh@example.com', 50000),\n('Sunita Deshmukh', '9876543211', 'sunita@example.com', 25000);"}
+              />
+            </div>
+            <button className={styles.btn} disabled={busy || !sqlText.trim()} onClick={importSql}>
+              {busy ? 'Importing…' : 'Import SQL data'}
+            </button>
+            <p className={styles.muted}>
+              Direct live database connection is coming later — for now export INSERT statements
+              from your system and paste them here. Your data stays in your account only.
+            </p>
+          </div>
+        )}
+        {!showSql && (
+          <p className={styles.muted} style={{ margin: 0 }}>
+            Your data stays in your account only — nobody else can see it.
+          </p>
+        )}
       </div>
 
       <div className={styles.grid} style={{ marginBottom: 22 }}>
@@ -187,7 +243,7 @@ export default function DatabasesPage() {
                 <IconRocket size={15} /> Campaign
               </Link>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(db.id)}>
-                <IconTrash /> Delete
+                <IconTrash /> {confirmDelete === db.id ? 'Tap again to delete' : 'Delete'}
               </button>
             </div>
           </div>

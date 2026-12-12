@@ -210,3 +210,43 @@ export const IconSend = ({ size = 18, className }: P) =>
       <path d="M22 2 15 22l-4-9-9-4Z" />
     </>
   ));
+
+export const IconUser = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+    </>
+  ));
+
+export const IconCrown = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.6 10H4.6L3 8z" />
+      <path d="M5 21h14" />
+    </>
+  ));
+
+export const IconLifeBuoy = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <circle cx="12" cy="12" r="4" />
+      <path d="M5.6 5.6 9.2 9.2M14.8 14.8l3.6 3.6M18.4 5.6l-3.6 3.6M9.2 14.8l-3.6 3.6" />
+    </>
+  ));
+
+export const IconChat = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z" />
+    </>
+  ));
+
+export const IconSearch = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.8-3.8" />
+    </>
+  ));

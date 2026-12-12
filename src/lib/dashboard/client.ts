@@ -356,3 +356,150 @@ export async function dashboardApi<T>(path: string, init?: RequestInit): Promise
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status}).`);
   return json;
 }
+
+/** User plans (Phase 3). Pricing is not finalised — limits are shown
+ *  for guidance and upgrade requests go to Data Support until a
+ *  payment gateway is connected. */
+export interface CdPlan {
+  id: string;
+  name: string;
+  tagline: string;
+  databases: number;
+  people: number;
+  emailsPerMonth: number;
+  features: string[];
+}
+
+export const CD_PLANS: CdPlan[] = [
+  {
+    id: 'free',
+    name: 'Free',
+    tagline: 'For trying the Creative Director workspace',
+    databases: 3,
+    people: 500,
+    emailsPerMonth: 200,
+    features: [
+      'Letter studio in 25 languages',
+      'Campaigns with merge fields + filters',
+      'CSV / Excel / SQL import',
+      'Print + PDF bulk letters',
+      'Email via your own SMTP',
+      'AI letter writing + data analysis',
+    ],
+  },
+  {
+    id: 'pro',
+    name: 'Pro',
+    tagline: 'For banks, schools and growing businesses',
+    databases: 25,
+    people: 10000,
+    emailsPerMonth: 5000,
+    features: [
+      'Everything in Free',
+      'Birthday + reminder automations',
+      'Relationship Manager with notes',
+      'Analytics dashboard',
+      'Priority data support',
+    ],
+  },
+  {
+    id: 'business',
+    name: 'Business',
+    tagline: 'For organisations with many branches',
+    databases: 200,
+    people: 100000,
+    emailsPerMonth: 50000,
+    features: [
+      'Everything in Pro',
+      'Multiple sender profiles per branch',
+      'Team access (coming)',
+      'WhatsApp Business sending (coming)',
+      'Dedicated support',
+    ],
+  },
+];
+
+/** Parse SQL INSERT dump text into header + rows (Phase 3 SQL import).
+ *  Handles: INSERT INTO t (a,b) VALUES (1,'x'),(2,'y'); multiple
+ *  statements, quoted strings with '' escapes, NULL, numbers. */
+export function parseSqlInserts(sql: string): { header: string[]; rows: string[][] } {
+  const header: string[] = [];
+  const rows: string[][] = [];
+  const stmtRe = /insert\s+into\s+[`"\w.]+(?:\s*\(([^)]*)\))?\s*values\s*/gi;
+  let m: RegExpExecArray | null;
+  while ((m = stmtRe.exec(sql)) !== null) {
+    if (m[1] && header.length === 0) {
+      header.push(
+        ...m[1].split(',').map((c) => c.trim().replace(/^[`"]|[`"]$/g, ''))
+      );
+    }
+    let i = stmtRe.lastIndex;
+    // Parse one or more (...) tuples until ';' or next INSERT.
+    while (i < sql.length) {
+      while (i < sql.length && /[\s,]/.test(sql[i])) i++;
+      if (sql[i] !== '(') break;
+      i++;
+      const tuple: string[] = [];
+      let cell = '';
+      let inStr = false;
+      let quote = '';
+      while (i < sql.length) {
+        const ch = sql[i];
+        if (inStr) {
+          if (ch === quote) {
+            if (sql[i + 1] === quote) {
+              cell += quote;
+              i += 2;
+              continue;
+            }
+            inStr = false;
+            i++;
+            continue;
+          }
+          if (ch === '\\' && i + 1 < sql.length) {
+            cell += sql[i + 1];
+            i += 2;
+            continue;
+          }
+          cell += ch;
+          i++;
+          continue;
+        }
+        if (ch === "'" || ch === '"') {
+          inStr = true;
+          quote = ch;
+          i++;
+          continue;
+        }
+        if (ch === ',') {
+          tuple.push(cell.trim());
+          cell = '';
+          i++;
+          continue;
+        }
+        if (ch === ')') {
+          tuple.push(cell.trim());
+          i++;
+          break;
+        }
+        cell += ch;
+        i++;
+      }
+      rows.push(tuple.map((v) => (/^null$/i.test(v) ? '' : v)));
+      // Skip to next tuple or statement end.
+      let j = i;
+      while (j < sql.length && /\s/.test(sql[j])) j++;
+      if (sql[j] === ',') {
+        i = j + 1;
+        continue;
+      }
+      break;
+    }
+    stmtRe.lastIndex = Math.max(stmtRe.lastIndex, i);
+  }
+  if (header.length === 0 && rows.length > 0) {
+    const width = Math.max(...rows.map((r) => r.length));
+    for (let k = 0; k < width; k++) header.push(`Field ${k + 1}`);
+  }
+  return { header, rows };
+}

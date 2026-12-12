@@ -15,7 +15,7 @@ import {
 import styles from './dashboard.module.css';
 import {
   IconRocket, IconDatabase, IconMail, IconChart, IconCake,
-  IconX, IconArrowRight, IconUsers, IconSparkles, IconKey,
+  IconX, IconArrowRight, IconUsers, IconSparkles, IconKey, IconCrown, IconLifeBuoy,
 } from './icons';
 
 interface LoginLog {
@@ -210,6 +210,30 @@ export default function DashboardHomePage() {
           <h3>Manage Credentials</h3>
           <p>Connect your own email (SMTP) once — settings auto-detect, password encrypted — then email campaigns directly.</p>
           <span className={styles.tileGo}>Connect email <IconArrowRight size={14} /></span>
+        </Link>
+        <Link href="/dashboard/people" className={`${styles.card} ${styles.tile}`}>
+          <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconUsers size={24} /></div>
+          <h3>Relationship Manager</h3>
+          <p>Search every person across databases, keep notes, see their letter and email history.</p>
+          <span className={styles.tileGo}>Open people <IconArrowRight size={14} /></span>
+        </Link>
+        <Link href="/dashboard/analytics" className={`${styles.card} ${styles.tile}`}>
+          <div className={`${styles.iconBadge} ${styles.iconIndigo}`}><IconChart size={24} /></div>
+          <h3>Analytics</h3>
+          <p>Letters printed, emails sent, campaigns and people — your usage at a glance.</p>
+          <span className={styles.tileGo}>View analytics <IconArrowRight size={14} /></span>
+        </Link>
+        <Link href="/dashboard/plan" className={`${styles.card} ${styles.tile}`}>
+          <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconCrown size={24} /></div>
+          <h3>User Plan</h3>
+          <p>Your current plan, usage against limits, and Free / Pro / Business comparison.</p>
+          <span className={styles.tileGo}>View plan <IconArrowRight size={14} /></span>
+        </Link>
+        <Link href="/dashboard/support" className={`${styles.card} ${styles.tile}`}>
+          <div className={`${styles.iconBadge} ${styles.iconRose}`}><IconLifeBuoy size={24} /></div>
+          <h3>Data Support</h3>
+          <p>Help with imports, SMTP and campaigns — common answers plus support tickets.</p>
+          <span className={styles.tileGo}>Get support <IconArrowRight size={14} /></span>
         </Link>
         <div className={styles.card}>
           <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconChart size={24} /></div>

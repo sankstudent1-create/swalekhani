@@ -1,0 +1,263 @@
+'use client';
+
+/** Relationship Manager (Phase 3): search every person across all
+ *  databases, open their full record, keep notes, see email history,
+ *  and jump into a campaign for them. */
+import { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  getDashboardClient,
+  type PeopleDatabase,
+  type DbRow,
+} from '@/lib/dashboard/client';
+import styles from '../dashboard.module.css';
+import { IconSearch, IconUsers, IconRocket, IconPlus } from '../icons';
+
+interface PersonRef {
+  db: PeopleDatabase;
+  row: DbRow;
+  name: string;
+  key: string;
+}
+
+function personName(db: PeopleDatabase, row: DbRow): string {
+  const col = db.columns.find((c) => /name/i.test(c.label)) ?? db.columns[0];
+  return col ? row[col.key] || 'Unnamed' : 'Unnamed';
+}
+
+function personKey(db: PeopleDatabase, row: DbRow): string {
+  const emailCol = db.columns.find((c) => c.type === 'email');
+  const email = emailCol ? (row[emailCol.key] || '').trim().toLowerCase() : '';
+  return email || `${db.id}:${personName(db, row).toLowerCase()}`;
+}
+
+export default function PeoplePage() {
+  const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<PersonRef | null>(null);
+  const [notes, setNotes] = useState<{ id: number; note: string; created_at: string }[]>([]);
+  const [noteText, setNoteText] = useState('');
+  const [history, setHistory] = useState<{ subject: string; status: string; created_at: string }[]>([]);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    (async () => {
+      const { data } = await getDashboardClient()
+        .from('cd_databases')
+        .select('*')
+        .order('created_at', { ascending: false });
+      setDatabases((data as PeopleDatabase[]) ?? []);
+    })();
+  }, []);
+
+  const people = useMemo<PersonRef[]>(() => {
+    const all: PersonRef[] = [];
+    for (const db of databases) {
+      for (const row of db.rows) {
+        all.push({ db, row, name: personName(db, row), key: personKey(db, row) });
+      }
+    }
+    const q = query.trim().toLowerCase();
+    if (!q) return all.slice(0, 60);
+    return all
+      .filter((p) => Object.values(p.row).some((v) => v.toLowerCase().includes(q)))
+      .slice(0, 60);
+  }, [databases, query]);
+
+  const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
+
+  async function openPerson(p: PersonRef) {
+    setSelected(p);
+    setNoteText('');
+    const supabase = getDashboardClient();
+    const [{ data: noteRows }, { data: sends }] = await Promise.all([
+      supabase
+        .from('cd_people_notes')
+        .select('id,note,created_at')
+        .eq('person_key', p.key)
+        .order('created_at', { ascending: false }),
+      p.key.includes('@')
+        ? supabase
+            .from('cd_email_sends')
+            .select('subject,status,created_at')
+            .eq('recipient_email', p.key)
+            .order('created_at', { ascending: false })
+            .limit(10)
+        : Promise.resolve({ data: [] }),
+    ]);
+    setNotes((noteRows as typeof notes) ?? []);
+    setHistory((sends as typeof history) ?? []);
+  }
+
+  async function addNote() {
+    if (!selected || !noteText.trim()) return;
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please log in again.');
+      const { data, error: err } = await supabase
+        .from('cd_people_notes')
+        .insert({
+          user_id: auth.user.id,
+          database_id: selected.db.id,
+          person_key: selected.key,
+          person_name: selected.name,
+          note: noteText.trim(),
+        })
+        .select('id,note,created_at')
+        .single();
+      if (err) throw err;
+      setNotes((cur) => [data as (typeof notes)[0], ...cur]);
+      setNoteText('');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save note.');
+    }
+  }
+
+  return (
+    <>
+      <h1 className={styles.h1}>Relationship Manager</h1>
+      <p className={styles.sub}>
+        Every person from all your databases in one place — {totalPeople.toLocaleString('en-IN')} people.
+        Search, open a record, keep notes, see letter history.
+      </p>
+      {error && <div className={styles.error}>{error}</div>}
+
+      <div className={styles.field} style={{ maxWidth: 520 }}>
+        <label className={styles.label}>
+          <IconSearch size={13} /> Search by name, village, phone, email, amount…
+        </label>
+        <input
+          className={styles.input}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="e.g. Ramesh, Gangamasla, 50000"
+        />
+      </div>
+
+      {databases.length === 0 ? (
+        <div className={`${styles.card} ${styles.emptyState}`}>
+          <div className={`${styles.iconBadge} ${styles.iconTeal}`}>
+            <IconUsers size={24} />
+          </div>
+          <p style={{ margin: 0 }}>
+            No databases yet — <Link href="/dashboard/databases">import your people first</Link>.
+          </p>
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, alignItems: 'start' }}>
+          <div className={styles.card} style={{ padding: 10 }}>
+            {people.length === 0 && <p className={styles.muted} style={{ padding: 10 }}>No person matches “{query}”.</p>}
+            {people.map((p, i) => (
+              <button
+                key={`${p.db.id}-${i}`}
+                onClick={() => openPerson(p)}
+                style={{
+                  display: 'flex', width: '100%', textAlign: 'left', gap: 12, alignItems: 'center',
+                  padding: '10px 12px', border: 'none', borderRadius: 13, cursor: 'pointer',
+                  background: selected === p ? 'var(--cd-accent-soft)' : 'transparent',
+                  color: 'inherit', fontFamily: 'inherit',
+                }}
+              >
+                <span className={styles.avatar} style={{ width: 38, height: 38 }}>
+                  {p.name.charAt(0).toUpperCase()}
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <strong style={{ display: 'block', fontSize: 14.5 }}>{p.name}</strong>
+                  <span className={styles.muted} style={{ fontSize: 12 }}>
+                    {p.db.name}
+                    {p.key.includes('@') ? ` · ${p.key}` : ''}
+                  </span>
+                </span>
+              </button>
+            ))}
+            {!query && totalPeople > 60 && (
+              <p className={styles.muted} style={{ padding: '4px 12px' }}>
+                Showing first 60 — search to find anyone.
+              </p>
+            )}
+          </div>
+
+          <div className={styles.card}>
+            {!selected ? (
+              <div className={styles.emptyState}>
+                <div className={`${styles.iconBadge} ${styles.iconOrange}`}>
+                  <IconUsers size={24} />
+                </div>
+                <p style={{ margin: 0 }}>Select a person to see their full record, notes and letter history.</p>
+              </div>
+            ) : (
+              <>
+                <h3 style={{ margin: '0 0 2px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
+                  {selected.name}
+                </h3>
+                <p className={styles.muted} style={{ marginTop: 0 }}>From {selected.db.name}</p>
+                <div className={styles.tableWrap} style={{ marginBottom: 14 }}>
+                  <table className={styles.table}>
+                    <tbody>
+                      {selected.db.columns.map((c) => (
+                        <tr key={c.key}>
+                          <th style={{ textTransform: 'none', letterSpacing: 0 }}>{c.label}</th>
+                          <td style={{ whiteSpace: 'normal' }}>{selected.row[c.key] || '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <Link
+                  href={`/dashboard/campaigns?db=${selected.db.id}`}
+                  className={`${styles.btn} ${styles.btnSmall}`}
+                  style={{ marginBottom: 18 }}
+                >
+                  <IconRocket size={14} /> Campaign for this database
+                </Link>
+
+                <h4 style={{ margin: '14px 0 8px' }}>Notes</h4>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                  <input
+                    className={styles.input}
+                    value={noteText}
+                    onChange={(e) => setNoteText(e.target.value)}
+                    placeholder="e.g. Promised payment on 20th, visited office"
+                    onKeyDown={(e) => e.key === 'Enter' && addNote()}
+                  />
+                  <button className={`${styles.btn} ${styles.btnSmall}`} onClick={addNote}>
+                    <IconPlus size={14} /> Add
+                  </button>
+                </div>
+                {notes.length === 0 ? (
+                  <p className={styles.muted}>No notes yet for {selected.name}.</p>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8 }}>
+                    {notes.map((n) => (
+                      <li key={n.id}>
+                        {n.note}{' '}
+                        <span className={styles.muted}>
+                          ({new Date(n.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+
+                <h4 style={{ margin: '18px 0 8px' }}>Email history</h4>
+                {history.length === 0 ? (
+                  <p className={styles.muted}>No campaign emails sent to this person yet.</p>
+                ) : (
+                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8 }}>
+                    {history.map((h, i) => (
+                      <li key={i}>
+                        {h.subject || '(no subject)'} — {h.status},{' '}
+                        {new Date(h.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

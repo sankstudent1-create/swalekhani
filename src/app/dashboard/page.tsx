@@ -13,6 +13,10 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
+import {
+  IconRocket, IconDatabase, IconMail, IconChart, IconCake,
+  IconX, IconArrowRight, IconUsers, IconSparkles,
+} from './icons';
 
 interface LoginLog {
   event: string;
@@ -117,7 +121,7 @@ export default function DashboardHomePage() {
       {welcome && (
         <section className={styles.welcome}>
           <button className={styles.closeX} onClick={() => setWelcome(false)} aria-label="Close welcome">
-            ✕
+            <IconX />
           </button>
           <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap' }}>
             <span className={styles.avatar} style={{ width: 58, height: 58, fontSize: 24 }}>
@@ -130,7 +134,7 @@ export default function DashboardHomePage() {
             </span>
             <div>
               <h1 className={styles.h1} style={{ margin: 0 }}>
-                Welcome, {name} ✦
+                Welcome, {name}
               </h1>
               <p className={styles.muted} style={{ margin: '4px 0 0' }}>
                 {email} · Plan: <strong>{profile?.plan ?? 'free'}</strong> ·{' '}
@@ -166,30 +170,36 @@ export default function DashboardHomePage() {
 
       {birthdays.length > 0 && (
         <div className={styles.notice}>
-          🎂 <strong>Today&apos;s birthdays:</strong> {birthdays.join(', ')} — create a birthday
-          campaign and print their letters today.
+          <IconCake size={18} />
+          <span>
+            <strong>Today&apos;s birthdays:</strong> {birthdays.join(', ')} — create a birthday
+            campaign and print their letters today.
+          </span>
         </div>
       )}
 
       <div className={styles.grid}>
         <Link href="/dashboard/campaigns" className={`${styles.card} ${styles.tile}`}>
-          <div className={styles.tileIcon}>🚀</div>
+          <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconRocket size={24} /></div>
           <h3>Create Campaign</h3>
           <p>Write or AI-write a letter, attach your data, filter people, print all personalised letters.</p>
+          <span className={styles.tileGo}>Start campaign <IconArrowRight size={14} /></span>
         </Link>
         <Link href="/dashboard/databases" className={`${styles.card} ${styles.tile}`}>
-          <div className={styles.tileIcon}>🗂️</div>
+          <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconDatabase size={24} /></div>
           <h3>Manage Databases</h3>
           <p>Import CSV or Excel lists of customers, members, students — columns detected automatically.</p>
+          <span className={styles.tileGo}>Import people <IconArrowRight size={14} /></span>
         </Link>
         <Link href="/dashboard/profiles" className={`${styles.card} ${styles.tile}`}>
-          <div className={styles.tileIcon}>✉️</div>
+          <div className={`${styles.iconBadge} ${styles.iconIndigo}`}><IconMail size={24} /></div>
           <h3>Communication Profiles</h3>
           <p>Save sender name, designation, header, footer and signature once, reuse in every campaign.</p>
+          <span className={styles.tileGo}>Manage profiles <IconArrowRight size={14} /></span>
         </Link>
         <div className={styles.card}>
-          <div className={styles.tileIcon}>📊</div>
-          <h3 style={{ margin: '0 0 8px', fontSize: 16 }}>Your usage</h3>
+          <div className={`${styles.iconBadge} ${styles.iconRose}`}><IconChart size={24} /></div>
+          <h3 style={{ margin: '0 0 10px', fontSize: 16, fontFamily: 'var(--font-outfit), sans-serif' }}>Your usage</h3>
           <div style={{ display: 'flex', gap: 22 }}>
             <span>
               <span className={styles.stat}>{usage.letters}</span>
@@ -210,7 +220,7 @@ export default function DashboardHomePage() {
         </div>
       </div>
 
-      <h2 style={{ fontSize: 18, margin: '30px 0 12px' }}>Recent campaigns</h2>
+      <h2 className={styles.sectionTitle}>Recent campaigns</h2>
       {campaigns.length === 0 ? (
         <div className={styles.card}>
           <p style={{ margin: 0 }}>

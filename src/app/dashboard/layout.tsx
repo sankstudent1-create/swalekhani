@@ -9,12 +9,13 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
+import { IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen } from './icons';
 
 const NAV = [
-  { href: '/dashboard', label: 'Home' },
-  { href: '/dashboard/campaigns', label: 'Create Campaign' },
-  { href: '/dashboard/databases', label: 'Databases' },
-  { href: '/dashboard/profiles', label: 'Communication Profiles' },
+  { href: '/dashboard', label: 'Home', Icon: IconHome },
+  { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
+  { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
+  { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -81,7 +82,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <div className={styles.shell}>
       <header className={styles.topbar}>
         <div className={styles.brand}>
-          <span className={styles.brandMark}>✦</span>
+          <span className={styles.brandMark}><IconSparkles size={20} /></span>
           <span>
             Swalekhani
             <small>CREATIVE DIRECTOR</small>
@@ -98,15 +99,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                   : ''
               }
             >
-              {n.label}
+              <n.Icon size={16} /> {n.label}
             </Link>
           ))}
-          <Link href="/tools/letterpad-generator">Letter Studio</Link>
+          <Link href="/tools/letterpad-generator"><IconPen size={16} /> Letter Studio</Link>
         </nav>
         <div className={styles.spacer} />
         <div className={styles.userChip}>
           <span className={styles.avatar}>{(email || '?').charAt(0).toUpperCase()}</span>
-          <span>{email}</span>
+          <span className={styles.userEmail}>{email}</span>
           <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={signOut}>
             Sign out
           </button>

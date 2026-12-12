@@ -4,6 +4,7 @@
 import { useEffect, useState } from 'react';
 import { getDashboardClient, type CommProfile } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { IconTrash, IconMail } from '../icons';
 
 const EMPTY = {
   name: '',
@@ -96,7 +97,7 @@ export default function ProfilesPage() {
         {profiles.map((p) => (
           <div key={p.id} className={styles.card}>
             <h3 style={{ margin: '0 0 4px' }}>
-              {p.organisation || p.name || 'Profile'} {p.is_default && <span className={styles.chip}>Default</span>}
+              {p.organisation || p.name || 'Profile'} {p.is_default && <span className={styles.badge}>Default</span>}
             </h3>
             <p className={styles.muted} style={{ margin: '0 0 4px' }}>
               {[p.name, p.designation].filter(Boolean).join(' · ')}
@@ -121,13 +122,14 @@ export default function ProfilesPage() {
                 Edit
               </button>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(p.id)}>
-                Delete
+                <IconTrash /> Delete
               </button>
             </div>
           </div>
         ))}
         {profiles.length === 0 && (
-          <div className={styles.card}>
+          <div className={`${styles.card} ${styles.emptyState}`}>
+            <div className={`${styles.iconBadge} ${styles.iconIndigo}`}><IconMail size={24} /></div>
             <p style={{ margin: 0 }}>No profiles yet — create your first below, e.g. your bank, school or business identity.</p>
           </div>
         )}

@@ -19,20 +19,24 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import {
+  IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
+  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap,
+} from '../icons';
 
-const STARTERS: { label: string; subject: string; body: string }[] = [
+const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
   {
-    label: '🏦 Loan reminder',
+    label: 'Loan reminder', Icon: IconLandmark,
     subject: 'Reminder: Loan repayment of ₹{loan_amount}',
     body: 'Dear {name},\n\nThis is a gentle reminder that your loan amount of ₹{loan_amount} was due on {due_date}. We request you to please clear the pending amount at the earliest to avoid additional charges and to keep your credit record clean.\n\nIf you have already paid, please ignore this letter. For any difficulty, visit our office — we will help you with a suitable plan.',
   },
   {
-    label: '🎂 Birthday wishes',
+    label: 'Birthday wishes', Icon: IconCake,
     subject: 'Happy Birthday, {name}!',
     body: 'Dear {name},\n\nWishing you a very happy birthday! May this year bring you good health, happiness and success.\n\nThank you for being a valued member of our family. We look forward to serving you always.',
   },
   {
-    label: '🎓 Fee reminder',
+    label: 'Fee reminder', Icon: IconGradCap,
     subject: 'Fee reminder for {name}',
     body: 'Dear Parent,\n\nThis is to remind you that the fee for {name} is pending. Kindly pay at the school office before the due date to avoid late fees.\n\nThank you for your cooperation.',
   },
@@ -267,7 +271,7 @@ function CampaignBuilder() {
 
       {campaigns.length > 0 && (
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-          <button className={styles.chip} onClick={newCampaign}>＋ New campaign</button>
+          <button className={styles.chip} onClick={newCampaign}><IconPlus size={14} /> New campaign</button>
           {campaigns.map((c) => (
             <button key={c.id} className={styles.chip} onClick={() => loadCampaign(c)}>
               {c.name} ({c.recipient_count})
@@ -277,7 +281,13 @@ function CampaignBuilder() {
       )}
 
       <div className={styles.card} style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0, fontSize: 17 }}>1 · Letter</h2>
+        <div className={styles.stepHead}>
+          <span className={styles.stepNum}>1</span>
+          <div>
+            <h2>Letter</h2>
+            <p>Write it yourself, start from a template, or let AI write it.</p>
+          </div>
+        </div>
         <div className={styles.field}>
           <label className={styles.label}>Campaign name</label>
           <input className={styles.input} value={name} onChange={(e) => setName(e.target.value)} />
@@ -292,13 +302,13 @@ function CampaignBuilder() {
                 setBody(s.body);
               }}
             >
-              {s.label}
+              <s.Icon size={15} /> {s.label}
             </button>
           ))}
         </div>
         <div className={styles.row}>
           <div className={styles.field} style={{ flex: 3 }}>
-            <label className={styles.label}>✦ AI write — describe the letter</label>
+            <label className={styles.label}>AI write — describe the letter</label>
             <input
               className={styles.input}
               value={aiPrompt}
@@ -308,7 +318,7 @@ function CampaignBuilder() {
           </div>
           <div className={styles.field} style={{ flex: 1, alignSelf: 'end' }}>
             <button className={styles.btn} disabled={busy === 'ai'} onClick={aiWrite}>
-              {busy === 'ai' ? 'Writing…' : '✦ AI write letter'}
+              {busy === 'ai' ? 'Writing…' : <><IconSparkles size={16} /> AI write letter</>}
             </button>
           </div>
         </div>
@@ -331,7 +341,7 @@ function CampaignBuilder() {
           <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
             <span className={styles.muted} style={{ alignSelf: 'center' }}>Insert field:</span>
             {db.columns.map((c) => (
-              <button key={c.key} className={styles.chip} onClick={() => insertField(c.key)}>
+              <button key={c.key} className={`${styles.chip} ${styles.chipMono}`} onClick={() => insertField(c.key)}>
                 {`{${c.key}}`}
               </button>
             ))}
@@ -340,7 +350,13 @@ function CampaignBuilder() {
       </div>
 
       <div className={styles.card} style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0, fontSize: 17 }}>2 · Data &amp; sender</h2>
+        <div className={styles.stepHead}>
+          <span className={styles.stepNum}>2</span>
+          <div>
+            <h2>Data &amp; sender</h2>
+            <p>Attach your people and choose who the letter comes from.</p>
+          </div>
+        </div>
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Database</label>
@@ -384,7 +400,7 @@ function CampaignBuilder() {
             </h3>
             {suggestions.length > 0 && (
               <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
-                <span className={styles.muted} style={{ alignSelf: 'center' }}>✦ Smart suggestions:</span>
+                <span className={styles.muted} style={{ alignSelf: 'center', display: 'inline-flex', gap: 5, alignItems: 'center' }}><IconSparkles size={14} /> Smart suggestions:</span>
                 {suggestions.map((s, i) => (
                   <button
                     key={i}
@@ -437,7 +453,7 @@ function CampaignBuilder() {
                   style={{ flex: '0 0 auto' }}
                   onClick={() => setFilters((all) => all.filter((_, j) => j !== i))}
                 >
-                  ✕ Remove
+                  <IconX size={13} /> Remove
                 </button>
               </div>
             ))}
@@ -447,19 +463,25 @@ function CampaignBuilder() {
                 setFilters((f) => [...f, { column: db.columns[0]?.key ?? '', op: 'eq', value: '' }])
               }
             >
-              ＋ Add condition
+              <IconPlus size={14} /> Add condition
             </button>
           </>
         )}
       </div>
 
       <div className={styles.card} style={{ marginBottom: 16 }}>
-        <h2 style={{ marginTop: 0, fontSize: 17 }}>3 · Preview &amp; output</h2>
+        <div className={styles.stepHead}>
+          <span className={styles.stepNum}>3</span>
+          <div>
+            <h2>Preview &amp; output</h2>
+            <p>Check real personalised letters, then print or download all.</p>
+          </div>
+        </div>
         {db && previewRow ? (
           <>
             <div style={{ display: 'flex', gap: 10, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} disabled={previewIdx <= 0} onClick={() => setPreviewIdx((i) => i - 1)}>
-                ← Previous
+                <IconArrowLeft /> Previous
               </button>
               <strong>
                 Letter {Math.min(previewIdx + 1, recipients.length)} of {recipients.length}
@@ -469,7 +491,7 @@ function CampaignBuilder() {
                 disabled={previewIdx >= recipients.length - 1}
                 onClick={() => setPreviewIdx((i) => i + 1)}
               >
-                Next →
+                Next <IconArrowRight />
               </button>
             </div>
             <div className={styles.letterPreview}>
@@ -501,12 +523,16 @@ function CampaignBuilder() {
             Choose a database above to preview real personalised letters here.
           </p>
         )}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
+        <div className={styles.outputBar}>
+          <strong style={{ fontSize: 14 }}>
+            {recipients.length} letter{recipients.length === 1 ? '' : 's'} ready
+          </strong>
+          <div className={styles.spacer} />
           <button className={styles.btn} disabled={!!busy} onClick={() => output('print')}>
-            {busy === 'print' ? 'Preparing…' : `🖨 Print all (${recipients.length})`}
+            {busy === 'print' ? 'Preparing…' : <><IconPrinter size={16} /> Print all ({recipients.length})</>}
           </button>
           <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
-            {busy === 'download' ? 'Preparing…' : `⬇ Download PDF (${recipients.length})`}
+            {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}

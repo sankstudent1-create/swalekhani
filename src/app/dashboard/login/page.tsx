@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { IconSparkles, IconRocket, IconDatabase, IconPrinter, IconCheck } from '../icons';
 
 export default function DashboardLoginPage() {
   const router = useRouter();
@@ -53,24 +54,43 @@ export default function DashboardLoginPage() {
   }
 
   return (
-    <main
-      className={styles.main}
-      style={{ maxWidth: 460, paddingTop: 56 }}
-    >
-      <div style={{ textAlign: 'center', marginBottom: 22 }}>
-        <span className={styles.brandMark} style={{ width: 52, height: 52, fontSize: 26, borderRadius: 16, margin: '0 auto' }}>
-          ✦
+    <main className={styles.loginWrap}>
+      <section className={styles.loginHero}>
+        <span className={styles.brandMark} style={{ background: 'rgba(255,255,255,.22)', boxShadow: 'none', width: 52, height: 52, borderRadius: 16 }}>
+          <IconSparkles size={27} />
         </span>
-        <h1 className={styles.h1} style={{ marginTop: 14 }}>
-          Creative Director
-        </h1>
-        <p className={styles.sub} style={{ marginBottom: 0 }}>
-          Your Swalekhani dashboard — campaigns, databases and sender profiles.
-          Anyone can join.
+        <h1>Creative Director workspace</h1>
+        <p>
+          Swalekhani grows up: keep your sender profiles and people databases,
+          then send personalised letters to everyone in one click.
         </p>
-      </div>
+        <div className={styles.loginFeature}>
+          <span><IconRocket size={15} /></span>
+          Campaigns with merge fields, filters and AI-written letters
+        </div>
+        <div className={styles.loginFeature}>
+          <span><IconDatabase size={15} /></span>
+          Import customers, members or students from CSV / Excel
+        </div>
+        <div className={styles.loginFeature}>
+          <span><IconPrinter size={15} /></span>
+          Print or download every personalised letter in one PDF
+        </div>
+        <div className={styles.loginFeature} style={{ marginBottom: 0 }}>
+          <span><IconCheck size={15} /></span>
+          Your data stays in your account only — anyone can join free
+        </div>
+      </section>
 
-      <div className={styles.card}>
+      <section className={`${styles.card} ${styles.loginCard}`}>
+        <h2 style={{ margin: '0 0 4px', fontSize: 22, fontFamily: 'var(--font-outfit), sans-serif' }}>
+          {mode === 'signup' ? 'Create your account' : 'Welcome back'}
+        </h2>
+        <p className={styles.sub} style={{ marginBottom: 20 }}>
+          {mode === 'signup'
+            ? 'Free forever for the studio. Dashboard included.'
+            : 'Log in to your Creative Director dashboard.'}
+        </p>
         {error && <div className={styles.error}>{error}</div>}
         {notice && <div className={styles.notice}>{notice}</div>}
         <form onSubmit={submit}>
@@ -111,11 +131,11 @@ export default function DashboardLoginPage() {
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             />
           </div>
-          <button className={styles.btn} style={{ width: '100%', justifyContent: 'center' }} disabled={busy}>
+          <button className={styles.btn} style={{ width: '100%' }} disabled={busy}>
             {busy ? 'Please wait…' : mode === 'signup' ? 'Create my account' : 'Log in'}
           </button>
         </form>
-        <p style={{ textAlign: 'center', fontSize: 13.5, margin: '16px 0 0', color: '#64748b' }}>
+        <p style={{ textAlign: 'center', fontSize: 13.5, margin: '18px 0 0', color: 'var(--cd-muted)' }}>
           {mode === 'login' ? (
             <>
               New here?{' '}
@@ -132,11 +152,11 @@ export default function DashboardLoginPage() {
             </>
           )}
         </p>
-      </div>
-      <p className={styles.muted} style={{ textAlign: 'center', marginTop: 16 }}>
-        The letter studio stays free without login —{' '}
-        <a href="/tools/letterpad-generator">open the studio</a>.
-      </p>
+        <p className={styles.muted} style={{ textAlign: 'center', marginTop: 14 }}>
+          The letter studio stays free without login —{' '}
+          <a href="/tools/letterpad-generator">open the studio</a>.
+        </p>
+      </section>
     </main>
   );
 }

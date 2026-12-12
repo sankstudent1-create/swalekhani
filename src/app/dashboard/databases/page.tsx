@@ -11,6 +11,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconDatabase } from '../icons';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
 Ramesh Patil,male,9876543210,ramesh@example.com,Gangamasla,50000,2025-06-15,1990-12-12
@@ -151,10 +152,10 @@ export default function DatabasesPage() {
               onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
             />
             <button className={styles.btn} disabled={busy} onClick={() => fileRef.current?.click()}>
-              {busy ? 'Importing…' : '⬆ Import CSV / Excel'}
+              {busy ? 'Importing…' : <><IconUpload size={16} /> Import CSV / Excel</>}
             </button>
             <button className={styles.btnGhost} disabled={busy} onClick={loadSample}>
-              Try sample data
+              <IconSparkles size={16} /> Try sample data
             </button>
           </div>
         </div>
@@ -174,19 +175,20 @@ export default function DatabasesPage() {
             </p>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setSelected(db)}>
-                View people
+                <IconEye size={15} /> View people
               </button>
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`}>
-                Create campaign
+                <IconRocket size={15} /> Create campaign
               </Link>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(db.id)}>
-                Delete
+                <IconTrash /> Delete
               </button>
             </div>
           </div>
         ))}
         {databases.length === 0 && (
-          <div className={styles.card}>
+          <div className={`${styles.card} ${styles.emptyState}`}>
+            <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconDatabase size={24} /></div>
             <p style={{ margin: 0 }}>No databases yet — import a CSV/Excel file or try the sample data.</p>
           </div>
         )}

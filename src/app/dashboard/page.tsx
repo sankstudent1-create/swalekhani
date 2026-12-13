@@ -254,7 +254,7 @@ export default function DashboardHomePage() {
           <div className={styles.bigStatNum}>{campaigns.length}</div>
           <span className={styles.bigStatSub}>Saved letter campaigns</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14.map((v) => Math.min(v, 3)))} fill="none" stroke="#0f766e" strokeWidth="2" />
+            <polyline points={sparkPoints(last14.map((v) => Math.min(v, 3)))} fill="none" stroke="#ea7c28" strokeWidth="2" />
           </svg>
         </Link>
         <Link href="/dashboard/credentials" className={styles.bigStat}>
@@ -265,7 +265,7 @@ export default function DashboardHomePage() {
           <div className={styles.bigStatNum}>{usage.emails.toLocaleString('en-IN')}</div>
           <span className={styles.bigStatSub}>Through your own SMTP</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14.map((v, i) => (i % 3) + v))} fill="none" stroke="#6366f1" strokeWidth="2" />
+            <polyline points={sparkPoints(last14.map((v, i) => (i % 3) + v))} fill="none" stroke="#c2410c" strokeWidth="2" />
           </svg>
         </Link>
       </div>

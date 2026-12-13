@@ -522,3 +522,13 @@
 @media (max-width: 900px) {
   .loginArtRight { border-radius: 44% 56% 0 0 / 60px 60px 0 0; }
 }
+
+/* Redesign polish (screenshot review 2026-12-13) */
+.loginArtRight { padding-left: 84px; }
+.floatField input::placeholder { color: var(--cd-muted); opacity: 0.85; }
+.loginFormSide input[type='checkbox'] { accent-color: #ea580c; width: 16px; height: 16px; }
+.sideNav a.active::before { left: -12px; }
+.appShell { max-width: 1560px; }
+@media (max-width: 900px) {
+  .loginArtRight { padding-left: 26px; }
+}

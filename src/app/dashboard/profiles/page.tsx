@@ -382,6 +382,9 @@ export default function ProfilesPage() {
                   height: form.logo_size === 'small' ? 40 : form.logo_size === 'large' ? 84 : 58,
                   objectFit: 'contain',
                   marginBottom: 6,
+                  display: 'block',
+                  marginLeft: form.logo_position === 'left' ? 0 : 'auto',
+                  marginRight: form.logo_position === 'right' ? 0 : 'auto',
                 }}
               />
             )}

@@ -945,6 +945,9 @@ function CampaignBuilder() {
                         height: profile.logo_size === 'small' ? 40 : profile.logo_size === 'large' ? 84 : 58,
                         objectFit: 'contain',
                         marginBottom: 6,
+                        display: 'block',
+                        marginLeft: profile.logo_position === 'left' ? 0 : 'auto',
+                        marginRight: profile.logo_position === 'right' ? 0 : 'auto',
                       }}
                     />
                   )}

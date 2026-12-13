@@ -76,7 +76,16 @@ export async function POST(req: Request) {
         if (!res.ok) throw new Error(`AI service error (${res.status}).`);
         const data = await res.json();
         content = data.choices?.[0]?.message?.content || '';
-        if (content) break;
+        // Only accept content that parses as the required JSON;
+        // otherwise fall through to the next model automatically.
+        const t = content.replace(/```json|```/g, '').trim();
+        try {
+          JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1));
+          break;
+        } catch {
+          lastError = new Error('AI returned an unreadable analysis. Please try again.');
+          content = '';
+        }
       } catch (err) {
         lastError = err instanceof Error ? err : new Error('AI failed.');
       }

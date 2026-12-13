@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from '@react-pdf/renderer';
-import { mergeFields, type CommProfile, type DbRow } from './client';
+import { htmlToTextLines, mergeFields, type CommProfile, type DbRow } from './client';
 
 // Real fonts with the ₹ glyph + Devanagari fallback — the built-in
 // Times-Roman rendered ₹ as a superscript 1 in the first live test.
@@ -102,12 +102,24 @@ function LetterPage({
   const paragraphs = mergedBody.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <Page size="A4" style={s.page}>
-      {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
+      {profile?.header_mode === 'image' && profile.header_image_url ? (
+        <Image src={profile.header_image_url} style={{ width: '100%', objectFit: 'contain' }} />
+      ) : profile?.header_mode === 'html' && profile.header_html ? (
+        <View>
+          {htmlToTextLines(profile.header_html).map((line, i) => (
+            <Text key={i} style={i === 0 ? s.org : s.headerLine}>{line}</Text>
+          ))}
+        </View>
+      ) : profile && (profile.organisation || profile.header_text || profile.logo_url) ? (
         <View
           style={{
             ...s.header,
+            flexDirection:
+              profile.header_layout && profile.header_layout !== 'stacked' ? 'row' : 'column',
             alignItems:
-              profile.logo_position === 'left'
+              profile.header_layout && profile.header_layout !== 'stacked'
+                ? 'center'
+                : profile.logo_position === 'left'
                 ? 'flex-start'
                 : profile.logo_position === 'right'
                   ? 'flex-end'
@@ -138,7 +150,7 @@ function LetterPage({
             </Text>
           )}
         </View>
-      )}
+      ) : null}
       <View style={s.rule} />
       <View style={s.ruleThin} />
       <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
@@ -182,12 +194,21 @@ function LetterPage({
           {!!profile.organisation && <Text>{profile.organisation}</Text>}
         </View>
       )}
-      {!!(profile?.footer_text || totalPages > 1) && (
-        <Text style={s.footer}>
-          {[profile?.footer_text, totalPages > 1 ? `Page ${pageIndex + 1} of ${totalPages}` : '']
-            .filter(Boolean)
-            .join('  ·  ')}
-        </Text>
+      {profile?.footer_mode === 'image' && profile.footer_image_url ? (
+        <Image
+          src={profile.footer_image_url}
+          style={{ position: 'absolute', bottom: 28, left: 60, right: 60, objectFit: 'contain' }}
+        />
+      ) : profile?.footer_mode === 'html' && profile.footer_html ? (
+        <Text style={s.footer}>{htmlToTextLines(profile.footer_html).join('  ·  ')}</Text>
+      ) : (
+        !!(profile?.footer_text || totalPages > 1) && (
+          <Text style={s.footer}>
+            {[profile?.footer_text, totalPages > 1 ? `Page ${pageIndex + 1} of ${totalPages}` : '']
+              .filter(Boolean)
+              .join('  ·  ')}
+          </Text>
+        )
       )}
     </Page>
   );

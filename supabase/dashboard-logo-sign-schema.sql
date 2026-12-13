@@ -8,3 +8,11 @@ alter table public.cd_communication_profiles
 alter table public.cd_communication_profiles
   add column if not exists outward_prefix text not null default '',
   add column if not exists outward_next integer not null default 1;
+alter table public.cd_communication_profiles
+  add column if not exists header_mode text not null default 'manual',
+  add column if not exists header_image_url text,
+  add column if not exists header_html text,
+  add column if not exists footer_mode text not null default 'manual',
+  add column if not exists footer_image_url text,
+  add column if not exists footer_html text,
+  add column if not exists header_layout text not null default 'stacked';

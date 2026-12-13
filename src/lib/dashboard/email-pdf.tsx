@@ -5,7 +5,7 @@ import path from 'path';
 import {
   Document, Page, Text, View, Image, StyleSheet, Font, renderToBuffer,
 } from '@react-pdf/renderer';
-import type { LetterProfile } from './server';
+import { htmlToTextLinesServer as htmlToTextLines, type LetterProfile } from './server';
 
 let fontsReady = false;
 function registerFonts() {
@@ -64,12 +64,24 @@ export async function letterPdfBuffer(
   const doc = (
     <Document title={subject || 'Letter'}>
       <Page size="A4" style={s.page}>
-        {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
+        {profile?.header_mode === 'image' && profile.header_image_url ? (
+        <Image src={profile.header_image_url} style={{ width: '100%', objectFit: 'contain' }} />
+      ) : profile?.header_mode === 'html' && profile.header_html ? (
+        <View>
+          {htmlToTextLines(profile.header_html).map((line, i) => (
+            <Text key={i} style={i === 0 ? s.org : s.headerLine}>{line}</Text>
+          ))}
+        </View>
+      ) : profile && (profile.organisation || profile.header_text || profile.logo_url) ? (
           <View
             style={{
               ...s.header,
+              flexDirection:
+                profile.header_layout && profile.header_layout !== 'stacked' ? 'row' : 'column',
               alignItems:
-                profile.logo_position === 'left'
+                profile.header_layout && profile.header_layout !== 'stacked'
+                  ? 'center'
+                  : profile.logo_position === 'left'
                   ? 'flex-start'
                   : profile.logo_position === 'right'
                     ? 'flex-end'
@@ -96,7 +108,7 @@ export async function letterPdfBuffer(
             {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
             {!!contact && <Text style={s.headerLine}>{contact}</Text>}
           </View>
-        )}
+        ) : null}
         <View style={s.rule} />
         <View style={s.ruleThin} />
         <Text style={s.date}>Date: {dateStr}</Text>
@@ -106,7 +118,13 @@ export async function letterPdfBuffer(
             {p}
           </Text>
         ))}
-        {!!profile?.footer_text && <Text style={s.footer}>{profile.footer_text}</Text>}
+        {profile?.footer_mode === 'image' && profile.footer_image_url ? (
+          <Image src={profile.footer_image_url} style={{ width: '100%', objectFit: 'contain', marginTop: 40 }} />
+        ) : profile?.footer_mode === 'html' && profile.footer_html ? (
+          <Text style={s.footer}>{htmlToTextLines(profile.footer_html).join('  ·  ')}</Text>
+        ) : (
+          !!profile?.footer_text && <Text style={s.footer}>{profile.footer_text}</Text>
+        )}
       </Page>
     </Document>
   );

@@ -95,7 +95,22 @@ export interface LetterProfile {
   signature_url?: string;
   logo_position?: string;
   logo_size?: string;
+  header_mode?: string;
+  header_image_url?: string;
+  header_html?: string;
+  footer_mode?: string;
+  footer_image_url?: string;
+  footer_html?: string;
+  header_layout?: string;
 }
+
+export const cleanLetterHtmlServer = (html: string) =>
+  (html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<(iframe|object|embed|form|link|meta)[^>]*>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
 
 const escHtml = (t: string) =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -136,22 +151,45 @@ export function letterHtml(
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
     : '';
-  const header = profile
-    ? `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
+  const manualHeader = profile
+    ? profile.header_layout && profile.header_layout !== 'stacked'
+      ? `<div style="display:flex;align-items:center;gap:16px;flex-direction:${profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row'}">
+          ${profile.header_layout !== 'data-only' && profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;flex-shrink:0">` : ''}
+          <div style="flex:1;text-align:${profile.header_layout === 'logo-left-data-centre' ? 'center' : profile.header_layout === 'logo-left-data-right' ? 'right' : 'left'}">
+            ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
+            ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
+            ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
+          </div>
+        </div>`
+      : `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
         ${profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;margin-bottom:6px">` : ''}
         ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
         ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
         ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
-      </div>
+      </div>`
+    : '';
+  const header = profile
+    ? `${
+        profile.header_mode === 'image' && profile.header_image_url
+          ? `<img src="${profile.header_image_url}" alt="" style="width:100%;object-fit:contain;display:block">`
+          : profile.header_mode === 'html' && profile.header_html
+            ? cleanLetterHtmlServer(profile.header_html)
+            : manualHeader
+      }
       <div style="border-top:2.2px solid #ea580c;margin-top:12px"></div>
       <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
     : '';
   const sign = profile?.signature_url
     ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px 0 2px">`
     : '';
-  const footer = profile?.footer_text
-    ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
-    : '';
+  const footer =
+    profile?.footer_mode === 'image' && profile.footer_image_url
+      ? `<img src="${profile.footer_image_url}" alt="" style="width:100%;object-fit:contain;display:block;margin-top:40px">`
+      : profile?.footer_mode === 'html' && profile.footer_html
+        ? `<div style="margin-top:40px">${cleanLetterHtmlServer(profile.footer_html)}</div>`
+        : profile?.footer_text
+          ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
+          : '';
   // Body already carries the text signature; inject sign image before it.
   let bodyWithSign = paras;
   for (const closing of ['Yours faithfully,', 'भवदीय,', 'आपला विश्वासू,']) {
@@ -173,4 +211,16 @@ export function apiError(err: unknown): Response {
     { error: status === 401 ? 'Please log in again.' : msg },
     { status }
   );
+}
+
+export function htmlToTextLinesServer(html: string): string[] {
+  return cleanLetterHtmlServer(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h1|h2|h3|li|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 }

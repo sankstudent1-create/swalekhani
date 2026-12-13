@@ -47,6 +47,13 @@ export interface CommProfile {
   logo_size?: string;
   outward_prefix?: string;
   outward_next?: number;
+  header_mode?: string;
+  header_image_url?: string;
+  header_html?: string;
+  footer_mode?: string;
+  footer_image_url?: string;
+  footer_html?: string;
+  header_layout?: string;
   is_default: boolean;
   created_at: string;
 }
@@ -541,4 +548,27 @@ export interface LetterTemplate {
   lang: string;
   created_at: string;
   updated_at: string;
+}
+
+/** Clean pasted header/footer HTML: remove scripts, handlers, frames. */
+export function cleanLetterHtml(html: string): string {
+  return (html || '')
+    .replace(/<script[\s\S]*?<\/script>/gi, '')
+    .replace(/<style[\s\S]*?<\/style>/gi, '')
+    .replace(/<(iframe|object|embed|form|link|meta)[^>]*>/gi, '')
+    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+}
+
+/** Plain-text lines from header/footer HTML (for PDF). */
+export function htmlToTextLines(html: string): string[] {
+  return cleanLetterHtml(html)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h1|h2|h3|li|tr)>/gi, '\n')
+    .replace(/<[^>]+>/g, '')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
 }

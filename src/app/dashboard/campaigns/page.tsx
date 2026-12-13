@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   applyFilters,
+  cleanLetterHtml,
   dashboardApi,
   getDashboardClient,
   logUsage,
@@ -1037,9 +1038,18 @@ function CampaignBuilder() {
               Exact preview — this is precisely how the PDF and print will look.
             </p>
             <div className={styles.letterPreview}>
-              {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
+              {profile?.header_mode === 'image' && profile.header_image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block' }} />
+              ) : profile?.header_mode === 'html' && profile.header_html ? (
+                <div dangerouslySetInnerHTML={{ __html: cleanLetterHtml(profile.header_html) }} />
+              ) : profile && (profile.organisation || profile.header_text || profile.logo_url) ? (
                 <div
                   style={{
+                    display: profile.header_layout && profile.header_layout !== 'stacked' ? 'flex' : 'block',
+                    alignItems: 'center',
+                    gap: 16,
+                    flexDirection: profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row',
                     textAlign:
                       profile.logo_position === 'left'
                         ? 'left'
@@ -1077,7 +1087,7 @@ function CampaignBuilder() {
                     </div>
                   )}
                 </div>
-              )}
+              ) : null}
               <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />
               <div style={{ borderTop: '0.7px solid #fdba74', marginTop: 2.5, marginBottom: 16 }} />
               <div
@@ -1147,7 +1157,12 @@ function CampaignBuilder() {
                   {profile.organisation && <div>{profile.organisation}</div>}
                 </div>
               )}
-              {(profile?.footer_text || recipients.length > 1) && (
+              {profile?.footer_mode === 'image' && profile.footer_image_url ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={profile.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />
+              ) : profile?.footer_mode === 'html' && profile.footer_html ? (
+                <div style={{ marginTop: 44 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(profile.footer_html) }} />
+              ) : (profile?.footer_text || recipients.length > 1) ? (
                 <div
                   style={{
                     marginTop: 44, paddingTop: 8, borderTop: '1px solid #e7e5e4',
@@ -1163,7 +1178,7 @@ function CampaignBuilder() {
                     .filter(Boolean)
                     .join('  ·  ')}
                 </div>
-              )}
+              ) : null}
             </div>
               </>
             )}

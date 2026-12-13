@@ -4,7 +4,7 @@
  *  conversion), inline header/footer editing and live PDF-look
  *  preview (2026-12-13, his ask). */
 import { useEffect, useRef, useState } from 'react';
-import { getDashboardClient, type CommProfile } from '@/lib/dashboard/client';
+import { cleanLetterHtml, getDashboardClient, type CommProfile } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck } from '../icons';
 
@@ -13,6 +13,9 @@ const EMPTY = {
   address: '', header_text: '', footer_text: '', signature_name: '',
   logo_url: '', signature_url: '', logo_position: 'center', logo_size: 'medium',
   outward_prefix: '', outward_next: 1, is_default: false,
+  header_mode: 'manual', header_image_url: '', header_html: '',
+  footer_mode: 'manual', footer_image_url: '', footer_html: '',
+  header_layout: 'stacked',
 };
 
 /** Resize an image file to a data URL (max dimension). */
@@ -77,6 +80,10 @@ export default function ProfilesPage() {
   const [rawSign, setRawSign] = useState('');
   const logoRef = useRef<HTMLInputElement>(null);
   const signRef = useRef<HTMLInputElement>(null);
+  const headerImgRef = useRef<HTMLInputElement>(null);
+  const footerImgRef = useRef<HTMLInputElement>(null);
+  const headerHtmlRef = useRef<HTMLInputElement>(null);
+  const footerHtmlRef = useRef<HTMLInputElement>(null);
 
   async function load() {
     const { data, error: err } = await getDashboardClient()
@@ -123,6 +130,20 @@ export default function ProfilesPage() {
   const set = (k: keyof typeof EMPTY) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
       setForm((f) => ({ ...f, [k]: e.target.value }));
+
+  async function onBanner(file: File, key: 'header_image_url' | 'footer_image_url') {
+    try {
+      const url = await imageToDataUrl(file, 1500);
+      setForm((f) => ({ ...f, [key]: url }));
+    } catch { setError('Could not read that image.'); }
+  }
+
+  async function onHtmlFile(file: File, key: 'header_html' | 'footer_html') {
+    try {
+      const text = await file.text();
+      setForm((f) => ({ ...f, [key]: text.slice(0, 60000) }));
+    } catch { setError('Could not read that HTML file.'); }
+  }
 
   async function onLogo(file: File) {
     try {
@@ -200,6 +221,13 @@ export default function ProfilesPage() {
                     logo_size: p.logo_size ?? 'medium',
                     outward_prefix: p.outward_prefix ?? '',
                     outward_next: p.outward_next ?? 1, is_default: p.is_default,
+                    header_mode: p.header_mode ?? 'manual',
+                    header_image_url: p.header_image_url ?? '',
+                    header_html: p.header_html ?? '',
+                    footer_mode: p.footer_mode ?? 'manual',
+                    footer_image_url: p.footer_image_url ?? '',
+                    footer_html: p.footer_html ?? '',
+                    header_layout: p.header_layout ?? 'stacked',
                   });
                   setRawSign('');
                   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -360,6 +388,145 @@ export default function ProfilesPage() {
           <input className={styles.input} value={form.signature_name} onChange={set('signature_name')} />
         </div>
 
+
+        <h3 style={{ fontFamily: 'var(--font-jakarta), sans-serif', margin: '22px 0 6px' }}>
+          Header &amp; footer design
+        </h3>
+        <p className={styles.muted} style={{ marginTop: 0 }}>
+          Companies that already have a letterhead can upload it as an image or paste its HTML.
+          Or design manually with logo + details layout.
+        </p>
+        {(
+          [
+            ['header', 'Header (top of letter)'],
+            ['footer', 'Footer (bottom of letter)'],
+          ] as const
+        ).map(([kind, title]) => {
+          const mode = kind === 'header' ? form.header_mode : form.footer_mode;
+          const img = kind === 'header' ? form.header_image_url : form.footer_image_url;
+          const html = kind === 'header' ? form.header_html : form.footer_html;
+          const setMode = (m: string) =>
+            setForm((f) => ({ ...f, [kind === 'header' ? 'header_mode' : 'footer_mode']: m }));
+          return (
+            <div key={kind} className={styles.field} style={{ border: '1px solid var(--cd-border)', borderRadius: 16, padding: 16, marginBottom: 14 }}>
+              <label className={styles.label}>{title}</label>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+                {(
+                  [
+                    ['manual', 'Manual design'],
+                    ['image', 'Upload image'],
+                    ['html', 'Paste / upload HTML'],
+                  ] as const
+                ).map(([m, label]) => (
+                  <button
+                    key={m}
+                    type="button"
+                    className={mode === m ? styles.btn : styles.btnGhost}
+                    style={{ borderRadius: 999 }}
+                    onClick={() => setMode(m)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {kind === 'header' && mode === 'manual' && (
+                <div>
+                  <label className={styles.label}>Manual layout</label>
+                  <select
+                    className={styles.select}
+                    value={form.header_layout}
+                    onChange={(e) => setForm((f) => ({ ...f, header_layout: e.target.value }))}
+                  >
+                    <option value="stacked">Logo above, details below (position setting)</option>
+                    <option value="logo-left-data-centre">Logo left, details centre (inline)</option>
+                    <option value="logo-left-data-right">Logo left, details right (inline)</option>
+                    <option value="logo-right-data-left">Logo right, details left (inline)</option>
+                    <option value="logo-centre-data-left">Logo centre, details left (inline)</option>
+                    <option value="data-only">Details only, no logo</option>
+                  </select>
+                  <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+                    Organisation, header line, address/phone/email arrange as selected. Edit the
+                    header/footer lines inline in the paper below.
+                  </p>
+                </div>
+              )}
+              {mode === 'image' && (
+                <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                  <input
+                    ref={kind === 'header' ? headerImgRef : footerImgRef}
+                    type="file"
+                    accept="image/*"
+                    style={{ display: 'none' }}
+                    onChange={(e) =>
+                      e.target.files?.[0] &&
+                      onBanner(e.target.files[0], kind === 'header' ? 'header_image_url' : 'footer_image_url')
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    onClick={() => (kind === 'header' ? headerImgRef : footerImgRef).current?.click()}
+                  >
+                    <IconUpload size={15} /> {img ? `Change ${kind} image` : `Upload ${kind} image`}
+                  </button>
+                  {img && (
+                    <>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={img} alt={kind} style={{ height: 44, maxWidth: 260, objectFit: 'contain' }} />
+                      <button
+                        type="button"
+                        className={styles.btnGhost}
+                        onClick={() =>
+                          setForm((f) => ({ ...f, [kind === 'header' ? 'header_image_url' : 'footer_image_url']: '' }))
+                        }
+                      >
+                        Remove
+                      </button>
+                    </>
+                  )}
+                  <p className={styles.muted} style={{ margin: 0, width: '100%' }}>
+                    Full-width banner image of your ready letterhead {kind}. Prints exactly as uploaded.
+                  </p>
+                </div>
+              )}
+              {mode === 'html' && (
+                <div>
+                  <textarea
+                    className={styles.textarea}
+                    rows={5}
+                    value={html}
+                    onChange={(e) =>
+                      setForm((f) => ({ ...f, [kind === 'header' ? 'header_html' : 'footer_html']: e.target.value }))
+                    }
+                    placeholder={`Paste your ${kind} HTML here, e.g. <div style="text-align:center"><h2>Company</h2><p>Address</p></div>`}
+                  />
+                  <input
+                    ref={kind === 'header' ? headerHtmlRef : footerHtmlRef}
+                    type="file"
+                    accept=".html,.htm,text/html"
+                    style={{ display: 'none' }}
+                    onChange={(e) =>
+                      e.target.files?.[0] &&
+                      onHtmlFile(e.target.files[0], kind === 'header' ? 'header_html' : 'footer_html')
+                    }
+                  />
+                  <button
+                    type="button"
+                    className={styles.btnGhost}
+                    style={{ marginTop: 8 }}
+                    onClick={() => (kind === 'header' ? headerHtmlRef : footerHtmlRef).current?.click()}
+                  >
+                    <IconUpload size={15} /> Upload .html file
+                  </button>
+                  <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+                    Shows live in preview and email. In PDF, its text lines print in order.
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })}
+
         <h3 style={{ fontFamily: 'var(--font-jakarta), sans-serif', margin: '22px 0 6px' }}>
           <IconEye size={17} /> How this profile looks on the PDF
         </h3>
@@ -367,45 +534,102 @@ export default function ProfilesPage() {
           Click the header line or footer line inside the paper to edit them inline.
         </p>
         <div className={styles.letterPreview} key={editingId ?? 'new-profile'}>
-          <div
-            style={{
-              textAlign:
-                form.logo_position === 'left' ? 'left' : form.logo_position === 'right' ? 'right' : 'center',
-            }}
-          >
-            {form.logo_url && (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img
-                src={form.logo_url}
-                alt="Logo"
-                style={{
-                  height: form.logo_size === 'small' ? 40 : form.logo_size === 'large' ? 84 : 58,
-                  objectFit: 'contain',
-                  marginBottom: 6,
-                  display: 'block',
-                  marginLeft: form.logo_position === 'left' ? 0 : 'auto',
-                  marginRight: form.logo_position === 'right' ? 0 : 'auto',
-                }}
-              />
-            )}
-            <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
-              {form.organisation || 'Your Organisation'}
-            </div>
+          {form.header_mode === 'image' && form.header_image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={form.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block' }} />
+          ) : form.header_mode === 'html' && form.header_html ? (
+            <div dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.header_html) }} />
+          ) : form.header_layout !== 'stacked' ? (
             <div
-              contentEditable
-              suppressContentEditableWarning
-              onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
-              style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 220 }}
-              title="Click to edit header line"
+              style={{
+                display: 'flex', alignItems: 'center', gap: 16,
+                flexDirection: form.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row',
+              }}
             >
-              {form.header_text || 'Click to write header line'}
-            </div>
-            {(form.address || form.phone || form.email) && (
-              <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 4 }}>
-                {[form.address, form.phone, form.email].filter(Boolean).join(' · ')}
+              {form.header_layout !== 'data-only' && form.logo_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={form.logo_url}
+                  alt="Logo"
+                  style={{
+                    height: form.logo_size === 'small' ? 40 : form.logo_size === 'large' ? 84 : 58,
+                    objectFit: 'contain', flexShrink: 0,
+                    marginLeft: form.header_layout === 'logo-centre-data-left' ? 'auto' : 0,
+                    marginRight: form.header_layout === 'logo-centre-data-left' ? 'auto' : 0,
+                  }}
+                />
+              )}
+              <div
+                style={{
+                  flex: 1,
+                  textAlign:
+                    form.header_layout === 'logo-left-data-centre'
+                      ? 'center'
+                      : form.header_layout === 'logo-left-data-right'
+                        ? 'right'
+                        : 'left',
+                }}
+              >
+                <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
+                  {form.organisation || 'Your Organisation'}
+                </div>
+                <div
+                  contentEditable
+                  suppressContentEditableWarning
+                  onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
+                  style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 220 }}
+                  title="Click to edit header line"
+                >
+                  {form.header_text || 'Click to write header line'}
+                </div>
+                {(form.address || form.phone || form.email) && (
+                  <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 4 }}>
+                    {[form.address, form.phone, form.email].filter(Boolean).join(' · ')}
+                  </div>
+                )}
               </div>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div
+              style={{
+                textAlign:
+                  form.logo_position === 'left' ? 'left' : form.logo_position === 'right' ? 'right' : 'center',
+              }}
+            >
+              {form.logo_url && (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={form.logo_url}
+                  alt="Logo"
+                  style={{
+                    height: form.logo_size === 'small' ? 40 : form.logo_size === 'large' ? 84 : 58,
+                    objectFit: 'contain',
+                    marginBottom: 6,
+                    display: 'block',
+                    marginLeft: form.logo_position === 'left' ? 0 : 'auto',
+                    marginRight: form.logo_position === 'right' ? 0 : 'auto',
+                  }}
+                />
+              )}
+              <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
+                {form.organisation || 'Your Organisation'}
+              </div>
+              <div
+                contentEditable
+                suppressContentEditableWarning
+                onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
+                style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 220 }}
+                title="Click to edit header line"
+              >
+                {form.header_text || 'Click to write header line'}
+              </div>
+              {(form.address || form.phone || form.email) && (
+                <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 4 }}>
+                  {[form.address, form.phone, form.email].filter(Boolean).join(' · ')}
+                </div>
+              )}
+            </div>
+          )}
           <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />
           <div style={{ borderTop: '0.7px solid #fdba74', marginTop: 2.5, marginBottom: 16 }} />
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 16, color: '#44403c' }}>
@@ -437,6 +661,12 @@ export default function ProfilesPage() {
             {form.designation && <div>{form.designation}</div>}
             {form.organisation && <div>{form.organisation}</div>}
           </div>
+          {form.footer_mode === 'image' && form.footer_image_url ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={form.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />
+          ) : form.footer_mode === 'html' && form.footer_html ? (
+            <div style={{ marginTop: 44 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.footer_html) }} />
+          ) : (
           <div
             contentEditable
             suppressContentEditableWarning
@@ -446,6 +676,7 @@ export default function ProfilesPage() {
           >
             {form.footer_text || 'Click to write footer line'}
           </div>
+          )}
         </div>
 
         <div style={{ display: 'flex', gap: 10, marginTop: 20, flexWrap: 'wrap', alignItems: 'center' }}>

@@ -26,20 +26,28 @@ Font.register({
 const SERIF = ['CampaignSerif', 'CampaignDeva'] as unknown as string;
 
 const s = StyleSheet.create({
-  page: { padding: 56, fontFamily: SERIF, fontSize: 12, lineHeight: 1.6, color: '#111827' },
-  header: { textAlign: 'center', marginBottom: 6 },
-  org: { fontSize: 17, fontWeight: 'bold' },
-  headerLine: { fontSize: 10.5, color: '#475569' },
-  rule: { borderBottom: '1.5pt solid #f26a36', marginVertical: 12 },
-  date: { textAlign: 'right', fontSize: 11, marginBottom: 14 },
-  subject: { fontWeight: 'bold', marginBottom: 14 },
-  body: { marginBottom: 10, textAlign: 'justify' },
-  sign: { marginTop: 36 },
+  page: {
+    paddingTop: 52, paddingBottom: 64, paddingHorizontal: 60,
+    fontFamily: SERIF, fontSize: 11.8, lineHeight: 1.68, color: '#1c1917',
+  },
+  header: { textAlign: 'center', marginBottom: 4 },
+  org: { fontSize: 19, fontWeight: 'bold', letterSpacing: 0.4, color: '#7c2d12' },
+  headerLine: { fontSize: 10.3, color: '#57534e', marginTop: 2 },
+  rule: { borderBottom: '2.2pt solid #ea580c', marginTop: 12 },
+  ruleThin: { borderBottom: '0.7pt solid #fdba74', marginTop: 2.5, marginBottom: 16 },
+  date: { textAlign: 'right', fontSize: 11, marginBottom: 16, color: '#44403c' },
+  subject: {
+    fontWeight: 'bold', fontSize: 12.3, marginBottom: 16,
+    textDecoration: 'underline', textDecorationColor: '#fdba74',
+  },
+  salutation: { marginBottom: 12 },
+  body: { marginBottom: 12, textAlign: 'justify' },
+  sign: { marginTop: 30 },
   footer: {
     position: 'absolute',
     bottom: 36,
-    left: 56,
-    right: 56,
+    left: 60,
+    right: 60,
     textAlign: 'center',
     fontSize: 9,
     color: '#64748b',
@@ -61,12 +69,16 @@ function LetterPage({
   profile,
   row,
   dateStr,
+  pageIndex,
+  totalPages,
 }: {
   subject: string;
   body: string;
   profile: CommProfile | null;
   row: DbRow;
   dateStr: string;
+  pageIndex: number;
+  totalPages: number;
 }) {
   const mergedSubject = mergeFields(subject, row);
   const mergedBody = mergeFields(body, row);
@@ -85,10 +97,11 @@ function LetterPage({
         </View>
       )}
       <View style={s.rule} />
+      <View style={s.ruleThin} />
       <Text style={s.date}>Date: {dateStr}</Text>
       {!!mergedSubject && <Text style={s.subject}>Subject: {mergedSubject}</Text>}
       {paragraphs.map((p, i) => (
-        <Text key={i} style={s.body}>
+        <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
           {p}
         </Text>
       ))}
@@ -102,7 +115,13 @@ function LetterPage({
           {!!profile.organisation && <Text>{profile.organisation}</Text>}
         </View>
       )}
-      {!!profile?.footer_text && <Text style={s.footer}>{profile.footer_text}</Text>}
+      {!!(profile?.footer_text || totalPages > 1) && (
+        <Text style={s.footer}>
+          {[profile?.footer_text, totalPages > 1 ? `Page ${pageIndex + 1} of ${totalPages}` : '']
+            .filter(Boolean)
+            .join('  ·  ')}
+        </Text>
+      )}
     </Page>
   );
 }
@@ -123,6 +142,8 @@ export async function buildCampaignPdf(input: CampaignLetterInput): Promise<Blob
           profile={input.profile}
           row={row}
           dateStr={dateStr}
+          pageIndex={i}
+          totalPages={input.recipients.length}
         />
       ))}
     </Document>

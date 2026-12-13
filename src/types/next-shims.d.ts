@@ -51,6 +51,7 @@ declare module 'next/font/google' {
   export const EB_Garamond: any;
   export const Plus_Jakarta_Sans: any;
   export const Manrope: any;
+  export const Sora: any;
 }
 
 declare module 'next/font/local' {

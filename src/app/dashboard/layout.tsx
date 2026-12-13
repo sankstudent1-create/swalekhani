@@ -6,9 +6,9 @@
  * and user chip. /dashboard/login renders bare.
  */
 import { useEffect, useState } from 'react';
-import { Plus_Jakarta_Sans, Manrope } from 'next/font/google';
+import { Sora, Manrope } from 'next/font/google';
 
-const jakarta = Plus_Jakarta_Sans({
+const jakarta = Sora({
   subsets: ['latin'],
   weight: ['500', '600', '700', '800'],
   variable: '--font-jakarta',
@@ -25,7 +25,7 @@ import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo } from './logo';
 import {
-  IconHome, IconRocket, IconDatabase, IconMail, IconPen,
+  IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
   IconSearch,
 } from './icons';
@@ -42,6 +42,7 @@ const GENERAL = [
   { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
   { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
   { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy },
+  { href: '/dashboard/help', label: 'Help — How to', Icon: IconSparkles },
   { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
 ];
 
@@ -173,6 +174,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <kbd>⌘ K</kbd>
             </form>
             <div className={styles.spacer} />
+            <Link
+              href="/dashboard/help"
+              className={styles.topIconBtn}
+              aria-label="Help — how to do everything"
+              title="Help — how to do everything"
+              style={{ fontWeight: 800, fontSize: 17, fontFamily: 'var(--font-jakarta), sans-serif' }}
+            >
+              ?
+            </Link>
             <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data support">
               <IconLifeBuoy size={18} />
             </Link>

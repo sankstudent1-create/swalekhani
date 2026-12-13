@@ -87,10 +87,30 @@ export interface Campaign {
 }
 
 /** Fill {field} merge tags from one person's row. Unknown tags stay visible. */
+export function formatMergedValue(key: string, v: string): string {
+  const raw = v.trim();
+  // Amounts: 50000 -> 50,000 (Indian grouping), only for money-like fields.
+  if (/amount|balance|fee|price|salary|loan|due_amount|payment|rent|emi/i.test(key)) {
+    const num = Number(raw.replace(/[,₹\s]/g, ''));
+    if (Number.isFinite(num) && Math.abs(num) >= 1000)
+      return num.toLocaleString('en-IN', { maximumFractionDigits: 2 });
+  }
+  // ISO dates: 2025-06-15 -> 15 June 2025, for date-like fields.
+  if (/date|dob|birth/i.test(key)) {
+    const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      if (!Number.isNaN(d.getTime()))
+        return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' });
+    }
+  }
+  return v;
+}
+
 export function mergeFields(text: string, row: DbRow): string {
   return text.replace(/\{([a-zA-Z0-9_]+)\}/g, (whole, key: string) => {
     const v = row[key];
-    return v !== undefined && v !== '' ? v : whole;
+    return v !== undefined && v !== '' ? formatMergedValue(key, v) : whole;
   });
 }
 

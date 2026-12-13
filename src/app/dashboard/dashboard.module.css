@@ -547,3 +547,31 @@
 .sideNav a { font-weight: 600; }
 .btn, .btnGhost { font-family: var(--font-manrope), sans-serif; font-weight: 750; }
 .loginArt h1 { font-weight: 800; }
+
+/* Main-page type presence (2026-12-13): Sora display, stronger scale */
+.h1 { font-family: var(--font-jakarta), sans-serif; font-size: 34px; font-weight: 800; }
+.sub { font-family: var(--font-manrope), sans-serif; font-size: 15px; font-weight: 550; }
+.sectionTitle, .tile h3, .bigStatLabel, .sideBrand { font-family: var(--font-jakarta), sans-serif; }
+.bigStatLabel { font-weight: 700; }
+.tile p, .sideNav a { font-family: var(--font-manrope), sans-serif; }
+
+/* Login work showcase */
+.showcase { margin-top: 26px; position: relative; z-index: 2; max-width: 360px; }
+.miniLetter {
+  background: rgba(255,255,255,.96); color: #292524; border-radius: 16px;
+  padding: 16px 18px; box-shadow: 0 24px 44px rgba(67,20,7,.35);
+  transform: rotate(-2deg);
+}
+.miniLetter h5 { margin: 0 0 6px; font-family: var(--font-jakarta), sans-serif; font-size: 13.5px; }
+.miniLetter p { margin: 0; font-size: 12px; line-height: 1.6; color: #57534e; max-width: none; }
+.miniLetter .merge { background: #ffedd5; color: #9a3412; font-weight: 750; border-radius: 5px; padding: 0 5px; }
+.showChips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.showChips span {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.35);
+  border-radius: 999px; padding: 7px 13px; font-size: 12px; font-weight: 700;
+  backdrop-filter: blur(4px);
+}
+.showStats { display: flex; gap: 26px; margin-top: 20px; }
+.showStats b { display: block; font-family: var(--font-jakarta), sans-serif; font-size: 21px; }
+.showStats small { font-size: 11px; opacity: 0.85; font-weight: 650; letter-spacing: 0.04em; }

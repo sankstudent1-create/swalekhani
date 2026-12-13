@@ -23,24 +23,39 @@ import {
 import styles from '../dashboard.module.css';
 import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
-  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat,
+  IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
 } from '../icons';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
   {
     label: 'Loan reminder', Icon: IconLandmark,
     subject: 'Reminder: Loan repayment of ₹{loan_amount}',
-    body: 'Dear {name},\n\nThis is a gentle reminder that your loan amount of ₹{loan_amount} was due on {due_date}. We request you to please clear the pending amount at the earliest to avoid additional charges and to keep your credit record clean.\n\nIf you have already paid, please ignore this letter. For any difficulty, visit our office — we will help you with a suitable plan.',
+    body: 'Dear {name},\n\nThis is a gentle reminder that your loan repayment of ₹{loan_amount} was due on {due_date} and is still pending. We request you to clear the outstanding amount at the earliest to avoid additional charges and to keep your credit record clean.\n\nIf you have already made the payment, please ignore this letter. If you are facing any difficulty, please visit our office — we will be glad to help you with a suitable repayment plan.\n\nThank you for banking with us.',
   },
   {
     label: 'Birthday wishes', Icon: IconCake,
     subject: 'Happy Birthday, {name}!',
-    body: 'Dear {name},\n\nWishing you a very happy birthday! May this year bring you good health, happiness and success.\n\nThank you for being a valued member of our family. We look forward to serving you always.',
+    body: 'Dear {name},\n\nWishing you a very happy birthday! May the year ahead bring you good health, happiness and success in everything you do.\n\nThank you for being a valued member of our family. We look forward to serving you, today and always.',
   },
   {
     label: 'Fee reminder', Icon: IconGradCap,
     subject: 'Fee reminder for {name}',
-    body: 'Dear Parent,\n\nThis is to remind you that the fee for {name} is pending. Kindly pay at the school office before the due date to avoid late fees.\n\nThank you for your cooperation.',
+    body: 'Dear Parent,\n\nThis is a gentle reminder that the school fee for {name} is still pending. Kindly make the payment at the school office on or before the due date to avoid late fees.\n\nIf the fee has already been paid, please ignore this letter. Thank you for your cooperation and continued support.',
+  },
+  {
+    label: 'Meeting invitation', Icon: IconUsers,
+    subject: 'Invitation: Meeting on {meeting_date}',
+    body: 'Dear {name},\n\nYou are cordially invited to a meeting on {meeting_date}. Your presence and valuable suggestions will help us serve you better.\n\nKindly confirm your attendance by replying to this letter or visiting our office. We look forward to meeting you.',
+  },
+  {
+    label: 'Welcome letter', Icon: IconSparkles,
+    subject: 'Welcome to our family, {name}!',
+    body: 'Dear {name},\n\nWelcome aboard! We are delighted to have you with us and thank you for choosing us.\n\nOur team is always ready to help you. Please do not hesitate to visit our office or contact us whenever you need assistance.',
+  },
+  {
+    label: 'Thank you', Icon: IconCheck,
+    subject: 'Thank you, {name}',
+    body: 'Dear {name},\n\nThank you for your trust and continued support. Customers like you inspire us to serve better every day.\n\nWe look forward to a long and happy association with you.',
   },
 ];
 

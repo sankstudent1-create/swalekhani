@@ -8,7 +8,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUser, IconMail, IconKey, IconCheck, IconPen } from '../icons';
+import { IconUser, IconMail, IconKey, IconCheck, IconPen, IconRocket, IconDatabase, IconCake, IconSend } from '../icons';
 import { CdLogo } from '../logo';
 
 export default function DashboardLoginPage() {
@@ -100,9 +100,32 @@ export default function DashboardLoginPage() {
           </p>
         </>
       )}
-      <div className={styles.orb} style={{ width: 210, height: 210, right: '12%', bottom: '16%' }} />
-      <div className={styles.orb} style={{ width: 300, height: 300, right: '-16%', bottom: '-22%' }} />
-      <div className={styles.orb} style={{ width: 90, height: 90, left: '-4%', bottom: '4%' }} />
+      <div className={styles.showcase}>
+        <div className={styles.miniLetter}>
+          <h5>Dear <span className={styles.merge}>Ramesh Patil</span>,</h5>
+          <p>
+            Your loan repayment of <span className={styles.merge}>₹50,000</span> was due on{' '}
+            <span className={styles.merge}>15 June 2025</span>. Please clear the outstanding
+            amount at the earliest…
+          </p>
+          <p style={{ marginTop: 8, fontWeight: 750, color: '#9a3412' }}>
+            One letter → personalised for 200 people
+          </p>
+        </div>
+        <div className={styles.showChips}>
+          <span><IconRocket size={13} /> Bulk campaigns</span>
+          <span><IconDatabase size={13} /> CSV · Excel · SQL</span>
+          <span><IconSend size={13} /> Your own SMTP email</span>
+          <span><IconCake size={13} /> Birthday letters</span>
+        </div>
+        <div className={styles.showStats}>
+          <span><b>25</b><small>LANGUAGES</small></span>
+          <span><b>1 click</b><small>PRINT · PDF · EMAIL</small></span>
+          <span><b>Free</b><small>TO START</small></span>
+        </div>
+      </div>
+      <div className={styles.orb} style={{ width: 150, height: 150, right: '4%', bottom: '-6%', opacity: 0.85 }} />
+      <div className={styles.orb} style={{ width: 80, height: 80, left: '-4%', bottom: '2%' }} />
     </section>
   );
 

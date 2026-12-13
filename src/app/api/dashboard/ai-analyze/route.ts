@@ -24,6 +24,7 @@ export async function POST(req: Request) {
       rows?: Record<string, string>[];
       rowCount?: number;
       question?: string;
+      profile?: { organisation?: string; name?: string; designation?: string } | null;
     };
     const columns = b.columns || [];
     const rows = (b.rows || []).slice(0, 40);
@@ -33,6 +34,10 @@ export async function POST(req: Request) {
 
     const prompt = [
       'You analyse a people database for a letter campaign tool (bank, school, business use).',
+      b.profile?.organisation
+        ? `Sender profile: ${b.profile.organisation}${b.profile.designation ? ` (sender ${b.profile.name || ''}, ${b.profile.designation})` : ''}. These people are this organisation's customers/members. Judge groups accordingly: defaulters vs fully-paid vs high-value (HNI) customers, overdue risk, who should get reminder vs appreciation letters.`
+        : '',
+      'Also flag data problems in insights: missing email/phone/address/DOB, duplicate emails, invalid values — tell the user which records to keep complete.',
       `Columns: ${columns.map((c) => `${c.key} (${c.label}, ${c.type})`).join(', ')}`,
       `Total people: ${b.rowCount ?? rows.length}. Sample rows (JSON):`,
       JSON.stringify(rows).slice(0, 6000),

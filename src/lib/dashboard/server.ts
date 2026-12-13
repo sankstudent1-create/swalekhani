@@ -81,16 +81,61 @@ export function makeTransporter(row: Pick<SmtpRow, 'host' | 'port' | 'secure' | 
 }
 
 /** Plain-text letter body → simple safe HTML. */
-export function letterHtml(body: string): string {
-  const esc = body
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
-  const paras = esc
+export interface LetterProfile {
+  organisation?: string;
+  header_text?: string;
+  footer_text?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  name?: string;
+  designation?: string;
+  signature_name?: string;
+  logo_url?: string;
+  signature_url?: string;
+}
+
+const escHtml = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Email HTML that looks like the PDF letter: letterhead header,
+ *  double rule, subject, justified body, signature, footer. */
+export function letterHtml(body: string, profile?: LetterProfile | null, subject?: string): string {
+  const paras = escHtml(body)
     .split(/\n{2,}/)
-    .map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`)
+    .filter((p) => p.trim())
+    .map(
+      (p) =>
+        `<p style="margin:0 0 14px;text-align:justify">${p.replace(/\n/g, '<br>')}</p>`
+    )
     .join('');
-  return `<div style="font-family:Georgia,serif;font-size:15px;line-height:1.65;color:#1c2434;max-width:640px;margin:0 auto;padding:24px">${paras}</div>`;
+  const contact = profile
+    ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
+    : '';
+  const header = profile
+    ? `<div style="text-align:center">
+        ${profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:56px;object-fit:contain;margin-bottom:6px">` : ''}
+        ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
+        ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
+        ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
+      </div>
+      <div style="border-top:2.2px solid #ea580c;margin-top:12px"></div>
+      <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
+    : '';
+  const subjectHtml = subject
+    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
+    : '';
+  const sign = profile?.signature_url
+    ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px 0 2px">`
+    : '';
+  const footer = profile?.footer_text
+    ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
+    : '';
+  // Body already carries the text signature; inject sign image before it.
+  const bodyWithSign = sign
+    ? paras.replace('Yours faithfully,', `Yours faithfully,${sign}`)
+    : paras;
+  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
 }
 
 export function apiError(err: unknown): Response {

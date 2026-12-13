@@ -84,6 +84,8 @@ function CampaignBuilder() {
   const [filters, setFilters] = useState<CampaignFilter[]>([]);
   const [previewIdx, setPreviewIdx] = useState(0);
   const [previewTab, setPreviewTab] = useState<'pdf' | 'email' | 'whatsapp'>('pdf');
+  const [step, setStep] = useState(1);
+  const [attachPdf, setAttachPdf] = useState(true);
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -158,6 +160,35 @@ function CampaignBuilder() {
     [db, filters]
   );
   const previewRow = recipients[Math.min(previewIdx, Math.max(recipients.length - 1, 0))];
+  const dataIssues: string[] = (() => {
+    if (!db) return [];
+    const issues: string[] = [];
+    for (const col of db.columns) {
+      const missing = db.rows.filter((r) => !String(r[col.key] ?? '').trim()).length;
+      if (missing > 0) {
+        issues.push(
+          `${missing} of ${db.row_count} people have no ${col.label} — keep this record complete${
+            /email/i.test(col.key) ? ' or they cannot receive email' : /phone|mobile/i.test(col.key) ? ' or they cannot receive WhatsApp' : ''
+          }.`
+        );
+      }
+    }
+    const emailCol = db.columns.find((c) => /email/i.test(c.key));
+    if (emailCol) {
+      const seen = new Map<string, number>();
+      for (const r of db.rows) {
+        const e = String(r[emailCol.key] ?? '').trim().toLowerCase();
+        if (e) seen.set(e, (seen.get(e) ?? 0) + 1);
+      }
+      const dupes = [...seen.values()].filter((n) => n > 1).length;
+      if (dupes) issues.push(`${dupes} email address(es) repeat for multiple people — each person still gets their own letter, but check these are correct.`);
+      const invalid = db.rows.filter(
+        (r) => r[emailCol.key] && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(r[emailCol.key]).trim())
+      ).length;
+      if (invalid) issues.push(`${invalid} email address(es) look invalid — fix them or those emails will bounce.`);
+    }
+    return issues.slice(0, 6);
+  })();
   const suggestions = useMemo(() => (db ? suggestFilters(db) : []), [db]);
 
   function insertField(key: string) {
@@ -235,11 +266,29 @@ function CampaignBuilder() {
     setError('');
     try {
       const fields = db ? db.columns.map((c) => `{${c.key}}`).join(', ') : '{name}';
+      const profileCtx = profile
+        ? ` Sender profile: ${profile.organisation || profile.name}${profile.designation ? `, sender is ${profile.name} (${profile.designation})` : ''}. Write as this organisation writing to its own customers.`
+        : '';
+      const statusCol = db?.columns.find((c) => /status|type|category/i.test(c.key));
+      const statusCounts = statusCol
+        ? Object.entries(
+            db!.rows.reduce<Record<string, number>>((acc, r) => {
+              const v = r[statusCol.key] || '(blank)';
+              acc[v] = (acc[v] || 0) + 1;
+              return acc;
+            }, {})
+          )
+            .map(([v, n]) => `${v}: ${n}`)
+            .join(', ')
+        : '';
+      const dbCtx = db
+        ? ` Database "${db.name}" has ${db.row_count} people${statusCounts ? ` (${statusCol!.key} — ${statusCounts})` : ''}. The letter goes to the selected group; write correctly for them (e.g. defaulter tone vs HNI/valued-customer tone as the request says).`
+        : '';
       const res = await fetch('/api/generate-letter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          description: `${aiPrompt.trim()}. This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. Start the body with a salutation using {name} if available.`,
+          description: `${aiPrompt.trim()}.${profileCtx}${dbCtx} This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. Start the body with a salutation using {name} if available.`,
           language: 'en',
           generationMode: 'content',
         }),
@@ -371,7 +420,7 @@ function CampaignBuilder() {
       }));
       const result = await dashboardApi<{ sent: number; failed: number; from: string; failures?: { email: string; error: string }[] }>(
         '/api/dashboard/send-campaign',
-        { method: 'POST', body: JSON.stringify({ campaignId: id, letters }) }
+        { method: 'POST', body: JSON.stringify({ campaignId: id, letters, attachPdf, profile: profile ?? null }) }
       );
       await logUsage('emails_sent', result.sent);
       setNotice(
@@ -397,7 +446,18 @@ function CampaignBuilder() {
         suggestions: { label: string; reason: string; filter: CampaignFilter }[];
       }>('/api/dashboard/ai-analyze', {
         method: 'POST',
-        body: JSON.stringify({ columns: db.columns, rows: db.rows.slice(0, 40), rowCount: db.row_count }),
+        body: JSON.stringify({
+          columns: db.columns,
+          rows: db.rows.slice(0, 40),
+          rowCount: db.row_count,
+          profile: profile
+            ? {
+                organisation: profile.organisation,
+                name: profile.name,
+                designation: profile.designation,
+              }
+            : null,
+        }),
       });
       setAiInsights(result.insights);
       setAiSuggestions(result.suggestions);
@@ -432,9 +492,23 @@ function CampaignBuilder() {
         </div>
       )}
 
+      <div className={styles.stepper}>
+        {['Data & sender', 'Letter', 'Preview & output'].map((label, i) => (
+          <button
+            key={label}
+            className={`${styles.stepPill} ${step === i + 1 ? styles.stepPillActive : ''} ${step > i + 1 ? styles.stepPillDone : ''}`}
+            onClick={() => setStep(i + 1)}
+          >
+            <span className={styles.stepPillNum}>{step > i + 1 ? '✓' : i + 1}</span> {label}
+          </button>
+        ))}
+      </div>
+
+      {step === 2 && (
+      <>
       <div className={styles.card} style={{ marginBottom: 16 }}>
         <div className={styles.stepHead}>
-          <span className={styles.stepNum}>1</span>
+          <span className={styles.stepNum}>2</span>
           <div>
             <h2>Letter</h2>
             <p>Write it yourself, start from a template, or let AI write it.</p>
@@ -501,9 +575,18 @@ function CampaignBuilder() {
         )}
       </div>
 
+      <div className={styles.wizardNav}>
+        <button className={styles.btnGhost} onClick={() => setStep(1)}>← Back: Data &amp; sender</button>
+        <button className={styles.btn} onClick={() => setStep(3)}>Next: Preview &amp; output →</button>
+      </div>
+      </>
+      )}
+
+      {step === 1 && (
+      <>
       <div className={styles.card} style={{ marginBottom: 16 }}>
         <div className={styles.stepHead}>
-          <span className={styles.stepNum}>2</span>
+          <span className={styles.stepNum}>1</span>
           <div>
             <h2>Data &amp; sender</h2>
             <p>Attach your people and choose who the letter comes from.</p>
@@ -570,6 +653,21 @@ function CampaignBuilder() {
               </button>
               <span className={styles.muted}>AI reads patterns (defaulters, dues, birthdays) and suggests groups — you approve.</span>
             </div>
+            {dataIssues.length > 0 && (
+              <div
+                style={{
+                  background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+                  padding: '14px 16px', marginBottom: 14, fontSize: 13.5, lineHeight: 1.6,
+                }}
+              >
+                <strong>Suggestion box — records to complete</strong>
+                <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+                  {dataIssues.map((issue, i) => (
+                    <li key={i}>{issue}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             {aiInsights.length > 0 && (
               <div className={styles.notice} style={{ display: 'block' }}>
                 <strong>AI insights</strong>
@@ -651,6 +749,19 @@ function CampaignBuilder() {
         )}
       </div>
 
+      <div className={styles.wizardNav}>
+        <span className={styles.muted}>
+          {db ? `${recipients.length} people selected` : 'Choose a database to continue'}
+        </span>
+        <button className={styles.btn} disabled={!db} onClick={() => setStep(2)}>
+          Next: Write letter →
+        </button>
+      </div>
+      </>
+      )}
+
+      {step === 3 && (
+      <>
       <div className={styles.card} style={{ marginBottom: 16 }}>
         <div className={styles.stepHead}>
           <span className={styles.stepNum}>3</span>
@@ -863,6 +974,10 @@ function CampaignBuilder() {
             {recipients.length} letter{recipients.length === 1 ? '' : 's'} ready
           </strong>
           <div className={styles.spacer} />
+          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5, fontWeight: 600 }}>
+            <input type="checkbox" checked={attachPdf} onChange={(e) => setAttachPdf(e.target.checked)} />
+            Attach PDF in email
+          </label>
           <button className={styles.btn} disabled={!!busy} onClick={() => output('print')}>
             {busy === 'print' ? 'Preparing…' : <><IconPrinter size={16} /> Print all ({recipients.length})</>}
           </button>
@@ -915,6 +1030,12 @@ function CampaignBuilder() {
           <Link href="/dashboard/credentials">Manage Credentials</Link>. Maximum 200 emails per send.
         </p>
       </div>
+      <div className={styles.wizardNav}>
+        <button className={styles.btnGhost} onClick={() => setStep(2)}>← Back: Letter</button>
+        <button className={styles.btnGhost} onClick={() => setStep(1)}>Back: Data &amp; sender</button>
+      </div>
+      </>
+      )}
     </>
   );
 }

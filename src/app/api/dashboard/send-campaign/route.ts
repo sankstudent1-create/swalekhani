@@ -7,7 +7,9 @@ import {
   letterHtml,
   apiError,
   type SmtpRow,
+  type LetterProfile,
 } from '@/lib/dashboard/server';
+import { letterPdfBuffer } from '@/lib/dashboard/email-pdf';
 
 export const maxDuration = 300;
 
@@ -25,6 +27,8 @@ export async function POST(req: Request) {
       credentialId?: string;
       campaignId?: string;
       letters?: Letter[];
+      profile?: LetterProfile | null;
+      attachPdf?: boolean;
     };
     const letters = (b.letters || []).filter(
       (l) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test((l.email || '').trim())
@@ -54,12 +58,22 @@ export async function POST(req: Request) {
 
     for (const letter of letters) {
       try {
+        const attachments = b.attachPdf
+          ? [
+              {
+                filename: `letter-${(letter.name || 'recipient').replace(/[^a-z0-9]+/gi, '-')}.pdf`,
+                content: await letterPdfBuffer(letter.subject || '', letter.body, b.profile),
+                contentType: 'application/pdf',
+              },
+            ]
+          : undefined;
         await transporter.sendMail({
           from,
           to: letter.name ? `"${letter.name.replace(/"/g, '')}" <${letter.email.trim()}>` : letter.email.trim(),
           subject: letter.subject || '(no subject)',
           text: letter.body,
-          html: letterHtml(letter.body),
+          html: letterHtml(letter.body, b.profile, letter.subject),
+          attachments,
         });
         sent++;
         logRows.push({

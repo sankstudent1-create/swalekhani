@@ -263,7 +263,14 @@ function CampaignBuilder() {
         .map((para) =>
           para
             .replace(/\s*_{3,}\s*/g, ' ')
+            // Empty reference placeholders the AI still leaves behind
+            .replace(/\(\s*reference\s*(no\.?|number)?\s*[:.]?\s*\)/gi, '')
+            .replace(/\bdated\s+(concerning|regarding|about)\b/gi, '$1')
+            .replace(/\bearlier communication\s+(concerning|regarding)\b/gi, 'loan account communication $1')
+            // ₹ before amount-like merge fields, always
+            .replace(/(?<!₹)\{(amount_due|loan_amount|amount_paid|balance|outstanding|fee|salary|price)\}/gi, '₹{$1}')
             .replace(/\s+([.,])/g, '$1')
+            .replace(/\s{2,}/g, ' ')
             .trim()
         )
         .filter(Boolean)

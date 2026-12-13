@@ -36,6 +36,7 @@ const MENU = [
   { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
   { href: '/dashboard/people', label: 'People', Icon: IconUsers },
   { href: '/dashboard/analytics', label: 'Analytics', Icon: IconChart },
+  { href: '/dashboard/templates', label: 'My Templates', Icon: IconSparkles },
 ];
 const GENERAL = [
   { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },

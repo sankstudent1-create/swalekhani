@@ -530,3 +530,15 @@ export function parseSqlInserts(sql: string): { header: string[]; rows: string[]
   }
   return { header, rows };
 }
+
+export interface LetterTemplate {
+  id: string;
+  owner_id: string;
+  name: string;
+  category: string;
+  subject: string;
+  body: string;
+  lang: string;
+  created_at: string;
+  updated_at: string;
+}

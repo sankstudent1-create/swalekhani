@@ -19,6 +19,7 @@ import {
   type CommProfile,
   type DbRow as DbRowLike,
   type PeopleDatabase,
+  type LetterTemplate,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
@@ -87,6 +88,9 @@ function CampaignBuilder() {
   const [step, setStep] = useState(1);
   const [attachPdf, setAttachPdf] = useState(false);
   const [letterLang, setLetterLang] = useState<'en' | 'hi' | 'mr'>('en');
+  const [templates, setTemplates] = useState<LetterTemplate[]>([]);
+  const [templateName, setTemplateName] = useState('');
+  const [templateCategory, setTemplateCategory] = useState('General');
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -102,16 +106,27 @@ function CampaignBuilder() {
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
-      const [c, p, d] = await Promise.all([
+      const [c, p, d, t] = await Promise.all([
         supabase.from('cd_campaigns').select('*').order('updated_at', { ascending: false }),
         supabase.from('cd_communication_profiles').select('*').order('created_at', { ascending: false }),
         supabase.from('cd_databases').select('*').order('created_at', { ascending: false }),
+        supabase.from('cd_templates').select('*').order('updated_at', { ascending: false }),
       ]);
       const cs = (c.data as Campaign[]) ?? [];
       const ps = (p.data as CommProfile[]) ?? [];
       setCampaigns(cs);
       setProfiles(ps);
       setDatabases((d.data as PeopleDatabase[]) ?? []);
+      const ts = (t.data as LetterTemplate[]) ?? [];
+      setTemplates(ts);
+      const tpl = ts.find((x) => x.id === params.get('template'));
+      if (tpl) {
+        setName(tpl.name);
+        setSubject(tpl.subject);
+        setBody(tpl.body);
+        if (tpl.lang === 'hi' || tpl.lang === 'mr' || tpl.lang === 'en') setLetterLang(tpl.lang);
+        setStep(2);
+      }
       const def = ps.find((x) => x.is_default) ?? ps[0];
       if (def) setProfileId((cur) => cur || def.id);
       const existing = cs.find((x) => x.id === params.get('id'));
@@ -341,6 +356,44 @@ function CampaignBuilder() {
     }
   }
 
+  async function saveTemplate() {
+    const tplName = templateName.trim() || name.trim() || 'My template';
+    if (!subject.trim() && !body.trim()) {
+      setError('Write the letter first, then save it as a template.');
+      return;
+    }
+    setBusy('template');
+    setError('');
+    const supabase = getDashboardClient();
+    const { data: userData } = await supabase.auth.getUser();
+    const { data, error: err } = await supabase
+      .from('cd_templates')
+      .insert({
+        owner_id: userData.user?.id,
+        name: tplName,
+        category: templateCategory,
+        subject,
+        body,
+        lang: letterLang,
+      })
+      .select('*')
+      .single();
+    setBusy('');
+    if (err) {
+      setError(err.message);
+      return;
+    }
+    setTemplates((cur) => [data as LetterTemplate, ...cur]);
+    setTemplateName('');
+    setNotice(`Template “${tplName}” saved to your library. Reuse it anytime from My templates.`);
+    await logUsage('template_saved', 1);
+  }
+
+  async function deleteTemplate(id: string) {
+    await getDashboardClient().from('cd_templates').delete().eq('id', id);
+    setTemplates((cur) => cur.filter((x) => x.id !== id));
+  }
+
   async function bumpOutward(count: number) {
     if (!profile?.id || !count) return;
     const next = (profile.outward_next || 1) + count;
@@ -561,6 +614,65 @@ function CampaignBuilder() {
               <s.Icon size={15} /> {s.label}
             </button>
           ))}
+        </div>
+        {templates.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <div className={styles.muted} style={{ fontWeight: 650, marginBottom: 8 }}>
+              My templates library
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {templates.map((t) => (
+                <span key={t.id} style={{ display: 'inline-flex', gap: 2, alignItems: 'center' }}>
+                  <button
+                    className={styles.chip}
+                    title={`${t.category} · ${t.lang.toUpperCase()}`}
+                    onClick={() => {
+                      setSubject(t.subject);
+                      setBody(t.body);
+                      if (t.lang === 'hi' || t.lang === 'mr' || t.lang === 'en') setLetterLang(t.lang);
+                      setNotice(`Template “${t.name}” loaded.`);
+                    }}
+                  >
+                    {t.name} · {t.category}
+                  </button>
+                  <button
+                    className={styles.btnGhost}
+                    style={{ padding: '4px 8px', borderRadius: 999 }}
+                    title="Delete template"
+                    onClick={() => deleteTemplate(t.id)}
+                  >
+                    ✕
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className={styles.row} style={{ alignItems: 'end', marginBottom: 14 }}>
+          <div className={styles.field} style={{ marginBottom: 0 }}>
+            <label className={styles.label}>Save this letter as template</label>
+            <input
+              className={styles.input}
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder="Template name, e.g. Loan reminder — final"
+            />
+          </div>
+          <div className={styles.field} style={{ marginBottom: 0, maxWidth: 190 }}>
+            <label className={styles.label}>Category</label>
+            <select
+              className={styles.select}
+              value={templateCategory}
+              onChange={(e) => setTemplateCategory(e.target.value)}
+            >
+              {['General', 'Loan & Bank', 'Birthday', 'Fees', 'Invitation', 'Welcome', 'Thank You', 'Notice'].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <button className={styles.btnGhost} onClick={saveTemplate} disabled={busy === 'template'}>
+            {busy === 'template' ? 'Saving…' : 'Save template'}
+          </button>
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
           <span className={styles.muted} style={{ fontWeight: 650 }}>Letter language:</span>

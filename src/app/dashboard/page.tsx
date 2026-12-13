@@ -123,11 +123,12 @@ export default function DashboardHomePage() {
   }
 
   // Sparkline series: letters output per day, last 14 days.
-  const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+  const dayKey = (d: Date) =>
+    `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   const lettersByDay = new Map<string, number>();
   for (const e of events) {
     if (e.kind === 'letters_printed' || e.kind === 'letters_downloaded' || e.kind === 'emails_sent') {
-      const k = (e.created_at || '').slice(0, 10);
+      const k = e.created_at ? dayKey(new Date(e.created_at)) : '';
       lettersByDay.set(k, (lettersByDay.get(k) ?? 0) + e.count);
     }
   }

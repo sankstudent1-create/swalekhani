@@ -116,7 +116,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       key={n.href}
       href={n.href}
       className={
-        pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href))
+        pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href + '/'))
           ? styles.active
           : ''
       }

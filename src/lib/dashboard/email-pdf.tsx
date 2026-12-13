@@ -1,0 +1,91 @@
+/** Server-side one-recipient letter PDF for email attachment.
+ *  Uses @react-pdf/renderer (same engine as print) — pdfkit broke
+ *  in the server bundle (missing #standard-fonts, 2026-12-13). */
+import path from 'path';
+import {
+  Document, Page, Text, View, Image, StyleSheet, Font, renderToBuffer,
+} from '@react-pdf/renderer';
+import type { LetterProfile } from './server';
+
+let fontsReady = false;
+function registerFonts() {
+  if (fontsReady) return;
+  const dir = path.join(process.cwd(), 'public', 'fonts');
+  Font.register({
+    family: 'LiberationSerif',
+    fonts: [
+      { src: path.join(dir, 'LiberationSerif-Regular.ttf') },
+      { src: path.join(dir, 'LiberationSerif-Bold.ttf'), fontWeight: 'bold' },
+    ],
+  });
+  Font.register({
+    family: 'NotoSansDevanagari',
+    fonts: [{ src: path.join(dir, 'NotoSansDevanagari-Regular.ttf') }],
+  });
+  fontsReady = true;
+}
+
+const s = StyleSheet.create({
+  page: {
+    paddingTop: 52, paddingBottom: 52, paddingLeft: 56, paddingRight: 56,
+    fontFamily: 'LiberationSerif', fontSize: 11.8, lineHeight: 1.68, color: '#1c1917',
+  },
+  header: { textAlign: 'center', alignItems: 'center' },
+  org: { fontSize: 19, fontWeight: 'bold', letterSpacing: 0.4, color: '#7c2d12' },
+  headerLine: { fontSize: 10, color: '#57534e', marginTop: 2 },
+  rule: { borderTop: '2.2pt solid #ea580c', marginTop: 12 },
+  ruleThin: { borderTop: '0.7pt solid #fdba74', marginTop: 2.5, marginBottom: 16 },
+  date: { textAlign: 'right', fontSize: 11, color: '#44403c', marginBottom: 16 },
+  subject: {
+    fontWeight: 'bold', fontSize: 12.5, marginBottom: 16,
+    textDecoration: 'underline', textDecorationColor: '#fdba74',
+  },
+  body: { marginBottom: 14, textAlign: 'justify' },
+  salutation: { marginBottom: 14 },
+  footer: {
+    marginTop: 44, paddingTop: 8, borderTop: '0.7pt solid #e7e5e4',
+    textAlign: 'center', color: '#78716c', fontSize: 9,
+  },
+});
+
+export async function letterPdfBuffer(
+  subject: string,
+  body: string,
+  profile?: LetterProfile | null
+): Promise<Buffer> {
+  registerFonts();
+  const dateStr = new Date().toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const paragraphs = body.split(/\n{2,}/).filter((p) => p.trim());
+  const contact = profile
+    ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
+    : '';
+  const doc = (
+    <Document title={subject || 'Letter'}>
+      <Page size="A4" style={s.page}>
+        {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
+          <View style={s.header}>
+            {!!profile.logo_url && (
+              <Image src={profile.logo_url} style={{ height: 52, objectFit: 'contain', marginBottom: 6 }} />
+            )}
+            {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
+            {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
+            {!!contact && <Text style={s.headerLine}>{contact}</Text>}
+          </View>
+        )}
+        <View style={s.rule} />
+        <View style={s.ruleThin} />
+        <Text style={s.date}>Date: {dateStr}</Text>
+        {!!subject && <Text style={s.subject}>Subject: {subject}</Text>}
+        {paragraphs.map((p, i) => (
+          <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
+            {p}
+          </Text>
+        ))}
+        {!!profile?.footer_text && <Text style={s.footer}>{profile.footer_text}</Text>}
+      </Page>
+    </Document>
+  );
+  return renderToBuffer(doc);
+}

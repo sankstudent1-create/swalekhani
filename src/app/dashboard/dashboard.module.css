@@ -524,7 +524,7 @@
 }
 
 /* Redesign polish (screenshot review 2026-12-13) */
-.loginArtRight { padding-left: 84px; }
+.loginArtRight { padding-left: 124px; }
 .floatField input::placeholder { color: var(--cd-muted); opacity: 0.85; }
 .loginFormSide input[type='checkbox'] { accent-color: #ea580c; width: 16px; height: 16px; }
 .sideNav a.active::before { left: -12px; }

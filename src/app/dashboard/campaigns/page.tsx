@@ -83,6 +83,7 @@ function CampaignBuilder() {
   const [databaseId, setDatabaseId] = useState(params.get('db') ?? '');
   const [filters, setFilters] = useState<CampaignFilter[]>([]);
   const [previewIdx, setPreviewIdx] = useState(0);
+  const [previewTab, setPreviewTab] = useState<'pdf' | 'email' | 'whatsapp'>('pdf');
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -649,12 +650,100 @@ function CampaignBuilder() {
                 Next <IconArrowRight />
               </button>
             </div>
+            <div style={{ display: 'flex', gap: 8, marginBottom: 12, flexWrap: 'wrap' }}>
+              {(
+                [
+                  ['pdf', 'PDF / Print look'],
+                  ['email', 'Email look'],
+                  ['whatsapp', 'WhatsApp look'],
+                ] as const
+              ).map(([tab, label]) => (
+                <button
+                  key={tab}
+                  className={previewTab === tab ? styles.btn : styles.btnGhost}
+                  style={{ borderRadius: 999 }}
+                  onClick={() => setPreviewTab(tab)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            {previewTab === 'email' && (
+              <div className={styles.emailPreview}>
+                <div className={styles.emailHead}>
+                  <span className={styles.avatar}>
+                    {(profile?.name || profile?.organisation || 'S').charAt(0).toUpperCase()}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{profile?.name || profile?.organisation || 'Your Name'}</strong>
+                    <div className={styles.muted} style={{ fontSize: 12 }}>
+                      to {nameColumn ? previewRow[nameColumn.key] : 'recipient'}
+                      {emailColumn ? ` <${previewRow[emailColumn.key] || ''}>` : ''}
+                    </div>
+                  </div>
+                  <span className={styles.muted} style={{ marginLeft: 'auto', fontSize: 12 }}>now</span>
+                </div>
+                <div className={styles.emailSubject}>{mergeFields(subject || '(no subject)', previewRow)}</div>
+                <div className={styles.emailBody}>
+                  {mergeFields(body || '(letter body is empty)', previewRow)
+                    .split(/\n{2,}/)
+                    .filter((p) => p.trim())
+                    .map((p, i) => (
+                      <p key={i} style={{ margin: '0 0 12px', whiteSpace: 'pre-wrap' }}>{p}</p>
+                    ))}
+                  {profile && (
+                    <p style={{ margin: '18px 0 0', color: '#57534e' }}>
+                      {[profile.signature_name || profile.name, profile.designation, profile.organisation]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </p>
+                  )}
+                </div>
+                <p className={styles.muted} style={{ fontSize: 12, margin: '10px 2px 0' }}>
+                  This is how the email appears in the recipient inbox.
+                </p>
+              </div>
+            )}
+            {previewTab === 'whatsapp' && (
+              <div className={styles.waPreview}>
+                <div className={styles.waHead}>
+                  <span className={styles.avatar} style={{ background: '#25d366' }}>
+                    {(nameColumn ? previewRow[nameColumn.key] : 'R').charAt(0).toUpperCase()}
+                  </span>
+                  <div>
+                    <strong style={{ color: '#fff' }}>
+                      {nameColumn ? previewRow[nameColumn.key] : 'Recipient'}
+                    </strong>
+                    <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,.85)' }}>online</div>
+                  </div>
+                </div>
+                <div className={styles.waChat}>
+                  <div className={styles.waBubble}>
+                    <div style={{ whiteSpace: 'pre-wrap' }}>
+                      {mergeFields(body || '(letter body is empty)', previewRow)}
+                    </div>
+                    <div className={styles.waMeta}>
+                      {new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })} ✓✓
+                    </div>
+                  </div>
+                </div>
+                <p className={styles.muted} style={{ fontSize: 12, margin: '10px 2px 0' }}>
+                  This is how the WhatsApp message appears to the recipient.
+                </p>
+              </div>
+            )}
+            {previewTab === 'pdf' && (
+              <>
             <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 12.5 }}>
               Exact preview — this is precisely how the PDF and print will look.
             </p>
             <div className={styles.letterPreview}>
-              {profile && (profile.organisation || profile.header_text) && (
+              {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
                 <div style={{ textAlign: 'center' }}>
+                  {profile.logo_url && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profile.logo_url} alt="Logo" style={{ height: 58, objectFit: 'contain', marginBottom: 6 }} />
+                  )}
                   {profile.organisation && (
                     <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
                       {profile.organisation}
@@ -706,7 +795,13 @@ function CampaignBuilder() {
               {profile && (profile.signature_name || profile.name) && (
                 <div style={{ marginTop: 30 }}>
                   Yours faithfully,
-                  <div style={{ marginTop: 40, fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
+                  {profile.signature_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profile.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px' }} />
+                  ) : (
+                    <div style={{ height: 40 }} />
+                  )}
+                  <div style={{ fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
                   {profile.designation && <div>{profile.designation}</div>}
                   {profile.organisation && <div>{profile.organisation}</div>}
                 </div>
@@ -729,6 +824,8 @@ function CampaignBuilder() {
                 </div>
               )}
             </div>
+              </>
+            )}
           </>
         ) : (
           <p className={styles.muted}>

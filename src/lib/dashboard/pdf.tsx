@@ -3,7 +3,7 @@
  * print-ready PDF. Uses the same @react-pdf/renderer as the studio.
  */
 import React from 'react';
-import { Document, Page, Text, View, StyleSheet, Font, pdf } from '@react-pdf/renderer';
+import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from '@react-pdf/renderer';
 import { mergeFields, type CommProfile, type DbRow } from './client';
 
 // Real fonts with the ₹ glyph + Devanagari fallback — the built-in
@@ -85,8 +85,11 @@ function LetterPage({
   const paragraphs = mergedBody.split(/\n{2,}/).filter((p) => p.trim());
   return (
     <Page size="A4" style={s.page}>
-      {profile && (profile.organisation || profile.header_text) && (
+      {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
         <View style={s.header}>
+          {!!profile.logo_url && (
+            <Image src={profile.logo_url} style={{ height: 52, objectFit: 'contain', marginBottom: 6 }} />
+          )}
           {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
           {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
           {!!(profile.address || profile.phone || profile.email) && (
@@ -108,7 +111,12 @@ function LetterPage({
       {profile && (profile.signature_name || profile.name) && (
         <View style={s.sign}>
           <Text>Yours faithfully,</Text>
-          <Text style={{ marginTop: 34, fontWeight: 'bold' }}>
+          {profile.signature_url ? (
+            <Image src={profile.signature_url} style={{ height: 48, objectFit: 'contain', marginTop: 8 }} />
+          ) : (
+            <View style={{ height: 34 }} />
+          )}
+          <Text style={{ fontWeight: 'bold' }}>
             {profile.signature_name || profile.name}
           </Text>
           {!!profile.designation && <Text>{profile.designation}</Text>}

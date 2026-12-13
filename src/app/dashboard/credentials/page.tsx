@@ -26,6 +26,7 @@ export default function CredentialsPage() {
   });
   const [hint, setHint] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [editingId, setEditingId] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -65,15 +66,23 @@ export default function CredentialsPage() {
         '/api/dashboard/smtp',
         {
           method: 'POST',
-          body: JSON.stringify({ ...form, port: parseInt(form.port, 10) || 465 }),
+          body: JSON.stringify({ ...form, id: editingId || undefined, port: parseInt(form.port, 10) || 465 }),
         }
       );
-      setCreds((cur) => [
-        credential,
-        ...cur.map((c) => (credential.is_default ? { ...c, is_default: false } : c)),
-      ]);
+      setCreds((cur) => {
+        const rest = cur
+          .filter((c) => c.id !== credential.id)
+          .map((c) => (credential.is_default ? { ...c, is_default: false } : c));
+        return [credential, ...rest];
+      });
+      const wasEditing = Boolean(editingId);
+      setEditingId('');
       setForm({ ...form, password: '', name: '' });
-      setNotice('Credential saved securely. Now tap "Send test" to verify it works.');
+      setNotice(
+        wasEditing
+          ? 'Credential updated. Tap "Send test" to verify it still works.'
+          : 'Credential saved securely. Now tap "Send test" to verify it works.'
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save credential.');
     } finally {
@@ -174,6 +183,23 @@ export default function CredentialsPage() {
                 </button>
                 <button
                   className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  onClick={() => {
+                    setEditingId(c.id);
+                    setForm({
+                      name: c.name || '', from_name: c.from_name || '',
+                      from_email: c.from_email, host: c.host,
+                      port: String(c.port), secure: c.secure,
+                      username: c.username || c.from_email, password: '',
+                      is_default: c.is_default,
+                    });
+                    setHint('Editing — leave password blank to keep the saved password, or type a new one to replace it.');
+                    window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
+                  }}
+                >
+                  Edit
+                </button>
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
                   style={confirmDelete === c.id ? { background: '#dc2626', color: '#fff', borderColor: '#dc2626' } : undefined}
                   onClick={() => remove(c.id)}
                 >
@@ -191,7 +217,7 @@ export default function CredentialsPage() {
             <IconPlus size={17} />
           </span>
           <div>
-            <h2>Add email credential</h2>
+            <h2>{editingId ? 'Edit email credential' : 'Add email credential'}</h2>
             <p>Type your email — server settings fill automatically.</p>
           </div>
         </div>
@@ -267,11 +293,13 @@ export default function CredentialsPage() {
               />
             </div>
             <div className={styles.field}>
-              <label className={styles.label}>Password / App Password *</label>
+              <label className={styles.label}>
+                Password / App Password {editingId ? '(blank = keep saved)' : '*'}
+              </label>
               <input
                 className={styles.input}
                 type="password"
-                required
+                required={!editingId}
                 value={form.password}
                 onChange={(e) => setForm({ ...form, password: e.target.value })}
                 placeholder="Stored encrypted, never shown again"
@@ -287,9 +315,23 @@ export default function CredentialsPage() {
             />
             Use as default sender for campaigns
           </label>
-          <button className={styles.btn} disabled={busy === 'save'}>
-            <IconKey size={16} /> {busy === 'save' ? 'Saving…' : 'Save credential securely'}
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button className={styles.btn} disabled={busy === 'save'}>
+              <IconKey size={16} />{' '}
+              {busy === 'save'
+                ? editingId ? 'Updating…' : 'Saving…'
+                : editingId ? 'Update credential' : 'Save credential securely'}
+            </button>
+            {editingId && (
+              <button
+                type="button"
+                className={styles.btnGhost}
+                onClick={() => { setEditingId(''); setHint(''); }}
+              >
+                Cancel edit
+              </button>
+            )}
+          </div>
         </form>
       </div>
     </>

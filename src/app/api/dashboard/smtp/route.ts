@@ -34,7 +34,8 @@ export async function POST(req: Request) {
     const password = String(b.password || '');
     if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(fromEmail)) throw new Error('Enter a valid sender email.');
     if (!host) throw new Error('SMTP host is required.');
-    if (!password) throw new Error('SMTP password / app password is required.');
+    const editId = String(b.id || '').trim();
+    if (!password && !editId) throw new Error('SMTP password / app password is required.');
     const isDefault = Boolean(b.is_default);
     if (isDefault) {
       await supabase
@@ -42,22 +43,23 @@ export async function POST(req: Request) {
         .update({ is_default: false })
         .eq('user_id', userId);
     }
-    const { data, error } = await supabase
-      .from('cd_smtp_credentials')
-      .insert({
-        user_id: userId,
-        name: String(b.name || '').trim(),
-        from_name: String(b.from_name || '').trim(),
-        from_email: fromEmail,
-        host,
-        port: Math.min(65535, Math.max(1, parseInt(String(b.port || '465'), 10) || 465)),
-        secure: b.secure !== false,
-        username: String(b.username || fromEmail).trim(),
-        password_enc: encryptSecret(password),
-        is_default: isDefault,
-      })
-      .select(SAFE_FIELDS)
-      .single();
+    const fields: Record<string, unknown> = {
+      name: String(b.name || '').trim(),
+      from_name: String(b.from_name || '').trim(),
+      from_email: fromEmail,
+      host,
+      port: Math.min(65535, Math.max(1, parseInt(String(b.port || '465'), 10) || 465)),
+      secure: b.secure !== false,
+      username: String(b.username || fromEmail).trim(),
+      is_default: isDefault,
+      updated_at: new Date().toISOString(),
+    };
+    // Edit: blank password keeps the saved one; new password replaces it.
+    if (password) fields.password_enc = encryptSecret(password);
+    const query = editId
+      ? supabase.from('cd_smtp_credentials').update(fields).eq('id', editId).eq('user_id', userId)
+      : supabase.from('cd_smtp_credentials').insert({ ...fields, user_id: userId });
+    const { data, error } = await query.select(SAFE_FIELDS).single();
     if (error) throw error;
     return Response.json({ credential: data });
   } catch (err) {

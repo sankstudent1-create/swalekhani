@@ -585,3 +585,14 @@
 @media (max-width: 640px) {
   .letterPreview { padding: 26px 20px 22px; font-size: 13.5px; }
 }
+
+/* Email + WhatsApp appearance previews */
+.emailPreview { max-width: 760px; margin: 0 auto; background: #fff; border: 1px solid var(--cd-border); border-radius: 18px; padding: 20px 22px; box-shadow: var(--cd-shadow); color: #1c1917; }
+.emailHead { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #f0ebe2; }
+.emailSubject { font-family: var(--font-jakarta), sans-serif; font-weight: 750; font-size: 18px; margin: 16px 0 12px; }
+.emailBody { font-size: 14.5px; line-height: 1.7; }
+.waPreview { max-width: 430px; margin: 0 auto; border-radius: 24px; overflow: hidden; box-shadow: var(--cd-shadow-lg); border: 1px solid var(--cd-border); }
+.waHead { background: #075e54; display: flex; align-items: center; gap: 12px; padding: 14px 18px; }
+.waChat { background: #ece5dd; background-image: radial-gradient(rgba(0,0,0,.05) 1px, transparent 1px); background-size: 18px 18px; padding: 22px 16px 30px; min-height: 260px; }
+.waBubble { background: #dcf8c6; border-radius: 12px 12px 2px 12px; padding: 12px 14px 8px; max-width: 88%; margin-left: auto; font-size: 14px; line-height: 1.6; color: #111b21; box-shadow: 0 1px 2px rgba(0,0,0,.15); }
+.waMeta { text-align: right; font-size: 11px; color: #53bdeb; margin-top: 6px; }

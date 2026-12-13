@@ -101,14 +101,19 @@ const escHtml = (t: string) =>
 /** Email HTML that looks like the PDF letter: letterhead header,
  *  double rule, subject, justified body, signature, footer. */
 export function letterHtml(body: string, profile?: LetterProfile | null, subject?: string): string {
-  const paras = escHtml(body)
+  const paraList = escHtml(body)
     .split(/\n{2,}/)
-    .filter((p) => p.trim())
+    .filter((p) => p.trim());
+  const subjectPara = subject
+    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
+    : '';
+  const paras = paraList
     .map(
-      (p) =>
-        `<p style="margin:0 0 14px;text-align:justify">${p.replace(/\n/g, '<br>')}</p>`
+      (p, i) =>
+        `<p style="margin:0 0 14px;${i === 0 && p.length < 60 ? '' : 'text-align:justify'}">${p.replace(/\n/g, '<br>')}</p>` +
+        (i === 0 ? subjectPara : '')
     )
-    .join('');
+    .join('') || subjectPara;
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
     : '';
@@ -122,9 +127,6 @@ export function letterHtml(body: string, profile?: LetterProfile | null, subject
       <div style="border-top:2.2px solid #ea580c;margin-top:12px"></div>
       <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
     : '';
-  const subjectHtml = subject
-    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
-    : '';
   const sign = profile?.signature_url
     ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px 0 2px">`
     : '';
@@ -135,7 +137,7 @@ export function letterHtml(body: string, profile?: LetterProfile | null, subject
   const bodyWithSign = sign
     ? paras.replace('Yours faithfully,', `Yours faithfully,${sign}`)
     : paras;
-  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
+  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${bodyWithSign}${footer}</div></div>`;
 }
 
 export function apiError(err: unknown): Response {

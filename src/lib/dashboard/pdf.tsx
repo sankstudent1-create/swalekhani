@@ -102,12 +102,19 @@ function LetterPage({
       <View style={s.rule} />
       <View style={s.ruleThin} />
       <Text style={s.date}>Date: {dateStr}</Text>
-      {!!mergedSubject && <Text style={s.subject}>Subject: {mergedSubject}</Text>}
       {paragraphs.map((p, i) => (
-        <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
-          {p}
-        </Text>
+        <>
+          <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
+            {p}
+          </Text>
+          {i === 0 && !!mergedSubject && (
+            <Text style={s.subject}>Subject: {mergedSubject}</Text>
+          )}
+        </>
       ))}
+      {paragraphs.length === 0 && !!mergedSubject && (
+        <Text style={s.subject}>Subject: {mergedSubject}</Text>
+      )}
       {profile && (profile.signature_name || profile.name) && (
         <View style={s.sign}>
           <Text>Yours faithfully,</Text>

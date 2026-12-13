@@ -85,7 +85,7 @@ function CampaignBuilder() {
   const [previewIdx, setPreviewIdx] = useState(0);
   const [previewTab, setPreviewTab] = useState<'pdf' | 'email' | 'whatsapp'>('pdf');
   const [step, setStep] = useState(1);
-  const [attachPdf, setAttachPdf] = useState(true);
+  const [attachPdf, setAttachPdf] = useState(false);
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -904,30 +904,31 @@ function CampaignBuilder() {
                   day: 'numeric', month: 'long', year: 'numeric',
                 })}
               </div>
-              {subject && (
-                <div
-                  style={{
-                    fontWeight: 700, fontSize: 14.5, marginBottom: 16,
-                    textDecoration: 'underline', textDecorationColor: '#fdba74',
-                  }}
-                >
-                  Subject: {mergeFields(subject, previewRow)}
-                </div>
-              )}
               {mergeFields(body || '(letter body is empty)', previewRow)
                 .split(/\n{2,}/)
                 .filter((p) => p.trim())
                 .map((p, i) => (
-                  <p
-                    key={i}
-                    style={{
-                      margin: '0 0 14px',
-                      textAlign: i === 0 && p.length < 60 ? 'left' : 'justify',
-                      whiteSpace: 'pre-wrap',
-                    }}
-                  >
-                    {p}
-                  </p>
+                  <div key={i}>
+                    <p
+                      style={{
+                        margin: '0 0 14px',
+                        textAlign: i === 0 && p.length < 60 ? 'left' : 'justify',
+                        whiteSpace: 'pre-wrap',
+                      }}
+                    >
+                      {p}
+                    </p>
+                    {i === 0 && subject && (
+                      <div
+                        style={{
+                          fontWeight: 700, fontSize: 14.5, marginBottom: 16,
+                          textDecoration: 'underline', textDecorationColor: '#fdba74',
+                        }}
+                      >
+                        Subject: {mergeFields(subject, previewRow)}
+                      </div>
+                    )}
+                  </div>
                 ))}
               {profile && (profile.signature_name || profile.name) && (
                 <div style={{ marginTop: 30 }}>

@@ -77,12 +77,17 @@ export async function letterPdfBuffer(
         <View style={s.rule} />
         <View style={s.ruleThin} />
         <Text style={s.date}>Date: {dateStr}</Text>
-        {!!subject && <Text style={s.subject}>Subject: {subject}</Text>}
         {paragraphs.map((p, i) => (
-          <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
-            {p}
-          </Text>
+          <>
+            <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
+              {p}
+            </Text>
+            {i === 0 && !!subject && <Text style={s.subject}>Subject: {subject}</Text>}
+          </>
         ))}
+        {paragraphs.length === 0 && !!subject && (
+          <Text style={s.subject}>Subject: {subject}</Text>
+        )}
         {!!profile?.footer_text && <Text style={s.footer}>{profile.footer_text}</Text>}
       </Page>
     </Document>

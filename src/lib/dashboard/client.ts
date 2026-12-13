@@ -223,7 +223,8 @@ function detectType(label: string, values: string[]): DbColumn['type'] {
   const l = label.toLowerCase();
   if (/email|mail/.test(l)) return 'email';
   if (/phone|mobile|contact|whatsapp/.test(l)) return 'phone';
-  if (/date|dob|birth|due/.test(l)) return 'date';
+  if (/amount|balance|paid|total|price/.test(l)) return 'number';
+  if (/date|dob|birth/.test(l)) return 'date';
   const sample = values.filter(Boolean).slice(0, 20);
   if (sample.length && sample.every((v) => !Number.isNaN(parseFloat(v.replace(/[,₹\s]/g, ''))) && /^[₹\d,.\s-]+$/.test(v)))
     return 'number';

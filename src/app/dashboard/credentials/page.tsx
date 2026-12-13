@@ -326,7 +326,10 @@ export default function CredentialsPage() {
               <button
                 type="button"
                 className={styles.btnGhost}
-                onClick={() => { setEditingId(''); setHint(''); }}
+                onClick={() => {
+                  setEditingId(''); setHint('');
+                  setForm({ name: '', from_name: '', from_email: '', host: '', port: '465', secure: true, username: '', password: '', is_default: true });
+                }}
               >
                 Cancel edit
               </button>

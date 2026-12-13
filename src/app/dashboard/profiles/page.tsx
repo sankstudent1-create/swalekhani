@@ -309,7 +309,7 @@ export default function ProfilesPage() {
         <p className={styles.muted} style={{ marginTop: 0 }}>
           Click the header line or footer line inside the paper to edit them inline.
         </p>
-        <div className={styles.letterPreview}>
+        <div className={styles.letterPreview} key={editingId ?? 'new-profile'}>
           <div style={{ textAlign: 'center' }}>
             {form.logo_url && (
               // eslint-disable-next-line @next/next/no-img-element

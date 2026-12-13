@@ -11,7 +11,7 @@ import { IconTrash, IconMail, IconUpload, IconEye, IconCheck } from '../icons';
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
   address: '', header_text: '', footer_text: '', signature_name: '',
-  logo_url: '', signature_url: '', is_default: false,
+  logo_url: '', signature_url: '', logo_position: 'center', logo_size: 'medium', is_default: false,
 };
 
 /** Resize an image file to a data URL (max dimension). */
@@ -194,7 +194,9 @@ export default function ProfilesPage() {
                     email: p.email, phone: p.phone, address: p.address,
                     header_text: p.header_text, footer_text: p.footer_text,
                     signature_name: p.signature_name, logo_url: p.logo_url ?? '',
-                    signature_url: p.signature_url ?? '', is_default: p.is_default,
+                    signature_url: p.signature_url ?? '',
+                    logo_position: p.logo_position ?? 'center',
+                    logo_size: p.logo_size ?? 'medium', is_default: p.is_default,
                   });
                   setRawSign('');
                   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -267,6 +269,32 @@ export default function ProfilesPage() {
                 </>
               )}
             </div>
+            <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
+              <span className={styles.muted} style={{ alignSelf: 'center' }}>Logo position:</span>
+              {(['left', 'center', 'right'] as const).map((pos) => (
+                <button
+                  key={pos}
+                  type="button"
+                  className={form.logo_position === pos ? styles.btn : styles.btnGhost}
+                  style={{ borderRadius: 999, textTransform: 'capitalize' }}
+                  onClick={() => setForm((f) => ({ ...f, logo_position: pos }))}
+                >
+                  {pos === 'center' ? 'Centre' : pos}
+                </button>
+              ))}
+              <span className={styles.muted} style={{ alignSelf: 'center', marginLeft: 8 }}>Size:</span>
+              {(['small', 'medium', 'large'] as const).map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  className={form.logo_size === size ? styles.btn : styles.btnGhost}
+                  style={{ borderRadius: 999, textTransform: 'capitalize' }}
+                  onClick={() => setForm((f) => ({ ...f, logo_size: size }))}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Signature photo → clear black sign</label>
@@ -310,10 +338,23 @@ export default function ProfilesPage() {
           Click the header line or footer line inside the paper to edit them inline.
         </p>
         <div className={styles.letterPreview} key={editingId ?? 'new-profile'}>
-          <div style={{ textAlign: 'center' }}>
+          <div
+            style={{
+              textAlign:
+                form.logo_position === 'left' ? 'left' : form.logo_position === 'right' ? 'right' : 'center',
+            }}
+          >
             {form.logo_url && (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={form.logo_url} alt="Logo" style={{ height: 58, objectFit: 'contain', marginBottom: 6 }} />
+              <img
+                src={form.logo_url}
+                alt="Logo"
+                style={{
+                  height: form.logo_size === 'small' ? 40 : form.logo_size === 'large' ? 84 : 58,
+                  objectFit: 'contain',
+                  marginBottom: 6,
+                }}
+              />
             )}
             <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
               {form.organisation || 'Your Organisation'}

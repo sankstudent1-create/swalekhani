@@ -876,10 +876,27 @@ function CampaignBuilder() {
             </p>
             <div className={styles.letterPreview}>
               {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
-                <div style={{ textAlign: 'center' }}>
+                <div
+                  style={{
+                    textAlign:
+                      profile.logo_position === 'left'
+                        ? 'left'
+                        : profile.logo_position === 'right'
+                          ? 'right'
+                          : 'center',
+                  }}
+                >
                   {profile.logo_url && (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={profile.logo_url} alt="Logo" style={{ height: 58, objectFit: 'contain', marginBottom: 6 }} />
+                    <img
+                      src={profile.logo_url}
+                      alt="Logo"
+                      style={{
+                        height: profile.logo_size === 'small' ? 40 : profile.logo_size === 'large' ? 84 : 58,
+                        objectFit: 'contain',
+                        marginBottom: 6,
+                      }}
+                    />
                   )}
                   {profile.organisation && (
                     <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
@@ -904,31 +921,30 @@ function CampaignBuilder() {
                   day: 'numeric', month: 'long', year: 'numeric',
                 })}
               </div>
+              {subject && (
+                <div
+                  style={{
+                    fontWeight: 700, fontSize: 14.5, marginBottom: 16,
+                    textDecoration: 'underline', textDecorationColor: '#fdba74',
+                  }}
+                >
+                  Subject: {mergeFields(subject, previewRow)}
+                </div>
+              )}
               {mergeFields(body || '(letter body is empty)', previewRow)
                 .split(/\n{2,}/)
                 .filter((p) => p.trim())
                 .map((p, i) => (
-                  <div key={i}>
-                    <p
-                      style={{
-                        margin: '0 0 14px',
-                        textAlign: i === 0 && p.length < 60 ? 'left' : 'justify',
-                        whiteSpace: 'pre-wrap',
-                      }}
-                    >
-                      {p}
-                    </p>
-                    {i === 0 && subject && (
-                      <div
-                        style={{
-                          fontWeight: 700, fontSize: 14.5, marginBottom: 16,
-                          textDecoration: 'underline', textDecorationColor: '#fdba74',
-                        }}
-                      >
-                        Subject: {mergeFields(subject, previewRow)}
-                      </div>
-                    )}
-                  </div>
+                  <p
+                    key={i}
+                    style={{
+                      margin: '0 0 14px',
+                      textAlign: i === 0 && p.length < 60 ? 'left' : 'justify',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {p}
+                  </p>
                 ))}
               {profile && (profile.signature_name || profile.name) && (
                 <div style={{ marginTop: 30 }}>

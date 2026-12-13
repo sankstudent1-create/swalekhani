@@ -2,3 +2,6 @@
 alter table public.cd_communication_profiles
   add column if not exists logo_url text not null default '',
   add column if not exists signature_url text not null default '';
+alter table public.cd_communication_profiles
+  add column if not exists logo_position text not null default 'center',
+  add column if not exists logo_size text not null default 'medium';

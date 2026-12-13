@@ -93,6 +93,8 @@ export interface LetterProfile {
   signature_name?: string;
   logo_url?: string;
   signature_url?: string;
+  logo_position?: string;
+  logo_size?: string;
 }
 
 const escHtml = (t: string) =>
@@ -101,25 +103,23 @@ const escHtml = (t: string) =>
 /** Email HTML that looks like the PDF letter: letterhead header,
  *  double rule, subject, justified body, signature, footer. */
 export function letterHtml(body: string, profile?: LetterProfile | null, subject?: string): string {
-  const paraList = escHtml(body)
+  const paras = escHtml(body)
     .split(/\n{2,}/)
-    .filter((p) => p.trim());
-  const subjectPara = subject
-    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
-    : '';
-  const paras = paraList
+    .filter((p) => p.trim())
     .map(
       (p, i) =>
-        `<p style="margin:0 0 14px;${i === 0 && p.length < 60 ? '' : 'text-align:justify'}">${p.replace(/\n/g, '<br>')}</p>` +
-        (i === 0 ? subjectPara : '')
+        `<p style="margin:0 0 14px;${i === 0 && p.length < 60 ? '' : 'text-align:justify'}">${p.replace(/\n/g, '<br>')}</p>`
     )
-    .join('') || subjectPara;
+    .join('');
+  const subjectHtml = subject
+    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
+    : '';
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
     : '';
   const header = profile
-    ? `<div style="text-align:center">
-        ${profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:56px;object-fit:contain;margin-bottom:6px">` : ''}
+    ? `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
+        ${profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;margin-bottom:6px">` : ''}
         ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
         ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
         ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
@@ -137,7 +137,7 @@ export function letterHtml(body: string, profile?: LetterProfile | null, subject
   const bodyWithSign = sign
     ? paras.replace('Yours faithfully,', `Yours faithfully,${sign}`)
     : paras;
-  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${bodyWithSign}${footer}</div></div>`;
+  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
 }
 
 export function apiError(err: unknown): Response {

@@ -17,6 +17,12 @@ interface Stats {
   people: number;
   imports: number;
   recent: { kind: string; count: number; created_at: string }[];
+  emailLog: {
+    recipient_email: string; recipient_name: string; subject: string;
+    status: string; error: string; created_at: string;
+  }[];
+  loginLog: { event: string; created_at: string }[];
+  last7: { day: string; emails: number; letters: number }[];
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -33,16 +39,25 @@ export default function AnalyticsPage() {
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
-      const [{ data: events }, { data: sends }, { data: camps }, { data: dbs }] =
+      const [{ data: events }, { data: sends }, { data: camps }, { data: dbs }, { data: logins }] =
         await Promise.all([
           supabase
             .from('cd_usage_events')
             .select('kind,count,created_at')
             .order('created_at', { ascending: false })
-            .limit(200),
-          supabase.from('cd_email_sends').select('status'),
+            .limit(500),
+          supabase
+            .from('cd_email_sends')
+            .select('recipient_email,recipient_name,subject,status,error,created_at')
+            .order('created_at', { ascending: false })
+            .limit(50),
           supabase.from('cd_campaigns').select('id'),
           supabase.from('cd_databases').select('row_count'),
+          supabase
+            .from('cd_login_logs')
+            .select('event,created_at')
+            .order('created_at', { ascending: false })
+            .limit(10),
         ]);
       const ev = (events as { kind: string; count: number; created_at: string }[]) ?? [];
       const sum = (kind: string) =>
@@ -58,7 +73,25 @@ export default function AnalyticsPage() {
         databases: dbRows.length,
         people: dbRows.reduce((n, d) => n + (d.row_count || 0), 0),
         imports: sum('database_imported'),
-        recent: ev.slice(0, 10),
+        recent: ev.slice(0, 15),
+        emailLog:
+          (sends as Stats['emailLog']) ?? [],
+        loginLog: (logins as Stats['loginLog']) ?? [],
+        last7: Array.from({ length: 7 }, (_, i) => {
+          const d = new Date();
+          d.setDate(d.getDate() - (6 - i));
+          const key = d.toLocaleDateString('en-CA');
+          const dayEvents = ev.filter(
+            (e) => new Date(e.created_at).toLocaleDateString('en-CA') === key
+          );
+          return {
+            day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
+            emails: dayEvents.filter((e) => e.kind === 'emails_sent').reduce((n, e) => n + e.count, 0),
+            letters: dayEvents
+              .filter((e) => e.kind === 'letters_printed' || e.kind === 'letters_downloaded')
+              .reduce((n, e) => n + e.count, 0),
+          };
+        }),
       });
     })();
   }, []);
@@ -153,6 +186,102 @@ export default function AnalyticsPage() {
                 {r.count > 1 ? ` × ${r.count}` : ''} —{' '}
                 {new Date(r.created_at).toLocaleString('en-IN', {
                   day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+                })}
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+
+      <div className={styles.card} style={{ marginTop: 16 }}>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>
+          Last 7 days
+        </h3>
+        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: 110 }}>
+          {stats.last7.map((d, i) => {
+            const total = d.emails + d.letters;
+            const peak = Math.max(1, ...stats.last7.map((x) => x.emails + x.letters));
+            return (
+              <div key={i} style={{ flex: 1, textAlign: 'center' }}>
+                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{total || ''}</div>
+                <div
+                  style={{
+                    height: Math.max(6, (total / peak) * 72),
+                    borderRadius: 8,
+                    background:
+                      total > 0
+                        ? 'linear-gradient(180deg,#f26a36,#ea580c)'
+                        : 'repeating-linear-gradient(45deg,#e7e5e4 0 5px,#f5f5f4 5px 10px)',
+                  }}
+                />
+                <div className={styles.muted} style={{ fontSize: 11.5, marginTop: 5 }}>{d.day}</div>
+              </div>
+            );
+          })}
+        </div>
+        <p className={styles.muted} style={{ marginBottom: 0 }}>
+          Emails + printed/downloaded letters per day.
+        </p>
+      </div>
+
+      <div className={styles.card} style={{ marginTop: 16 }}>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>
+          Email log — every send, saved
+        </h3>
+        {stats.emailLog.length === 0 ? (
+          <p className={styles.muted}>No emails sent yet. Every campaign email will be logged here with time and status.</p>
+        ) : (
+          <div className={styles.tableWrap}>
+            <table className={styles.table}>
+              <thead>
+                <tr><th>Time</th><th>To</th><th>Subject</th><th>Status</th></tr>
+              </thead>
+              <tbody>
+                {stats.emailLog.map((log, i) => (
+                  <tr key={i}>
+                    <td style={{ whiteSpace: 'nowrap' }}>
+                      {new Date(log.created_at).toLocaleString('en-IN', {
+                        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
+                      })}
+                    </td>
+                    <td>{log.recipient_name ? `${log.recipient_name} <${log.recipient_email}>` : log.recipient_email}</td>
+                    <td>{log.subject || '—'}</td>
+                    <td>
+                      <span
+                        className={styles.badge}
+                        style={
+                          log.status === 'sent'
+                            ? { background: '#dcfce7', color: '#166534' }
+                            : { background: '#fee2e2', color: '#991b1b' }
+                        }
+                        title={log.error || ''}
+                      >
+                        {log.status === 'sent' ? 'Sent' : 'Failed'}
+                      </span>
+                      {log.status !== 'sent' && log.error ? (
+                        <div className={styles.muted} style={{ fontSize: 11.5 }}>{log.error}</div>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      <div className={styles.card} style={{ marginTop: 16 }}>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>Login log</h3>
+        {stats.loginLog.length === 0 ? (
+          <p className={styles.muted}>No logins recorded yet.</p>
+        ) : (
+          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
+            {stats.loginLog.map((log, i) => (
+              <li key={i}>
+                Signed in —{' '}
+                {new Date(log.created_at).toLocaleString('en-IN', {
+                  day: 'numeric', month: 'short', year: 'numeric',
+                  hour: 'numeric', minute: '2-digit',
                 })}
               </li>
             ))}

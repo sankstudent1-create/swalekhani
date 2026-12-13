@@ -86,9 +86,32 @@ function LetterPage({
   return (
     <Page size="A4" style={s.page}>
       {profile && (profile.organisation || profile.header_text || profile.logo_url) && (
-        <View style={s.header}>
+        <View
+          style={{
+            ...s.header,
+            alignItems:
+              profile.logo_position === 'left'
+                ? 'flex-start'
+                : profile.logo_position === 'right'
+                  ? 'flex-end'
+                  : 'center',
+            textAlign:
+              profile.logo_position === 'left'
+                ? 'left'
+                : profile.logo_position === 'right'
+                  ? 'right'
+                  : 'center',
+          }}
+        >
           {!!profile.logo_url && (
-            <Image src={profile.logo_url} style={{ height: 52, objectFit: 'contain', marginBottom: 6 }} />
+            <Image
+              src={profile.logo_url}
+              style={{
+                height: profile.logo_size === 'small' ? 36 : profile.logo_size === 'large' ? 76 : 52,
+                objectFit: 'contain',
+                marginBottom: 6,
+              }}
+            />
           )}
           {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
           {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
@@ -102,19 +125,12 @@ function LetterPage({
       <View style={s.rule} />
       <View style={s.ruleThin} />
       <Text style={s.date}>Date: {dateStr}</Text>
+      {!!mergedSubject && <Text style={s.subject}>Subject: {mergedSubject}</Text>}
       {paragraphs.map((p, i) => (
-        <>
-          <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
-            {p}
-          </Text>
-          {i === 0 && !!mergedSubject && (
-            <Text style={s.subject}>Subject: {mergedSubject}</Text>
-          )}
-        </>
+        <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
+          {p}
+        </Text>
       ))}
-      {paragraphs.length === 0 && !!mergedSubject && (
-        <Text style={s.subject}>Subject: {mergedSubject}</Text>
-      )}
       {profile && (profile.signature_name || profile.name) && (
         <View style={s.sign}>
           <Text>Yours faithfully,</Text>

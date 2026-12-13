@@ -248,9 +248,28 @@ function CampaignBuilder() {
       if (!res.ok) throw new Error(json.error || 'AI generation failed.');
       const data = json.data ?? json;
       if (data.subject || data.sub) setSubject(data.subject || data.sub);
-      const salutation = data.salutation || data.sal || '';
-      const closing = data.closing || data.cls || '';
-      setBody([salutation, data.body || '', closing].filter(Boolean).join('\n\n'));
+      // Campaign paper adds salutation + closing itself, so strip any
+      // the AI included (duplicates seen 2026-12-13) and blank lines.
+      const cleaned = String(data.body || '')
+        .split(/\n{2,}/)
+        .map((para) => para.trim())
+        .filter((para) => {
+          if (!para) return false;
+          if (/^(dear|respected|sir|madam)\b[^.]{0,60},?$/i.test(para)) return false;
+          if (/^(yours (faithfully|sincerely|truly)|regards|with regards),?$/i.test(para)) return false;
+          if (/^reference\s*:/i.test(para)) return false;
+          return true;
+        })
+        .map((para) =>
+          para
+            .replace(/\s*_{3,}\s*/g, ' ')
+            .replace(/\s+([.,])/g, '$1')
+            .trim()
+        )
+        .filter(Boolean)
+        .join('\n\n');
+      const hasName = db?.columns.some((c) => c.key === 'name');
+      setBody([hasName ? 'Dear {name},' : 'Dear Sir/Madam,', cleaned].filter(Boolean).join('\n\n'));
       setNotice('AI letter ready — check the merge fields, then preview.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'AI generation failed.');

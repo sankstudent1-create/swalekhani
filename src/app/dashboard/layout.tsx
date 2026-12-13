@@ -131,7 +131,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className={styles.appShell}>
         <aside className={styles.sidebar}>
           <div className={styles.sideBrand}>
-            <CdLogo size={42} />
+            <CdLogo size={48} />
           </div>
           <div className={styles.sideSection}>MENU</div>
           <nav className={styles.sideNav}>{MENU.map(navLink)}</nav>

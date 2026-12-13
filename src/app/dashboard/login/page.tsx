@@ -80,7 +80,7 @@ export default function DashboardLoginPage() {
 
   const art = (
     <section className={`${styles.loginArt} ${mode === 'signup' ? styles.loginArtRight : ''}`} aria-hidden="true">
-      <CdLogo size={46} light />
+      <CdLogo size={56} light />
       {mode === 'signup' ? (
         <>
           <h1>Hello, friend</h1>

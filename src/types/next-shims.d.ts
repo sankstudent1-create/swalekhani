@@ -49,6 +49,8 @@ declare module 'next/font/google' {
   export const DM_Sans: any;
   export const DM_Mono: any;
   export const EB_Garamond: any;
+  export const Plus_Jakarta_Sans: any;
+  export const Manrope: any;
 }
 
 declare module 'next/font/local' {

@@ -6,6 +6,19 @@
  * and user chip. /dashboard/login renders bare.
  */
 import { useEffect, useState } from 'react';
+import { Plus_Jakarta_Sans, Manrope } from 'next/font/google';
+
+const jakarta = Plus_Jakarta_Sans({
+  subsets: ['latin'],
+  weight: ['500', '600', '700', '800'],
+  variable: '--font-jakarta',
+});
+const manrope = Manrope({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800'],
+  variable: '--font-manrope',
+});
+const fontVars = `${jakarta.variable} ${manrope.variable}`;
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
@@ -80,10 +93,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [isLogin, router]);
 
-  if (isLogin) return <div className={styles.shell}>{children}</div>;
+  if (isLogin) return <div className={`${styles.shell} ${fontVars}`}>{children}</div>;
   if (checking)
     return (
-      <div className={styles.shell}>
+      <div className={`${styles.shell} ${fontVars}`}>
         <main className={styles.main}>
           <p className={styles.muted}>Opening your dashboard…</p>
         </main>
@@ -112,7 +125,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   );
 
   return (
-    <div className={styles.shell}>
+    <div className={`${styles.shell} ${fontVars}`}>
       <div className={styles.appShell}>
         <aside className={styles.sidebar}>
           <div className={styles.sideBrand}>
@@ -135,7 +148,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <IconPen size={18} />
             </span>
             <h4>Swalekhani Studio</h4>
-            <p>Letters that get answers, in 25 languages. Your letterpad, in your pocket.</p>
+            <p>Write once. Reach everyone. Letters that get answers, in 25 languages.</p>
             <Link href="/tools/letterpad-generator">Open studio</Link>
           </div>
         </aside>

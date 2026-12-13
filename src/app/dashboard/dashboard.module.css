@@ -532,3 +532,18 @@
 @media (max-width: 900px) {
   .loginArtRight { padding-left: 26px; }
 }
+
+/* Professional typography (2026-12-13): Plus Jakarta Sans display,
+   Manrope UI text, tabular numbers. */
+.shell {
+  --font-outfit: var(--font-jakarta);
+  font-family: var(--font-manrope), var(--font-inter), system-ui, sans-serif;
+}
+.shell h1, .shell h2, .shell h3, .shell h4 {
+  font-family: var(--font-jakarta), var(--font-outfit), sans-serif;
+  letter-spacing: -0.02em;
+}
+.bigStatNum, .stat { font-variant-numeric: tabular-nums; font-weight: 800; }
+.sideNav a { font-weight: 600; }
+.btn, .btnGhost { font-family: var(--font-manrope), sans-serif; font-weight: 750; }
+.loginArt h1 { font-weight: 800; }

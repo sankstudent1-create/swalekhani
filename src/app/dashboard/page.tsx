@@ -212,7 +212,7 @@ export default function DashboardHomePage() {
             {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
             {uniqueBirthdays.length > 0
               ? ` · ${uniqueBirthdays.length} birthday${uniqueBirthdays.length === 1 ? '' : 's'} today`
-              : ' · Everything you are sending, in one calm place.'}
+              : ' · Write once. Reach everyone.'}
           </p>
         </div>
         <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>

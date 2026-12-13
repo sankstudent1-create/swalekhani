@@ -84,19 +84,19 @@ export default function DashboardLoginPage() {
       {mode === 'signup' ? (
         <>
           <h1>Hello, friend</h1>
-          <div className={styles.kicker}>Start your first campaign</div>
+          <div className={styles.kicker}>Write once. Reach everyone.</div>
           <p>
-            Free for everyone. Bring your customers, members or students, and send
-            personalised letters to all of them in one click.
+            Free for everyone. Bring your customers, members or students — one letter,
+            personalised for each person, sent in a single click.
           </p>
         </>
       ) : (
         <>
           <h1>Welcome back</h1>
-          <div className={styles.kicker}>Your letters, in one place</div>
+          <div className={styles.kicker}>Letters that get answers</div>
           <p>
             Campaigns, databases and birthdays stay where you left them.
-            Sign in and pick up the next letter.
+            Write once, reach everyone — pick up the next letter.
           </p>
         </>
       )}

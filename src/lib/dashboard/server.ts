@@ -102,7 +102,18 @@ const escHtml = (t: string) =>
 
 /** Email HTML that looks like the PDF letter: letterhead header,
  *  double rule, subject, justified body, signature, footer. */
-export function letterHtml(body: string, profile?: LetterProfile | null, subject?: string): string {
+export function letterHtml(
+  body: string,
+  profile?: LetterProfile | null,
+  subject?: string,
+  meta?: { toName?: string; toAddress?: string; outwardNo?: string; lang?: string }
+): string {
+  const L =
+    meta?.lang === 'hi'
+      ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.' }
+      : meta?.lang === 'mr'
+        ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.' }
+        : { to: 'To,', subject: 'Subject', date: 'Date', outward: 'Outward No.' };
   const paras = escHtml(body)
     .split(/\n{2,}/)
     .filter((p) => p.trim())
@@ -111,8 +122,16 @@ export function letterHtml(body: string, profile?: LetterProfile | null, subject
         `<p style="margin:0 0 14px;${i === 0 && p.length < 60 ? '' : 'text-align:justify'}">${p.replace(/\n/g, '<br>')}</p>`
     )
     .join('');
+  const dateStr = new Date().toLocaleDateString('en-IN', {
+    day: 'numeric', month: 'long', year: 'numeric',
+  });
+  const metaHtml = `<div style="display:flex;justify-content:space-between;font-size:13px;color:#44403c;margin-bottom:16px"><span>${meta?.outwardNo ? `${L.outward}: ${escHtml(meta.outwardNo)}` : ''}</span><span>${L.date}: ${dateStr}</span></div>${
+    meta?.toName || meta?.toAddress
+      ? `<div style="margin-bottom:14px"><div>${L.to}</div>${meta.toName ? `<div style="font-weight:bold">${escHtml(meta.toName)}</div>` : ''}${meta.toAddress ? `<div>${escHtml(meta.toAddress)}</div>` : ''}</div>`
+      : ''
+  }`;
   const subjectHtml = subject
-    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">Subject: ${escHtml(subject)}</p>`
+    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">${L.subject}: ${escHtml(subject)}</p>`
     : '';
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
@@ -134,10 +153,17 @@ export function letterHtml(body: string, profile?: LetterProfile | null, subject
     ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
     : '';
   // Body already carries the text signature; inject sign image before it.
-  const bodyWithSign = sign
-    ? paras.replace('Yours faithfully,', `Yours faithfully,${sign}`)
-    : paras;
-  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
+  let bodyWithSign = paras;
+  for (const closing of ['Yours faithfully,', 'भवदीय,', 'आपला विश्वासू,']) {
+    if (bodyWithSign.includes(closing)) {
+      bodyWithSign = bodyWithSign.replace(
+        closing,
+        `<span style="display:block;text-align:right">${closing}${sign}</span>`
+      );
+      break;
+    }
+  }
+  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
 }
 
 export function apiError(err: unknown): Response {

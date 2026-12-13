@@ -18,6 +18,9 @@ interface Letter {
   name?: string;
   subject: string;
   body: string;
+  toAddress?: string;
+  outwardNo?: string;
+  lang?: string;
 }
 
 export async function POST(req: Request) {
@@ -72,7 +75,12 @@ export async function POST(req: Request) {
           to: letter.name ? `"${letter.name.replace(/"/g, '')}" <${letter.email.trim()}>` : letter.email.trim(),
           subject: letter.subject || '(no subject)',
           text: letter.body,
-          html: letterHtml(letter.body, b.profile, letter.subject),
+          html: letterHtml(letter.body, b.profile, letter.subject, {
+            toName: letter.name,
+            toAddress: letter.toAddress,
+            outwardNo: letter.outwardNo,
+            lang: letter.lang,
+          }),
           attachments,
         });
         sent++;

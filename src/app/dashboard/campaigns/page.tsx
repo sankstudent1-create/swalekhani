@@ -86,6 +86,7 @@ function CampaignBuilder() {
   const [previewTab, setPreviewTab] = useState<'pdf' | 'email' | 'whatsapp'>('pdf');
   const [step, setStep] = useState(1);
   const [attachPdf, setAttachPdf] = useState(false);
+  const [letterLang, setLetterLang] = useState<'en' | 'hi' | 'mr'>('en');
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -160,6 +161,12 @@ function CampaignBuilder() {
     [db, filters]
   );
   const previewRow = recipients[Math.min(previewIdx, Math.max(recipients.length - 1, 0))];
+  const L =
+    letterLang === 'hi'
+      ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.', closing: 'भवदीय,' }
+      : letterLang === 'mr'
+        ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.', closing: 'आपला विश्वासू,' }
+        : { to: 'To,', subject: 'Subject', date: 'Date', outward: 'Outward No.', closing: 'Yours faithfully,' };
   const dataIssues: string[] = (() => {
     if (!db) return [];
     const issues: string[] = [];
@@ -289,7 +296,7 @@ function CampaignBuilder() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           description: `${aiPrompt.trim()}.${profileCtx}${dbCtx} This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. Start the body with a salutation using {name} if available.`,
-          language: 'en',
+          language: letterLang,
           generationMode: 'content',
         }),
       });
@@ -334,6 +341,18 @@ function CampaignBuilder() {
     }
   }
 
+  async function bumpOutward(count: number) {
+    if (!profile?.id || !count) return;
+    const next = (profile.outward_next || 1) + count;
+    await getDashboardClient()
+      .from('cd_communication_profiles')
+      .update({ outward_next: next })
+      .eq('id', profile.id);
+    setProfiles((cur) =>
+      cur.map((p) => (p.id === profile.id ? { ...p, outward_next: next } : p))
+    );
+  }
+
   async function output(mode: 'print' | 'download') {
     if (!db || recipients.length === 0) {
       setError('Choose a database and make sure at least one person matches your filters.');
@@ -348,7 +367,12 @@ function CampaignBuilder() {
     try {
       await save('ready');
       const { buildCampaignPdf } = await import('@/lib/dashboard/pdf');
-      const blob = await buildCampaignPdf({ subject, body, profile, recipients });
+      const blob = await buildCampaignPdf({
+        subject, body, profile, recipients,
+        outwardStart: profile?.outward_next || undefined,
+        lang: letterLang,
+      });
+      await bumpOutward(recipients.length);
       const url = URL.createObjectURL(blob);
       if (mode === 'download') {
         const a = document.createElement('a');
@@ -412,17 +436,23 @@ function CampaignBuilder() {
       const signature = profile
         ? `\n\nYours faithfully,\n${profile.signature_name || profile.name}${profile.designation ? `\n${profile.designation}` : ''}${profile.organisation ? `\n${profile.organisation}` : ''}`
         : '';
-      const letters = emailable.map((r) => ({
+      const letters = emailable.map((r, i) => ({
         email: r[emailColumn.key].trim(),
         name: nameColumn ? r[nameColumn.key] : '',
         subject: mergeFields(subject, r),
         body: mergeFields(body, r) + signature,
+        toAddress: [r.address, r.city].filter(Boolean).join(', '),
+        outwardNo: profile?.outward_next
+          ? `${profile.outward_prefix || ''}${profile.outward_next + i}`
+          : '',
+        lang: letterLang,
       }));
       const result = await dashboardApi<{ sent: number; failed: number; from: string; failures?: { email: string; error: string }[] }>(
         '/api/dashboard/send-campaign',
         { method: 'POST', body: JSON.stringify({ campaignId: id, letters, attachPdf, profile: profile ?? null }) }
       );
       await logUsage('emails_sent', result.sent);
+      if (result.sent > 0) await bumpOutward(result.sent);
       setNotice(
         `Emailed ${result.sent} personalised letters from ${result.from}` +
           (result.failed
@@ -531,6 +561,26 @@ function CampaignBuilder() {
               <s.Icon size={15} /> {s.label}
             </button>
           ))}
+        </div>
+        <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
+          <span className={styles.muted} style={{ fontWeight: 650 }}>Letter language:</span>
+          {(
+            [
+              ['en', 'English'],
+              ['hi', 'हिंदी'],
+              ['mr', 'मराठी'],
+            ] as const
+          ).map(([code, label]) => (
+            <button
+              key={code}
+              className={letterLang === code ? styles.btn : styles.btnGhost}
+              style={{ borderRadius: 999 }}
+              onClick={() => setLetterLang(code)}
+            >
+              {label}
+            </button>
+          ))}
+          <span className={styles.muted}>AI writes in this language; To/Subject/closing labels follow it.</span>
         </div>
         <div className={styles.row}>
           <div className={styles.field} style={{ flex: 3 }}>
@@ -915,12 +965,34 @@ function CampaignBuilder() {
               )}
               <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />
               <div style={{ borderTop: '0.7px solid #fdba74', marginTop: 2.5, marginBottom: 16 }} />
-              <div style={{ textAlign: 'right', fontSize: 13, marginBottom: 16, color: '#44403c' }}>
-                Date:{' '}
-                {new Date().toLocaleDateString('en-IN', {
-                  day: 'numeric', month: 'long', year: 'numeric',
-                })}
+              <div
+                style={{
+                  display: 'flex', justifyContent: 'space-between', gap: 12,
+                  fontSize: 13, marginBottom: 16, color: '#44403c',
+                }}
+              >
+                <span>
+                  {profile?.outward_next
+                    ? `${L.outward}: ${profile.outward_prefix || ''}${profile.outward_next + Math.min(previewIdx, Math.max(recipients.length - 1, 0))}`
+                    : ''}
+                </span>
+                <span>
+                  {L.date}:{' '}
+                  {new Date().toLocaleDateString('en-IN', {
+                    day: 'numeric', month: 'long', year: 'numeric',
+                  })}
+                </span>
               </div>
+              {(previewRow.name || previewRow.address) && (
+                <div style={{ marginBottom: 14 }}>
+                  <div>{L.to}</div>
+                  {previewRow.name && <div style={{ fontWeight: 700 }}>{previewRow.name}</div>}
+                  {previewRow.address && <div>{previewRow.address}</div>}
+                  {previewRow.city && !String(previewRow.address || '').includes(previewRow.city) && (
+                    <div>{previewRow.city}</div>
+                  )}
+                </div>
+              )}
               {subject && (
                 <div
                   style={{
@@ -928,7 +1000,7 @@ function CampaignBuilder() {
                     textDecoration: 'underline', textDecorationColor: '#fdba74',
                   }}
                 >
-                  Subject: {mergeFields(subject, previewRow)}
+                  {L.subject}: {mergeFields(subject, previewRow)}
                 </div>
               )}
               {mergeFields(body || '(letter body is empty)', previewRow)
@@ -947,11 +1019,11 @@ function CampaignBuilder() {
                   </p>
                 ))}
               {profile && (profile.signature_name || profile.name) && (
-                <div style={{ marginTop: 30 }}>
-                  Yours faithfully,
+                <div style={{ marginTop: 30, textAlign: 'right' }}>
+                  {L.closing}
                   {profile.signature_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={profile.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px' }} />
+                    <img src={profile.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px auto' }} />
                   ) : (
                     <div style={{ height: 40 }} />
                   )}

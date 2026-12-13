@@ -11,7 +11,8 @@ import { IconTrash, IconMail, IconUpload, IconEye, IconCheck } from '../icons';
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
   address: '', header_text: '', footer_text: '', signature_name: '',
-  logo_url: '', signature_url: '', logo_position: 'center', logo_size: 'medium', is_default: false,
+  logo_url: '', signature_url: '', logo_position: 'center', logo_size: 'medium',
+  outward_prefix: '', outward_next: 1, is_default: false,
 };
 
 /** Resize an image file to a data URL (max dimension). */
@@ -196,7 +197,9 @@ export default function ProfilesPage() {
                     signature_name: p.signature_name, logo_url: p.logo_url ?? '',
                     signature_url: p.signature_url ?? '',
                     logo_position: p.logo_position ?? 'center',
-                    logo_size: p.logo_size ?? 'medium', is_default: p.is_default,
+                    logo_size: p.logo_size ?? 'medium',
+                    outward_prefix: p.outward_prefix ?? '',
+                    outward_next: p.outward_next ?? 1, is_default: p.is_default,
                   });
                   setRawSign('');
                   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -326,6 +329,32 @@ export default function ProfilesPage() {
           </div>
         </div>
 
+        <div className={styles.row}>
+          <div className={styles.field}>
+            <label className={styles.label}>Outward No. prefix (जावक क्र.)</label>
+            <input
+              className={styles.input}
+              value={form.outward_prefix}
+              onChange={set('outward_prefix')}
+              placeholder="e.g. SW/2026/ or जावक/2026/"
+            />
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Next outward number</label>
+            <input
+              className={styles.input}
+              type="number"
+              min={1}
+              value={form.outward_next}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, outward_next: Math.max(1, parseInt(e.target.value, 10) || 1) }))
+              }
+            />
+            <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+              Every printed/emailed letter gets the next number automatically, like institutions do.
+            </p>
+          </div>
+        </div>
         <div className={styles.field}>
           <label className={styles.label}>Signature name (printed under sign)</label>
           <input className={styles.input} value={form.signature_name} onChange={set('signature_name')} />
@@ -376,8 +405,14 @@ export default function ProfilesPage() {
           </div>
           <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />
           <div style={{ borderTop: '0.7px solid #fdba74', marginTop: 2.5, marginBottom: 16 }} />
-          <div style={{ textAlign: 'right', fontSize: 13, marginBottom: 16, color: '#44403c' }}>
-            Date: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}
+          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 16, color: '#44403c' }}>
+            <span>Outward No.: {form.outward_prefix}{form.outward_next}</span>
+            <span>Date: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}</span>
+          </div>
+          <div style={{ marginBottom: 14 }}>
+            <div>To,</div>
+            <div style={{ fontWeight: 700 }}>Customer Name</div>
+            <div>Customer address from your database</div>
           </div>
           <div style={{ fontWeight: 700, fontSize: 14.5, marginBottom: 16, textDecoration: 'underline', textDecorationColor: '#fdba74' }}>
             Subject: Your letter subject appears here
@@ -387,11 +422,11 @@ export default function ProfilesPage() {
             Your personalised letter body appears here, exactly as it will print on the PDF —
             same letterhead, same signature, same footer.
           </p>
-          <div style={{ marginTop: 30 }}>
+          <div style={{ marginTop: 30, textAlign: 'right' }}>
             Yours faithfully,
             {form.signature_url ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={form.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px' }} />
+              <img src={form.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px auto' }} />
             ) : (
               <div style={{ height: 44 }} />
             )}

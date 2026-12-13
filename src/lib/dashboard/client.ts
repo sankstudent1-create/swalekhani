@@ -45,6 +45,8 @@ export interface CommProfile {
   signature_url?: string;
   logo_position?: string;
   logo_size?: string;
+  outward_prefix?: string;
+  outward_next?: number;
   is_default: boolean;
   created_at: string;
 }

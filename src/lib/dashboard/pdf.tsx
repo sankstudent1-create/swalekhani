@@ -61,7 +61,15 @@ export interface CampaignLetterInput {
   body: string;
   profile: CommProfile | null;
   recipients: DbRow[];
+  outwardStart?: number;
+  lang?: 'en' | 'hi' | 'mr';
 }
+
+export const LETTER_LABELS = {
+  en: { to: 'To,', subject: 'Subject', date: 'Date', outward: 'Outward No.', closing: 'Yours faithfully,' },
+  hi: { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.', closing: 'भवदीय,' },
+  mr: { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.', closing: 'आपला विश्वासू,' },
+} as const;
 
 function LetterPage({
   subject,
@@ -71,6 +79,8 @@ function LetterPage({
   dateStr,
   pageIndex,
   totalPages,
+  outwardStart,
+  lang = 'en',
 }: {
   subject: string;
   body: string;
@@ -79,7 +89,14 @@ function LetterPage({
   dateStr: string;
   pageIndex: number;
   totalPages: number;
+  outwardStart?: number;
+  lang?: 'en' | 'hi' | 'mr';
 }) {
+  const L = LETTER_LABELS[lang];
+  const outwardNo =
+    profile && outwardStart
+      ? `${profile.outward_prefix || ''}${outwardStart + pageIndex}`
+      : '';
   const mergedSubject = mergeFields(subject, row);
   const mergedBody = mergeFields(body, row);
   const paragraphs = mergedBody.split(/\n{2,}/).filter((p) => p.trim());
@@ -124,16 +141,35 @@ function LetterPage({
       )}
       <View style={s.rule} />
       <View style={s.ruleThin} />
-      <Text style={s.date}>Date: {dateStr}</Text>
-      {!!mergedSubject && <Text style={s.subject}>Subject: {mergedSubject}</Text>}
+      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
+        <Text style={{ fontSize: 11, color: '#44403c' }}>
+          {outwardNo ? `${L.outward}: ${outwardNo}` : ''}
+        </Text>
+        <Text style={{ fontSize: 11, color: '#44403c' }}>
+          {L.date}: {dateStr}
+        </Text>
+      </View>
+      {!!(row.name || row.address) && (
+        <View style={{ marginBottom: 14 }}>
+          <Text>{L.to}</Text>
+          {!!row.name && <Text style={{ fontWeight: 'bold' }}>{row.name}</Text>}
+          {!!row.address && <Text>{row.address}</Text>}
+          {!!row.city && !String(row.address || '').includes(row.city) && <Text>{row.city}</Text>}
+        </View>
+      )}
+      {!!mergedSubject && (
+        <Text style={s.subject}>
+          {L.subject}: {mergedSubject}
+        </Text>
+      )}
       {paragraphs.map((p, i) => (
         <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
           {p}
         </Text>
       ))}
       {profile && (profile.signature_name || profile.name) && (
-        <View style={s.sign}>
-          <Text>Yours faithfully,</Text>
+        <View style={{ ...s.sign, alignItems: 'flex-end', textAlign: 'right' }}>
+          <Text>{L.closing}</Text>
           {profile.signature_url ? (
             <Image src={profile.signature_url} style={{ height: 48, objectFit: 'contain', marginTop: 8 }} />
           ) : (
@@ -175,6 +211,8 @@ export async function buildCampaignPdf(input: CampaignLetterInput): Promise<Blob
           dateStr={dateStr}
           pageIndex={i}
           totalPages={input.recipients.length}
+          outwardStart={input.outwardStart}
+          lang={input.lang}
         />
       ))}
     </Document>

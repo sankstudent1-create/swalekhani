@@ -242,6 +242,22 @@ export default function DatabasesPage() {
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`}>
                 <IconRocket size={15} /> Campaign
               </Link>
+              <button
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                onClick={() => {
+                  const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                  const csv = [
+                    db.columns.map((c) => esc(c.label)).join(','),
+                    ...db.rows.map((r) => db.columns.map((c) => esc(r[c.key] ?? '')).join(',')),
+                  ].join('\n');
+                  const a = document.createElement('a');
+                  a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+                  a.download = `${db.name.replace(/[^\w-]+/g, '-')}.csv`;
+                  a.click();
+                }}
+              >
+                Export CSV
+              </button>
               <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(db.id)}>
                 <IconTrash /> {confirmDelete === db.id ? 'Tap again to delete' : 'Delete'}
               </button>

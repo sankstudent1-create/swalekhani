@@ -10,8 +10,9 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
+import { CdLogo } from './logo';
 import {
-  IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen,
+  IconHome, IconRocket, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
   IconSearch,
 } from './icons';
@@ -115,13 +116,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       <div className={styles.appShell}>
         <aside className={styles.sidebar}>
           <div className={styles.sideBrand}>
-            <span className={styles.brandMark}>
-              <IconSparkles size={20} />
-            </span>
-            <span>
-              Swalekhani
-              <small>CREATIVE DIRECTOR</small>
-            </span>
+            <CdLogo size={42} />
           </div>
           <div className={styles.sideSection}>MENU</div>
           <nav className={styles.sideNav}>{MENU.map(navLink)}</nav>

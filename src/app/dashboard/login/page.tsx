@@ -8,7 +8,8 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconSparkles, IconUser, IconMail, IconKey, IconCheck, IconPen } from '../icons';
+import { IconUser, IconMail, IconKey, IconCheck, IconPen } from '../icons';
+import { CdLogo } from '../logo';
 
 export default function DashboardLoginPage() {
   const router = useRouter();
@@ -79,15 +80,7 @@ export default function DashboardLoginPage() {
 
   const art = (
     <section className={`${styles.loginArt} ${mode === 'signup' ? styles.loginArtRight : ''}`} aria-hidden="true">
-      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 17 }}>
-        <span
-          className={styles.brandMark}
-          style={{ background: 'rgba(255,255,255,.2)', boxShadow: 'none', width: 36, height: 36 }}
-        >
-          <IconSparkles size={19} />
-        </span>
-        Swalekhani
-      </div>
+      <CdLogo size={46} light />
       {mode === 'signup' ? (
         <>
           <h1>Hello, friend</h1>

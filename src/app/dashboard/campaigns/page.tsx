@@ -985,6 +985,38 @@ function CampaignBuilder() {
                 </div>
                 <div className={styles.emailSubject}>{mergeFields(subject || '(no subject)', previewRow)}</div>
                 <div className={styles.emailBody}>
+                  {profile?.header_mode === 'image' && profile.header_image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profile.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block', marginBottom: 12 }} />
+                  ) : profile?.header_mode === 'html' && profile.header_html ? (
+                    <div style={{ marginBottom: 12 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(profile.header_html) }} />
+                  ) : profile && (profile.organisation || profile.logo_url) ? (
+                    <div
+                      style={{
+                        display: profile.header_layout && profile.header_layout !== 'stacked' ? 'flex' : 'block',
+                        alignItems: 'center', gap: 16, marginBottom: 12,
+                        flexDirection: profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row',
+                        textAlign:
+                          profile.header_layout === 'logo-left-data-centre' ? 'center'
+                          : profile.header_layout === 'logo-left-data-right' ? 'right'
+                          : profile.header_layout && profile.header_layout !== 'stacked' ? 'left'
+                          : profile.logo_position === 'left' ? 'left'
+                          : profile.logo_position === 'right' ? 'right' : 'center',
+                      }}
+                    >
+                      {profile.header_layout !== 'data-only' && profile.logo_url && (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={profile.logo_url} alt="Logo" style={{ height: profile.logo_size === 'small' ? 40 : profile.logo_size === 'large' ? 84 : 58, objectFit: 'contain', display: 'block', flexShrink: 0, marginLeft: profile.header_layout && profile.header_layout !== 'stacked' ? 0 : profile.logo_position === 'left' ? 0 : 'auto', marginRight: profile.header_layout && profile.header_layout !== 'stacked' ? 0 : profile.logo_position === 'right' ? 0 : 'auto' }} />
+                      )}
+                      <div style={{ flex: profile.header_layout && profile.header_layout !== 'stacked' ? 1 : undefined }}>
+                        {profile.organisation && <div style={{ fontWeight: 700, fontSize: 19, color: '#7c2d12' }}>{profile.organisation}</div>}
+                        {profile.header_text && <div style={{ color: '#57534e', fontSize: 12.5 }}>{profile.header_text}</div>}
+                        {(profile.address || profile.phone || profile.email) && (
+                          <div style={{ color: '#57534e', fontSize: 12.5 }}>{[profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')}</div>
+                        )}
+                      </div>
+                    </div>
+                  ) : null}
                   {mergeFields(body || '(letter body is empty)', previewRow)
                     .split(/\n{2,}/)
                     .filter((p) => p.trim())
@@ -998,6 +1030,14 @@ function CampaignBuilder() {
                         .join(' · ')}
                     </p>
                   )}
+                  {profile?.footer_mode === 'image' && profile.footer_image_url ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={profile.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 24 }} />
+                  ) : profile?.footer_mode === 'html' && profile.footer_html ? (
+                    <div style={{ marginTop: 24 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(profile.footer_html) }} />
+                  ) : profile?.footer_text ? (
+                    <div style={{ marginTop: 24, paddingTop: 8, borderTop: '1px solid #e7e5e4', textAlign: 'center', color: '#78716c', fontSize: 11 }}>{profile.footer_text}</div>
+                  ) : null}
                 </div>
                 <p className={styles.muted} style={{ fontSize: 12, margin: '10px 2px 0' }}>
                   This is how the email appears in the recipient inbox.
@@ -1051,14 +1091,20 @@ function CampaignBuilder() {
                     gap: 16,
                     flexDirection: profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row',
                     textAlign:
-                      profile.logo_position === 'left'
-                        ? 'left'
-                        : profile.logo_position === 'right'
+                      profile.header_layout === 'logo-left-data-centre'
+                        ? 'center'
+                        : profile.header_layout === 'logo-left-data-right'
                           ? 'right'
-                          : 'center',
+                          : profile.header_layout && profile.header_layout !== 'stacked'
+                            ? 'left'
+                            : profile.logo_position === 'left'
+                              ? 'left'
+                              : profile.logo_position === 'right'
+                                ? 'right'
+                                : 'center',
                   }}
                 >
-                  {profile.logo_url && (
+                  {profile.header_layout !== 'data-only' && profile.logo_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={profile.logo_url}
@@ -1066,26 +1112,35 @@ function CampaignBuilder() {
                       style={{
                         height: profile.logo_size === 'small' ? 40 : profile.logo_size === 'large' ? 84 : 58,
                         objectFit: 'contain',
-                        marginBottom: 6,
+                        marginBottom: profile.header_layout && profile.header_layout !== 'stacked' ? 0 : 6,
                         display: 'block',
-                        marginLeft: profile.logo_position === 'left' ? 0 : 'auto',
-                        marginRight: profile.logo_position === 'right' ? 0 : 'auto',
+                        flexShrink: 0,
+                        marginLeft:
+                          profile.header_layout && profile.header_layout !== 'stacked'
+                            ? profile.header_layout === 'logo-centre-data-left' ? 'auto' : 0
+                            : profile.logo_position === 'left' ? 0 : 'auto',
+                        marginRight:
+                          profile.header_layout && profile.header_layout !== 'stacked'
+                            ? profile.header_layout === 'logo-centre-data-left' ? 'auto' : 0
+                            : profile.logo_position === 'right' ? 0 : 'auto',
                       }}
                     />
                   )}
-                  {profile.organisation && (
-                    <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
-                      {profile.organisation}
-                    </div>
-                  )}
-                  {profile.header_text && (
-                    <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>{profile.header_text}</div>
-                  )}
-                  {(profile.address || profile.phone || profile.email) && (
-                    <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>
-                      {[profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')}
-                    </div>
-                  )}
+                  <div style={{ flex: profile.header_layout && profile.header_layout !== 'stacked' ? 1 : undefined }}>
+                    {profile.organisation && (
+                      <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
+                        {profile.organisation}
+                      </div>
+                    )}
+                    {profile.header_text && (
+                      <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>{profile.header_text}</div>
+                    )}
+                    {(profile.address || profile.phone || profile.email) && (
+                      <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>
+                        {[profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')}
+                      </div>
+                    )}
+                  </div>
                 </div>
               ) : null}
               <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />

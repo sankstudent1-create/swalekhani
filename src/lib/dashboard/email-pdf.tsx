@@ -82,31 +82,65 @@ export async function letterPdfBuffer(
                 profile.header_layout && profile.header_layout !== 'stacked'
                   ? 'center'
                   : profile.logo_position === 'left'
-                  ? 'flex-start'
-                  : profile.logo_position === 'right'
-                    ? 'flex-end'
-                    : 'center',
-              textAlign:
-                profile.logo_position === 'left'
-                  ? 'left'
-                  : profile.logo_position === 'right'
-                    ? 'right'
-                    : 'center',
+                    ? 'flex-start'
+                    : profile.logo_position === 'right'
+                      ? 'flex-end'
+                      : 'center',
+              gap: 16,
             }}
           >
-            {!!profile.logo_url && (
+            {profile.header_layout === 'logo-right-data-left' && (
+              <View style={{ flex: 1, textAlign: 'left', alignItems: 'flex-start' }}>
+                {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
+                {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
+                {!!contact && <Text style={s.headerLine}>{contact}</Text>}
+              </View>
+            )}
+            {profile.header_layout !== 'data-only' && !!profile.logo_url && (
               <Image
                 src={profile.logo_url}
                 style={{
-                  height: profile.logo_size === 'small' ? 36 : profile.logo_size === 'large' ? 76 : 52,
+                  height: profile.logo_size === 'small' ? 40 : profile.logo_size === 'large' ? 84 : 58,
                   objectFit: 'contain',
-                  marginBottom: 6,
+                  marginBottom: profile.header_layout && profile.header_layout !== 'stacked' ? 0 : 6,
                 }}
               />
             )}
-            {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
-            {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
-            {!!contact && <Text style={s.headerLine}>{contact}</Text>}
+            {profile.header_layout !== 'logo-right-data-left' && (
+              <View
+                style={{
+                  flex: profile.header_layout && profile.header_layout !== 'stacked' ? 1 : undefined,
+                  textAlign:
+                    profile.header_layout === 'logo-left-data-centre'
+                      ? 'center'
+                      : profile.header_layout === 'logo-left-data-right'
+                        ? 'right'
+                        : profile.header_layout && profile.header_layout !== 'stacked'
+                          ? 'left'
+                          : profile.logo_position === 'left'
+                            ? 'left'
+                            : profile.logo_position === 'right'
+                              ? 'right'
+                              : 'center',
+                  alignItems:
+                    profile.header_layout === 'logo-left-data-centre'
+                      ? 'center'
+                      : profile.header_layout === 'logo-left-data-right'
+                        ? 'flex-end'
+                        : profile.header_layout && profile.header_layout !== 'stacked'
+                          ? 'flex-start'
+                          : profile.logo_position === 'left'
+                            ? 'flex-start'
+                            : profile.logo_position === 'right'
+                              ? 'flex-end'
+                              : 'center',
+                }}
+              >
+                {!!profile.organisation && <Text style={s.org}>{profile.organisation}</Text>}
+                {!!profile.header_text && <Text style={s.headerLine}>{profile.header_text}</Text>}
+                {!!contact && <Text style={s.headerLine}>{contact}</Text>}
+              </View>
+            )}
           </View>
         ) : null}
         <View style={s.rule} />

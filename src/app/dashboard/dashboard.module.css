@@ -575,3 +575,13 @@
 .showStats { display: flex; gap: 26px; margin-top: 20px; }
 .showStats b { display: block; font-family: var(--font-jakarta), sans-serif; font-size: 21px; }
 .showStats small { font-size: 11px; opacity: 0.85; font-weight: 650; letter-spacing: 0.04em; }
+
+/* Campaign preview = exact PDF mirror */
+.letterPreview {
+  font-family: 'Liberation Serif', 'Noto Serif Devanagari', Georgia, serif;
+  font-size: 14.2px; line-height: 1.68; color: #1c1917;
+  padding: 44px 48px 36px;
+}
+@media (max-width: 640px) {
+  .letterPreview { padding: 26px 20px 22px; font-size: 13.5px; }
+}

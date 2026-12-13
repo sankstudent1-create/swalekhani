@@ -649,26 +649,83 @@ function CampaignBuilder() {
                 Next <IconArrowRight />
               </button>
             </div>
+            <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 12.5 }}>
+              Exact preview — this is precisely how the PDF and print will look.
+            </p>
             <div className={styles.letterPreview}>
-              {profile?.organisation && (
-                <div style={{ textAlign: 'center', fontWeight: 700, fontSize: 17 }}>{profile.organisation}</div>
+              {profile && (profile.organisation || profile.header_text) && (
+                <div style={{ textAlign: 'center' }}>
+                  {profile.organisation && (
+                    <div style={{ fontWeight: 700, fontSize: 19, letterSpacing: 0.4, color: '#7c2d12' }}>
+                      {profile.organisation}
+                    </div>
+                  )}
+                  {profile.header_text && (
+                    <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>{profile.header_text}</div>
+                  )}
+                  {(profile.address || profile.phone || profile.email) && (
+                    <div style={{ color: '#57534e', fontSize: 12.5, marginTop: 2 }}>
+                      {[profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                </div>
               )}
-              {profile?.header_text && (
-                <div style={{ textAlign: 'center', color: '#64748b', fontSize: 12.5 }}>{profile.header_text}</div>
+              <div style={{ borderTop: '2.2px solid #ea580c', marginTop: 12 }} />
+              <div style={{ borderTop: '0.7px solid #fdba74', marginTop: 2.5, marginBottom: 16 }} />
+              <div style={{ textAlign: 'right', fontSize: 13, marginBottom: 16, color: '#44403c' }}>
+                Date:{' '}
+                {new Date().toLocaleDateString('en-IN', {
+                  day: 'numeric', month: 'long', year: 'numeric',
+                })}
+              </div>
+              {subject && (
+                <div
+                  style={{
+                    fontWeight: 700, fontSize: 14.5, marginBottom: 16,
+                    textDecoration: 'underline', textDecorationColor: '#fdba74',
+                  }}
+                >
+                  Subject: {mergeFields(subject, previewRow)}
+                </div>
               )}
-              <hr style={{ border: 'none', borderTop: '2px solid #f26a36', margin: '14px 0' }} />
-              {subject && <div style={{ fontWeight: 700, marginBottom: 12 }}>Subject: {mergeFields(subject, previewRow)}</div>}
-              <div>{mergeFields(body || '(letter body is empty)', previewRow)}</div>
+              {mergeFields(body || '(letter body is empty)', previewRow)
+                .split(/\n{2,}/)
+                .filter((p) => p.trim())
+                .map((p, i) => (
+                  <p
+                    key={i}
+                    style={{
+                      margin: '0 0 14px',
+                      textAlign: i === 0 && p.length < 60 ? 'left' : 'justify',
+                      whiteSpace: 'pre-wrap',
+                    }}
+                  >
+                    {p}
+                  </p>
+                ))}
               {profile && (profile.signature_name || profile.name) && (
                 <div style={{ marginTop: 30 }}>
                   Yours faithfully,
-                  <div style={{ marginTop: 36, fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
+                  <div style={{ marginTop: 40, fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
                   {profile.designation && <div>{profile.designation}</div>}
+                  {profile.organisation && <div>{profile.organisation}</div>}
                 </div>
               )}
-              {profile?.footer_text && (
-                <div style={{ marginTop: 34, paddingTop: 8, borderTop: '1px solid #e2e8f0', textAlign: 'center', color: '#64748b', fontSize: 11.5 }}>
-                  {profile.footer_text}
+              {(profile?.footer_text || recipients.length > 1) && (
+                <div
+                  style={{
+                    marginTop: 44, paddingTop: 8, borderTop: '1px solid #e7e5e4',
+                    textAlign: 'center', color: '#78716c', fontSize: 11,
+                  }}
+                >
+                  {[
+                    profile?.footer_text,
+                    recipients.length > 1
+                      ? `Page ${Math.min(previewIdx + 1, recipients.length)} of ${recipients.length}`
+                      : '',
+                  ]
+                    .filter(Boolean)
+                    .join('  ·  ')}
                 </div>
               )}
             </div>

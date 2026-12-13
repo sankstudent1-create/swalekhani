@@ -29,7 +29,8 @@ export default function DashboardHomePage() {
   const [logs, setLogs] = useState<LoginLog[]>([]);
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
-  const [usage, setUsage] = useState({ letters: 0, campaigns: 0, imports: 0 });
+  const [usage, setUsage] = useState({ letters: 0, campaigns: 0, imports: 0, emails: 0 });
+  const [events, setEvents] = useState<{ kind: string; count: number; created_at: string }[]>([]);
   const [welcome, setWelcome] = useState(false);
   const [countdown, setCountdown] = useState(10);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -53,20 +54,23 @@ export default function DashboardHomePage() {
           .order('updated_at', { ascending: false })
           .limit(5),
         supabase.from('cd_databases').select('*').order('updated_at', { ascending: false }),
-        supabase.from('cd_usage_events').select('kind,count'),
+        supabase.from('cd_usage_events').select('kind,count,created_at'),
       ]);
       if (p.data) setProfile(p.data as CdProfile);
       setLogs((l.data as LoginLog[]) ?? []);
       setCampaigns((c.data as Campaign[]) ?? []);
       setDatabases((d.data as PeopleDatabase[]) ?? []);
-      const sums = { letters: 0, campaigns: 0, imports: 0 };
-      for (const row of (u.data as { kind: string; count: number }[]) ?? []) {
+      const sums = { letters: 0, campaigns: 0, imports: 0, emails: 0 };
+      const ev = (u.data as { kind: string; count: number; created_at: string }[]) ?? [];
+      for (const row of ev) {
         if (row.kind === 'letters_printed' || row.kind === 'letters_downloaded')
           sums.letters += row.count;
         if (row.kind === 'campaign_created') sums.campaigns += row.count;
         if (row.kind === 'database_imported') sums.imports += row.count;
+        if (row.kind === 'emails_sent') sums.emails += row.count;
       }
       setUsage(sums);
+      setEvents(ev);
       if (!sessionStorage.getItem('cd-welcome-shown')) {
         sessionStorage.setItem('cd-welcome-shown', '1');
         setWelcome(true);
@@ -118,6 +122,40 @@ export default function DashboardHomePage() {
     }
   }
 
+  // Sparkline series: letters output per day, last 14 days.
+  const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+  const lettersByDay = new Map<string, number>();
+  for (const e of events) {
+    if (e.kind === 'letters_printed' || e.kind === 'letters_downloaded' || e.kind === 'emails_sent') {
+      const k = (e.created_at || '').slice(0, 10);
+      lettersByDay.set(k, (lettersByDay.get(k) ?? 0) + e.count);
+    }
+  }
+  const last14 = Array.from({ length: 14 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (13 - i));
+    return lettersByDay.get(dayKey(d)) ?? 0;
+  });
+  const week = Array.from({ length: 7 }, (_, i) => {
+    const d = new Date();
+    d.setDate(d.getDate() - (6 - i));
+    return {
+      label: 'SMTWTFS'[d.getDay()],
+      value: lettersByDay.get(dayKey(d)) ?? 0,
+      isToday: i === 6,
+    };
+  });
+  const weekMax = Math.max(1, ...week.map((w) => w.value));
+  const sparkPoints = (series: number[], w = 260, h = 44) => {
+    const max = Math.max(1, ...series);
+    return series
+      .map((v, i) => `${(i / (series.length - 1)) * w},${h - 4 - (v / max) * (h - 12)}`)
+      .join(' ');
+  };
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  const uniqueBirthdays = [...new Set(birthdays)];
+
   return (
     <>
       {welcome && (
@@ -165,27 +203,157 @@ export default function DashboardHomePage() {
         </section>
       )}
 
-      <h1 className={styles.h1}>Creative Director dashboard</h1>
-      <p className={styles.sub}>
-        Write once, personalise for everyone, print, download or email in one click.
-      </p>
-
-      {birthdays.length > 0 && (
-        <div className={styles.notice}>
-          <IconCake size={18} />
-          <span>
-            <strong>Today&apos;s birthdays:</strong> {[...new Set(birthdays)].join(', ')} — birthday letters
-            are ready to prepare in one click.{' '}
-            <Link
-              href={`/dashboard/campaigns?db=${birthdayDbId}&starter=birthday&birthday=1`}
-              style={{ fontWeight: 700 }}
-            >
-              Prepare birthday letters
-            </Link>
-          </span>
+      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 240 }}>
+          <h1 className={styles.h1}>
+            {greeting}, {name.split(' ')[0]}!
+          </h1>
+          <p className={styles.sub} style={{ marginBottom: 18 }}>
+            {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
+            {uniqueBirthdays.length > 0
+              ? ` · ${uniqueBirthdays.length} birthday${uniqueBirthdays.length === 1 ? '' : 's'} today`
+              : ' · Everything you are sending, in one calm place.'}
+          </p>
         </div>
-      )}
+        <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
+          <IconRocket size={16} /> New Campaign
+        </Link>
+        <Link href="/dashboard/databases" className={styles.btnGhost} style={{ borderRadius: 999 }}>
+          <IconDatabase size={16} /> Import Data
+        </Link>
+      </div>
 
+      <div className={styles.statGrid}>
+        <Link href="/dashboard/campaigns" className={`${styles.bigStat} ${styles.bigStatFilled}`}>
+          <span className={styles.bigStatLabel}>
+            Letters output
+            <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
+          </span>
+          <div className={styles.bigStatNum}>{usage.letters.toLocaleString('en-IN')}</div>
+          <span className={styles.bigStatSub}>Printed + downloaded personalised letters</span>
+          <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={sparkPoints(last14)} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="2" />
+          </svg>
+        </Link>
+        <Link href="/dashboard/people" className={styles.bigStat}>
+          <span className={styles.bigStatLabel}>
+            Total people
+            <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
+          </span>
+          <div className={styles.bigStatNum}>{totalPeople.toLocaleString('en-IN')}</div>
+          <span className={styles.bigStatSub}>Across {databases.length} database{databases.length === 1 ? '' : 's'}</span>
+          <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={sparkPoints(last14.map((v, i) => v + i))} fill="none" stroke="#f26a36" strokeWidth="2" />
+          </svg>
+        </Link>
+        <Link href="/dashboard/campaigns" className={styles.bigStat}>
+          <span className={styles.bigStatLabel}>
+            Campaigns
+            <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
+          </span>
+          <div className={styles.bigStatNum}>{campaigns.length}</div>
+          <span className={styles.bigStatSub}>Saved letter campaigns</span>
+          <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={sparkPoints(last14.map((v) => Math.min(v, 3)))} fill="none" stroke="#0f766e" strokeWidth="2" />
+          </svg>
+        </Link>
+        <Link href="/dashboard/credentials" className={styles.bigStat}>
+          <span className={styles.bigStatLabel}>
+            Emails sent
+            <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
+          </span>
+          <div className={styles.bigStatNum}>{usage.emails.toLocaleString('en-IN')}</div>
+          <span className={styles.bigStatSub}>Through your own SMTP</span>
+          <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
+            <polyline points={sparkPoints(last14.map((v, i) => (i % 3) + v))} fill="none" stroke="#6366f1" strokeWidth="2" />
+          </svg>
+        </Link>
+      </div>
+
+      <div className={styles.homeGrid}>
+        <div className={styles.card}>
+          <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 17 }}>
+            Letters this week
+          </h3>
+          <p className={styles.muted} style={{ margin: 0 }}>Printed, downloaded and emailed per day</p>
+          <div className={styles.weekBars}>
+            {week.map((w, i) => (
+              <div key={i} className={styles.weekCol}>
+                <div
+                  className={`${styles.weekBar} ${w.value === 0 ? styles.weekBarHatch : w.isToday ? styles.weekBarSolid : styles.weekBarSoft}`}
+                  style={{ height: `${Math.max(6, (w.value / weekMax) * 100)}%` }}
+                  title={`${w.value} letters`}
+                />
+                <span className={styles.weekDay}>{w.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className={styles.reminderCard}>
+          <span className={styles.badge} style={{ background: 'rgba(255,255,255,.2)', color: '#fff', alignSelf: 'flex-start' }}>
+            <IconCake size={12} /> Reminders
+          </span>
+          {uniqueBirthdays.length > 0 ? (
+            <>
+              <h3 style={{ marginTop: 14 }}>
+                Birthday letters for {uniqueBirthdays.slice(0, 2).join(', ')}
+                {uniqueBirthdays.length > 2 ? ` +${uniqueBirthdays.length - 2} more` : ''}
+              </h3>
+              <p>Today is their day — personalised birthday letters are ready to print or email.</p>
+              <Link href={`/dashboard/campaigns?db=${birthdayDbId}&starter=birthday&birthday=1`}>
+                Prepare birthday letters
+              </Link>
+            </>
+          ) : (
+            <>
+              <h3 style={{ marginTop: 14 }}>No birthdays today</h3>
+              <p>
+                Add a date-of-birth column to a database and birthday reminders will appear here
+                every morning, ready in one click.
+              </p>
+              <Link href="/dashboard/databases">Manage databases</Link>
+            </>
+          )}
+        </div>
+
+        <div className={styles.card}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <h3 style={{ margin: 0, fontFamily: 'var(--font-outfit), sans-serif', fontSize: 17 }}>
+              Recent campaigns
+            </h3>
+            <Link href="/dashboard/campaigns" className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ borderRadius: 999 }}>
+              + New
+            </Link>
+          </div>
+          {campaigns.length === 0 ? (
+            <p className={styles.muted} style={{ marginTop: 14 }}>
+              No campaigns yet — loan reminders, fee reminders or birthday letters start here.
+            </p>
+          ) : (
+            campaigns.slice(0, 5).map((c, i) => (
+              <Link key={c.id} href={`/dashboard/campaigns?id=${c.id}`} className={styles.recentRow}>
+                <span
+                  className={styles.recentDot}
+                  style={{ background: ['#f26a36', '#0f766e', '#6366f1', '#e11d63', '#ea7c28'][i % 5] }}
+                >
+                  <IconRocket size={16} />
+                </span>
+                <span style={{ minWidth: 0 }}>
+                  <strong style={{ display: 'block', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {c.name}
+                  </strong>
+                  <span className={styles.muted} style={{ fontSize: 12 }}>
+                    {c.recipient_count} recipients · {c.status}
+                  </span>
+                </span>
+              </Link>
+            ))
+          )}
+        </div>
+      </div>
+
+      <h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
       <div className={styles.grid}>
         <Link href="/dashboard/campaigns" className={`${styles.card} ${styles.tile}`}>
           <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconRocket size={24} /></div>
@@ -235,59 +403,8 @@ export default function DashboardHomePage() {
           <p>Help with imports, SMTP and campaigns — common answers plus support tickets.</p>
           <span className={styles.tileGo}>Get support <IconArrowRight size={14} /></span>
         </Link>
-        <div className={styles.card}>
-          <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconChart size={24} /></div>
-          <h3 style={{ margin: '0 0 10px', fontSize: 16, fontFamily: 'var(--font-outfit), sans-serif' }}>Your usage</h3>
-          <div style={{ display: 'flex', gap: 22 }}>
-            <span>
-              <span className={styles.stat}>{usage.letters}</span>
-              <br />
-              <span className={styles.statLabel}>letters output</span>
-            </span>
-            <span>
-              <span className={styles.stat}>{campaigns.length}</span>
-              <br />
-              <span className={styles.statLabel}>campaigns</span>
-            </span>
-            <span>
-              <span className={styles.stat}>{totalPeople}</span>
-              <br />
-              <span className={styles.statLabel}>people</span>
-            </span>
-          </div>
-        </div>
       </div>
 
-      <h2 className={styles.sectionTitle}>Recent campaigns</h2>
-      {campaigns.length === 0 ? (
-        <div className={styles.card}>
-          <p style={{ margin: 0 }}>
-            No campaigns yet. <Link href="/dashboard/databases">Import a database</Link>, then{' '}
-            <Link href="/dashboard/campaigns">create your first campaign</Link> — for example loan
-            reminders, fee reminders or birthday letters.
-          </p>
-        </div>
-      ) : (
-        <div className={styles.grid}>
-          {campaigns.map((c) => (
-            <Link
-              key={c.id}
-              href={`/dashboard/campaigns?id=${c.id}`}
-              className={`${styles.card} ${styles.tile}`}
-            >
-              <h3>{c.name}</h3>
-              <p>
-                {c.recipient_count} recipients · {c.status} · updated{' '}
-                {new Date(c.updated_at).toLocaleDateString('en-IN', {
-                  day: 'numeric',
-                  month: 'short',
-                })}
-              </p>
-              <p style={{ marginTop: 6 }}>{c.subject || '(no subject)'}</p>
-            </Link>
-          ))}
-        </div>
-      )}
     </>
   );
 }

@@ -1,11 +1,14 @@
 'use client';
 
-/** Creative Director login / sign up (Supabase Auth, email + password). */
+/** Creative Director login / sign up (2026-12-13 redesign, Orbis
+ *  style): curved art panel with orb artwork that flips sides
+ *  between sign-in and create-account, floating icon fields,
+ *  show/hide password, remember me, forgot password. */
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconSparkles, IconRocket, IconDatabase, IconPrinter, IconCheck } from '../icons';
+import { IconSparkles, IconUser, IconMail, IconKey, IconCheck, IconPen } from '../icons';
 
 export default function DashboardLoginPage() {
   const router = useRouter();
@@ -13,6 +16,8 @@ export default function DashboardLoginPage() {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -32,9 +37,7 @@ export default function DashboardLoginPage() {
         });
         if (err) throw err;
         if (!data.session) {
-          setNotice(
-            'Account created. Please confirm your email from the link we sent, then log in.'
-          );
+          setNotice('Account created. Please confirm your email from the link we sent, then log in.');
           setMode('login');
           return;
         }
@@ -53,115 +56,219 @@ export default function DashboardLoginPage() {
     }
   }
 
-  return (
-    <main className={styles.loginWrap}>
-      <section className={styles.loginHero}>
-        <span className={styles.brandMark} style={{ background: 'rgba(255,255,255,.22)', boxShadow: 'none', width: 52, height: 52, borderRadius: 16 }}>
-          <IconSparkles size={27} />
-        </span>
-        <h1>Creative Director workspace</h1>
-        <p>
-          Swalekhani grows up: keep your sender profiles and people databases,
-          then send personalised letters to everyone in one click.
-        </p>
-        <div className={styles.loginFeature}>
-          <span><IconRocket size={15} /></span>
-          Campaigns with merge fields, filters and AI-written letters
-        </div>
-        <div className={styles.loginFeature}>
-          <span><IconDatabase size={15} /></span>
-          Import customers, members or students from CSV / Excel
-        </div>
-        <div className={styles.loginFeature}>
-          <span><IconPrinter size={15} /></span>
-          Print or download every personalised letter in one PDF
-        </div>
-        <div className={styles.loginFeature} style={{ marginBottom: 0 }}>
-          <span><IconCheck size={15} /></span>
-          Your data stays in your account only — anyone can join free
-        </div>
-        <div className={styles.loginStats}>
-          <div><b>25</b><span>languages</span></div>
-          <div><b>1 click</b><span>bulk letters</span></div>
-          <div><b>Free</b><span>letter studio</span></div>
-        </div>
-      </section>
+  async function forgotPassword() {
+    if (!email.trim()) {
+      setError('Type your email above first, then tap Forgot password.');
+      return;
+    }
+    setBusy(true);
+    setError('');
+    try {
+      const { error: err } = await getDashboardClient().auth.resetPasswordForEmail(
+        email.trim(),
+        { redirectTo: `${window.location.origin}/dashboard/login` }
+      );
+      if (err) throw err;
+      setNotice(`Password reset link sent to ${email.trim()} — check your inbox.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not send reset link.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
-      <section className={`${styles.card} ${styles.loginCard}`}>
-        <h2 style={{ margin: '0 0 4px', fontSize: 22, fontFamily: 'var(--font-outfit), sans-serif' }}>
-          {mode === 'signup' ? 'Create your account' : 'Welcome back'}
-        </h2>
-        <p className={styles.sub} style={{ marginBottom: 20 }}>
-          {mode === 'signup'
-            ? 'Free forever for the studio. Dashboard included.'
-            : 'Log in to your Creative Director dashboard.'}
-        </p>
-        {error && <div className={styles.error}>{error}</div>}
-        {notice && <div className={styles.notice}>{notice}</div>}
-        <form onSubmit={submit}>
-          {mode === 'signup' && (
-            <div className={styles.field}>
-              <label className={styles.label}>Your name</label>
-              <input
-                className={styles.input}
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                placeholder="e.g. Sanket Wanve"
-                autoComplete="name"
-              />
-            </div>
-          )}
-          <div className={styles.field}>
-            <label className={styles.label}>Email</label>
+  const art = (
+    <section className={`${styles.loginArt} ${mode === 'signup' ? styles.loginArtRight : ''}`} aria-hidden="true">
+      <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontWeight: 700, fontSize: 17 }}>
+        <span
+          className={styles.brandMark}
+          style={{ background: 'rgba(255,255,255,.2)', boxShadow: 'none', width: 36, height: 36 }}
+        >
+          <IconSparkles size={19} />
+        </span>
+        Swalekhani
+      </div>
+      {mode === 'signup' ? (
+        <>
+          <h1>Hello, friend</h1>
+          <div className={styles.kicker}>Start your first campaign</div>
+          <p>
+            Free for everyone. Bring your customers, members or students, and send
+            personalised letters to all of them in one click.
+          </p>
+        </>
+      ) : (
+        <>
+          <h1>Welcome back</h1>
+          <div className={styles.kicker}>Your letters, in one place</div>
+          <p>
+            Campaigns, databases and birthdays stay where you left them.
+            Sign in and pick up the next letter.
+          </p>
+        </>
+      )}
+      <div className={styles.orb} style={{ width: 210, height: 210, right: '12%', bottom: '16%' }} />
+      <div className={styles.orb} style={{ width: 300, height: 300, right: '-16%', bottom: '-22%' }} />
+      <div className={styles.orb} style={{ width: 90, height: 90, left: '-4%', bottom: '4%' }} />
+    </section>
+  );
+
+  const form = (
+    <section className={styles.loginFormSide}>
+      <h2>{mode === 'signup' ? 'Create account' : 'Sign in'}</h2>
+      <p className={styles.sub} style={{ marginBottom: 24 }}>
+        {mode === 'signup'
+          ? 'It takes a minute. No card needed.'
+          : 'Use your email to get back to your dashboard.'}
+      </p>
+      {error && <div className={styles.error}>{error}</div>}
+      {notice && (
+        <div className={styles.notice}>
+          <IconCheck size={17} />
+          <span>{notice}</span>
+        </div>
+      )}
+      <form onSubmit={submit}>
+        {mode === 'signup' && (
+          <div className={styles.floatField}>
+            <IconUser size={17} />
             <input
-              className={styles.input}
-              type="email"
-              required
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="you@example.com"
-              autoComplete="email"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              placeholder="Full name"
+              autoComplete="name"
+              aria-label="Full name"
             />
           </div>
-          <div className={styles.field}>
-            <label className={styles.label}>Password</label>
-            <input
-              className={styles.input}
-              type="password"
-              required
-              minLength={6}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              placeholder="Minimum 6 characters"
-              autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-            />
-          </div>
-          <button className={styles.btn} style={{ width: '100%' }} disabled={busy}>
-            {busy ? 'Please wait…' : mode === 'signup' ? 'Create my account' : 'Log in'}
+        )}
+        <div className={styles.floatField}>
+          <IconMail size={17} />
+          <input
+            type="email"
+            required
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="Email address"
+            autoComplete="email"
+            aria-label="Email address"
+          />
+        </div>
+        <div className={styles.floatField}>
+          <IconKey size={17} />
+          <input
+            type={showPassword ? 'text' : 'password'}
+            required
+            minLength={6}
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            placeholder="Password"
+            autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+            aria-label="Password"
+          />
+          <button
+            type="button"
+            className={styles.showBtn}
+            onClick={() => setShowPassword((v) => !v)}
+          >
+            {showPassword ? 'HIDE' : 'SHOW'}
           </button>
-        </form>
-        <p style={{ textAlign: 'center', fontSize: 13.5, margin: '18px 0 0', color: 'var(--cd-muted)' }}>
-          {mode === 'login' ? (
-            <>
-              New here?{' '}
-              <a href="#" onClick={(e) => { e.preventDefault(); setMode('signup'); setError(''); }}>
-                Create a free account
-              </a>
-            </>
-          ) : (
-            <>
-              Already have an account?{' '}
-              <a href="#" onClick={(e) => { e.preventDefault(); setMode('login'); setError(''); }}>
-                Log in
-              </a>
-            </>
-          )}
-        </p>
-        <p className={styles.muted} style={{ textAlign: 'center', marginTop: 14 }}>
-          The letter studio stays free without login —{' '}
-          <a href="/tools/letterpad-generator">open the studio</a>.
-        </p>
-      </section>
+        </div>
+        {mode === 'login' && (
+          <div
+            style={{
+              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
+              fontSize: 13.5, margin: '4px 0 16px',
+            }}
+          >
+            <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              Remember me
+            </label>
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                forgotPassword();
+              }}
+              style={{ fontWeight: 650 }}
+            >
+              Forgot password?
+            </a>
+          </div>
+        )}
+        <button
+          className={styles.btn}
+          style={{ width: '100%', padding: '15px 20px', borderRadius: 14, fontSize: 15 }}
+          disabled={busy}
+        >
+          {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
+        </button>
+      </form>
+
+      <div className={styles.orDivider}>or</div>
+      <a
+        href="/tools/letterpad-generator"
+        className={styles.btnGhost}
+        style={{ width: '100%', boxSizing: 'border-box', padding: '14px 20px', borderRadius: 14 }}
+      >
+        <IconPen size={16} /> Continue to free Letter Studio
+      </a>
+
+      <p style={{ textAlign: 'center', fontSize: 13.5, margin: '20px 0 0', color: 'var(--cd-muted)' }}>
+        {mode === 'login' ? (
+          <>
+            Don&apos;t have an account?{' '}
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setMode('signup');
+                setError('');
+              }}
+              style={{ fontWeight: 700 }}
+            >
+              Sign up
+            </a>
+          </>
+        ) : (
+          <>
+            Already have an account?{' '}
+            <a
+              href="#"
+              onClick={(e) => {
+                e.preventDefault();
+                setMode('login');
+                setError('');
+              }}
+              style={{ fontWeight: 700 }}
+            >
+              Sign in
+            </a>
+          </>
+        )}
+      </p>
+    </section>
+  );
+
+  return (
+    <main className={styles.loginShell}>
+      <div className={styles.loginPanel}>
+        {mode === 'signup' ? (
+          <>
+            {form}
+            {art}
+          </>
+        ) : (
+          <>
+            {art}
+            {form}
+          </>
+        )}
+      </div>
     </main>
   );
 }

@@ -41,6 +41,8 @@ export default function PeoplePage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const q = new URLSearchParams(window.location.search).get('q');
+    if (q) setQuery(q);
     (async () => {
       const { data } = await getDashboardClient()
         .from('cd_databases')

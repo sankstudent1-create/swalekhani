@@ -1,23 +1,33 @@
 'use client';
 
 /**
- * Dashboard shell: auth guard + top navigation.
- * /dashboard/login renders bare (no shell, no guard loop).
+ * Dashboard shell (2026-12-13 redesign, Fernly/Toundra style):
+ * calm left sidebar with menu sections + promo card, top search pill
+ * and user chip. /dashboard/login renders bare.
  */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
-import { IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen, IconKey, IconUsers, IconUser } from './icons';
+import {
+  IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen,
+  IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
+  IconSearch,
+} from './icons';
 
-const NAV = [
-  { href: '/dashboard', label: 'Home', Icon: IconHome },
+const MENU = [
+  { href: '/dashboard', label: 'Dashboard', Icon: IconHome },
   { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
   { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
+  { href: '/dashboard/people', label: 'People', Icon: IconUsers },
+  { href: '/dashboard/analytics', label: 'Analytics', Icon: IconChart },
+];
+const GENERAL = [
   { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
   { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
-  { href: '/dashboard/people', label: 'People', Icon: IconUsers },
+  { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
+  { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy },
   { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
 ];
 
@@ -25,7 +35,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const pathname = usePathname();
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
+  const [name, setName] = useState('');
   const [checking, setChecking] = useState(true);
+  const [search, setSearch] = useState('');
   const isLogin = pathname === '/dashboard/login';
 
   useEffect(() => {
@@ -41,12 +53,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         router.replace('/dashboard/login');
         return;
       }
-      setEmail(data.session.user.email ?? '');
+      const user = data.session.user;
+      setEmail(user.email ?? '');
+      setName(
+        (user.user_metadata?.full_name as string) ||
+          (user.email ? user.email.split('@')[0] : '')
+      );
       setChecking(false);
-      // First dashboard entry this browser session: profile row + login log.
       if (!sessionStorage.getItem('cd-login-logged')) {
         sessionStorage.setItem('cd-login-logged', '1');
-        const user = data.session.user;
         await supabase.from('cd_profiles').upsert(
           {
             id: user.id,
@@ -81,42 +96,89 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.replace('/dashboard/login');
   }
 
+  const navLink = (n: (typeof MENU)[0]) => (
+    <Link
+      key={n.href}
+      href={n.href}
+      className={
+        pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href))
+          ? styles.active
+          : ''
+      }
+    >
+      <n.Icon size={18} /> {n.label}
+    </Link>
+  );
+
   return (
     <div className={styles.shell}>
-      <header className={styles.topbar}>
-        <div className={styles.brand}>
-          <span className={styles.brandMark}><IconSparkles size={20} /></span>
-          <span>
-            Swalekhani
-            <small>CREATIVE DIRECTOR</small>
-          </span>
-        </div>
-        <nav className={styles.nav}>
-          {NAV.map((n) => (
-            <Link
-              key={n.href}
-              href={n.href}
-              className={
-                pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href))
-                  ? styles.active
-                  : ''
-              }
-            >
-              <n.Icon size={16} /> {n.label}
+      <div className={styles.appShell}>
+        <aside className={styles.sidebar}>
+          <div className={styles.sideBrand}>
+            <span className={styles.brandMark}>
+              <IconSparkles size={20} />
+            </span>
+            <span>
+              Swalekhani
+              <small>CREATIVE DIRECTOR</small>
+            </span>
+          </div>
+          <div className={styles.sideSection}>MENU</div>
+          <nav className={styles.sideNav}>{MENU.map(navLink)}</nav>
+          <div className={styles.sideSection}>GENERAL</div>
+          <nav className={styles.sideNav}>
+            {GENERAL.map(navLink)}
+            <Link href="/tools/letterpad-generator">
+              <IconPen size={18} /> Letter Studio
             </Link>
-          ))}
-          <Link href="/tools/letterpad-generator"><IconPen size={16} /> Letter Studio</Link>
-        </nav>
-        <div className={styles.spacer} />
-        <div className={styles.userChip}>
-          <span className={styles.avatar}>{(email || '?').charAt(0).toUpperCase()}</span>
-          <span className={styles.userEmail}>{email}</span>
-          <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={signOut}>
-            Sign out
-          </button>
+          </nav>
+          <div className={styles.sidePromo}>
+            <span
+              className={styles.brandMark}
+              style={{ background: 'rgba(255,255,255,.18)', boxShadow: 'none' }}
+            >
+              <IconPen size={18} />
+            </span>
+            <h4>Swalekhani Studio</h4>
+            <p>Letters that get answers, in 25 languages. Your letterpad, in your pocket.</p>
+            <Link href="/tools/letterpad-generator">Open studio</Link>
+          </div>
+        </aside>
+
+        <div className={styles.contentCol}>
+          <div className={styles.contentTop}>
+            <form
+              className={styles.searchPill}
+              onSubmit={(e) => {
+                e.preventDefault();
+                if (search.trim())
+                  router.push(`/dashboard/people?q=${encodeURIComponent(search.trim())}`);
+              }}
+            >
+              <IconSearch size={17} />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search people & databases"
+                aria-label="Search people"
+              />
+              <kbd>⌘ K</kbd>
+            </form>
+            <div className={styles.spacer} />
+            <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data support">
+              <IconLifeBuoy size={18} />
+            </Link>
+            <div className={styles.topUser}>
+              <span className={styles.avatar}>{(name || email || '?').charAt(0).toUpperCase()}</span>
+              <span className={styles.userEmail}>{name || email}</span>
+            </div>
+            <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={signOut}>
+              Sign out
+            </button>
+          </div>
+          <main className={styles.mainInner}>{children}</main>
         </div>
-      </header>
-      <main className={styles.main}>{children}</main>
+      </div>
     </div>
   );
 }

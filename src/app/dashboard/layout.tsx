@@ -44,6 +44,7 @@ const GENERAL = [
   { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
   { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy },
   { href: '/dashboard/help', label: 'Help — How to', Icon: IconSparkles },
+  { href: '/super-admin', label: 'Super Admin', Icon: IconCrown },
   { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
 ];
 

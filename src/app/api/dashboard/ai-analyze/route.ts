@@ -7,7 +7,17 @@ import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
 
 export const maxDuration = 60;
 
-const MODELS = ['openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3-70b-versatile'];
+// Same fallback chain as the working AI-write routes
+// (generate-letter / edit-letter). The shorter chain here died with
+// "AI service error (404)" on 13 Dec 2026 while AI write kept working
+// through its extra fallbacks.
+const MODELS = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.6-27b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
 const OPS = ['eq', 'neq', 'contains', 'gt', 'lt', 'empty', 'notempty', 'birthday_today'];
 
 interface Column {
@@ -73,7 +83,12 @@ export async function POST(req: Request) {
           signal: controller.signal,
         });
         clearTimeout(timer);
-        if (!res.ok) throw new Error(`AI service error (${res.status}).`);
+        if (!res.ok) {
+          // Server log only — names the failing model so a future
+          // 404 is diagnosable; the user still sees the plain error.
+          console.error(`ai-analyze: model ${model} failed with ${res.status}`);
+          throw new Error(`AI service error (${res.status}).`);
+        }
         const data = await res.json();
         content = data.choices?.[0]?.message?.content || '';
         // Only accept content that parses as the required JSON;

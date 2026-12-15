@@ -179,13 +179,6 @@ export default function HelpPage() {
         Director dashboard.
       </p>
 
-      
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src="/illustrations/write-once-reach-everyone.webp"
-        alt="Write once, reach everyone — one letter personalised for many people"
-        style={{ width: '100%', maxHeight: 320, objectFit: 'cover', borderRadius: 20, display: 'block', marginBottom: 18 }}
-      />
       <div className={styles.card} style={{ marginBottom: 18 }}>
         <strong style={{ fontFamily: 'var(--font-jakarta), sans-serif' }}>Jump to:</strong>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>

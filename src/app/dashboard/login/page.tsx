@@ -101,17 +101,12 @@ export default function DashboardLoginPage() {
         </>
       )}
       <div className={styles.showcase}>
-        <div className={styles.miniLetter}>
-          <h5>Dear <span className={styles.merge}>Ramesh Patil</span>,</h5>
-          <p>
-            Your loan repayment of <span className={styles.merge}>₹50,000</span> was due on{' '}
-            <span className={styles.merge}>15 June 2025</span>. Please clear the outstanding
-            amount at the earliest…
-          </p>
-          <p style={{ marginTop: 8, fontWeight: 750, color: '#9a3412' }}>
-            One letter → personalised for 200 people
-          </p>
-        </div>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src="/illustrations/write-once-reach-everyone.webp"
+          alt="One letter written once, personalised envelopes reaching many people"
+          style={{ width: '100%', borderRadius: 18, display: 'block', boxShadow: '0 18px 40px rgba(67,20,7,.35)' }}
+        />
         <div className={styles.showChips}>
           <span><IconRocket size={13} /> Bulk campaigns</span>
           <span><IconDatabase size={13} /> CSV · Excel · SQL</span>

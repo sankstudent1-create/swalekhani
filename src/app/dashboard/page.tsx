@@ -354,7 +354,25 @@ export default function DashboardHomePage() {
         </div>
       </div>
 
-      <h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
+      
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16, marginTop: 8 }}>
+        {[
+          ['/illustrations/excel-to-letters.webp', 'Excel list to personal letters', 'Upload your list — every person gets their own correct letter.'],
+          ['/illustrations/ai-analyse-bank.webp', 'AI analyses your customers', 'Defaulters, due dates and missing details found for you.'],
+          ['/illustrations/print-email-whatsapp.webp', 'Print, email or WhatsApp', 'One letter, every channel, on your own letterhead.'],
+        ].map(([src, title, sub]) => (
+          <figure key={src} className={styles.card} style={{ margin: 0, padding: 12 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={src} alt={title} style={{ width: '100%', borderRadius: 14, display: 'block' }} />
+            <figcaption style={{ padding: '12px 6px 4px' }}>
+              <strong style={{ display: 'block', fontSize: 15 }}>{title}</strong>
+              <span className={styles.muted} style={{ fontSize: 13 }}>{sub}</span>
+            </figcaption>
+          </figure>
+        ))}
+      </div>
+
+<h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
       <div className={styles.grid}>
         <Link href="/dashboard/campaigns" className={`${styles.card} ${styles.tile}`}>
           <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconRocket size={24} /></div>

@@ -17,6 +17,10 @@ interface Data {
   emails: Row[]; usage: Row[]; logins: Row[]; templates: Row[];
   commProfiles: Row[]; authUsers: Row[];
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
+  audienceConfig?: {
+    smtpConfigured: boolean; smtpMissing: string[]; smtpFrom: string;
+    vapidConfigured: boolean; vapidMissing: string[];
+  };
 }
 
 /* ── Colour tokens (single source of truth; mirrored as CSS vars) ────── */
@@ -47,7 +51,7 @@ const MUTED = C.muted;
 const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-type Section = 'overview' | 'users' | 'approvals' | 'site' | 'performance' | 'calendar' | 'activity';
+type Section = 'overview' | 'users' | 'approvals' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
 
 /* ── Site page catalogue (real routes: src/app + sitemap.ts) ─────────── */
 interface SitePage { name: string; path: string }
@@ -169,6 +173,8 @@ const I = {
   database: icon(<><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>, 17),
   clock: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>, 16),
   eye: icon(<><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>, 16),
+  bell: icon(<><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>),
+  copy: icon(<><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>, 16),
 };
 
 /* Friendly pen mascot for empty states (inline SVG, gentle float). */
@@ -254,6 +260,7 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
   performance: { title: 'Performance', desc: 'Page speed and uptime from the live check, plus product numbers.' },
+  audience: { title: 'Audience', desc: 'Newsletter subscribers and push notifications — manage and send from here.' },
   calendar: { title: 'Calendar', desc: 'Emails, campaigns and tickets across all users, this month.' },
   activity: { title: 'Activity Log', desc: 'One chronological log of logins, campaigns, emails and tickets across the platform.' },
 };
@@ -281,7 +288,7 @@ const STYLES = `
 .sa-side{position:sticky;top:0;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
   padding:22px 16px 18px;border-right:1px solid var(--sa-border);background:rgba(255,255,255,.78);backdrop-filter:blur(8px)}
 .sa-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 18px;min-width:0}
-.sa-brand img{flex:none;border-radius:14px;border:2px solid var(--sa-accent-ring);box-shadow:0 6px 16px rgba(242,106,54,.25)}
+.sa-brand img{flex:none;border-radius:50%;border:2px solid var(--sa-accent-ring);background:#fffaf2;box-shadow:0 6px 16px rgba(242,106,54,.25)}
 .sa-brand>div{min-width:0}
 .sa-brand b{display:block;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
 .sa-brand span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.18em;color:var(--sa-accent);line-height:1.5}
@@ -430,6 +437,10 @@ const STYLES = `
 .sa-field{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--sa-muted)}
 .sa-input{border:1px solid var(--sa-border);border-radius:12px;padding:11px 13px;font-size:14.5px;background:var(--sa-surface);color:var(--sa-text);font-family:inherit;width:100%;box-sizing:border-box}
 .sa-input:focus{outline:none;border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12)}
+.sa-textarea{border:1px solid var(--sa-border);border-radius:12px;padding:11px 13px;font-size:14.5px;background:var(--sa-surface);color:var(--sa-text);font-family:inherit;width:100%;box-sizing:border-box;min-height:130px;resize:vertical;line-height:1.55}
+.sa-textarea:focus{outline:none;border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12)}
+.sa-config{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.55}
+.sa-config svg{flex:none;margin-top:1px}
 .sa-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
 .sa-kv>div{background:var(--sa-soft);border:1px solid var(--sa-border-soft);border-radius:14px;padding:12px 14px}
 .sa-kv span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--sa-muted);text-transform:uppercase}
@@ -486,6 +497,14 @@ export default function SuperAdminPage() {
   });
   const [selectedDay, setSelectedDay] = useState<string>(() => new Date().toDateString());
   const [globalQuery, setGlobalQuery] = useState('');
+  const [audienceTab, setAudienceTab] = useState<'newsletter' | 'push'>('newsletter');
+  const [nlSearch, setNlSearch] = useState('');
+  const [nlSubject, setNlSubject] = useState('');
+  const [nlBody, setNlBody] = useState('');
+  const [nlOnly, setNlOnly] = useState('');
+  const [pushTitle, setPushTitle] = useState('');
+  const [pushBody, setPushBody] = useState('');
+  const [pushUrl, setPushUrl] = useState('/');
 
   const load = useCallback(async () => {
     try {
@@ -507,10 +526,11 @@ export default function SuperAdminPage() {
   async function act(body: Record<string, unknown>, key: string) {
     setBusy(key); setNotice(''); setError('');
     try {
-      const r = await dashboardApi<{ message: string }>('/api/super-admin', {
+      const r = await dashboardApi<{ message: string; ok?: boolean }>('/api/super-admin', {
         method: 'POST', body: JSON.stringify(body),
       });
-      setNotice(r.message);
+      if (r.ok === false) setError(r.message);
+      else setNotice(r.message);
       await load();
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed.');
@@ -897,7 +917,7 @@ export default function SuperAdminPage() {
         <style>{STYLES}</style>
         <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={64} height={64} style={{ borderRadius: 18, border: '2px solid #fdba9b' }} />
+          <img src="/dashboard-logo.png" alt="Swalekhani" width={72} height={72} style={{ borderRadius: '50%', border: '2px solid #fdba9b', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
           <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
@@ -980,6 +1000,7 @@ export default function SuperAdminPage() {
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
+            {navItem('audience', 'Audience', I.bell)}
             <div className="sa-group">WORK</div>
             {navItem('calendar', 'Calendar', I.calendar)}
             {navItem('activity', 'Activity Log', I.pulse)}
@@ -1041,7 +1062,7 @@ export default function SuperAdminPage() {
                           </button>
                         ))}
                         {nHits.map((n, i) => (
-                          <button key={i} onClick={() => { setGlobalQuery(''); setSection('overview'); }}>
+                          <button key={i} onClick={() => { setGlobalQuery(''); setSection('audience'); setAudienceTab('newsletter'); setNlSearch(String(n.email)); }}>
                             <span style={{ color: ORANGE }}>{I.mail}</span>
                             <span><strong>{String(n.email)}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>Newsletter · {String(n.status)}</span></span>
@@ -1814,6 +1835,315 @@ export default function SuperAdminPage() {
                 </section>
               </>
             )}
+
+            {section === 'audience' && (() => {
+              const cfg = data.audienceConfig;
+              const subs = data.newsletter;
+              const active = subs.filter((n) => n.status === 'subscribed');
+              const unsub = subs.filter((n) => n.status !== 'subscribed');
+              const shownSubs = subs.filter((n) =>
+                !nlSearch || `${String(n.email)} ${String(n.status)} ${String(n.source)}`
+                  .toLowerCase().includes(nlSearch.toLowerCase()));
+              const push = data.pushSubscriptions;
+              const exportNewsletterCsv = () => {
+                const head = 'email,status,source,subscribed_on,unsubscribed_on';
+                const lines = subs.map((n) => [
+                  n.email, n.status, n.source,
+                  n.consent_at ? String(n.consent_at).slice(0, 10) : '',
+                  n.unsubscribed_at ? String(n.unsubscribed_at).slice(0, 10) : '',
+                ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+                const blob = new Blob([[head, ...lines].join('\n')], { type: 'text/csv' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = 'swalekhani-newsletter.csv';
+                a.click();
+                URL.revokeObjectURL(a.href);
+              };
+              const copyActiveEmails = async () => {
+                try {
+                  await navigator.clipboard.writeText(active.map((n) => String(n.email)).join(', '));
+                  setNotice(`Copied ${active.length} subscribed email address(es).`);
+                } catch {
+                  setError('Copy failed — your browser blocked clipboard access.');
+                }
+              };
+              const configNote = (ok: boolean, okText: string, missing: string[], fix: string) => (
+                <div className="sa-config" style={{
+                  background: ok ? C.successBg : C.warningBg,
+                  color: ok ? C.successInk : C.warningInk,
+                }}>
+                  {ok ? I.check : I.alert}
+                  <span>{ok ? okText : <><strong>Sender not configured yet.</strong> Missing env var(s): {missing.join(', ')}. {fix}</>}</span>
+                </div>
+              );
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <button className={`sa-chip${audienceTab === 'newsletter' ? ' on' : ''}`}
+                      onClick={() => setAudienceTab('newsletter')}>
+                      Newsletter · {active.length} subscribed
+                    </button>
+                    <button className={`sa-chip${audienceTab === 'push' ? ' on' : ''}`}
+                      onClick={() => setAudienceTab('push')}>
+                      Push notifications · {push.length} devices
+                    </button>
+                  </div>
+
+                  {audienceTab === 'newsletter' && (
+                    <>
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
+                        {[
+                          ['Total subscribers', subs.length],
+                          ['Subscribed', active.length],
+                          ['Unsubscribed', unsub.length],
+                        ].map(([label, value]) => (
+                          <section key={String(label)} className="sa-card sa-lift">
+                            <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>{label}</div>
+                            <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
+                              <CountUp value={Number(value)} />
+                            </div>
+                          </section>
+                        ))}
+                      </div>
+
+                      <section className="sa-card">
+                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Send newsletter</h2>
+                        <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 14 }}>
+                          Goes only to subscribed readers, each with their own one-click unsubscribe footer.
+                          Unsubscribed addresses are never mailed.
+                        </p>
+                        {cfg && configNote(cfg.smtpConfigured,
+                          `Email sender ready${cfg.smtpFrom ? ` — sending as ${cfg.smtpFrom}` : ''}.`,
+                          cfg.smtpMissing,
+                          'Add SMTP_HOST, SMTP_USER and SMTP_PASS (Zoho app password) in Vercel to enable sending.')}
+                        <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+                          <label className="sa-field">Subject
+                            <input className="sa-input" value={nlSubject} maxLength={200}
+                              onChange={(e) => setNlSubject(e.target.value)}
+                              placeholder="One short email a month — this month's letters" />
+                          </label>
+                          <label className="sa-field">Body (plain text)
+                            <textarea className="sa-textarea" value={nlBody} maxLength={20000}
+                              onChange={(e) => setNlBody(e.target.value)}
+                              placeholder="Namaskar,&#10;&#10;This month on Swalekhani…" />
+                          </label>
+                          <label className="sa-field">Test send to one subscribed address (optional)
+                            <input className="sa-input" value={nlOnly}
+                              onChange={(e) => setNlOnly(e.target.value)}
+                              placeholder="Leave empty to send to all subscribed readers" />
+                          </label>
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                            <button className="sa-btn sa-btn-ghost" disabled={busy === 'nl-dry'}
+                              onClick={() => act(
+                                { action: 'newsletter-send', subject: nlSubject, text: nlBody, dryRun: true, only: nlOnly.trim() || undefined },
+                                'nl-dry')}>
+                              Dry run — who would get it?
+                            </button>
+                            <button className="sa-btn sa-btn-primary" disabled={busy === 'nl-send'}
+                              onClick={() => askConfirm(
+                                nlOnly.trim() ? 'Send test newsletter?' : 'Send newsletter to all subscribers?',
+                                nlOnly.trim()
+                                  ? `“${nlSubject}” will be emailed to ${nlOnly.trim()} only.`
+                                  : `“${nlSubject}” will be emailed to ${active.length} subscribed reader(s). This cannot be unsent.`,
+                                'Send now', false,
+                                () => act(
+                                  { action: 'newsletter-send', subject: nlSubject, text: nlBody, only: nlOnly.trim() || undefined },
+                                  'nl-send'))}>
+                              {I.send} {nlOnly.trim() ? 'Send test' : `Send to ${active.length} readers`}
+                            </button>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className="sa-card">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
+                          <h2 style={{ margin: 0, fontSize: 19 }}>Subscribers</h2>
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                            <label className="sa-search">
+                              {I.search}
+                              <input value={nlSearch} onChange={(e) => setNlSearch(e.target.value)}
+                                placeholder="Search email…" aria-label="Search subscribers" />
+                            </label>
+                            <button className="sa-btn sa-btn-ghost" onClick={copyActiveEmails} disabled={!active.length}>
+                              {I.copy} Copy subscribed emails
+                            </button>
+                            <button className="sa-btn sa-btn-ghost" onClick={exportNewsletterCsv} disabled={!subs.length}>
+                              {I.download} Export CSV
+                            </button>
+                          </div>
+                        </div>
+                        {shownSubs.length === 0 ? (
+                          <div className="sa-empty">
+                            <PenMascot />
+                            <p>{subs.length ? 'No subscriber matches that search.' : 'No newsletter subscribers yet — the signup form is live on the site.'}</p>
+                          </div>
+                        ) : (
+                          <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                            <table className="sa-table" style={{ minWidth: 640 }}>
+                              <thead>
+                                <tr><th>Email</th><th>Status</th><th>Source</th><th>Subscribed</th><th /></tr>
+                              </thead>
+                              <tbody>
+                                {shownSubs.map((n) => (
+                                  <tr key={String(n.email)}>
+                                    <td style={{ fontWeight: 700 }}>{String(n.email)}</td>
+                                    <td>
+                                      <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
+                                        {String(n.status)}
+                                      </span>
+                                      {n.status !== 'subscribed' && n.unsubscribed_at
+                                        ? <div style={{ color: MUTED, fontSize: 12 }}>{fmtDate(n.unsubscribed_at)}</div> : null}
+                                    </td>
+                                    <td style={{ color: MUTED }}>{String(n.source || '—')}</td>
+                                    <td style={{ color: MUTED }}>{fmtDate(n.consent_at || n.created_at)}</td>
+                                    <td style={{ textAlign: 'right' }}>
+                                      <button className="sa-icon-btn" aria-label={`Delete subscriber ${String(n.email)}`}
+                                        disabled={busy === `nl-del-${String(n.email)}`}
+                                        onClick={() => askConfirm(
+                                          'Delete this subscriber?',
+                                          `${String(n.email)} will be permanently removed from the newsletter list. ` +
+                                          'Note: deleting an unsubscribed record removes the do-not-email block, so they could sign up again.',
+                                          'Delete permanently', true,
+                                          () => act(
+                                            { action: 'newsletter-delete', email: String(n.email) },
+                                            `nl-del-${String(n.email)}`))}>
+                                        {I.trash}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </section>
+                    </>
+                  )}
+
+                  {audienceTab === 'push' && (
+                    <>
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
+                        <section className="sa-card sa-lift">
+                          <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>Push subscriptions</div>
+                          <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
+                            <CountUp value={push.length} />
+                          </div>
+                          <div style={{ color: MUTED, fontSize: 13 }}>browsers that allowed notifications</div>
+                        </section>
+                        <section className="sa-card sa-lift">
+                          <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>Push services</div>
+                          <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
+                            <CountUp value={new Set(push.map((p) => String(p.endpoint_host || ''))).size} />
+                          </div>
+                          <div style={{ color: MUTED, fontSize: 13 }}>
+                            {[...new Set(push.map((p) => String(p.endpoint_host || 'unknown')))].slice(0, 3).join(', ') || '—'}
+                          </div>
+                        </section>
+                      </div>
+
+                      <section className="sa-card">
+                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Send push broadcast</h2>
+                        <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 14 }}>
+                          A notification on every subscribed browser. Tapping it opens the page you choose.
+                        </p>
+                        {cfg && configNote(cfg.vapidConfigured,
+                          'Push sender ready — VAPID keys are configured.',
+                          cfg.vapidMissing,
+                          'Add the VAPID keys in Vercel (docs/push-newsletter-setup.md) to enable sending.')}
+                        <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+                          <label className="sa-field">Title
+                            <input className="sa-input" value={pushTitle} maxLength={120}
+                              onChange={(e) => setPushTitle(e.target.value)}
+                              placeholder="New letter templates are live" />
+                          </label>
+                          <label className="sa-field">Message
+                            <input className="sa-input" value={pushBody} maxLength={300}
+                              onChange={(e) => setPushBody(e.target.value)}
+                              placeholder="Write a professional letter in minutes — try the new templates." />
+                          </label>
+                          <label className="sa-field">Opens page
+                            <input className="sa-input" value={pushUrl}
+                              onChange={(e) => setPushUrl(e.target.value)}
+                              placeholder="/templates" />
+                          </label>
+                          <div>
+                            <button className="sa-btn sa-btn-primary" disabled={busy === 'push-send' || !push.length}
+                              onClick={() => askConfirm(
+                                'Send push to all subscribers?',
+                                `“${pushTitle}” will be pushed to ${push.length} subscribed browser(s), opening ${pushUrl || '/'}. This cannot be unsent.`,
+                                'Send broadcast', false,
+                                () => act(
+                                  { action: 'push-broadcast', title: pushTitle, text: pushBody, url: pushUrl },
+                                  'push-send'))}>
+                              {I.bell} Send to {push.length} devices
+                            </button>
+                          </div>
+                        </div>
+                      </section>
+
+                      <section className="sa-card">
+                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Subscriptions</h2>
+                        <p style={{ margin: '0 0 8px', color: MUTED, fontSize: 14 }}>
+                          Endpoint addresses and keys stay on the server — only the push service and device are shown.
+                        </p>
+                        {push.length === 0 ? (
+                          <div className="sa-empty">
+                            <PenMascot />
+                            <p>No push subscriptions yet — visitors can enable notifications in site Settings.</p>
+                          </div>
+                        ) : (
+                          <div style={{ overflowX: 'auto' }}>
+                            <table className="sa-table" style={{ minWidth: 640 }}>
+                              <thead>
+                                <tr><th>ID</th><th>Push service</th><th>Device / browser</th><th>Subscribed</th><th /></tr>
+                              </thead>
+                              <tbody>
+                                {push.map((p) => (
+                                  <tr key={String(p.id)}>
+                                    <td style={{ fontWeight: 700 }}>{String(p.id)}</td>
+                                    <td style={{ color: MUTED }}>{String(p.endpoint_host || '—')}</td>
+                                    <td style={{ color: MUTED, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                                      title={String(p.user_agent || '')}>
+                                      {String(p.user_agent || '—')}
+                                    </td>
+                                    <td style={{ color: MUTED }}>{fmtDate(p.created_at)}</td>
+                                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                                      <button className="sa-btn sa-btn-ghost" style={{ padding: '7px 12px', fontSize: 13 }}
+                                        disabled={busy === `push-test-${String(p.id)}`}
+                                        onClick={() => act(
+                                          {
+                                            action: 'push-test', id: String(p.id),
+                                            title: pushTitle.trim() || 'Test notification from Swalekhani',
+                                            text: pushBody.trim() || 'Notifications are working.',
+                                            url: pushUrl || '/',
+                                          },
+                                          `push-test-${String(p.id)}`)}>
+                                        {I.send} Test
+                                      </button>{' '}
+                                      <button className="sa-icon-btn" aria-label={`Delete push subscription ${String(p.id)}`}
+                                        disabled={busy === `push-del-${String(p.id)}`}
+                                        onClick={() => askConfirm(
+                                          'Delete this push subscription?',
+                                          `Subscription ${String(p.id)} will be removed and that browser will stop receiving Swalekhani notifications.`,
+                                          'Delete permanently', true,
+                                          () => act(
+                                            { action: 'push-delete', id: String(p.id) },
+                                            `push-del-${String(p.id)}`))}>
+                                        {I.trash}
+                                      </button>
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </section>
+                    </>
+                  )}
+                </>
+              );
+            })()}
 
             {section === 'calendar' && (() => {
               const { y, m } = calCursor;

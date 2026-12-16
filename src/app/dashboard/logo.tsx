@@ -1,10 +1,11 @@
 'use client';
 
 /**
- * Swalekhani Creative Director logo (2026-12-13, his pick:
- * pen logo 2 — hand writing with fountain pen, ink turning
- * digital over an envelope). Cropped tight + ring/shadow so
- * it stands out at small sidebar size.
+ * Swalekhani Creative Director logo (2026-12-16, his new pick:
+ * fountain-pen nib + ink swoosh + three envelopes inside a circle).
+ * Transparent PNG, artwork already circular — shown round with a soft
+ * ring/shadow so it stands out at small sidebar size. Previous logo
+ * kept at /dashboard-logo-old-pen2.png.
  */
 export function CdLogoMark({ size = 40 }: { size?: number }) {
   return (
@@ -17,11 +18,11 @@ export function CdLogoMark({ size = 40 }: { size?: number }) {
       style={{
         flexShrink: 0,
         display: 'block',
-        objectFit: 'cover',
-        borderRadius: Math.max(8, size * 0.28),
+        objectFit: 'contain',
+        borderRadius: '50%',
         border: '2px solid #fdba74',
-        boxShadow: '0 6px 16px rgba(194,65,12,.38)',
-        background: '#faf3e1',
+        boxShadow: '0 6px 16px rgba(194,65,12,.30)',
+        background: '#fffaf2',
       }}
     />
   );

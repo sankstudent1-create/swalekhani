@@ -7,6 +7,19 @@
 import { requireDashboardUser } from '@/lib/dashboard/server';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { insertLoginLog } from '@/lib/dashboard/request-meta';
+import {
+  createNewsletterTransport,
+  describeSmtpError,
+  resolveSmtpConfig,
+} from '@/lib/newsletter-sender';
+import {
+  deletePushSubscription,
+  isValidEmail,
+  listPushSubscriptions,
+  listSubscribedNewsletter,
+  normalizeEmail,
+} from '@/lib/subscriptions';
+import { pushConfigStatus, sendPush } from '@/lib/push-send';
 
 export const dynamic = 'force-dynamic';
 
@@ -103,12 +116,31 @@ export async function GET(req: Request) {
       email: String(r.email || ''),
       status: String(r.status || 'subscribed'),
       source: String(r.source || ''),
+      consent_at: r.consent_at ?? null,
+      unsubscribed_at: r.unsubscribed_at ?? null,
       created_at: r.created_at ?? null,
     }));
-    const pushSubscriptions = pushRaw.map((r) => ({
-      created_at: r.created_at ?? null,
-      user_agent: String(r.user_agent || ''),
-    }));
+    const pushSubscriptions = pushRaw.map((r) => {
+      let host = '';
+      try { host = new URL(String(r.endpoint || '')).host; } catch { host = ''; }
+      return {
+        id: String(r.id || ''),
+        endpoint_host: host, // host only — endpoint/keys never leave the server
+        created_at: r.created_at ?? null,
+        user_agent: String(r.user_agent || ''),
+      };
+    });
+    // Audience sender configuration, so the panel can say honestly
+    // whether a send will actually work before Sanket presses Send.
+    const smtp = resolveSmtpConfig();
+    const vapid = pushConfigStatus();
+    const audienceConfig = {
+      smtpConfigured: Boolean(smtp.config),
+      smtpMissing: smtp.missing,
+      smtpFrom: smtp.config?.from ?? '',
+      vapidConfigured: vapid.configured,
+      vapidMissing: vapid.missing,
+    };
 
     return Response.json({
       profiles: profiles.data ?? [],
@@ -123,6 +155,7 @@ export async function GET(req: Request) {
       authUsers,
       newsletter,
       pushSubscriptions,
+      audienceConfig,
       peopleNotes,
       smtpMeta,
     });
@@ -202,6 +235,13 @@ export async function POST(req: Request) {
       id?: string;
       fields?: Record<string, unknown>;
       label?: string;
+      email?: string;
+      subject?: string;
+      text?: string;
+      dryRun?: boolean;
+      only?: string;
+      title?: string;
+      url?: string;
     };
     const db = getSupabaseServer();
 
@@ -286,6 +326,151 @@ export async function POST(req: Request) {
       if (error) throw error;
       await audit(db, admin.userId, req, `delete-row table=${body.table} id=${body.id} label=${(body.label || '').slice(0, 80)}`);
       return Response.json({ ok: true, message: `${label[0].toUpperCase()}${label.slice(1)} deleted.` });
+    }
+
+    /* ── Audience: newsletter ─────────────────────────────────────── */
+
+    if (body.action === 'newsletter-delete' && body.email) {
+      const email = normalizeEmail(body.email);
+      const { data, error } = await db
+        .from('swalekhani_newsletter')
+        .delete()
+        .eq('email', email)
+        .select('email');
+      if (error) throw error;
+      if (!data?.length) throw new Error('No subscriber with that email.');
+      await audit(db, admin.userId, req, `newsletter-delete email=${email}`);
+      return Response.json({ ok: true, message: `Subscriber ${email} deleted.` });
+    }
+
+    if (body.action === 'newsletter-send') {
+      const subject = String(body.subject || '').trim();
+      const text = String(body.text || '').trim();
+      if (!subject || subject.length > 200) throw new Error('Give a subject of 1–200 characters.');
+      if (!text || text.length > 20_000) throw new Error('Give a body of 1–20,000 characters.');
+      const onlyEmail = body.only ? normalizeEmail(body.only) : undefined;
+      if (onlyEmail && !isValidEmail(onlyEmail)) throw new Error('Test address is not a valid email.');
+
+      const { config: smtpConfig, missing } = resolveSmtpConfig();
+      if (!smtpConfig && body.dryRun !== true) {
+        // Honest not-configured state — nothing is sent, nothing faked.
+        return Response.json({
+          ok: false,
+          notConfigured: true,
+          message:
+            `Email sender is not configured yet — nothing was sent. Missing env var(s): ${missing.join(', ')}. ` +
+            'Set SMTP_HOST=smtp.zoho.in, SMTP_USER=hq@swinfosystems.tech and SMTP_PASS to the Zoho ' +
+            'application-specific password in Vercel, then try again.',
+        });
+      }
+      let recipients = await listSubscribedNewsletter();
+      if (onlyEmail) {
+        recipients = recipients.filter((r) => r.email === onlyEmail);
+        if (!recipients.length) throw new Error('That address is not subscribed.');
+      }
+      if (recipients.length > 500) {
+        throw new Error(`Too many recipients in one call (${recipients.length} subscribed, max 500).`);
+      }
+      if (body.dryRun === true) {
+        return Response.json({
+          ok: true,
+          message: `Dry run — nothing sent. ${recipients.length} subscribed reader(s) would get “${subject}”.` +
+            (smtpConfig ? '' : ` Note: the email sender is not configured yet (missing ${missing.join(', ')}), so a real send would not go out.`),
+        });
+      }
+      const transporter = createNewsletterTransport(smtpConfig!);
+      try {
+        await transporter.verify();
+      } catch (err) {
+        throw new Error(describeSmtpError(err));
+      }
+      let sent = 0;
+      const failedEmails: string[] = [];
+      for (const reader of recipients) {
+        const footer = [
+          '---',
+          'Swalekhani — Letters that get answers.',
+          'You are getting this because you asked for one short email a month from Swalekhani.',
+          `Unsubscribe in one click: https://swalekhani.swinfosystems.tech/unsubscribe?email=${encodeURIComponent(reader.email)}&token=${reader.token}`,
+          'Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.',
+        ].join('\n');
+        try {
+          await transporter.sendMail({
+            from: smtpConfig!.from,
+            to: reader.email,
+            subject,
+            text: `${text}\n\n${footer}`,
+          });
+          sent += 1;
+        } catch {
+          failedEmails.push(reader.email);
+        }
+      }
+      await audit(db, admin.userId, req,
+        `newsletter-send subject=${subject.slice(0, 60)} sent=${sent} failed=${failedEmails.length}${onlyEmail ? ` only=${onlyEmail}` : ''}`);
+      return Response.json({
+        ok: failedEmails.length === 0,
+        message: failedEmails.length === 0
+          ? `Newsletter sent to ${sent} subscribed reader(s).`
+          : `Sent to ${sent} of ${recipients.length} — ${failedEmails.length} failed: ${failedEmails.slice(0, 5).join(', ')}`,
+      });
+    }
+
+    /* ── Audience: push ───────────────────────────────────────────── */
+
+    if (body.action === 'push-delete' && body.id) {
+      const removed = await deletePushSubscription({ id: body.id });
+      if (!removed) throw new Error('No push subscription with that ID.');
+      await audit(db, admin.userId, req, `push-delete id=${body.id}`);
+      return Response.json({ ok: true, message: 'Push subscription deleted.' });
+    }
+
+    if (body.action === 'push-broadcast' || body.action === 'push-test') {
+      const title = String(body.title || '').trim().slice(0, 120);
+      const text = String(body.text || '').trim().slice(0, 300);
+      const url = String(body.url || '/').trim();
+      if (!title) throw new Error('Give the notification a title.');
+      if (!url.startsWith('/')) throw new Error('Notification URL must be a site path starting with /.');
+      const vapid = pushConfigStatus();
+      if (!vapid.configured) {
+        return Response.json({
+          ok: false,
+          notConfigured: true,
+          message:
+            `Push is not configured yet — nothing was sent. Missing env var(s): ${vapid.missing.join(', ')}. ` +
+            'Add the VAPID keys in Vercel (see docs/push-newsletter-setup.md), then try again.',
+        });
+      }
+      const all = await listPushSubscriptions();
+      const targets = body.action === 'push-test'
+        ? all.filter((r) => r.id === body.id)
+        : all;
+      if (body.action === 'push-test' && !targets.length) {
+        throw new Error('No push subscription with that ID.');
+      }
+      if (!targets.length) {
+        return Response.json({ ok: true, message: 'No push subscriptions yet — nothing to send to.' });
+      }
+      let sent = 0;
+      let gone = 0;
+      const failures: string[] = [];
+      for (const record of targets.slice(0, 500)) {
+        const result = await sendPush(record, { title, body: text, url });
+        if (result.ok) sent += 1;
+        else if (result.gone) {
+          gone += 1;
+          await deletePushSubscription({ id: record.id }).catch(() => false);
+        } else failures.push(result.error || `HTTP ${result.status}`);
+      }
+      await audit(db, admin.userId, req,
+        `${body.action} title=${title.slice(0, 60)} sent=${sent} gone=${gone} failed=${failures.length}`);
+      return Response.json({
+        ok: failures.length === 0,
+        message:
+          `Push accepted for ${sent} of ${targets.length} subscription(s).` +
+          (gone ? ` ${gone} dead subscription(s) removed.` : '') +
+          (failures.length ? ` ${failures.length} failed — first error: ${failures[0]}` : ''),
+      });
     }
 
     throw new Error('Unknown action');

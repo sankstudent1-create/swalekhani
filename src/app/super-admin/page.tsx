@@ -17,6 +17,8 @@ interface Data {
   emails: Row[]; usage: Row[]; logins: Row[]; templates: Row[];
   commProfiles: Row[]; authUsers: Row[];
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
+  ticketMessages?: Row[]; ticketMessagesReady?: boolean;
+  alertDismissals?: Row[]; alertDismissalsReady?: boolean;
   audienceConfig?: {
     smtpConfigured: boolean; smtpMissing: string[]; smtpFrom: string;
     vapidConfigured: boolean; vapidMissing: string[];
@@ -175,6 +177,10 @@ const I = {
   eye: icon(<><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>, 16),
   bell: icon(<><path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 3h-15z" /><path d="M10 21a2.2 2.2 0 0 0 4 0" /></>),
   copy: icon(<><rect x="9" y="9" width="12" height="12" rx="2.5" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></>, 16),
+  chat: icon(<><path d="M21 12a8 8 0 0 1-8 8H4l-1 1V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8z" /><path d="M8.5 11h7M8.5 14.5h4.5" /></>, 17),
+  eyeOff: icon(<><path d="M3 3l18 18" /><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.3 3.7M6.6 6.9A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>, 16),
+  moon: icon(<path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z" />, 15),
+  undo: icon(<><path d="M8 5 4 9l4 4" /><path d="M4 9h9a7 7 0 0 1 0 14h-3" /></>, 15),
 };
 
 /* Friendly pen mascot for empty states (inline SVG, gentle float). */
@@ -427,6 +433,19 @@ const STYLES = `
 .sa-alert.medium{background:var(--sa-warning-bg);border-color:#fde68a;color:var(--sa-warning-ink)}
 .sa-alert.info{background:var(--sa-info-bg);border-color:#bfdbfe;color:var(--sa-info-ink)}
 .sa-alert button{margin-left:auto;flex:none;background:rgba(255,255,255,.75);border:none;border-radius:999px;padding:7px 13px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;color:inherit}
+.sa-alert .sa-alert-actions{margin-left:auto;flex:none;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.sa-alert .sa-alert-actions button{margin-left:0;display:inline-flex;align-items:center;gap:5px}
+.sa-alert .sa-alert-actions button:hover{background:#fff}
+.sa-critical-box{margin-top:18px;border:1px solid #fecaca;background:linear-gradient(135deg,#fff5f5,#fff);border-radius:16px;padding:14px 17px;animation:sa-in .35s ease both}
+.sa-allclear{margin-top:18px;border:1px solid #bbf7d0;background:#f0fdf4;color:var(--sa-success-ink);border-radius:16px;padding:11px 17px;font-size:13.5px;font-weight:650;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.sa-thread{display:grid;gap:9px;max-height:380px;overflow-y:auto;padding:14px;background:var(--sa-soft);border:1px solid var(--sa-border-soft);border-radius:16px}
+.sa-bubble{max-width:82%;padding:10px 13px;border-radius:16px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;animation:sa-in .25s ease both}
+.sa-bubble.admin{justify-self:end;background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep));color:#fff;border-bottom-right-radius:5px}
+.sa-bubble.user{justify-self:start;background:#fff;border:1px solid var(--sa-border);border-bottom-left-radius:5px}
+.sa-bubble small{display:block;margin-top:5px;font-size:11px;opacity:.75;font-weight:650}
+.sa-unread{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--sa-danger);color:#fff;font-size:11.5px;font-weight:800}
+.sa-map-dot{cursor:pointer;transition:opacity .15s ease}
+.sa-map-dot:hover{opacity:.75}
 .sa-overlay{position:fixed;inset:0;background:rgba(28,36,52,.45);backdrop-filter:blur(3px);z-index:80;animation:sa-fade .2s ease both}
 @keyframes sa-fade{from{opacity:0}}
 .sa-drawer{position:fixed;top:0;right:0;height:100dvh;width:min(560px,96vw);background:var(--sa-bg);z-index:90;overflow-y:auto;
@@ -467,6 +486,172 @@ const STYLES = `
 }
 `;
 
+/* ── Location map (inline SVG, no external tiles/keys) ────────────────
+   Stylised India outline with login dots plotted by city. Coordinates
+   are built in for major Indian cities + state centroids; places we
+   cannot plot are listed beside the map, never dropped. */
+const CITY_COORDS: Record<string, [number, number]> = {
+  mumbai: [72.88, 19.08], delhi: [77.21, 28.61], 'new delhi': [77.21, 28.61],
+  bengaluru: [77.59, 12.97], bangalore: [77.59, 12.97], hyderabad: [78.49, 17.39],
+  chennai: [80.27, 13.08], kolkata: [88.36, 22.57], pune: [73.86, 18.52],
+  ahmedabad: [72.57, 23.03], jaipur: [75.79, 26.91], lucknow: [80.95, 26.85],
+  kanpur: [80.33, 26.45], nagpur: [79.09, 21.15], indore: [75.86, 22.72],
+  bhopal: [77.41, 23.26], patna: [85.14, 25.59], vadodara: [73.18, 22.31],
+  ghaziabad: [77.45, 28.67], ludhiana: [75.86, 30.90], agra: [78.01, 27.18],
+  nashik: [73.79, 20.00], meerut: [77.71, 28.98], rajkot: [70.80, 22.30],
+  varanasi: [82.97, 25.32], srinagar: [74.80, 34.08], aurangabad: [75.34, 19.88],
+  'chhatrapati sambhajinagar': [75.34, 19.88], dhanbad: [86.43, 23.80],
+  amritsar: [74.87, 31.63], prayagraj: [81.85, 25.44], allahabad: [81.85, 25.44],
+  ranchi: [85.31, 23.34], coimbatore: [76.96, 11.02], jabalpur: [79.99, 23.18],
+  gwalior: [78.18, 26.22], vijayawada: [80.65, 16.51], jodhpur: [73.02, 26.24],
+  madurai: [78.12, 9.93], raipur: [81.63, 21.25], kota: [75.86, 25.21],
+  guwahati: [91.74, 26.14], chandigarh: [76.78, 30.73], solapur: [75.91, 17.66],
+  mysuru: [76.64, 12.30], mysore: [76.64, 12.30], bareilly: [79.43, 28.37],
+  aligarh: [78.09, 27.88], gurugram: [77.03, 28.46], gurgaon: [77.03, 28.46],
+  noida: [77.39, 28.54], beed: [75.76, 18.99], ambajogai: [76.39, 18.74],
+  latur: [76.56, 18.41], nanded: [77.32, 19.16], kolhapur: [74.24, 16.71],
+  sangli: [74.58, 16.85], satara: [74.02, 17.68], ahmednagar: [74.75, 19.09],
+  ahilyanagar: [74.75, 19.09], jalgaon: [75.56, 21.01], akola: [77.01, 20.71],
+  amravati: [77.75, 20.93], chandrapur: [79.30, 19.96], parbhani: [76.78, 19.26],
+  dharashiv: [76.04, 18.19], osmanabad: [76.04, 18.19], hingoli: [77.15, 19.72],
+  jalna: [75.88, 19.83], thane: [72.98, 19.22], palghar: [72.77, 19.70],
+  ratnagiri: [73.31, 16.99], panaji: [73.83, 15.49], goa: [73.83, 15.49],
+  kochi: [76.27, 9.93], thiruvananthapuram: [76.94, 8.52], kozhikode: [75.78, 11.26],
+  surat: [72.83, 21.17], bhavnagar: [72.15, 21.76], jamnagar: [70.07, 22.47],
+  udaipur: [73.71, 24.59], ajmer: [74.64, 26.45], bikaner: [73.31, 28.02],
+  dehradun: [78.03, 30.32], haridwar: [78.16, 29.95], shimla: [77.17, 31.10],
+  jammu: [74.86, 32.73], bhubaneswar: [85.82, 20.30], cuttack: [85.88, 20.46],
+  siliguri: [88.43, 26.73], durgapur: [87.31, 23.52], asansol: [86.98, 23.67],
+  shillong: [91.88, 25.58], imphal: [93.94, 24.82], aizawl: [92.72, 23.73],
+  kohima: [94.11, 25.67], itanagar: [93.62, 27.10], agartala: [91.29, 23.83],
+  gangtok: [88.61, 27.33], gaya: [85.00, 24.79], muzaffarpur: [85.39, 26.12],
+  jamshedpur: [86.20, 22.80], bokaro: [86.15, 23.67], bilaspur: [82.14, 22.08],
+  bhilai: [81.35, 21.21], ujjain: [75.78, 23.18], gorakhpur: [83.37, 26.76],
+  jhansi: [78.57, 25.45], mathura: [77.67, 27.49], saharanpur: [77.55, 29.97],
+  hubballi: [75.12, 15.36], hubli: [75.12, 15.36], tiruchirappalli: [78.70, 10.79],
+  salem: [78.15, 11.66], warangal: [79.59, 17.97], guntur: [80.44, 16.31],
+  nellore: [79.99, 14.44], visakhapatnam: [83.22, 17.69], vizag: [83.22, 17.69],
+  tirupati: [79.42, 13.63], mangaluru: [74.86, 12.91], mangalore: [74.86, 12.91],
+};
+const STATE_COORDS: Record<string, [number, number]> = {
+  maharashtra: [75.71, 19.75], gujarat: [71.19, 22.26], rajasthan: [74.22, 27.02],
+  'madhya pradesh': [78.66, 22.97], 'uttar pradesh': [80.95, 26.85],
+  karnataka: [76.71, 15.32], 'tamil nadu': [78.66, 11.13], kerala: [76.27, 10.85],
+  'west bengal': [87.85, 22.99], bihar: [85.31, 25.10], punjab: [75.34, 31.15],
+  haryana: [76.09, 29.06], delhi: [77.21, 28.61], telangana: [79.02, 18.11],
+  'andhra pradesh': [79.74, 15.91], odisha: [85.10, 20.95], assam: [92.94, 26.20],
+  jharkhand: [85.28, 23.61], chhattisgarh: [81.87, 21.28], uttarakhand: [79.02, 30.07],
+  'himachal pradesh': [77.17, 31.10], goa: [73.83, 15.49],
+  'jammu and kashmir': [74.80, 34.08], ladakh: [77.58, 34.15],
+  'arunachal pradesh': [94.73, 28.22], nagaland: [94.56, 26.16], manipur: [93.91, 24.66],
+  mizoram: [92.94, 23.16], tripura: [91.99, 23.94], meghalaya: [91.37, 25.47],
+  sikkim: [88.51, 27.53], puducherry: [79.81, 11.94], chandigarh: [76.78, 30.73],
+};
+const INDIA_OUTLINE: [number, number][] = [
+  [74.8, 37.0], [78.9, 34.6], [79.2, 32.5], [78.0, 31.0], [80.3, 30.7],
+  [84.0, 28.3], [88.1, 27.9], [89.6, 26.6], [92.0, 27.8], [94.7, 29.3],
+  [97.4, 28.2], [95.6, 27.0], [94.6, 25.2], [93.0, 22.2], [92.3, 21.9],
+  [89.1, 22.2], [88.1, 21.7], [86.4, 20.1], [84.9, 18.3], [82.3, 16.5],
+  [80.3, 13.4], [79.3, 10.3], [77.4, 8.1], [76.3, 9.9], [74.8, 13.3],
+  [72.9, 18.9], [72.2, 21.0], [70.9, 22.3], [68.2, 23.7], [68.9, 24.7],
+  [70.1, 27.0], [71.9, 29.9], [74.5, 32.5], [73.9, 34.5],
+];
+
+interface MapPlace {
+  label: string; city: string; region: string; country: string;
+  count: number; accounts: string[];
+}
+function LocationMap({ places }: { places: MapPlace[] }) {
+  const [selected, setSelected] = useState<string | null>(null);
+  const proj = (lon: number, lat: number): [number, number] =>
+    [(lon - 67.5) * 13.2, (38 - lat) * 13.2];
+  const plotted: (MapPlace & { x: number; y: number; approx: boolean })[] = [];
+  const unplotted: MapPlace[] = [];
+  for (const p of places) {
+    const cityKey = p.city.trim().toLowerCase();
+    const regionKey = p.region.trim().toLowerCase();
+    const coords = CITY_COORDS[cityKey] || STATE_COORDS[regionKey];
+    const inIndia = !p.country || /^(in|india)$/i.test(p.country.trim());
+    if (coords && inIndia) {
+      const [x, y] = proj(coords[0], coords[1]);
+      plotted.push({ ...p, x, y, approx: !CITY_COORDS[cityKey] });
+    } else {
+      unplotted.push(p);
+    }
+  }
+  const outline = INDIA_OUTLINE.map(([lon, lat]) => proj(lon, lat).join(',')).join(' ');
+  const maxCount = Math.max(1, ...plotted.map((p) => p.count));
+  const sel = plotted.find((p) => p.label === selected) || null;
+  return (
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 18, alignItems: 'start' }}>
+      <svg viewBox="0 0 400 425" role="img" aria-label="Map of login locations in India"
+        style={{ width: '100%', maxWidth: 420, margin: '0 auto', display: 'block' }}>
+        <polygon points={outline} fill="#fdf3e7" stroke="#fdba9b" strokeWidth="2" strokeLinejoin="round" />
+        {plotted.map((p) => (
+          <g key={p.label} className="sa-map-dot" onClick={() => setSelected(selected === p.label ? null : p.label)}>
+            <circle cx={p.x} cy={p.y} r={5 + Math.sqrt(p.count / maxCount) * 9}
+              fill="rgba(242,106,54,.22)" />
+            <circle cx={p.x} cy={p.y} r={3.2 + Math.sqrt(p.count / maxCount) * 4}
+              fill={selected === p.label ? '#9a3412' : '#f26a36'} stroke="#fff" strokeWidth="1.6">
+              <title>{`${p.label} — ${p.count} login${p.count > 1 ? 's' : ''}`}</title>
+            </circle>
+          </g>
+        ))}
+        {plotted.length === 0 && (
+          <text x="200" y="215" textAnchor="middle" fontSize="13" fill="#8a97ab">
+            No plottable locations yet
+          </text>
+        )}
+      </svg>
+      <div>
+        {sel ? (
+          <div style={{ background: C.accentSoft, borderRadius: 14, padding: '13px 15px', marginBottom: 12 }}>
+            <strong style={{ display: 'block' }}>{I.pin} {sel.label}</strong>
+            <span style={{ fontSize: 13.5, color: C.accentInk }}>
+              {sel.count} login{sel.count > 1 ? 's' : ''} · {sel.accounts.length} account{sel.accounts.length > 1 ? 's' : ''}
+              {sel.approx ? ' · plotted at state centre (city not in map data)' : ''}
+            </span>
+            <span style={{ display: 'block', fontSize: 12.5, color: MUTED, marginTop: 4, overflowWrap: 'anywhere' }}>
+              {sel.accounts.join(', ')}
+            </span>
+          </div>
+        ) : (
+          <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+            Tap a dot to see that place. Bigger dot = more logins.
+            Stylised outline — dots are city-level, or state-centre when the city is not in map data.
+          </p>
+        )}
+        <div style={{ display: 'grid', gap: 2 }}>
+          {plotted.slice().sort((a, b) => b.count - a.count).slice(0, 8).map((p) => (
+            <button key={p.label} onClick={() => setSelected(selected === p.label ? null : p.label)}
+              style={{
+                display: 'flex', justifyContent: 'space-between', gap: 10, textAlign: 'left',
+                background: selected === p.label ? '#fff7ed' : 'none', border: 'none', cursor: 'pointer',
+                padding: '8px 10px', borderRadius: 10, fontFamily: 'inherit', color: INK, fontSize: 13.5,
+              }}>
+              <span style={{ overflowWrap: 'anywhere' }}>{p.label}</span>
+              <strong>{p.count}</strong>
+            </button>
+          ))}
+        </div>
+        {unplotted.length > 0 && (
+          <div style={{ marginTop: 12 }}>
+            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '.08em', color: MUTED }}>
+              ELSEWHERE / NOT ON MAP
+            </div>
+            {unplotted.slice(0, 8).map((p) => (
+              <div key={p.label} className="sa-mini-row">
+                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: 13.5 }}>{p.label}</span>
+                <strong>{p.count}</strong>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export default function SuperAdminPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
@@ -505,6 +690,10 @@ export default function SuperAdminPage() {
   const [pushTitle, setPushTitle] = useState('');
   const [pushBody, setPushBody] = useState('');
   const [pushUrl, setPushUrl] = useState('/');
+  const [openThreadId, setOpenThreadId] = useState<string | null>(null);
+  const [replyDraft, setReplyDraft] = useState('');
+  const [alertsExpanded, setAlertsExpanded] = useState(false);
+  const [showDismissed, setShowDismissed] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -647,7 +836,7 @@ export default function SuperAdminPage() {
     if (!data) return null;
     const sent = data.emails.filter((e) => e.status === 'sent').length;
     const failed = data.emails.filter((e) => e.status !== 'sent').length;
-    const openTickets = data.tickets.filter((t) => t.status === 'open');
+    const openTickets = data.tickets.filter((t) => t.status === 'open' || t.status === 'answered');
     const letters = data.usage
       .filter((u) => /letter|pdf|print/i.test(String(u.event_type)))
       .reduce((a, u) => a + Number(u.count || 1), 0);
@@ -765,9 +954,9 @@ export default function SuperAdminPage() {
   }, [data, users]);
 
   /* ── Alerts: recomputed on every data load / refresh ─────────────── */
-  const alerts = useMemo(() => {
+  const allAlerts = useMemo(() => {
     if (!data) return [];
-    type Alert = { level: 'high' | 'medium' | 'info'; title: string; detail: string; go: Section };
+    type Alert = { key: string; count: number; severity: 'critical' | 'normal'; level: 'high' | 'medium' | 'info'; title: string; detail: string; go: Section };
     const out: Alert[] = [];
     const emailOf = (id: unknown) => users.find((u) => u.id === id)?.email || 'unknown account';
     const now = Date.now();
@@ -783,6 +972,7 @@ export default function SuperAdminPage() {
     for (const [ip, accounts] of byIp) {
       if (accounts.size >= 2) {
         out.push({
+          key: `multi-ip:${ip}`, count: accounts.size, severity: 'critical',
           level: 'high',
           title: `Same IP used by ${accounts.size} accounts`,
           detail: `${ip} — ${[...accounts].map(emailOf).join(', ')}`,
@@ -810,6 +1000,7 @@ export default function SuperAdminPage() {
       }
       if (burst >= 5) {
         out.push({
+          key: `login-burst:${uid}`, count: burst, severity: 'normal',
           level: 'medium',
           title: `Login burst: ${emailOf(uid)}`,
           detail: `${burst} logins within one hour. Check the Activity Log for IPs and devices.`,
@@ -825,12 +1016,14 @@ export default function SuperAdminPage() {
     const weekFailed = week.filter((e) => e.status !== 'sent').length;
     if (failed24 >= 5) {
       out.push({
+        key: 'failed-spike-24h', count: failed24, severity: 'critical',
         level: 'high', title: 'Failed emails spiking',
         detail: `${failed24} emails failed in the last 24 hours. Check SMTP credentials of the senders.`,
         go: 'activity',
       });
     } else if (week.length >= 10 && weekFailed / week.length > 0.3) {
       out.push({
+        key: 'failed-rate-week', count: weekFailed, severity: 'normal',
         level: 'medium', title: 'High email failure rate',
         detail: `${weekFailed} of ${week.length} emails failed this week (${Math.round((weekFailed / week.length) * 100)}%).`,
         go: 'performance',
@@ -842,6 +1035,7 @@ export default function SuperAdminPage() {
     );
     if (old.length) {
       out.push({
+        key: 'approvals-ageing', count: old.length, severity: 'critical',
         level: 'medium',
         title: `${old.length} approval${old.length > 1 ? 's' : ''} waiting over 2 days`,
         detail: `Oldest: “${String(old[old.length - 1].subject)}” from ${emailOf(old[old.length - 1].user_id)}.`,
@@ -862,6 +1056,7 @@ export default function SuperAdminPage() {
       if (u.people > plan.people) over.push(`${u.people.toLocaleString('en-IN')}/${plan.people.toLocaleString('en-IN')} people`);
       if (over.length) {
         out.push({
+          key: `plan-limit:${u.id}`, count: over.length, severity: 'normal',
           level: 'info',
           title: `${u.email} is over the ${plan.name} plan limit`,
           detail: over.join(' · ') + '. Upgrade candidate.',
@@ -872,6 +1067,44 @@ export default function SuperAdminPage() {
     const rank = { high: 0, medium: 1, info: 2 } as const;
     return out.sort((a, b) => rank[a.level] - rank[b.level]);
   }, [data, users]);
+
+  /* Dismissal filtering: dismissed alerts stay hidden unless the
+     problem count at least doubles vs the snapshot taken when
+     dismissed; snoozed alerts return after 7 days. */
+  const { alerts, criticalAlerts, dismissedAlerts } = useMemo(() => {
+    const dismissals = new Map(
+      (data?.alertDismissals ?? []).map((d) => [String(d.alert_key), d])
+    );
+    const visible: typeof allAlerts = [];
+    const hidden: { alert: (typeof allAlerts)[number]; mode: string; until: unknown }[] = [];
+    for (const a of allAlerts) {
+      const d = dismissals.get(a.key);
+      if (!d) { visible.push(a); continue; }
+      const snapshot = Number(d.count_snapshot || 0);
+      const worsened = snapshot > 0 && a.count >= snapshot * 2;
+      const snoozeOver = d.mode === 'snoozed' &&
+        (!d.snooze_until || new Date(String(d.snooze_until)).getTime() <= Date.now());
+      if (worsened || snoozeOver) visible.push(a);
+      else hidden.push({ alert: a, mode: String(d.mode || 'dismissed'), until: d.snooze_until });
+    }
+    return {
+      alerts: visible,
+      criticalAlerts: visible.filter((a) => a.severity === 'critical'),
+      dismissedAlerts: hidden,
+    };
+  }, [allAlerts, data]);
+
+  /* Ticket conversation messages grouped by ticket, oldest first. */
+  const messagesByTicket = useMemo(() => {
+    const m = new Map<string, Row[]>();
+    for (const msg of data?.ticketMessages ?? []) {
+      const k = String(msg.ticket_id);
+      const arr = m.get(k) || [];
+      arr.push(msg);
+      m.set(k, arr);
+    }
+    return m;
+  }, [data]);
 
   /* ── IP & device analysis (rows captured since activity logging) ─── */
   const ipAnalysis = useMemo(() => {
@@ -1101,22 +1334,36 @@ export default function SuperAdminPage() {
                   </button>
                 </div>
 
-                {alerts.length > 0 && (
-                  <div style={{ marginTop: 18 }}>
-                    {alerts.slice(0, 5).map((a, i) => (
-                      <div key={i} className={`sa-alert ${a.level}`}>
-                        <span style={{ flex: 'none', marginTop: 1 }}>{I.alert}</span>
-                        <span>
-                          <strong style={{ display: 'block' }}>{a.title}</strong>
-                          <span style={{ fontSize: 13.5 }}>{a.detail}</span>
-                        </span>
-                        <button onClick={() => setSection(a.go)}>View</button>
-                      </div>
-                    ))}
-                    {alerts.length > 5 && (
-                      <p style={{ color: MUTED, fontSize: 13, margin: '2px 4px 0' }}>
-                        +{alerts.length - 5} more alerts in the Activity Log.
-                      </p>
+                {criticalAlerts.length > 0 ? (
+                  <div className="sa-critical-box" role="alert">
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                      <span style={{ color: C.dangerInk, display: 'inline-flex' }}>{I.alert}</span>
+                      <strong style={{ color: C.dangerInk, fontSize: 14.5 }}>
+                        {criticalAlerts.length} serious alert{criticalAlerts.length > 1 ? 's' : ''} need attention
+                      </strong>
+                      <button className="sa-btn sa-btn-ghost" style={{ marginLeft: 'auto', padding: '7px 14px', fontSize: 12.5 }}
+                        onClick={() => { setSection('activity'); setAlertsExpanded(true); }}>
+                        See all alerts ({alerts.length})
+                      </button>
+                    </div>
+                    <ul style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 13.5, lineHeight: 1.65, color: '#7f1d1d' }}>
+                      {criticalAlerts.slice(0, 3).map((a) => (
+                        <li key={a.key}><strong>{a.title}</strong></li>
+                      ))}
+                      {criticalAlerts.length > 3 && (
+                        <li>+{criticalAlerts.length - 3} more serious alerts in the Activity Log.</li>
+                      )}
+                    </ul>
+                  </div>
+                ) : (
+                  <div className="sa-allclear">
+                    <span style={{ display: 'inline-flex' }}>{I.check}</span>
+                    <span>No serious alerts. Everything important is calm.</span>
+                    {alerts.length > 0 && (
+                      <button onClick={() => { setSection('activity'); setAlertsExpanded(true); }}
+                        style={{ marginLeft: 'auto', background: 'none', border: 'none', color: C.successInk, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13 }}>
+                        {alerts.length} minor alert{alerts.length > 1 ? 's' : ''} in Activity Log →
+                      </button>
                     )}
                   </div>
                 )}
@@ -1422,10 +1669,10 @@ export default function SuperAdminPage() {
 
             {section === 'approvals' && (() => {
               const pending = data.tickets
-                .filter((t) => t.status === 'open')
+                .filter((t) => t.status === 'open' || t.status === 'answered')
                 .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
               const decided = data.tickets
-                .filter((t) => t.status !== 'open')
+                .filter((t) => t.status !== 'open' && t.status !== 'answered')
                 .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
                   new Date(String(a.updated_at || a.created_at)).getTime());
               const requestedPlan = (t: Row) =>
@@ -1452,6 +1699,68 @@ export default function SuperAdminPage() {
                     await act({ action: 'bulk-ticket-status', ticketIds: ids, status }, 'bulk');
                     setSelectedTickets(new Set());
                   }
+                );
+              };
+              const threadFor = (t: Row) => messagesByTicket.get(String(t.id)) ?? [];
+              const lastSender = (t: Row) => {
+                const msgs = threadFor(t);
+                return msgs.length ? String(msgs[msgs.length - 1].sender_type) : '';
+              };
+              const renderThread = (t: Row, userEmail: string) => {
+                const msgs = threadFor(t);
+                const ready = data.ticketMessagesReady !== false;
+                return (
+                  <div style={{ marginTop: 13, display: 'grid', gap: 10 }}>
+                    <div className="sa-thread">
+                      <div className="sa-bubble user">
+                        {String(t.message)}
+                        <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · first message</small>
+                      </div>
+                      {msgs.map((m) => (
+                        <div key={String(m.id)} className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
+                          {String(m.body)}
+                          <small>
+                            {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
+                            {' · '}{fmtDateTime(m.created_at)}
+                          </small>
+                        </div>
+                      ))}
+                      {msgs.length === 0 && Boolean(t.admin_reply) && (
+                        <div className="sa-bubble admin">
+                          {String(t.admin_reply)}
+                          <small>You (Swinfosystems) · earlier reply</small>
+                        </div>
+                      )}
+                    </div>
+                    {!ready ? (
+                      <div className="sa-config" style={{ background: C.warningBg, color: C.warningInk }}>
+                        {I.alert}
+                        <span>
+                          Conversation is not switched on yet — run{' '}
+                          <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase,
+                          then replies work here and in the client dashboard.
+                        </span>
+                      </div>
+                    ) : (
+                      <div style={{ display: 'flex', gap: 9, alignItems: 'flex-end' }}>
+                        <textarea className="sa-textarea" style={{ minHeight: 52, flex: 1 }}
+                          placeholder={`Reply to ${userEmail || 'the client'}…`}
+                          aria-label="Reply to client"
+                          value={openThreadId === String(t.id) ? replyDraft : ''}
+                          onChange={(e) => setReplyDraft(e.target.value)} />
+                        <button className="sa-btn sa-btn-primary" disabled={busy === `reply-${String(t.id)}` || !replyDraft.trim()}
+                          onClick={async () => {
+                            await act(
+                              { action: 'ticket-reply', ticketId: t.id, text: replyDraft.trim() },
+                              `reply-${String(t.id)}`
+                            );
+                            setReplyDraft('');
+                          }}>
+                          {I.send} Send
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 );
               };
               return (
@@ -1578,7 +1887,19 @@ export default function SuperAdminPage() {
                         </p>
                         <p style={{ color: MUTED, fontSize: 12.5, margin: '0 0 13px' }}>
                           Asked {fmtDateTime(t.created_at)} · {relTime(t.created_at)}
+                          {t.status === 'answered' && <> · <span className="sa-pill info">answered — waiting for client</span></>}
+                          {lastSender(t) === 'user' && threadFor(t).length > 0 && (
+                            <> · <span className="sa-unread">client replied</span></>
+                          )}
                         </p>
+                        <button className="sa-btn sa-btn-ghost" style={{ width: '100%', justifyContent: 'center', marginBottom: 10 }}
+                          onClick={() => {
+                            setOpenThreadId(openThreadId === id ? null : id);
+                            setReplyDraft('');
+                          }}>
+                          {I.chat} {openThreadId === id ? 'Hide conversation' : `Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
+                        </button>
+                        {openThreadId === id && renderThread(t, user?.email || '')}
                         <div style={{ display: 'flex', gap: 10 }}>
                           <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
                             disabled={busy === id}
@@ -1612,24 +1933,35 @@ export default function SuperAdminPage() {
                     <section className="sa-card" style={{ padding: '8px 18px' }}>
                       {decided.slice(0, 30).map((t) => {
                         const user = users.find((u) => u.id === t.user_id);
+                        const id = String(t.id);
                         return (
-                          <div key={String(t.id)} className="sa-mini-row">
+                          <div key={id}>
+                          <div className="sa-mini-row">
                             <span style={{ flex: 1, minWidth: 0 }}>
                               <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
                                 {String(t.subject)}
                               </strong>
                               <span style={{ color: MUTED, fontSize: 12.5 }}>
                                 {user?.email || 'Unknown account'} · {String(t.category)} · asked {fmtDate(t.created_at)}
-                                {t.admin_reply ? ` · reply: ${String(t.admin_reply).slice(0, 80)}` : ''}
+                                {lastSender(t) === 'user' && threadFor(t).length > 0 ? ' · client replied last' : ''}
                               </span>
                             </span>
                             <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>
                               {String(t.status)}
                             </span>
+                            <button className="sa-icon-btn safe" aria-label="Open conversation"
+                              onClick={() => {
+                                setOpenThreadId(openThreadId === id ? null : id);
+                                setReplyDraft('');
+                              }}>
+                              {I.chat}
+                            </button>
                             <button className="sa-icon-btn" aria-label="Delete ticket"
                               onClick={() => askDelete('cd_support_tickets', t.id, `ticket “${String(t.subject)}”`)}>
                               {I.trash}
                             </button>
+                          </div>
+                          {openThreadId === id && renderThread(t, user?.email || '')}
                           </div>
                         );
                       })}
@@ -2399,23 +2731,97 @@ export default function SuperAdminPage() {
               );
               return (
                 <>
-                  {alerts.length > 0 && (
-                    <div style={{ marginBottom: 18 }}>
-                      <h3 style={{ margin: '0 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>
-                        Alerts <span style={{ color: MUTED, fontWeight: 600 }}>· {alerts.length}</span>
+                  <section className="sa-card" style={{ marginBottom: 18, padding: '18px 20px 12px' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+                      <span style={{ color: criticalAlerts.length ? C.dangerInk : C.successInk, display: 'inline-flex' }}>
+                        {criticalAlerts.length ? I.alert : I.shield}
+                      </span>
+                      <h3 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 18 }}>
+                        Alerts <span style={{ color: MUTED, fontWeight: 600 }}>· {alerts.length} active
+                        {criticalAlerts.length ? ` · ${criticalAlerts.length} serious` : ''}</span>
                       </h3>
-                      {alerts.map((a, i) => (
-                        <div key={i} className={`sa-alert ${a.level}`}>
-                          <span style={{ flex: 'none', marginTop: 1 }}>{I.alert}</span>
-                          <span>
-                            <strong style={{ display: 'block' }}>{a.title}</strong>
-                            <span style={{ fontSize: 13.5 }}>{a.detail}</span>
-                          </span>
-                          <button onClick={() => setSection(a.go)}>View</button>
-                        </div>
-                      ))}
+                      {alerts.length > 0 && (
+                        <button className="sa-btn sa-btn-ghost" style={{ marginLeft: 'auto', padding: '7px 14px', fontSize: 12.5 }}
+                          onClick={() => setAlertsExpanded((v) => !v)}>
+                          {alertsExpanded ? 'Show less' : `See all (${alerts.length})`}
+                        </button>
+                      )}
                     </div>
-                  )}
+                    {data.alertDismissalsReady === false && (
+                      <div className="sa-config" style={{ background: C.warningBg, color: C.warningInk, marginBottom: 12 }}>
+                        {I.alert}
+                        <span>
+                          Dismiss/snooze is not switched on yet — run{' '}
+                          <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase.
+                        </span>
+                      </div>
+                    )}
+                    {alerts.length === 0 && (
+                      <p style={{ color: MUTED, margin: '0 0 8px', fontSize: 14 }}>
+                        No active alerts. {dismissedAlerts.length
+                          ? `${dismissedAlerts.length} dismissed/snoozed below.`
+                          : 'Multi-account IPs, failed-email spikes, old approvals and plan-limit warnings will appear here.'}
+                      </p>
+                    )}
+                    {(alertsExpanded ? alerts : criticalAlerts).map((a) => (
+                      <div key={a.key} className={`sa-alert ${a.level}`}>
+                        <span style={{ flex: 'none', marginTop: 1 }}>{I.alert}</span>
+                        <span style={{ minWidth: 0 }}>
+                          <strong style={{ display: 'block' }}>
+                            {a.title}
+                            {a.severity === 'critical' && <> <span className="sa-pill bad">serious</span></>}
+                          </strong>
+                          <span style={{ fontSize: 13.5, overflowWrap: 'anywhere' }}>{a.detail}</span>
+                        </span>
+                        <span className="sa-alert-actions">
+                          <button onClick={() => setSection(a.go)}>View</button>
+                          <button disabled={busy === `alert-${a.key}`}
+                            onClick={() => act(
+                              { action: 'alert-dismiss', alertKey: a.key, mode: 'snoozed', count: a.count },
+                              `alert-${a.key}`)}>
+                            {I.moon} Snooze 7d
+                          </button>
+                          <button disabled={busy === `alert-${a.key}`}
+                            onClick={() => act(
+                              { action: 'alert-dismiss', alertKey: a.key, mode: 'dismissed', count: a.count },
+                              `alert-${a.key}`)}>
+                            {I.eyeOff} Dismiss
+                          </button>
+                        </span>
+                      </div>
+                    ))}
+                    {!alertsExpanded && alerts.length > criticalAlerts.length && (
+                      <p style={{ color: MUTED, fontSize: 13, margin: '2px 4px 8px' }}>
+                        +{alerts.length - criticalAlerts.length} minor alert{alerts.length - criticalAlerts.length > 1 ? 's' : ''} hidden — See all to view, snooze or dismiss.
+                      </p>
+                    )}
+                    {dismissedAlerts.length > 0 && (
+                      <div style={{ borderTop: `1px solid ${C.borderSoft}`, paddingTop: 10, marginBottom: 6 }}>
+                        <button onClick={() => setShowDismissed((v) => !v)}
+                          style={{ background: 'none', border: 'none', color: MUTED, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit', fontSize: 13, padding: 0 }}>
+                          {showDismissed ? 'Hide' : 'Show'} dismissed / snoozed ({dismissedAlerts.length})
+                        </button>
+                        {showDismissed && dismissedAlerts.map(({ alert: a, mode, until }) => (
+                          <div key={a.key} className="sa-mini-row">
+                            <span style={{ color: MUTED }}>{I.eyeOff}</span>
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <strong style={{ display: 'block', fontSize: 13.5, overflowWrap: 'anywhere' }}>{a.title}</strong>
+                              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                {mode === 'snoozed'
+                                  ? `Snoozed until ${fmtDate(until)}`
+                                  : 'Dismissed — returns only if the problem doubles'}
+                              </span>
+                            </span>
+                            <button className="sa-btn sa-btn-ghost" style={{ padding: '7px 13px', fontSize: 12.5 }}
+                              disabled={busy === `alert-${a.key}`}
+                              onClick={() => act({ action: 'alert-restore', alertKey: a.key }, `alert-${a.key}`)}>
+                              {I.undo} Restore
+                            </button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </section>
 
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
                     <button className={`sa-chip${activityTab === 'log' ? ' on' : ''}`}
@@ -2450,6 +2856,34 @@ export default function SuperAdminPage() {
                         </section>
                       ) : (
                         <>
+                          <section className="sa-card" style={{ marginBottom: 16 }}>
+                            <h3 style={{ margin: '0 0 4px' }}>Where logins come from</h3>
+                            <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>
+                              Login locations on the map — spot traffic from one place, or accounts
+                              appearing in unexpected cities.
+                            </p>
+                            <LocationMap places={(() => {
+                              const emailOf = (id: unknown) =>
+                                users.find((u) => u.id === id)?.email || 'unknown';
+                              const m = new Map<string, MapPlace & { accountSet: Set<string> }>();
+                              for (const l of data.logins) {
+                                if (!l.city && !l.region && !l.country) continue;
+                                const label = [l.city, l.region, l.country].filter(Boolean).join(', ');
+                                const entry = m.get(label) || {
+                                  label,
+                                  city: String(l.city || ''), region: String(l.region || ''),
+                                  country: String(l.country || ''),
+                                  count: 0, accounts: [], accountSet: new Set<string>(),
+                                };
+                                entry.count += 1;
+                                entry.accountSet.add(emailOf(l.user_id));
+                                m.set(label, entry);
+                              }
+                              return [...m.values()].map(({ accountSet, ...rest }) => ({
+                                ...rest, accounts: [...accountSet],
+                              }));
+                            })()} />
+                          </section>
                           <section className="sa-card" style={{ marginBottom: 16, padding: '18px 20px 10px' }}>
                             <h3 style={{ margin: '0 0 6px' }}>Top IP addresses</h3>
                             <p style={{ margin: '0 0 8px', color: MUTED, fontSize: 13.5 }}>

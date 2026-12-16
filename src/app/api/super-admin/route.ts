@@ -142,6 +142,15 @@ export async function GET(req: Request) {
       vapidMissing: vapid.missing,
     };
 
+    // Batch 2: ticket conversation + alert dismissals. Readiness is
+    // reported so the panel can show a clear "run migration" state
+    // instead of silently pretending the feature works.
+    const [ticketMessagesRes, alertDismissalsRes] = await Promise.all([
+      db.from('cd_ticket_messages').select('*')
+        .order('created_at', { ascending: true }).limit(2000),
+      db.from('cd_admin_alert_dismissals').select('*').limit(500),
+    ]);
+
     return Response.json({
       profiles: profiles.data ?? [],
       campaigns: campaigns.data ?? [],
@@ -158,6 +167,10 @@ export async function GET(req: Request) {
       audienceConfig,
       peopleNotes,
       smtpMeta,
+      ticketMessages: ticketMessagesRes.error ? [] : ticketMessagesRes.data ?? [],
+      ticketMessagesReady: !ticketMessagesRes.error,
+      alertDismissals: alertDismissalsRes.error ? [] : alertDismissalsRes.data ?? [],
+      alertDismissalsReady: !alertDismissalsRes.error,
     });
   } catch (err) {
     const msg = err instanceof Error ? err.message : 'Error';
@@ -242,6 +255,9 @@ export async function POST(req: Request) {
       only?: string;
       title?: string;
       url?: string;
+      alertKey?: string;
+      mode?: string;
+      count?: number;
     };
     const db = getSupabaseServer();
 
@@ -254,7 +270,7 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'ticket-status' && body.ticketId && body.status) {
-      if (!['open', 'approved', 'rejected', 'closed'].includes(body.status))
+      if (!['open', 'answered', 'approved', 'rejected', 'closed'].includes(body.status))
         throw new Error('Invalid status');
       const { upgraded } = await setTicketStatus(db, body.ticketId, body.status);
       await audit(db, admin.userId, req, `ticket-status id=${body.ticketId} status=${body.status}`);
@@ -279,6 +295,74 @@ export async function POST(req: Request) {
         ok: true,
         message: `${done} ticket(s) ${body.status}.${failures.length ? ` ${failures.length} failed.` : ''}`,
       });
+    }
+
+    /* ── Ticket conversation (admin side) ─────────────────────────── */
+
+    if (body.action === 'ticket-reply' && body.ticketId) {
+      const text = String(body.text || '').trim();
+      if (!text || text.length > 5000) throw new Error('Write a reply of 1–5,000 characters.');
+      const { data: ticket, error: tErr } = await db
+        .from('cd_support_tickets').select('id,user_id,status')
+        .eq('id', body.ticketId).single();
+      if (tErr || !ticket) throw new Error('Ticket not found.');
+      const { error: mErr } = await db.from('cd_ticket_messages').insert({
+        ticket_id: ticket.id,
+        user_id: ticket.user_id,
+        sender_type: 'admin',
+        sender_email: admin.email,
+        body: text,
+      });
+      if (mErr) {
+        throw new Error(
+          'Conversation table is not set up yet — run supabase/super-admin-batch2-schema.sql once in Supabase, then reply again. Nothing was sent.'
+        );
+      }
+      // Keep the legacy single-reply field in sync and mark the ticket
+      // answered (waiting on client) unless it is already decided.
+      const nextStatus = ['open', 'answered'].includes(String(ticket.status))
+        ? 'answered' : String(ticket.status);
+      await db.from('cd_support_tickets')
+        .update({ admin_reply: text, status: nextStatus, updated_at: new Date().toISOString() })
+        .eq('id', ticket.id);
+      await audit(db, admin.userId, req, `ticket-reply id=${ticket.id}`);
+      return Response.json({ ok: true, message: 'Reply sent to the client.' });
+    }
+
+    /* ── Alert dismissal / snooze ─────────────────────────────────── */
+
+    if (body.action === 'alert-dismiss' && body.alertKey) {
+      const mode = body.mode === 'snoozed' ? 'snoozed' : 'dismissed';
+      const snoozeUntil = mode === 'snoozed'
+        ? new Date(Date.now() + 7 * 86400000).toISOString() : null;
+      const { error } = await db.from('cd_admin_alert_dismissals').upsert({
+        alert_key: String(body.alertKey).slice(0, 200),
+        mode,
+        snooze_until: snoozeUntil,
+        count_snapshot: Math.max(0, Math.floor(Number(body.count) || 0)),
+        dismissed_by: admin.email,
+        updated_at: new Date().toISOString(),
+      }, { onConflict: 'alert_key' });
+      if (error) {
+        throw new Error(
+          'Alert dismissal is not set up yet — run supabase/super-admin-batch2-schema.sql once in Supabase. The alert was not dismissed.'
+        );
+      }
+      await audit(db, admin.userId, req, `alert-${mode} key=${String(body.alertKey).slice(0, 80)}`);
+      return Response.json({
+        ok: true,
+        message: mode === 'snoozed'
+          ? 'Alert snoozed for 7 days.'
+          : 'Alert dismissed. It returns only if the problem doubles.',
+      });
+    }
+
+    if (body.action === 'alert-restore' && body.alertKey) {
+      const { error } = await db.from('cd_admin_alert_dismissals')
+        .delete().eq('alert_key', String(body.alertKey).slice(0, 200));
+      if (error) throw new Error('Could not restore the alert.');
+      await audit(db, admin.userId, req, `alert-restore key=${String(body.alertKey).slice(0, 80)}`);
+      return Response.json({ ok: true, message: 'Alert restored.' });
     }
 
     if (body.action === 'update-profile' && body.userId) {

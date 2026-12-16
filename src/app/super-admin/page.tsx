@@ -6,9 +6,26 @@
  * matching the Creative Director dashboard, orange accent, SVG icons,
  * animated cards. Data is real (service-role API, admin-email gated).
  * Site View + Performance run a live same-origin page check in-browser.
+ * Login locations use Leaflet + OpenStreetMap (location-map.tsx),
+ * loaded client-only so SSR never touches window.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import type { MapPlace } from './location-map';
+
+const LocationMap = dynamic(() => import('./location-map'), {
+  ssr: false,
+  loading: () => (
+    <div style={{
+      height: 460, display: 'grid', placeItems: 'center', borderRadius: 18,
+      border: '1px solid #e9e1d2', background: '#fdf3e7', color: '#5d6d84',
+      fontSize: 13.5, fontWeight: 650,
+    }}>
+      Loading map of India…
+    </div>
+  ),
+});
 import { CD_PLANS, dashboardApi } from '@/lib/dashboard/client';
 
 interface Row { [k: string]: unknown }
@@ -138,7 +155,7 @@ interface CheckResult { status: number; ms: number; ok: boolean }
 function icon(children: React.ReactNode, size = 19) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
-      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {children}
     </svg>
   );
@@ -181,6 +198,17 @@ const I = {
   eyeOff: icon(<><path d="M3 3l18 18" /><path d="M10.6 6.1A9.8 9.8 0 0 1 12 6c6 0 9.5 6 9.5 6a17.6 17.6 0 0 1-3.3 3.7M6.6 6.9A16.9 16.9 0 0 0 2.5 12S6 18 12 18c1.5 0 2.9-.4 4.1-1" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>, 16),
   moon: icon(<path d="M20 13.5A8.5 8.5 0 1 1 10.5 4a7 7 0 0 0 9.5 9.5z" />, 15),
   undo: icon(<><path d="M8 5 4 9l4 4" /><path d="M4 9h9a7 7 0 0 1 0 14h-3" /></>, 15),
+  /* Super Admin mark — shield with star, used for every Super Admin entry. */
+  shieldStar: icon(<><path d="M12 2.8 19 5.6v5.9c0 4.6-3 7.9-7 9.7-4-1.8-7-5.1-7-9.7V5.6z" /><path d="m12 7.6 1.35 2.75 3.05.45-2.2 2.15.5 3L12 14.5l-2.7 1.45.5-3-2.2-2.15 3.05-.45z" /></>, 19),
+  megaphone: icon(<><path d="M3 11v3l4 .5V10.5z" /><path d="M7 10.5 18 5v14l-11-4.5" /><path d="M18 8.5a4 4 0 0 1 0 7" /><path d="M7 14.5V19a1.8 1.8 0 0 0 3.6 0v-3.2" /></>),
+  layers: icon(<><path d="m12 3 9 4.8-9 4.8-9-4.8z" /><path d="m3.5 12.6 8.5 4.5 8.5-4.5" /><path d="m3.5 16.9 8.5 4.5 8.5-4.5" /></>, 18),
+  history: icon(<><path d="M3.5 12a8.5 8.5 0 1 1 2.5 6" /><path d="M3.5 12H8M3.5 7.5V12" /><path d="M12 8v4.5l3 1.8" /></>, 18),
+  arrowRight: icon(<><path d="M4 12h15" /><path d="m13.5 6 6 6-6 6" /></>, 16),
+  checkCircle: icon(<><circle cx="12" cy="12" r="9" /><path d="m8.2 12.4 2.6 2.6 5-5.4" /></>, 16),
+  xCircle: icon(<><circle cx="12" cy="12" r="9" /><path d="m9.2 9.2 5.6 5.6M14.8 9.2l-5.6 5.6" /></>, 16),
+  inbox: icon(<><path d="M3.5 13.5 5.6 5h12.8l2.1 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z" /><path d="M3.5 13.5H9l1.2 2h3.6l1.2-2h5.5" /></>, 18),
+  crown: icon(<><path d="M3.5 8 8 11.5 12 5l4 6.5L20.5 8 19 17.5H5z" /><path d="M5.5 20.5h13" /></>, 18),
+  smartphone: icon(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>, 16),
 };
 
 /* Friendly pen mascot for empty states (inline SVG, gentle float). */
@@ -218,6 +246,43 @@ function CountUp({ value }: { value: number }) {
     return () => cancelAnimationFrame(raf.current);
   }, [value]);
   return <>{shown.toLocaleString('en-IN')}</>;
+}
+
+/* Shared stat card: tinted icon tile, label, value, sub, hover lift. */
+function StatCard({ ic, bg, color, label, value, sub, onOpen }: {
+  ic: React.ReactNode; bg: string; color: string; label: string;
+  value: React.ReactNode; sub?: React.ReactNode; onOpen?: () => void;
+}) {
+  return (
+    <div className="sa-card sa-lift sa-stat">
+      <div className="sa-stat-top">
+        <span className="sa-stat-ic" style={{ background: bg, color }}>{ic}</span>
+        {onOpen && (
+          <button className="sa-stat-open" onClick={onOpen}>Open {I.arrowRight}</button>
+        )}
+      </div>
+      <div className="sa-stat-label">{label}</div>
+      <div className="sa-stat-value">{value}</div>
+      {sub ? <div className="sa-stat-sub">{sub}</div> : null}
+    </div>
+  );
+}
+
+/* Shared section-card header: tinted icon tile + title + description. */
+function CardHead({ ic, bg, color, title, desc, action }: {
+  ic: React.ReactNode; bg: string; color: string; title: string;
+  desc?: string; action?: React.ReactNode;
+}) {
+  return (
+    <div className="sa-card-head">
+      <span className="sa-stat-ic" style={{ background: bg, color }}>{ic}</span>
+      <div style={{ minWidth: 0 }}>
+        <h3>{title}</h3>
+        {desc ? <p>{desc}</p> : null}
+      </div>
+      {action ? <div className="sa-head-action">{action}</div> : null}
+    </div>
+  );
 }
 
 function fmtDate(v: unknown) {
@@ -480,177 +545,96 @@ const STYLES = `
 .sa-gresults button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:none;background:none;padding:10px;border-radius:11px;cursor:pointer;font-family:inherit;color:var(--sa-text);font-size:14px}
 .sa-gresults button:hover{background:#fffaf4}
 @media (max-width:640px){.sa-cal2-day{min-height:64px;padding:6px}.sa-counts{display:none}.sa-drawer{padding:18px 16px 40px}}
+
+/* ── Shared card pattern: tinted icon tile + title + value + sub ────── */
+.sa-stat{display:flex;flex-direction:column;gap:2px;text-align:left;width:100%}
+.sa-stat-top{display:flex;align-items:flex-start;justify-content:space-between;gap:10px}
+.sa-stat-ic{width:44px;height:44px;flex:none;border-radius:14px;display:grid;place-items:center}
+.sa-stat-label{color:var(--sa-muted);font-size:13px;font-weight:750;line-height:1.35;margin-top:12px}
+.sa-stat-value{font-size:32px;font-weight:800;line-height:1.12;font-family:var(--font-sora),var(--font-manrope),sans-serif;letter-spacing:-.02em}
+.sa-stat-sub{color:var(--sa-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.sa-stat-open{display:inline-flex;align-items:center;gap:4px;background:var(--sa-soft);border:1px solid var(--sa-border-soft);
+  border-radius:999px;padding:6px 11px;font-weight:800;font-size:12px;color:var(--sa-accent-ink);cursor:pointer;font-family:inherit;
+  transition:background .15s ease,border-color .15s ease}
+.sa-stat-open:hover{background:var(--sa-accent-soft);border-color:var(--sa-accent-ring)}
+.sa-card-head{display:flex;align-items:flex-start;gap:13px;margin-bottom:16px}
+.sa-card-head .sa-stat-ic{width:42px;height:42px;border-radius:13px}
+.sa-card-head h2,.sa-card-head h3{margin:1px 0 2px;font-size:18px;line-height:1.3}
+.sa-card-head p{margin:0;color:var(--sa-muted);font-size:13.5px;line-height:1.55}
+.sa-card-head .sa-head-action{margin-left:auto;flex:none}
+/* Tables: sticky header inside a scroll wrap */
+.sa-table-wrap{overflow:auto;max-height:560px;border-radius:14px;border:1px solid var(--sa-border-soft)}
+.sa-table thead th{position:sticky;top:0;z-index:2;background:#fbf7ee;box-shadow:inset 0 -1px 0 var(--sa-border-soft)}
+.sa-table tbody tr:last-child td{border-bottom:none}
+.sa-avatar{width:36px;height:36px;flex:none;border-radius:11px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:14px;
+  background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep))}
+/* Audience tabs */
+.sa-tabs{display:flex;gap:6px;flex-wrap:wrap;background:var(--sa-surface);border:1px solid var(--sa-border-soft);
+  border-radius:18px;padding:6px;box-shadow:0 6px 24px rgba(30,41,59,.05)}
+.sa-tab{flex:1 1 220px;display:flex;align-items:center;gap:12px;border:none;background:none;cursor:pointer;text-align:left;
+  padding:12px 16px;border-radius:13px;font-family:inherit;color:var(--sa-muted);transition:background .18s ease,color .18s ease}
+.sa-tab .sa-tab-ic{width:40px;height:40px;flex:none;border-radius:12px;display:grid;place-items:center;background:#f6f1e7;color:var(--sa-muted);transition:all .18s ease}
+.sa-tab b{display:block;font-size:14.5px;color:var(--sa-text);line-height:1.3}
+.sa-tab span{display:block;font-size:12.5px;line-height:1.4}
+.sa-tab:hover{background:#fffaf4}
+.sa-tab.on{background:linear-gradient(135deg,#fff3e8,#fdeadd);color:var(--sa-accent-ink);box-shadow:inset 0 0 0 1px var(--sa-accent-ring)}
+.sa-tab.on .sa-tab-ic{background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep));color:#fff;box-shadow:0 6px 16px rgba(242,106,54,.35)}
+/* Config banners (ready / not configured) */
+.sa-config{border:1px solid}
+.sa-config.ok{background:var(--sa-success-bg);color:var(--sa-success-ink);border-color:#bbf7d0}
+.sa-config.warn{background:var(--sa-warning-bg);color:var(--sa-warning-ink);border-color:#fde68a}
+.sa-config .sa-config-ic{width:34px;height:34px;flex:none;border-radius:11px;display:grid;place-items:center;background:rgba(255,255,255,.72)}
+.sa-config b{display:block;font-size:14px;margin-bottom:1px}
+/* Compose panels */
+.sa-compose{border-top:3px solid var(--sa-accent-ring)}
+.sa-field-hint{font-size:12.5px;color:var(--sa-faint);font-weight:600;line-height:1.5}
+.sa-recipient-strip{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sa-soft);
+  border:1px dashed var(--sa-accent-ring);border-radius:14px;padding:11px 14px;font-size:13.5px;color:var(--sa-muted)}
+.sa-recipient-strip strong{color:var(--sa-accent-ink)}
+/* Approvals */
+.sa-bulkbar{position:sticky;top:14px;z-index:30;display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  background:linear-gradient(135deg,#fff7ed,#fdeadd);border:1px solid var(--sa-accent-ring);border-radius:18px;
+  padding:14px 18px;margin-bottom:16px;box-shadow:0 14px 34px rgba(154,52,18,.16);animation:sa-in .3s ease both}
+.sa-bulkbar .sa-bulk-count{width:38px;height:38px;flex:none;border-radius:12px;display:grid;place-items:center;color:#fff;
+  background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep));font-weight:850;font-size:16px}
+.sa-plan-flow{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:var(--sa-soft);
+  border:1px solid var(--sa-border-soft);border-radius:14px;padding:11px 14px;margin-top:13px}
+.sa-plan-flow .sa-plan-step{display:grid;gap:3px;justify-items:start}
+.sa-plan-flow .sa-plan-step small{font-size:10.5px;font-weight:800;letter-spacing:.1em;color:var(--sa-faint);text-transform:uppercase}
+.sa-plan-flow .sa-plan-arrow{color:var(--sa-accent);display:inline-flex;flex:none}
+.sa-plan-flow .sa-plan-note{margin-left:auto;color:var(--sa-muted);font-weight:650;font-size:12.5px}
+.sa-thread-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;font-size:13.5px;font-weight:750}
+.sa-thread-head .sa-avatar{width:32px;height:32px;border-radius:10px;font-size:13px}
+.sa-bubble-row{display:flex;gap:9px;align-items:flex-end}
+.sa-bubble-row.admin{justify-content:flex-end}
+.sa-bubble-row .sa-avatar{width:30px;height:30px;border-radius:50%;font-size:12px}
+.sa-bubble-row.admin .sa-avatar{background:linear-gradient(135deg,#0f766e,#115e59)}
+.sa-reply{display:flex;gap:10px;align-items:flex-end;background:var(--sa-surface);border:1px solid var(--sa-border);
+  border-radius:16px;padding:10px;transition:border-color .15s ease,box-shadow .15s ease}
+.sa-reply:focus-within{border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12)}
+.sa-reply textarea{border:none!important;box-shadow:none!important;min-height:46px!important;padding:8px 6px!important;background:none!important}
+.sa-kv>div{transition:transform .16s ease,border-color .16s ease}
+.sa-kv>div:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring)}
+.sa-root :focus-visible{outline:2px solid var(--sa-accent);outline-offset:2px;border-radius:8px}
+/* Leaflet map (location-map.tsx) */
+.sa-leaflet{font-family:var(--font-manrope),system-ui,sans-serif}
+.sa-leaflet .leaflet-control-zoom{border:1px solid var(--sa-border)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px rgba(30,41,59,.16)!important}
+.sa-leaflet .leaflet-control-zoom a{color:var(--sa-accent-ink)!important;background:#fff!important;border:none!important;width:34px!important;height:34px!important;line-height:34px!important}
+.sa-leaflet .leaflet-control-attribution{background:rgba(255,255,255,.88)!important;color:var(--sa-muted)!important;font-size:10.5px!important;padding:2px 7px}
+.sa-leaflet .leaflet-control-attribution a{color:var(--sa-accent-ink)!important}
+.sa-leaflet .leaflet-popup-content-wrapper{border-radius:16px;box-shadow:0 18px 44px rgba(28,36,52,.24)}
+.sa-leaflet .leaflet-popup-content{margin:14px 16px;font-family:var(--font-manrope),system-ui,sans-serif}
+.sa-map-popup{display:grid;gap:3px;color:var(--sa-text)}
+.sa-map-popup strong{font-family:var(--font-sora),var(--font-manrope),sans-serif;font-size:15px;overflow-wrap:anywhere}
+.sa-map-popup span{font-size:13px;color:var(--sa-accent-ink);font-weight:700}
+.sa-map-popup small{font-size:12px;color:var(--sa-muted);overflow-wrap:anywhere;line-height:1.5}
+@media (max-width:560px){.sa-bulkbar{top:8px}.sa-tab{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){
-  .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking{animation:none!important}
-  .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go{transition:none!important}
+  .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking,.sa-bulkbar,.sa-bubble{animation:none!important}
+  .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go,.sa-tab,.sa-kv>div,.sa-stat-open{transition:none!important}
+  .sa-lift:hover,.sa-kv>div:hover{transform:none!important}
 }
 `;
-
-/* ── Location map (inline SVG, no external tiles/keys) ────────────────
-   Stylised India outline with login dots plotted by city. Coordinates
-   are built in for major Indian cities + state centroids; places we
-   cannot plot are listed beside the map, never dropped. */
-const CITY_COORDS: Record<string, [number, number]> = {
-  mumbai: [72.88, 19.08], delhi: [77.21, 28.61], 'new delhi': [77.21, 28.61],
-  bengaluru: [77.59, 12.97], bangalore: [77.59, 12.97], hyderabad: [78.49, 17.39],
-  chennai: [80.27, 13.08], kolkata: [88.36, 22.57], pune: [73.86, 18.52],
-  ahmedabad: [72.57, 23.03], jaipur: [75.79, 26.91], lucknow: [80.95, 26.85],
-  kanpur: [80.33, 26.45], nagpur: [79.09, 21.15], indore: [75.86, 22.72],
-  bhopal: [77.41, 23.26], patna: [85.14, 25.59], vadodara: [73.18, 22.31],
-  ghaziabad: [77.45, 28.67], ludhiana: [75.86, 30.90], agra: [78.01, 27.18],
-  nashik: [73.79, 20.00], meerut: [77.71, 28.98], rajkot: [70.80, 22.30],
-  varanasi: [82.97, 25.32], srinagar: [74.80, 34.08], aurangabad: [75.34, 19.88],
-  'chhatrapati sambhajinagar': [75.34, 19.88], dhanbad: [86.43, 23.80],
-  amritsar: [74.87, 31.63], prayagraj: [81.85, 25.44], allahabad: [81.85, 25.44],
-  ranchi: [85.31, 23.34], coimbatore: [76.96, 11.02], jabalpur: [79.99, 23.18],
-  gwalior: [78.18, 26.22], vijayawada: [80.65, 16.51], jodhpur: [73.02, 26.24],
-  madurai: [78.12, 9.93], raipur: [81.63, 21.25], kota: [75.86, 25.21],
-  guwahati: [91.74, 26.14], chandigarh: [76.78, 30.73], solapur: [75.91, 17.66],
-  mysuru: [76.64, 12.30], mysore: [76.64, 12.30], bareilly: [79.43, 28.37],
-  aligarh: [78.09, 27.88], gurugram: [77.03, 28.46], gurgaon: [77.03, 28.46],
-  noida: [77.39, 28.54], beed: [75.76, 18.99], ambajogai: [76.39, 18.74],
-  latur: [76.56, 18.41], nanded: [77.32, 19.16], kolhapur: [74.24, 16.71],
-  sangli: [74.58, 16.85], satara: [74.02, 17.68], ahmednagar: [74.75, 19.09],
-  ahilyanagar: [74.75, 19.09], jalgaon: [75.56, 21.01], akola: [77.01, 20.71],
-  amravati: [77.75, 20.93], chandrapur: [79.30, 19.96], parbhani: [76.78, 19.26],
-  dharashiv: [76.04, 18.19], osmanabad: [76.04, 18.19], hingoli: [77.15, 19.72],
-  jalna: [75.88, 19.83], thane: [72.98, 19.22], palghar: [72.77, 19.70],
-  ratnagiri: [73.31, 16.99], panaji: [73.83, 15.49], goa: [73.83, 15.49],
-  kochi: [76.27, 9.93], thiruvananthapuram: [76.94, 8.52], kozhikode: [75.78, 11.26],
-  surat: [72.83, 21.17], bhavnagar: [72.15, 21.76], jamnagar: [70.07, 22.47],
-  udaipur: [73.71, 24.59], ajmer: [74.64, 26.45], bikaner: [73.31, 28.02],
-  dehradun: [78.03, 30.32], haridwar: [78.16, 29.95], shimla: [77.17, 31.10],
-  jammu: [74.86, 32.73], bhubaneswar: [85.82, 20.30], cuttack: [85.88, 20.46],
-  siliguri: [88.43, 26.73], durgapur: [87.31, 23.52], asansol: [86.98, 23.67],
-  shillong: [91.88, 25.58], imphal: [93.94, 24.82], aizawl: [92.72, 23.73],
-  kohima: [94.11, 25.67], itanagar: [93.62, 27.10], agartala: [91.29, 23.83],
-  gangtok: [88.61, 27.33], gaya: [85.00, 24.79], muzaffarpur: [85.39, 26.12],
-  jamshedpur: [86.20, 22.80], bokaro: [86.15, 23.67], bilaspur: [82.14, 22.08],
-  bhilai: [81.35, 21.21], ujjain: [75.78, 23.18], gorakhpur: [83.37, 26.76],
-  jhansi: [78.57, 25.45], mathura: [77.67, 27.49], saharanpur: [77.55, 29.97],
-  hubballi: [75.12, 15.36], hubli: [75.12, 15.36], tiruchirappalli: [78.70, 10.79],
-  salem: [78.15, 11.66], warangal: [79.59, 17.97], guntur: [80.44, 16.31],
-  nellore: [79.99, 14.44], visakhapatnam: [83.22, 17.69], vizag: [83.22, 17.69],
-  tirupati: [79.42, 13.63], mangaluru: [74.86, 12.91], mangalore: [74.86, 12.91],
-};
-const STATE_COORDS: Record<string, [number, number]> = {
-  maharashtra: [75.71, 19.75], gujarat: [71.19, 22.26], rajasthan: [74.22, 27.02],
-  'madhya pradesh': [78.66, 22.97], 'uttar pradesh': [80.95, 26.85],
-  karnataka: [76.71, 15.32], 'tamil nadu': [78.66, 11.13], kerala: [76.27, 10.85],
-  'west bengal': [87.85, 22.99], bihar: [85.31, 25.10], punjab: [75.34, 31.15],
-  haryana: [76.09, 29.06], delhi: [77.21, 28.61], telangana: [79.02, 18.11],
-  'andhra pradesh': [79.74, 15.91], odisha: [85.10, 20.95], assam: [92.94, 26.20],
-  jharkhand: [85.28, 23.61], chhattisgarh: [81.87, 21.28], uttarakhand: [79.02, 30.07],
-  'himachal pradesh': [77.17, 31.10], goa: [73.83, 15.49],
-  'jammu and kashmir': [74.80, 34.08], ladakh: [77.58, 34.15],
-  'arunachal pradesh': [94.73, 28.22], nagaland: [94.56, 26.16], manipur: [93.91, 24.66],
-  mizoram: [92.94, 23.16], tripura: [91.99, 23.94], meghalaya: [91.37, 25.47],
-  sikkim: [88.51, 27.53], puducherry: [79.81, 11.94], chandigarh: [76.78, 30.73],
-};
-const INDIA_OUTLINE: [number, number][] = [
-  [74.8, 37.0], [78.9, 34.6], [79.2, 32.5], [78.0, 31.0], [80.3, 30.7],
-  [84.0, 28.3], [88.1, 27.9], [89.6, 26.6], [92.0, 27.8], [94.7, 29.3],
-  [97.4, 28.2], [95.6, 27.0], [94.6, 25.2], [93.0, 22.2], [92.3, 21.9],
-  [89.1, 22.2], [88.1, 21.7], [86.4, 20.1], [84.9, 18.3], [82.3, 16.5],
-  [80.3, 13.4], [79.3, 10.3], [77.4, 8.1], [76.3, 9.9], [74.8, 13.3],
-  [72.9, 18.9], [72.2, 21.0], [70.9, 22.3], [68.2, 23.7], [68.9, 24.7],
-  [70.1, 27.0], [71.9, 29.9], [74.5, 32.5], [73.9, 34.5],
-];
-
-interface MapPlace {
-  label: string; city: string; region: string; country: string;
-  count: number; accounts: string[];
-}
-function LocationMap({ places }: { places: MapPlace[] }) {
-  const [selected, setSelected] = useState<string | null>(null);
-  const proj = (lon: number, lat: number): [number, number] =>
-    [(lon - 67.5) * 13.2, (38 - lat) * 13.2];
-  const plotted: (MapPlace & { x: number; y: number; approx: boolean })[] = [];
-  const unplotted: MapPlace[] = [];
-  for (const p of places) {
-    const cityKey = p.city.trim().toLowerCase();
-    const regionKey = p.region.trim().toLowerCase();
-    const coords = CITY_COORDS[cityKey] || STATE_COORDS[regionKey];
-    const inIndia = !p.country || /^(in|india)$/i.test(p.country.trim());
-    if (coords && inIndia) {
-      const [x, y] = proj(coords[0], coords[1]);
-      plotted.push({ ...p, x, y, approx: !CITY_COORDS[cityKey] });
-    } else {
-      unplotted.push(p);
-    }
-  }
-  const outline = INDIA_OUTLINE.map(([lon, lat]) => proj(lon, lat).join(',')).join(' ');
-  const maxCount = Math.max(1, ...plotted.map((p) => p.count));
-  const sel = plotted.find((p) => p.label === selected) || null;
-  return (
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 18, alignItems: 'start' }}>
-      <svg viewBox="0 0 400 425" role="img" aria-label="Map of login locations in India"
-        style={{ width: '100%', maxWidth: 420, margin: '0 auto', display: 'block' }}>
-        <polygon points={outline} fill="#fdf3e7" stroke="#fdba9b" strokeWidth="2" strokeLinejoin="round" />
-        {plotted.map((p) => (
-          <g key={p.label} className="sa-map-dot" onClick={() => setSelected(selected === p.label ? null : p.label)}>
-            <circle cx={p.x} cy={p.y} r={5 + Math.sqrt(p.count / maxCount) * 9}
-              fill="rgba(242,106,54,.22)" />
-            <circle cx={p.x} cy={p.y} r={3.2 + Math.sqrt(p.count / maxCount) * 4}
-              fill={selected === p.label ? '#9a3412' : '#f26a36'} stroke="#fff" strokeWidth="1.6">
-              <title>{`${p.label} — ${p.count} login${p.count > 1 ? 's' : ''}`}</title>
-            </circle>
-          </g>
-        ))}
-        {plotted.length === 0 && (
-          <text x="200" y="215" textAnchor="middle" fontSize="13" fill="#8a97ab">
-            No plottable locations yet
-          </text>
-        )}
-      </svg>
-      <div>
-        {sel ? (
-          <div style={{ background: C.accentSoft, borderRadius: 14, padding: '13px 15px', marginBottom: 12 }}>
-            <strong style={{ display: 'block' }}>{I.pin} {sel.label}</strong>
-            <span style={{ fontSize: 13.5, color: C.accentInk }}>
-              {sel.count} login{sel.count > 1 ? 's' : ''} · {sel.accounts.length} account{sel.accounts.length > 1 ? 's' : ''}
-              {sel.approx ? ' · plotted at state centre (city not in map data)' : ''}
-            </span>
-            <span style={{ display: 'block', fontSize: 12.5, color: MUTED, marginTop: 4, overflowWrap: 'anywhere' }}>
-              {sel.accounts.join(', ')}
-            </span>
-          </div>
-        ) : (
-          <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px', lineHeight: 1.6 }}>
-            Tap a dot to see that place. Bigger dot = more logins.
-            Stylised outline — dots are city-level, or state-centre when the city is not in map data.
-          </p>
-        )}
-        <div style={{ display: 'grid', gap: 2 }}>
-          {plotted.slice().sort((a, b) => b.count - a.count).slice(0, 8).map((p) => (
-            <button key={p.label} onClick={() => setSelected(selected === p.label ? null : p.label)}
-              style={{
-                display: 'flex', justifyContent: 'space-between', gap: 10, textAlign: 'left',
-                background: selected === p.label ? '#fff7ed' : 'none', border: 'none', cursor: 'pointer',
-                padding: '8px 10px', borderRadius: 10, fontFamily: 'inherit', color: INK, fontSize: 13.5,
-              }}>
-              <span style={{ overflowWrap: 'anywhere' }}>{p.label}</span>
-              <strong>{p.count}</strong>
-            </button>
-          ))}
-        </div>
-        {unplotted.length > 0 && (
-          <div style={{ marginTop: 12 }}>
-            <div style={{ fontSize: 11.5, fontWeight: 800, letterSpacing: '.08em', color: MUTED }}>
-              ELSEWHERE / NOT ON MAP
-            </div>
-            {unplotted.slice(0, 8).map((p) => (
-              <div key={p.label} className="sa-mini-row">
-                <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere', fontSize: 13.5 }}>{p.label}</span>
-                <strong>{p.count}</strong>
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
 
 export default function SuperAdminPage() {
   const [data, setData] = useState<Data | null>(null);
@@ -1222,7 +1206,9 @@ export default function SuperAdminPage() {
             <img src="/dashboard-logo.png" alt="Swalekhani" width={44} height={44} />
             <div>
               <b>Swalekhani</b>
-              <span>SUPER ADMIN</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                {I.shieldStar} SUPER ADMIN
+              </span>
             </div>
           </div>
           <nav className="sa-navrow" aria-label="Super Admin sections">
@@ -1233,7 +1219,7 @@ export default function SuperAdminPage() {
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
-            {navItem('audience', 'Audience', I.bell)}
+            {navItem('audience', 'Audience', I.megaphone)}
             <div className="sa-group">WORK</div>
             {navItem('calendar', 'Calendar', I.calendar)}
             {navItem('activity', 'Activity Log', I.pulse)}
@@ -1371,7 +1357,10 @@ export default function SuperAdminPage() {
                 <section className="sa-card" style={{ marginTop: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                     <div>
-                      <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                        <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, width: 42, height: 42 }}>{I.send}</span>
+                        <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
+                      </div>
                       <div style={{ fontSize: 40, fontWeight: 850, letterSpacing: '-0.03em', fontFamily: FONT_HEAD }}>
                         <CountUp value={stats.sent + stats.letters} />
                       </div>
@@ -1397,29 +1386,28 @@ export default function SuperAdminPage() {
                 </section>
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', marginTop: 16 }}>
-                  {([
-                    ['#ffedd5', 'Total users', users.length, `${users.filter((u) => u.plan !== 'free').length} on paid plans`, 'users'],
-                    ['#dbeafe', 'People in databases', data.databases.reduce((a, d) => a + Number(d.row_count || 0), 0), `${data.databases.length} databases uploaded`, 'users'],
-                    ['#fef3c7', 'Campaigns', data.campaigns.length, `${data.templates.length} saved templates`, 'activity'],
-                    ['#ccfbf1', 'Waiting for your OK', stats.openTickets.length, 'Support + plan requests', 'approvals'],
-                  ] as const).map(([bg, label, value, sub, go]) => (
-                    <div key={label} className="sa-card sa-lift" style={{ background: bg, border: 'none' }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: 13.5, fontWeight: 650 }}>{label}</span>
-                        <button onClick={() => setSection(go)} style={{ background: 'rgba(255,255,255,.75)', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 750, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' }}>Open →</button>
-                      </div>
-                      <div style={{ fontSize: 32, fontWeight: 850, margin: '14px 0 2px', fontFamily: FONT_HEAD }}>
-                        <CountUp value={value} />
-                      </div>
-                      <div style={{ color: '#4b5563', fontSize: 13 }}>{sub}</div>
-                    </div>
-                  ))}
+                  <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total users"
+                    value={<CountUp value={users.length} />}
+                    sub={`${users.filter((u) => u.plan !== 'free').length} on paid plans`}
+                    onOpen={() => setSection('users')} />
+                  <StatCard ic={I.database} bg={C.infoBg} color={C.infoInk} label="People in databases"
+                    value={<CountUp value={data.databases.reduce((a, d) => a + Number(d.row_count || 0), 0)} />}
+                    sub={`${data.databases.length} databases uploaded`}
+                    onOpen={() => setSection('users')} />
+                  <StatCard ic={I.rocket} bg={C.warningBg} color={C.warningInk} label="Campaigns"
+                    value={<CountUp value={data.campaigns.length} />}
+                    sub={`${data.templates.length} saved templates`}
+                    onOpen={() => setSection('activity')} />
+                  <StatCard ic={I.badge} bg={C.tealBg} color={C.tealInk} label="Waiting for your OK"
+                    value={<CountUp value={stats.openTickets.length} />}
+                    sub="Support + plan requests"
+                    onOpen={() => setSection('approvals')} />
                 </section>
 
                 <section className="sa-card" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 24 }}>
                   <div>
-                    <h3 style={{ margin: '0 0 2px' }}>Platform health</h3>
-                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Email delivery across all users</p>
+                    <CardHead ic={I.pulse} bg={C.accentSoft} color={C.accentInk}
+                      title="Platform health" desc="Email delivery across all users" />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
                         <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
@@ -1437,11 +1425,12 @@ export default function SuperAdminPage() {
                     </div>
                   </div>
                   <div>
-                    <h3 style={{ margin: '0 0 14px' }}>Next up</h3>
+                    <CardHead ic={I.inbox} bg={C.tealBg} color={C.tealInk}
+                      title="Next up" desc="Oldest requests waiting for your OK" />
                     {stats.openTickets.slice(0, 3).map((t) => (
                       <button key={String(t.id)} onClick={() => setSection('approvals')}
                         style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
-                        <span style={{ width: 38, height: 38, borderRadius: '50%', background: '#fdeadd', color: '#9a3412', display: 'grid', placeItems: 'center', fontWeight: 850 }}>!</span>
+                        <span style={{ width: 38, height: 38, flex: 'none', borderRadius: 12, background: '#fdeadd', color: '#9a3412', display: 'grid', placeItems: 'center' }}>{I.ticket}</span>
                         <span style={{ flex: 1 }}>
                           <strong style={{ display: 'block', fontSize: 14.5 }}>{String(t.subject)}</strong>
                           <span style={{ color: MUTED, fontSize: 13 }}>{String(t.category)} · {fmtTime(t.created_at)}</span>
@@ -1465,6 +1454,7 @@ export default function SuperAdminPage() {
                     ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
                     ['site', I.globe, '#0369a1', 'View the site', `${ALL_PAGES.length} pages, open or check live`],
                     ['performance', I.gauge, '#b45309', 'Site performance', 'Speed, uptime, slowest pages'],
+                    ['audience', I.megaphone, '#0369a1', 'Audience', 'Newsletter + push subscribers'],
                     ['calendar', I.calendar, '#15803d', 'Calendar', 'This month across all users'],
                     ['activity', I.pulse, '#9a3412', 'Activity log', 'Logins, campaigns, emails, tickets'],
                   ] as const).map(([go, ic, colour, title, sub]) => (
@@ -1480,15 +1470,14 @@ export default function SuperAdminPage() {
                 </section>
 
                 <section className="sa-card" style={{ marginTop: 16 }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                    <div>
-                      <h3 style={{ margin: 0 }}>Top sending accounts</h3>
-                      <p style={{ margin: '2px 0 0', color: MUTED, fontSize: 13.5 }}>
-                        Ranked by emails actually sent, per login account — accounts are never merged.
-                      </p>
-                    </div>
-                    <button onClick={() => setSection('users')} style={{ background: 'none', border: 'none', color: ORANGE, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>All users</button>
-                  </div>
+                  <CardHead ic={I.send} bg={C.accentSoft} color={C.accentInk}
+                    title="Top sending accounts"
+                    desc="Ranked by emails actually sent, per login account — accounts are never merged."
+                    action={(
+                      <button className="sa-stat-open" onClick={() => setSection('users')}>
+                        All users {I.arrowRight}
+                      </button>
+                    )} />
                   <div style={{ marginTop: 16, display: 'grid', gap: 13 }}>
                     {users.filter((u) => u.sent > 0).slice(0, 6).map((u, i) => {
                       const max = Math.max(1, users.find((x) => x.sent > 0)?.sent || 1);
@@ -1522,8 +1511,13 @@ export default function SuperAdminPage() {
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', marginTop: 16 }}>
                   <div className="sa-card">
-                    <h3 style={{ margin: '0 0 4px' }}>Site audience</h3>
-                    <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>Linked from the public site, same database</p>
+                    <CardHead ic={I.megaphone} bg={C.infoBg} color={C.infoInk}
+                      title="Site audience" desc="Linked from the public site, same database"
+                      action={(
+                        <button className="sa-stat-open" onClick={() => setSection('audience')}>
+                          Open {I.arrowRight}
+                        </button>
+                      )} />
                     <div style={{ display: 'grid', gap: 8, fontSize: 14.5 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Newsletter subscribers</span>
@@ -1559,8 +1553,8 @@ export default function SuperAdminPage() {
                     )}
                   </div>
                   <div className="sa-card">
-                    <h3 style={{ margin: '0 0 4px' }}>System health</h3>
-                    <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>Recomputed on every refresh</p>
+                    <CardHead ic={I.shieldStar} bg={C.tealBg} color={C.tealInk}
+                      title="System health" desc="Recomputed on every refresh" />
                     <div style={{ display: 'grid', gap: 8, fontSize: 14.5 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Active alerts</span>
@@ -1594,6 +1588,20 @@ export default function SuperAdminPage() {
 
             {section === 'users' && (
               <>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', marginBottom: 16 }}>
+                  <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total accounts"
+                    value={<CountUp value={users.length} />}
+                    sub={`${users.filter((u) => u.plan === 'free').length} free · ${users.filter((u) => u.plan !== 'free').length} paid`} />
+                  <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="On paid plans"
+                    value={<CountUp value={users.filter((u) => u.plan !== 'free').length} />}
+                    sub={`${users.filter((u) => u.plan === 'pro').length} Pro · ${users.filter((u) => u.plan === 'business').length} Business`} />
+                  <StatCard ic={I.send} bg={C.tealBg} color={C.tealInk} label="Emails sent by all users"
+                    value={<CountUp value={stats.sent} />}
+                    sub={`${stats.health}% delivered · ${stats.failed} failed`} />
+                  <StatCard ic={I.ban} bg={C.dangerBg} color={C.dangerInk} label="Suspended accounts"
+                    value={<CountUp value={users.filter((u) => u.suspended).length} />}
+                    sub="Cannot sign in until reactivated" />
+                </section>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
                   <label className="sa-search">
                     {I.search}
@@ -1612,7 +1620,8 @@ export default function SuperAdminPage() {
                     </button>
                   </div>
                 </div>
-                <section className="sa-card" style={{ padding: 8, overflowX: 'auto' }}>
+                <section className="sa-card" style={{ padding: 8 }}>
+                  <div className="sa-table-wrap" style={{ maxHeight: 640 }}>
                   <table className="sa-table">
                     <thead>
                       <tr>
@@ -1625,10 +1634,15 @@ export default function SuperAdminPage() {
                       {shownUsers.map((u) => (
                         <tr key={u.id} onClick={() => setDrawerUserId(u.id)} style={{ cursor: 'pointer' }}>
                           <td>
-                            <strong style={{ display: 'block' }}>{u.email}</strong>
-                            <span style={{ color: MUTED, fontSize: 13 }}>
-                              {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name set'}
-                              {u.suspended && <> · <span className="sa-pill bad">suspended</span></>}
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                              <span className="sa-avatar">{(u.email[0] || 'U').toUpperCase()}</span>
+                              <span style={{ minWidth: 0 }}>
+                                <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{u.email}</strong>
+                                <span style={{ color: MUTED, fontSize: 13 }}>
+                                  {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name set'}
+                                  {u.suspended && <> · <span className="sa-pill bad">suspended</span></>}
+                                </span>
+                              </span>
                             </span>
                           </td>
                           <td>
@@ -1653,6 +1667,7 @@ export default function SuperAdminPage() {
                       ))}
                     </tbody>
                   </table>
+                  </div>
                   {shownUsers.length === 0 && (
                     <div className="sa-empty">
                       <PenMascot size={76} />
@@ -1711,30 +1726,52 @@ export default function SuperAdminPage() {
                 const ready = data.ticketMessagesReady !== false;
                 return (
                   <div style={{ marginTop: 13, display: 'grid', gap: 10 }}>
+                    <div className="sa-thread-head">
+                      <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
+                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
+                        Conversation with {userEmail || 'the client'}
+                      </span>
+                      <span className="sa-pill neutral">{msgs.length + 1} message{msgs.length ? 's' : ''}</span>
+                      {lastSender(t) === 'user' && msgs.length > 0 && (
+                        <span className="sa-unread">client replied last</span>
+                      )}
+                    </div>
                     <div className="sa-thread">
-                      <div className="sa-bubble user">
-                        {String(t.message)}
-                        <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · first message</small>
+                      <div className="sa-bubble-row">
+                        <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
+                        <div className="sa-bubble user">
+                          {String(t.message)}
+                          <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · {relTime(t.created_at)} · first message</small>
+                        </div>
                       </div>
                       {msgs.map((m) => (
-                        <div key={String(m.id)} className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
-                          {String(m.body)}
-                          <small>
-                            {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
-                            {' · '}{fmtDateTime(m.created_at)}
-                          </small>
+                        <div key={String(m.id)} className={`sa-bubble-row ${m.sender_type === 'admin' ? 'admin' : ''}`}>
+                          {m.sender_type !== 'admin' && (
+                            <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
+                          )}
+                          <div className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
+                            {String(m.body)}
+                            <small>
+                              {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
+                              {' · '}{fmtDateTime(m.created_at)} · {relTime(m.created_at)}
+                            </small>
+                          </div>
+                          {m.sender_type === 'admin' && <span className="sa-avatar">S</span>}
                         </div>
                       ))}
                       {msgs.length === 0 && Boolean(t.admin_reply) && (
-                        <div className="sa-bubble admin">
-                          {String(t.admin_reply)}
-                          <small>You (Swinfosystems) · earlier reply</small>
+                        <div className="sa-bubble-row admin">
+                          <div className="sa-bubble admin">
+                            {String(t.admin_reply)}
+                            <small>You (Swinfosystems) · earlier reply</small>
+                          </div>
+                          <span className="sa-avatar">S</span>
                         </div>
                       )}
                     </div>
                     {!ready ? (
-                      <div className="sa-config" style={{ background: C.warningBg, color: C.warningInk }}>
-                        {I.alert}
+                      <div className="sa-config warn">
+                        <span className="sa-config-ic">{I.alert}</span>
                         <span>
                           Conversation is not switched on yet — run{' '}
                           <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase,
@@ -1742,22 +1779,28 @@ export default function SuperAdminPage() {
                         </span>
                       </div>
                     ) : (
-                      <div style={{ display: 'flex', gap: 9, alignItems: 'flex-end' }}>
-                        <textarea className="sa-textarea" style={{ minHeight: 52, flex: 1 }}
-                          placeholder={`Reply to ${userEmail || 'the client'}…`}
-                          aria-label="Reply to client"
-                          value={openThreadId === String(t.id) ? replyDraft : ''}
-                          onChange={(e) => setReplyDraft(e.target.value)} />
-                        <button className="sa-btn sa-btn-primary" disabled={busy === `reply-${String(t.id)}` || !replyDraft.trim()}
-                          onClick={async () => {
-                            await act(
-                              { action: 'ticket-reply', ticketId: t.id, text: replyDraft.trim() },
-                              `reply-${String(t.id)}`
-                            );
-                            setReplyDraft('');
-                          }}>
-                          {I.send} Send
-                        </button>
+                      <div>
+                        <div className="sa-reply">
+                          <textarea className="sa-textarea" style={{ flex: 1 }}
+                            placeholder={`Reply to ${userEmail || 'the client'}…`}
+                            aria-label="Reply to client"
+                            value={openThreadId === String(t.id) ? replyDraft : ''}
+                            onChange={(e) => setReplyDraft(e.target.value)} />
+                          <button className="sa-btn sa-btn-primary" disabled={busy === `reply-${String(t.id)}` || !replyDraft.trim()}
+                            onClick={async () => {
+                              await act(
+                                { action: 'ticket-reply', ticketId: t.id, text: replyDraft.trim() },
+                                `reply-${String(t.id)}`
+                              );
+                              setReplyDraft('');
+                            }}>
+                            {I.send} Send reply
+                          </button>
+                        </div>
+                        <p className="sa-field-hint" style={{ margin: '7px 4px 0' }}>
+                          The client sees this in their dashboard support thread. Replying does
+                          not approve or reject the request — use the buttons below for that.
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1766,42 +1809,32 @@ export default function SuperAdminPage() {
               return (
               <>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
-                  <div className="sa-card sa-lift">
-                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Waiting on you</div>
-                    <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
-                      <CountUp value={pending.length} />
-                    </div>
-                    <div style={{ color: MUTED, fontSize: 13 }}>
-                      {pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days
-                    </div>
-                  </div>
-                  <div className="sa-card sa-lift">
-                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Decided</div>
-                    <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
-                      <CountUp value={decided.length} />
-                    </div>
-                    <div style={{ color: MUTED, fontSize: 13 }}>
-                      {decided.filter((t) => t.status === 'approved').length} approved ·{' '}
-                      {decided.filter((t) => t.status === 'rejected').length} rejected
-                    </div>
-                  </div>
-                  <div className="sa-card sa-lift">
-                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Oldest waiting</div>
-                    <div style={{ fontSize: 19, fontWeight: 800, margin: '12px 0 2px' }}>
-                      {pending.length ? `${ageDays(pending[0])} day${ageDays(pending[0]) === 1 ? '' : 's'} old` : '—'}
-                    </div>
-                    <div style={{ color: MUTED, fontSize: 13 }}>
-                      {pending.length ? String(pending[0].subject) : 'all clear'}
-                    </div>
-                  </div>
+                  <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you"
+                    value={<CountUp value={pending.length} />}
+                    sub={pending.filter((t) => ageDays(t) > 2).length
+                      ? `${pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days — oldest first below`
+                      : 'Nothing is overdue'} />
+                  <StatCard ic={I.checkCircle} bg={C.tealBg} color={C.tealInk} label="Decided"
+                    value={<CountUp value={decided.length} />}
+                    sub={`${decided.filter((t) => t.status === 'approved').length} approved · ${decided.filter((t) => t.status === 'rejected').length} rejected`} />
+                  <StatCard ic={I.clock} bg={C.warningBg} color={C.warningInk} label="Oldest waiting"
+                    value={pending.length
+                      ? <span style={{ fontSize: 24 }}>{ageDays(pending[0])} day{ageDays(pending[0]) === 1 ? '' : 's'} old</span>
+                      : '—'}
+                    sub={pending.length ? String(pending[0].subject) : 'All clear — nothing pending'} />
                 </section>
 
                 {selectedTickets.size > 0 && (
-                  <div className="sa-card" style={{
-                    marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-                    background: '#fff7ed', borderColor: C.accentRing,
-                  }}>
-                    <strong>{selectedTickets.size} selected</strong>
+                  <div className="sa-bulkbar" role="region" aria-label="Bulk actions">
+                    <span className="sa-bulk-count">{selectedTickets.size}</span>
+                    <span>
+                      <strong style={{ display: 'block', lineHeight: 1.3 }}>
+                        {selectedTickets.size} request{selectedTickets.size > 1 ? 's' : ''} selected
+                      </strong>
+                      <span style={{ color: MUTED, fontSize: 12.5 }}>
+                        Approving a plan request upgrades that user automatically.
+                      </span>
+                    </span>
                     <button className="sa-btn sa-btn-primary" disabled={busy === 'bulk'} onClick={() => bulk('approved')}>
                       {I.check} Approve selected
                     </button>
@@ -1809,8 +1842,9 @@ export default function SuperAdminPage() {
                       style={{ color: C.dangerInk, borderColor: '#fecaca' }} onClick={() => bulk('rejected')}>
                       {I.x} Reject selected
                     </button>
-                    <button className="sa-btn sa-btn-ghost" onClick={() => setSelectedTickets(new Set())}>
-                      Clear
+                    <button className="sa-btn sa-btn-ghost" style={{ marginLeft: 'auto' }}
+                      onClick={() => setSelectedTickets(new Set())}>
+                      {I.x} Clear selection
                     </button>
                   </div>
                 )}
@@ -1841,8 +1875,13 @@ export default function SuperAdminPage() {
                               {String(t.category)}
                             </span>
                           </label>
-                          <span className={`sa-pill ${age > 2 ? 'bad' : age >= 1 ? 'wait' : 'info'}`}>
-                            {I.clock} {age === 0 ? 'today' : `${age}d waiting`}
+                          <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <span className={`sa-pill ${t.status === 'answered' ? 'info' : 'wait'}`}>
+                              {t.status === 'answered' ? I.chat : I.inbox} {String(t.status)}
+                            </span>
+                            <span className={`sa-pill ${age > 2 ? 'bad' : age >= 1 ? 'wait' : 'info'}`}>
+                              {I.clock} {age === 0 ? 'today' : `${age}d waiting`}
+                            </span>
                           </span>
                         </div>
                         <h3 style={{ margin: '14px 0 8px', fontSize: 17 }}>{String(t.subject)}</h3>
@@ -1865,11 +1904,19 @@ export default function SuperAdminPage() {
                         </button>
 
                         {want && user && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 13, fontWeight: 800, fontSize: 14 }}>
-                            <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
-                            <span style={{ color: ORANGE }}>→</span>
-                            <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{want}</span>
-                            <span style={{ color: MUTED, fontWeight: 600, fontSize: 12.5 }}>requested upgrade</span>
+                          <div className="sa-plan-flow" aria-label={`Plan change from ${user.plan} to ${want}`}>
+                            <span className="sa-plan-step">
+                              <small>Current plan</small>
+                              <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
+                            </span>
+                            <span className="sa-plan-arrow">{I.arrowRight}</span>
+                            <span className="sa-plan-step">
+                              <small>Requested</small>
+                              <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>
+                                {I.crown} {want}
+                              </span>
+                            </span>
+                            <span className="sa-plan-note">Approving upgrades them instantly</span>
                           </div>
                         )}
 
@@ -1927,9 +1974,11 @@ export default function SuperAdminPage() {
 
                 {decided.length > 0 && (
                   <>
-                    <h3 style={{ margin: '28px 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>
-                      Decided <span style={{ color: MUTED, fontWeight: 600 }}>· {decided.length}</span>
-                    </h3>
+                    <div style={{ margin: '28px 0 12px' }}>
+                      <CardHead ic={I.history} bg={C.infoBg} color={C.infoInk}
+                        title={`Decision history · ${decided.length}`}
+                        desc="Approved and rejected requests, newest first. Conversations stay open for follow-ups." />
+                    </div>
                     <section className="sa-card" style={{ padding: '8px 18px' }}>
                       {decided.slice(0, 30).map((t) => {
                         const user = users.find((u) => u.id === t.user_id);
@@ -1946,7 +1995,15 @@ export default function SuperAdminPage() {
                                 {lastSender(t) === 'user' && threadFor(t).length > 0 ? ' · client replied last' : ''}
                               </span>
                             </span>
+                            {requestedPlan(t) && user && (
+                              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 750, color: MUTED, whiteSpace: 'nowrap' }}>
+                                <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
+                                <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.arrowRight}</span>
+                                <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{requestedPlan(t)}</span>
+                              </span>
+                            )}
                             <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>
+                              {t.status === 'approved' ? I.checkCircle : t.status === 'rejected' ? I.xCircle : I.clock}
                               {String(t.status)}
                             </span>
                             <button className="sa-icon-btn safe" aria-label="Open conversation"
@@ -1981,6 +2038,7 @@ export default function SuperAdminPage() {
             {section === 'site' && (
               <>
                 <section className="sa-card" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+                  <span className="sa-stat-ic" style={{ background: C.infoBg, color: C.infoInk, width: 52, height: 52, borderRadius: 16 }}>{I.globe}</span>
                   <div style={{ flex: 1, minWidth: 240 }}>
                     <h3 style={{ margin: '0 0 4px', fontFamily: FONT_HEAD }}>
                       {ALL_PAGES.length} pages on the site
@@ -2045,39 +2103,28 @@ export default function SuperAdminPage() {
                 ) : (
                   <>
                     <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
-                      <div className="sa-card sa-lift" style={{ background: pagesUp === checkList.length ? '#dcfce7' : '#fef3c7', border: 'none' }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Pages up</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
-                          <CountUp value={pagesUp} /> <span style={{ fontSize: 18, color: MUTED }}>/ {ALL_PAGES.length}</span>
-                        </div>
-                        <div style={{ color: '#4b5563', fontSize: 13 }}>
-                          {checking ? `Checking… ${checkedCount} done` : checkedAt ? `Checked ${checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
-                        </div>
-                      </div>
-                      <div className="sa-card sa-lift" style={{ background: '#dbeafe', border: 'none' }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Average response</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
-                          <CountUp value={avgMs} /> <span style={{ fontSize: 18, color: MUTED }}>ms</span>
-                        </div>
-                        <div style={{ color: '#4b5563', fontSize: 13 }}>Across {checkList.length} pages checked</div>
-                      </div>
-                      <div className="sa-card sa-lift" style={{ background: '#ffedd5', border: 'none' }}>
-                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Fastest page</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
-                          {checkList.length ? Math.min(...checkList.map((p) => p.result.ms)) : 0} <span style={{ fontSize: 18, color: MUTED }}>ms</span>
-                        </div>
-                        <div style={{ color: '#4b5563', fontSize: 13 }}>
-                          {checkList.length ? [...checkList].sort((a, b) => a.result.ms - b.result.ms)[0].path : '—'}
-                        </div>
-                      </div>
-                      <div className="sa-card sa-lift" style={{ display: 'grid', placeItems: 'center' }}>
+                      <StatCard ic={I.checkCircle}
+                        bg={pagesUp === checkList.length ? C.successBg : C.warningBg}
+                        color={pagesUp === checkList.length ? C.successInk : C.warningInk}
+                        label="Pages up"
+                        value={<><CountUp value={pagesUp} /> <span style={{ fontSize: 18, color: MUTED }}>/ {ALL_PAGES.length}</span></>}
+                        sub={checking ? `Checking… ${checkedCount} done` : checkedAt ? `Checked ${checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''} />
+                      <StatCard ic={I.gauge} bg={C.infoBg} color={C.infoInk} label="Average response"
+                        value={<><CountUp value={avgMs} /> <span style={{ fontSize: 18, color: MUTED }}>ms</span></>}
+                        sub={`Across ${checkList.length} pages checked`} />
+                      <StatCard ic={I.rocket} bg="#ffedd5" color={C.accentInk} label="Fastest page"
+                        value={<>{checkList.length ? Math.min(...checkList.map((p) => p.result.ms)) : 0} <span style={{ fontSize: 18, color: MUTED }}>ms</span></>}
+                        sub={checkList.length ? [...checkList].sort((a, b) => a.result.ms - b.result.ms)[0].path : '—'} />
+                      <div className="sa-card sa-lift" style={{ display: 'grid', placeItems: 'center', gap: 10, textAlign: 'center' }}>
+                        <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk }}>{I.refresh}</span>
                         {checkButton}
+                        <span style={{ color: MUTED, fontSize: 12.5 }}>Live check from your browser</span>
                       </div>
                     </section>
 
                     <section className="sa-card" style={{ marginBottom: 16 }}>
-                      <h3 style={{ margin: '0 0 4px' }}>Slowest pages</h3>
-                      <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Where a visitor waits longest — fix these first.</p>
+                      <CardHead ic={I.clock} bg={C.warningBg} color={C.warningInk}
+                        title="Slowest pages" desc="Where a visitor waits longest — fix these first." />
                       <div style={{ display: 'grid', gap: 13 }}>
                         {slowest.map((p) => (
                           <div key={p.path} className="sa-bar-row">
@@ -2103,8 +2150,8 @@ export default function SuperAdminPage() {
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
                   <div className="sa-card">
-                    <h3 style={{ margin: '0 0 4px' }}>Email delivery</h3>
-                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Sent vs failed, all users</p>
+                    <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
+                      title="Email delivery" desc="Sent vs failed, all users" />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
                         <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
@@ -2123,8 +2170,8 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div className="sa-card">
-                    <h3 style={{ margin: '0 0 4px' }}>Users by plan</h3>
-                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>{users.length} accounts in all</p>
+                    <CardHead ic={I.crown} bg={C.warningBg} color={C.warningInk}
+                      title="Users by plan" desc={`${users.length} accounts in all`} />
                     <div style={{ display: 'grid', gap: 14 }}>
                       {planCounts.map(({ plan, count }, i) => (
                         <div key={plan}>
@@ -2144,8 +2191,8 @@ export default function SuperAdminPage() {
                   </div>
 
                   <div className="sa-card" style={{ gridColumn: '1 / -1' }}>
-                    <h3 style={{ margin: '0 0 4px' }}>Campaigns per month</h3>
-                    <p style={{ margin: '0 0 18px', color: MUTED, fontSize: 13.5 }}>Last 12 months, all users</p>
+                    <CardHead ic={I.chart} bg={C.tealBg} color={C.tealInk}
+                      title="Campaigns per month" desc="Last 12 months, all users" />
                     <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 130 }}>
                       {stats.months.map((m, i) => {
                         const max = Math.max(1, ...stats.months.map((x) => x.campaigns));
@@ -2200,50 +2247,58 @@ export default function SuperAdminPage() {
                 }
               };
               const configNote = (ok: boolean, okText: string, missing: string[], fix: string) => (
-                <div className="sa-config" style={{
-                  background: ok ? C.successBg : C.warningBg,
-                  color: ok ? C.successInk : C.warningInk,
-                }}>
-                  {ok ? I.check : I.alert}
-                  <span>{ok ? okText : <><strong>Sender not configured yet.</strong> Missing env var(s): {missing.join(', ')}. {fix}</>}</span>
+                <div className={`sa-config ${ok ? 'ok' : 'warn'}`} role={ok ? undefined : 'alert'}>
+                  <span className="sa-config-ic">{ok ? I.checkCircle : I.alert}</span>
+                  <span>
+                    <b>{ok ? 'Sender ready' : 'Sender not configured yet'}</b>
+                    {ok ? okText : <>Missing env var(s): {missing.join(', ')}. {fix} Sending stays blocked until this is set — subscribers and lists below still work.</>}
+                  </span>
                 </div>
               );
               return (
                 <>
-                  <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                    <button className={`sa-chip${audienceTab === 'newsletter' ? ' on' : ''}`}
+                  <div className="sa-tabs" role="tablist" aria-label="Audience channels">
+                    <button role="tab" aria-selected={audienceTab === 'newsletter'}
+                      className={`sa-tab${audienceTab === 'newsletter' ? ' on' : ''}`}
                       onClick={() => setAudienceTab('newsletter')}>
-                      Newsletter · {active.length} subscribed
+                      <span className="sa-tab-ic">{I.mail}</span>
+                      <span>
+                        <b>Newsletter</b>
+                        <span>{active.length} subscribed · {unsub.length} unsubscribed</span>
+                      </span>
                     </button>
-                    <button className={`sa-chip${audienceTab === 'push' ? ' on' : ''}`}
+                    <button role="tab" aria-selected={audienceTab === 'push'}
+                      className={`sa-tab${audienceTab === 'push' ? ' on' : ''}`}
                       onClick={() => setAudienceTab('push')}>
-                      Push notifications · {push.length} devices
+                      <span className="sa-tab-ic">{I.bell}</span>
+                      <span>
+                        <b>Push notifications</b>
+                        <span>{push.length} subscribed device{push.length === 1 ? '' : 's'}</span>
+                      </span>
                     </button>
                   </div>
 
                   {audienceTab === 'newsletter' && (
                     <>
-                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-                        {[
-                          ['Total subscribers', subs.length],
-                          ['Subscribed', active.length],
-                          ['Unsubscribed', unsub.length],
-                        ].map(([label, value]) => (
-                          <section key={String(label)} className="sa-card sa-lift">
-                            <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>{label}</div>
-                            <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
-                              <CountUp value={Number(value)} />
-                            </div>
-                          </section>
-                        ))}
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+                        <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total subscribers"
+                          value={<CountUp value={subs.length} />} sub="Everyone who ever signed up" />
+                        <StatCard ic={I.checkCircle} bg={C.successBg} color={C.successInk} label="Subscribed"
+                          value={<CountUp value={active.length} />} sub="Will receive the next newsletter" />
+                        <StatCard ic={I.xCircle} bg="#f6f1e7" color={MUTED} label="Unsubscribed"
+                          value={<CountUp value={unsub.length} />} sub="Never mailed — kept as a do-not-email record" />
+                        <StatCard ic={I.send} bg={cfg?.smtpConfigured ? C.tealBg : C.warningBg}
+                          color={cfg?.smtpConfigured ? C.tealInk : C.warningInk} label="Email sender"
+                          value={<span style={{ fontSize: 23 }}>{cfg?.smtpConfigured ? 'Ready' : 'Not set up'}</span>}
+                          sub={cfg?.smtpConfigured
+                            ? (cfg.smtpFrom ? `Sending as ${cfg.smtpFrom}` : 'Zoho SMTP configured')
+                            : 'Add Zoho SMTP env vars in Vercel'} />
                       </div>
 
-                      <section className="sa-card">
-                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Send newsletter</h2>
-                        <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 14 }}>
-                          Goes only to subscribed readers, each with their own one-click unsubscribe footer.
-                          Unsubscribed addresses are never mailed.
-                        </p>
+                      <section className="sa-card sa-compose">
+                        <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
+                          title="Send newsletter"
+                          desc="Goes only to subscribed readers, each with their own one-click unsubscribe footer. Unsubscribed addresses are never mailed." />
                         {cfg && configNote(cfg.smtpConfigured,
                           `Email sender ready${cfg.smtpFrom ? ` — sending as ${cfg.smtpFrom}` : ''}.`,
                           cfg.smtpMissing,
@@ -2253,17 +2308,26 @@ export default function SuperAdminPage() {
                             <input className="sa-input" value={nlSubject} maxLength={200}
                               onChange={(e) => setNlSubject(e.target.value)}
                               placeholder="One short email a month — this month's letters" />
+                            <span className="sa-field-hint">Short and clear works best · {nlSubject.length}/200 characters</span>
                           </label>
                           <label className="sa-field">Body (plain text)
                             <textarea className="sa-textarea" value={nlBody} maxLength={20000}
                               onChange={(e) => setNlBody(e.target.value)}
                               placeholder="Namaskar,&#10;&#10;This month on Swalekhani…" />
+                            <span className="sa-field-hint">Plain text, exactly as readers see it. The unsubscribe footer is added automatically.</span>
                           </label>
                           <label className="sa-field">Test send to one subscribed address (optional)
                             <input className="sa-input" value={nlOnly}
                               onChange={(e) => setNlOnly(e.target.value)}
                               placeholder="Leave empty to send to all subscribed readers" />
+                            <span className="sa-field-hint">Safest first step: send a test to yourself, check it, then send to everyone.</span>
                           </label>
+                          <div className="sa-recipient-strip">
+                            <span style={{ color: C.accentInk, display: 'inline-flex' }}>{I.users}</span>
+                            {nlOnly.trim()
+                              ? <span>Next send goes to <strong>{nlOnly.trim()}</strong> only (test).</span>
+                              : <span>Next send goes to <strong>{active.length} subscribed reader{active.length === 1 ? '' : 's'}</strong>. Unsubscribed addresses are skipped.</span>}
+                          </div>
                           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             <button className="sa-btn sa-btn-ghost" disabled={busy === 'nl-dry'}
                               onClick={() => act(
@@ -2288,8 +2352,10 @@ export default function SuperAdminPage() {
                       </section>
 
                       <section className="sa-card">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
-                          <h2 style={{ margin: 0, fontSize: 19 }}>Subscribers</h2>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                          <CardHead ic={I.users} bg={C.infoBg} color={C.infoInk}
+                            title="Subscribers"
+                            desc={`${shownSubs.length} of ${subs.length} shown · search, copy or export the list`} />
                           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             <label className="sa-search">
                               {I.search}
@@ -2310,7 +2376,7 @@ export default function SuperAdminPage() {
                             <p>{subs.length ? 'No subscriber matches that search.' : 'No newsletter subscribers yet — the signup form is live on the site.'}</p>
                           </div>
                         ) : (
-                          <div style={{ overflowX: 'auto', marginTop: 8 }}>
+                          <div className="sa-table-wrap" style={{ marginTop: 8 }}>
                             <table className="sa-table" style={{ minWidth: 640 }}>
                               <thead>
                                 <tr><th>Email</th><th>Status</th><th>Source</th><th>Subscribed</th><th /></tr>
@@ -2318,7 +2384,14 @@ export default function SuperAdminPage() {
                               <tbody>
                                 {shownSubs.map((n) => (
                                   <tr key={String(n.email)}>
-                                    <td style={{ fontWeight: 700 }}>{String(n.email)}</td>
+                                    <td>
+                                      <span style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
+                                        <span className="sa-avatar" style={n.status === 'subscribed' ? undefined : { background: '#cbd5e1' }}>
+                                          {(String(n.email)[0] || 'S').toUpperCase()}
+                                        </span>
+                                        <strong style={{ overflowWrap: 'anywhere' }}>{String(n.email)}</strong>
+                                      </span>
+                                    </td>
                                     <td>
                                       <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
                                         {String(n.status)}
@@ -2354,30 +2427,23 @@ export default function SuperAdminPage() {
 
                   {audienceTab === 'push' && (
                     <>
-                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))' }}>
-                        <section className="sa-card sa-lift">
-                          <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>Push subscriptions</div>
-                          <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
-                            <CountUp value={push.length} />
-                          </div>
-                          <div style={{ color: MUTED, fontSize: 13 }}>browsers that allowed notifications</div>
-                        </section>
-                        <section className="sa-card sa-lift">
-                          <div style={{ color: MUTED, fontSize: 13, fontWeight: 750 }}>Push services</div>
-                          <div className="sa-num" style={{ fontSize: 32, fontWeight: 800 }}>
-                            <CountUp value={new Set(push.map((p) => String(p.endpoint_host || ''))).size} />
-                          </div>
-                          <div style={{ color: MUTED, fontSize: 13 }}>
-                            {[...new Set(push.map((p) => String(p.endpoint_host || 'unknown')))].slice(0, 3).join(', ') || '—'}
-                          </div>
-                        </section>
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+                        <StatCard ic={I.bell} bg="#ffedd5" color={C.accentInk} label="Push subscriptions"
+                          value={<CountUp value={push.length} />}
+                          sub="Browsers that allowed notifications" />
+                        <StatCard ic={I.globe} bg={C.infoBg} color={C.infoInk} label="Push services"
+                          value={<CountUp value={new Set(push.map((p) => String(p.endpoint_host || ''))).size} />}
+                          sub={[...new Set(push.map((p) => String(p.endpoint_host || 'unknown')))].slice(0, 3).join(', ') || '—'} />
+                        <StatCard ic={I.send} bg={cfg?.vapidConfigured ? C.tealBg : C.warningBg}
+                          color={cfg?.vapidConfigured ? C.tealInk : C.warningInk} label="Push sender"
+                          value={<span style={{ fontSize: 23 }}>{cfg?.vapidConfigured ? 'Ready' : 'Not set up'}</span>}
+                          sub={cfg?.vapidConfigured ? 'VAPID keys configured' : 'Add VAPID keys in Vercel'} />
                       </div>
 
-                      <section className="sa-card">
-                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Send push broadcast</h2>
-                        <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 14 }}>
-                          A notification on every subscribed browser. Tapping it opens the page you choose.
-                        </p>
+                      <section className="sa-card sa-compose">
+                        <CardHead ic={I.bell} bg={C.accentSoft} color={C.accentInk}
+                          title="Send push broadcast"
+                          desc="A notification on every subscribed browser. Tapping it opens the page you choose." />
                         {cfg && configNote(cfg.vapidConfigured,
                           'Push sender ready — VAPID keys are configured.',
                           cfg.vapidMissing,
@@ -2387,17 +2453,29 @@ export default function SuperAdminPage() {
                             <input className="sa-input" value={pushTitle} maxLength={120}
                               onChange={(e) => setPushTitle(e.target.value)}
                               placeholder="New letter templates are live" />
+                            <span className="sa-field-hint">The bold first line on the phone · {pushTitle.length}/120 characters</span>
                           </label>
                           <label className="sa-field">Message
                             <input className="sa-input" value={pushBody} maxLength={300}
                               onChange={(e) => setPushBody(e.target.value)}
                               placeholder="Write a professional letter in minutes — try the new templates." />
+                            <span className="sa-field-hint">One short line — phones cut long messages · {pushBody.length}/300 characters</span>
                           </label>
                           <label className="sa-field">Opens page
                             <input className="sa-input" value={pushUrl}
                               onChange={(e) => setPushUrl(e.target.value)}
                               placeholder="/templates" />
+                            <span className="sa-field-hint">Site path opened when the notification is tapped, e.g. /templates</span>
                           </label>
+                          <div className="sa-recipient-strip">
+                            <span style={{ color: C.accentInk, display: 'inline-flex' }}>{I.smartphone}</span>
+                            <span>
+                              Preview: <strong>{pushTitle.trim() || 'Notification title'}</strong>
+                              {pushBody.trim() ? <> — {pushBody.trim()}</> : null}
+                              {' '}· goes to <strong>{push.length} device{push.length === 1 ? '' : 's'}</strong>, opens {pushUrl || '/'}.
+                              Use a row&apos;s Test button first to check one device.
+                            </span>
+                          </div>
                           <div>
                             <button className="sa-btn sa-btn-primary" disabled={busy === 'push-send' || !push.length}
                               onClick={() => askConfirm(
@@ -2414,17 +2492,16 @@ export default function SuperAdminPage() {
                       </section>
 
                       <section className="sa-card">
-                        <h2 style={{ margin: '0 0 4px', fontSize: 19 }}>Subscriptions</h2>
-                        <p style={{ margin: '0 0 8px', color: MUTED, fontSize: 14 }}>
-                          Endpoint addresses and keys stay on the server — only the push service and device are shown.
-                        </p>
+                        <CardHead ic={I.smartphone} bg={C.infoBg} color={C.infoInk}
+                          title="Subscriptions"
+                          desc="Endpoint addresses and keys stay on the server — only the push service and device are shown. Send a test to one device before any broadcast." />
                         {push.length === 0 ? (
                           <div className="sa-empty">
                             <PenMascot />
                             <p>No push subscriptions yet — visitors can enable notifications in site Settings.</p>
                           </div>
                         ) : (
-                          <div style={{ overflowX: 'auto' }}>
+                          <div className="sa-table-wrap">
                             <table className="sa-table" style={{ minWidth: 640 }}>
                               <thead>
                                 <tr><th>ID</th><th>Push service</th><th>Device / browser</th><th>Subscribed</th><th /></tr>
@@ -2432,7 +2509,12 @@ export default function SuperAdminPage() {
                               <tbody>
                                 {push.map((p) => (
                                   <tr key={String(p.id)}>
-                                    <td style={{ fontWeight: 700 }}>{String(p.id)}</td>
+                                    <td>
+                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
+                                        <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.smartphone}</span>
+                                        {String(p.id)}
+                                      </span>
+                                    </td>
                                     <td style={{ color: MUTED }}>{String(p.endpoint_host || '—')}</td>
                                     <td style={{ color: MUTED, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
                                       title={String(p.user_agent || '')}>
@@ -2513,6 +2595,7 @@ export default function SuperAdminPage() {
               <>
                 <section className="sa-card">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+                    <span className="sa-stat-ic" style={{ background: C.tealBg, color: C.tealInk }}>{I.calendar}</span>
                     <h3 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, flex: 1 }}>{monthLabel}</h3>
                     <button className="sa-btn sa-btn-ghost" onClick={() => move(-1)} aria-label="Previous month">← Prev</button>
                     <button className="sa-btn sa-btn-ghost" onClick={() => {
@@ -2578,9 +2661,9 @@ export default function SuperAdminPage() {
 
                 <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', marginTop: 16 }}>
                   <section className="sa-card">
-                    <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>
-                      {sel.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
-                    </h3>
+                    <CardHead ic={I.calendar} bg={C.accentSoft} color={C.accentInk}
+                      title={sel.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                      desc="Everything recorded on this day, across all users" />
                     {selItems.signups.length + selItems.campaigns.length + selItems.emails.length +
                       selItems.tickets.length + selItems.logins.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 0' }}>
@@ -2646,11 +2729,9 @@ export default function SuperAdminPage() {
                   </section>
 
                   <section className="sa-card">
-                    <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>Needs your attention</h3>
-                    <p style={{ margin: '0 0 10px', color: MUTED, fontSize: 13.5 }}>
-                      Pending approvals, oldest first. Birthday reminders live in each
-                      user&apos;s own dashboard — people rows are not loaded here.
-                    </p>
+                    <CardHead ic={I.badge} bg={C.warningBg} color={C.warningInk}
+                      title="Needs your attention"
+                      desc="Pending approvals, oldest first. Birthday reminders live in each user's own dashboard — people rows are not loaded here." />
                     {ageing.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 0' }}>
                         <PenMascot size={58} />
@@ -2709,9 +2790,10 @@ export default function SuperAdminPage() {
                 if (last && last.day === day) last.rows.push(e);
                 else groups.push({ day, rows: [e] });
               }
-              const barList = (title: string, rows: { label: string; count: number }[], colour: string) => (
+              const barList = (title: string, rows: { label: string; count: number }[], colour: string,
+                ic: React.ReactNode, bg: string) => (
                 <div className="sa-card">
-                  <h3 style={{ margin: '0 0 14px' }}>{title}</h3>
+                  <CardHead ic={ic} bg={bg} color={colour} title={title} />
                   {rows.length === 0 && <p style={{ color: MUTED, fontSize: 13.5, margin: 0 }}>No data captured yet.</p>}
                   <div style={{ display: 'grid', gap: 11 }}>
                     {rows.slice(0, 8).map((r) => (
@@ -2748,8 +2830,8 @@ export default function SuperAdminPage() {
                       )}
                     </div>
                     {data.alertDismissalsReady === false && (
-                      <div className="sa-config" style={{ background: C.warningBg, color: C.warningInk, marginBottom: 12 }}>
-                        {I.alert}
+                      <div className="sa-config warn" style={{ marginBottom: 12 }}>
+                        <span className="sa-config-ic">{I.alert}</span>
                         <span>
                           Dismiss/snooze is not switched on yet — run{' '}
                           <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase.
@@ -2837,7 +2919,7 @@ export default function SuperAdminPage() {
                   {activityTab === 'ips' && ipAnalysis && (
                     <>
                       <section className="sa-card" style={{ marginBottom: 16 }}>
-                        <h3 style={{ margin: '0 0 4px' }}>Traffic capture</h3>
+                        <CardHead ic={I.shield} bg={C.infoBg} color={C.infoInk} title="Traffic capture" />
                         <p style={{ margin: 0, color: MUTED, fontSize: 13.5, lineHeight: 1.6 }}>
                           {ipAnalysis.captured} of {ipAnalysis.total} login records carry IP, location and
                           device data. Capture starts from the first login after the activity migration
@@ -2857,11 +2939,9 @@ export default function SuperAdminPage() {
                       ) : (
                         <>
                           <section className="sa-card" style={{ marginBottom: 16 }}>
-                            <h3 style={{ margin: '0 0 4px' }}>Where logins come from</h3>
-                            <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>
-                              Login locations on the map — spot traffic from one place, or accounts
-                              appearing in unexpected cities.
-                            </p>
+                            <CardHead ic={I.pin} bg={C.accentSoft} color={C.accentInk}
+                              title="Where logins come from"
+                              desc="Login locations on a real map of India (OpenStreetMap) — spot traffic from one place, or accounts appearing in unexpected cities." />
                             <LocationMap places={(() => {
                               const emailOf = (id: unknown) =>
                                 users.find((u) => u.id === id)?.email || 'unknown';
@@ -2885,10 +2965,9 @@ export default function SuperAdminPage() {
                             })()} />
                           </section>
                           <section className="sa-card" style={{ marginBottom: 16, padding: '18px 20px 10px' }}>
-                            <h3 style={{ margin: '0 0 6px' }}>Top IP addresses</h3>
-                            <p style={{ margin: '0 0 8px', color: MUTED, fontSize: 13.5 }}>
-                              An IP used by more than one account is flagged — possible multi-account use.
-                            </p>
+                            <CardHead ic={I.pin} bg={C.dangerBg} color={C.dangerInk}
+                              title="Top IP addresses"
+                              desc="An IP used by more than one account is flagged — possible multi-account use." />
                             {ipAnalysis.topIps.slice(0, 15).map((row) => (
                               <div key={row.ip} className="sa-mini-row">
                                 <span style={{ color: row.accounts.length > 1 ? C.dangerInk : C.infoInk }}>{I.pin}</span>
@@ -2908,10 +2987,10 @@ export default function SuperAdminPage() {
                             ))}
                           </section>
                           <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
-                            {barList('Locations', ipAnalysis.locations, '#0369a1')}
-                            {barList('Devices', ipAnalysis.devices, '#f26a36')}
-                            {barList('Browsers', ipAnalysis.browsers, '#0f766e')}
-                            {barList('Operating systems', ipAnalysis.osList, '#b45309')}
+                            {barList('Locations', ipAnalysis.locations, '#0369a1', I.pin, C.infoBg)}
+                            {barList('Devices', ipAnalysis.devices, '#f26a36', I.smartphone, '#ffedd5')}
+                            {barList('Browsers', ipAnalysis.browsers, '#0f766e', I.globe, C.tealBg)}
+                            {barList('Operating systems', ipAnalysis.osList, '#b45309', I.layers, C.warningBg)}
                           </div>
                         </>
                       )}
@@ -3075,9 +3154,17 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
   const recentEmails = data.emails.filter((e) => e.user_id === u.id).slice(0, 10);
   const plan = CD_PLANS.find((pl) => pl.id === u.plan) || CD_PLANS[0];
 
-  const sectionTitle = (t: string, n?: number) => (
-    <h3 style={{ margin: '26px 0 10px', fontFamily: FONT_HEAD, fontSize: 16 }}>
-      {t}{n !== undefined && <span style={{ color: MUTED, fontWeight: 600 }}> · {n}</span>}
+  const sectionTitle = (t: string, n?: number, ic?: React.ReactNode) => (
+    <h3 style={{
+      margin: '26px 0 10px', fontFamily: FONT_HEAD, fontSize: 16,
+      display: 'flex', alignItems: 'center', gap: 9,
+    }}>
+      {ic && (
+        <span className="sa-stat-ic" style={{
+          background: C.accentSoft, color: C.accentInk, width: 32, height: 32, borderRadius: 10,
+        }}>{ic}</span>
+      )}
+      <span>{t}{n !== undefined && <span style={{ color: MUTED, fontWeight: 600 }}> · {n}</span>}</span>
     </h3>
   );
   const empty = (t: string) => <p style={{ color: MUTED, fontSize: 13.5, margin: 0 }}>{t}</p>;
@@ -3122,7 +3209,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           <div><span>Tickets</span><strong>{u.tickets}</strong></div>
         </div>
 
-        {sectionTitle('Account actions')}
+        {sectionTitle('Account actions', undefined, I.shieldStar)}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: MUTED }}>
             Plan
@@ -3154,7 +3241,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           )}
         </div>
 
-        {sectionTitle('Edit profile')}
+        {sectionTitle('Edit profile', undefined, I.pencil)}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
           {([
             ['full_name', 'Full name'], ['organisation', 'Organisation'],
@@ -3171,7 +3258,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           {I.check} Save profile
         </button>
 
-        {sectionTitle('Sender profiles', commProfiles.length)}
+        {sectionTitle('Sender profiles', commProfiles.length, I.mail)}
         {commProfiles.length === 0 && empty('No sender / letterhead profiles.')}
         {commProfiles.map((c) => (
           <div key={String(c.id)}>
@@ -3224,7 +3311,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('Databases', databases.length)}
+        {sectionTitle('Databases', databases.length, I.database)}
         {databases.length === 0 && empty('No people databases uploaded.')}
         {databases.map((d) => (
           <div key={String(d.id)} className="sa-mini-row">
@@ -3243,7 +3330,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('Campaigns', campaigns.length)}
+        {sectionTitle('Campaigns', campaigns.length, I.rocket)}
         {campaigns.length === 0 && empty('No campaigns created.')}
         {campaigns.map((c) => (
           <div key={String(c.id)} className="sa-mini-row">
@@ -3265,7 +3352,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('Saved templates', templates.length)}
+        {sectionTitle('Saved templates', templates.length, I.layers)}
         {templates.length === 0 && empty('No saved templates.')}
         {templates.map((t) => (
           <div key={String(t.id)} className="sa-mini-row">
@@ -3282,7 +3369,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('Tickets', tickets.length)}
+        {sectionTitle('Tickets', tickets.length, I.ticket)}
         {tickets.length === 0 && empty('No support or upgrade tickets.')}
         {tickets.map((t) => (
           <div key={String(t.id)} className="sa-mini-row">
@@ -3302,7 +3389,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('SMTP credentials', smtp.length)}
+        {sectionTitle('SMTP credentials', smtp.length, I.mail)}
         {smtp.length === 0 && empty('No SMTP credentials saved — this user has not set up email sending.')}
         {smtp.map((c) => (
           <div key={String(c.id)} className="sa-mini-row">
@@ -3325,7 +3412,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           Passwords are encrypted and never shown, even to Super Admin.
         </p>
 
-        {sectionTitle('Login history')}
+        {sectionTitle('Login history', undefined, I.login)}
         {loginHistory.length === 0 && empty('No logins recorded yet.')}
         {loginHistory.map((l) => (
           <div key={String(l.id)} className="sa-mini-row">
@@ -3346,7 +3433,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('Recent emails')}
+        {sectionTitle('Recent emails', undefined, I.send)}
         {recentEmails.length === 0 && empty('No emails sent yet.')}
         {recentEmails.map((e) => (
           <div key={String(e.id)} className="sa-mini-row">

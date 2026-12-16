@@ -21,6 +21,9 @@ interface Letter {
   toAddress?: string;
   outwardNo?: string;
   lang?: string;
+  /** Structured closing block (batch B). Absent = legacy body that
+   *  already carries its signature text. */
+  closing?: { topLines: string[]; bottomLines: { text: string; bold?: boolean }[] } | null;
 }
 
 export async function POST(req: Request) {
@@ -65,7 +68,13 @@ export async function POST(req: Request) {
           ? [
               {
                 filename: `letter-${(letter.name || 'recipient').replace(/[^a-z0-9]+/gi, '-')}.pdf`,
-                content: await letterPdfBuffer(letter.subject || '', letter.body, b.profile),
+                content: await letterPdfBuffer(letter.subject || '', letter.body, b.profile, {
+                  lang: letter.lang,
+                  closing: letter.closing,
+                  toName: letter.name,
+                  toAddress: letter.toAddress,
+                  outwardNo: letter.outwardNo,
+                }),
                 contentType: 'application/pdf',
               },
             ]
@@ -74,12 +83,17 @@ export async function POST(req: Request) {
           from,
           to: letter.name ? `"${letter.name.replace(/"/g, '')}" <${letter.email.trim()}>` : letter.email.trim(),
           subject: letter.subject || '(no subject)',
-          text: letter.body,
+          text:
+            letter.body +
+            (letter.closing
+              ? `\n\n${[...letter.closing.topLines, ...letter.closing.bottomLines.map((l) => l.text)].join('\n')}`
+              : ''),
           html: letterHtml(letter.body, b.profile, letter.subject, {
             toName: letter.name,
             toAddress: letter.toAddress,
             outwardNo: letter.outwardNo,
             lang: letter.lang,
+            closing: letter.closing,
           }),
           attachments,
         });

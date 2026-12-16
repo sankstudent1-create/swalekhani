@@ -11,7 +11,7 @@ function base(size: number, className: string | undefined, children: React.React
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
-      strokeWidth="2"
+      strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
       className={className}
@@ -59,10 +59,10 @@ export const IconMail = ({ size = 18, className }: P) =>
 export const IconChart = ({ size = 18, className }: P) =>
   base(size, className, (
     <>
-      <path d="M4 20V10" />
-      <path d="M10 20V4" />
-      <path d="M16 20v-7" />
-      <path d="M22 20H2" />
+      <path d="M3.5 3.5V20.5h17" />
+      <path d="M8 20.5v-6" />
+      <path d="M12.5 20.5V8" />
+      <path d="M17 20.5v-9.5" />
     </>
   ));
 
@@ -130,15 +130,18 @@ export const IconUsers = ({ size = 18, className }: P) =>
 export const IconHome = ({ size = 18, className }: P) =>
   base(size, className, (
     <>
-      <path d="M3 11l9-8 9 8" />
+      <path d="M3 10.5 12 3l9 7.5" />
       <path d="M5 9.5V21h14V9.5" />
+      <path d="M9.5 21v-6h5v6" />
     </>
   ));
 
 export const IconPen = ({ size = 18, className }: P) =>
   base(size, className, (
     <>
-      <path d="M17 3l4 4L8 20l-5 1 1-5L17 3z" />
+      <path d="M12 2.8c3.2 3.4 5 7.2 5 11.2L12 21l-5-6.9c0-4 1.8-7.9 5-11.3z" />
+      <circle cx="12" cy="10" r="1.9" />
+      <path d="M12 11.9V21" />
     </>
   ));
 
@@ -222,8 +225,38 @@ export const IconUser = ({ size = 18, className }: P) =>
 export const IconCrown = ({ size = 18, className }: P) =>
   base(size, className, (
     <>
-      <path d="M3 8l4.5 4L12 5l4.5 7L21 8l-1.6 10H4.6L3 8z" />
-      <path d="M5 21h14" />
+      <path d="M3.5 8 8 11.5 12 5l4 6.5L20.5 8 19 17.5H5z" />
+      <path d="M5.5 20.5h13" />
+    </>
+  ));
+
+/** Super Admin mark — shield with star. Used for every Super Admin
+ *  entry point (dashboard sidebar today) so it never reads as "plan". */
+export const IconShieldStar = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M12 2.8 19 5.6v5.9c0 4.6-3 7.9-7 9.7-4-1.8-7-5.1-7-9.7V5.6z" />
+      <path d="m12 7.6 1.35 2.75 3.05.45-2.2 2.15.5 3L12 14.5l-2.7 1.45.5-3-2.2-2.15 3.05-.45z" />
+    </>
+  ));
+
+/** Stacked layers — saved templates / template library. */
+export const IconLayers = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="m12 3 9 4.8-9 4.8-9-4.8z" />
+      <path d="m3.5 12.6 8.5 4.5 8.5-4.5" />
+      <path d="m3.5 16.9 8.5 4.5 8.5-4.5" />
+    </>
+  ));
+
+/** Circle-help — Help / how-to, distinct from AI sparkles. */
+export const IconHelp = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.4 9.3A2.8 2.8 0 0 1 12 7.5c1.6 0 2.8 1.1 2.8 2.5 0 1.9-2.8 2.2-2.8 4" />
+      <circle cx="12" cy="17.4" r="0.7" fill="currentColor" />
     </>
   ));
 
@@ -248,5 +281,94 @@ export const IconSearch = ({ size = 18, className }: P) =>
     <>
       <circle cx="11" cy="11" r="7" />
       <path d="M20 20l-3.8-3.8" />
+    </>
+  ));
+
+/* ── Batch B additions (2026-12-16) ───────────────────────────── */
+export const IconSmartphone = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <rect x="7" y="2.5" width="10" height="19" rx="2.5" />
+      <path d="M10.5 18.8h3" />
+    </>
+  ));
+
+export const IconMonitor = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <rect x="3" y="4" width="18" height="12.5" rx="2" />
+      <path d="M9 20.5h6M12 16.5v4" />
+    </>
+  ));
+
+export const IconTablet = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <rect x="5" y="2.5" width="14" height="19" rx="2.5" />
+      <path d="M10.5 18.8h3" />
+    </>
+  ));
+
+export const IconMapPin = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M12 21.5S5 15.8 5 9.8a7 7 0 0 1 14 0c0 6-7 11.7-7 11.7z" />
+      <circle cx="12" cy="9.8" r="2.8" />
+    </>
+  ));
+
+export const IconGlobe = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18M12 3c2.6 2.7 3.9 5.8 3.9 9S14.6 18.3 12 21c-2.6-2.7-3.9-5.8-3.9-9S9.4 5.7 12 3z" />
+    </>
+  ));
+
+export const IconChevronDown = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M5 9.5l7 7 7-7" />
+    </>
+  ));
+
+export const IconRefresh = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M20 12a8 8 0 1 1-2.3-5.7" />
+      <path d="M20.5 3.5v4h-4" />
+    </>
+  ));
+
+export const IconLink = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 1 0-6.4-6.4l-1.6 1.7" />
+      <path d="M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 1 0 6.4 6.4l1.6-1.7" />
+    </>
+  ));
+
+export const IconTable = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <path d="M3 9.5h18M3 15h18M9.5 4v16M15.5 4v16" />
+    </>
+  ));
+
+export const IconAlert = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M12 3.5 21.5 20h-19z" />
+      <path d="M12 10v4.5" />
+      <circle cx="12" cy="17.2" r="0.7" fill="currentColor" />
+    </>
+  ));
+
+export const IconPencil = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4z" />
+      <path d="M14.5 6.5l3 3" />
     </>
   ));

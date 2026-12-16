@@ -1,30 +1,69 @@
 'use client';
 
-/** Analytics (Phase 3): usage snapshot — letters, emails, campaigns,
- *  people, recent activity. CSS bars, no chart library. */
+/** Analytics (Phase 3, redesigned batch B 2026-12-16): real usage
+ *  only — every number comes from cd_usage_events, cd_email_sends,
+ *  cd_campaigns, cd_databases or cd_templates. No invented metrics:
+ *  templates have no usage counter, so they are shown as "recently
+ *  updated", never as "most used". */
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconChart, IconPrinter, IconSend, IconRocket, IconUsers } from '../icons';
+import {
+  IconChart, IconPrinter, IconSend, IconRocket, IconUsers,
+  IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
+} from '../icons';
 import { PenMascot } from '../mascot';
-import { fmtDateTime, statusPill } from '../format';
+import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
+
+interface SendRow {
+  campaign_id: string | null;
+  recipient_email: string;
+  recipient_name: string;
+  subject: string;
+  status: string;
+  error: string;
+  created_at: string;
+}
+interface CampaignRow {
+  id: string;
+  name: string;
+  status: string;
+  recipient_count: number;
+  created_at: string;
+  updated_at: string;
+}
+interface DbRowLite {
+  id: string;
+  name: string;
+  row_count: number;
+  columns: unknown[];
+  source: string;
+  updated_at: string;
+}
+interface TemplateRow {
+  id: string;
+  name: string;
+  category: string;
+  lang: string;
+  updated_at: string;
+}
 
 interface Stats {
   printed: number;
   downloaded: number;
   emailsSent: number;
   emailsFailed: number;
-  campaigns: number;
-  databases: number;
+  campaigns: CampaignRow[];
+  databases: DbRowLite[];
   people: number;
   imports: number;
+  templates: TemplateRow[];
   recent: { kind: string; count: number; created_at: string }[];
-  emailLog: {
-    recipient_email: string; recipient_name: string; subject: string;
-    status: string; error: string; created_at: string;
-  }[];
-  loginLog: { event: string; created_at: string }[];
-  last7: { day: string; emails: number; letters: number }[];
+  emailLog: SendRow[];
+  sends: SendRow[];
+  last14: { day: string; date: string; sent: number; failed: number }[];
+  events: { kind: string; count: number; created_at: string }[];
 }
 
 const KIND_LABEL: Record<string, string> = {
@@ -33,6 +72,7 @@ const KIND_LABEL: Record<string, string> = {
   emails_sent: 'Emails sent',
   campaign_created: 'Campaign created',
   database_imported: 'Database imported',
+  template_saved: 'Template saved',
 };
 
 export default function AnalyticsPage() {
@@ -41,57 +81,71 @@ export default function AnalyticsPage() {
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
-      const [{ data: events }, { data: sends }, { data: camps }, { data: dbs }, { data: logins }] =
+      const [eventsRes, sendsRes, sentCount, failedCount, campsRes, dbsRes, tplRes] =
         await Promise.all([
           supabase
             .from('cd_usage_events')
             .select('kind,count,created_at')
             .order('created_at', { ascending: false })
-            .limit(500),
+            .limit(2000),
           supabase
             .from('cd_email_sends')
-            .select('recipient_email,recipient_name,subject,status,error,created_at')
+            .select('campaign_id,recipient_email,recipient_name,subject,status,error,created_at')
             .order('created_at', { ascending: false })
-            .limit(50),
-          supabase.from('cd_campaigns').select('id'),
-          supabase.from('cd_databases').select('row_count'),
+            .limit(1000),
           supabase
-            .from('cd_login_logs')
-            .select('event,created_at')
-            .order('created_at', { ascending: false })
-            .limit(10),
+            .from('cd_email_sends')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'sent'),
+          supabase
+            .from('cd_email_sends')
+            .select('id', { count: 'exact', head: true })
+            .eq('status', 'failed'),
+          supabase
+            .from('cd_campaigns')
+            .select('id,name,status,recipient_count,created_at,updated_at')
+            .order('updated_at', { ascending: false }),
+          supabase
+            .from('cd_databases')
+            .select('id,name,row_count,columns,source,updated_at')
+            .order('row_count', { ascending: false }),
+          supabase
+            .from('cd_templates')
+            .select('id,name,category,lang,updated_at')
+            .order('updated_at', { ascending: false })
+            .limit(6),
         ]);
-      const ev = (events as { kind: string; count: number; created_at: string }[]) ?? [];
+      const ev = (eventsRes.data as Stats['events']) ?? [];
+      const sends = (sendsRes.data as SendRow[]) ?? [];
       const sum = (kind: string) =>
         ev.filter((e) => e.kind === kind).reduce((n, e) => n + e.count, 0);
-      const sendRows = (sends as { status: string }[]) ?? [];
-      const dbRows = (dbs as { row_count: number }[]) ?? [];
+      const dbRows = (dbsRes.data as DbRowLite[]) ?? [];
       setStats({
         printed: sum('letters_printed'),
         downloaded: sum('letters_downloaded'),
-        emailsSent: sendRows.filter((s) => s.status === 'sent').length,
-        emailsFailed: sendRows.filter((s) => s.status === 'failed').length,
-        campaigns: (camps ?? []).length,
-        databases: dbRows.length,
+        emailsSent: sentCount.count ?? sends.filter((s) => s.status === 'sent').length,
+        emailsFailed: failedCount.count ?? sends.filter((s) => s.status === 'failed').length,
+        campaigns: (campsRes.data as CampaignRow[]) ?? [],
+        databases: dbRows,
         people: dbRows.reduce((n, d) => n + (d.row_count || 0), 0),
         imports: sum('database_imported'),
-        recent: ev.slice(0, 15),
-        emailLog:
-          (sends as Stats['emailLog']) ?? [],
-        loginLog: (logins as Stats['loginLog']) ?? [],
-        last7: Array.from({ length: 7 }, (_, i) => {
+        templates: (tplRes.data as TemplateRow[]) ?? [],
+        recent: ev.slice(0, 12),
+        emailLog: sends.slice(0, 30),
+        sends,
+        events: ev,
+        last14: Array.from({ length: 14 }, (_, i) => {
           const d = new Date();
-          d.setDate(d.getDate() - (6 - i));
+          d.setDate(d.getDate() - (13 - i));
           const key = d.toLocaleDateString('en-CA');
-          const dayEvents = ev.filter(
-            (e) => new Date(e.created_at).toLocaleDateString('en-CA') === key
+          const daySends = sends.filter(
+            (s) => new Date(s.created_at).toLocaleDateString('en-CA') === key
           );
           return {
-            day: d.toLocaleDateString('en-IN', { weekday: 'short' }),
-            emails: dayEvents.filter((e) => e.kind === 'emails_sent').reduce((n, e) => n + e.count, 0),
-            letters: dayEvents
-              .filter((e) => e.kind === 'letters_printed' || e.kind === 'letters_downloaded')
-              .reduce((n, e) => n + e.count, 0),
+            day: d.toLocaleDateString('en-IN', { weekday: 'narrow' }),
+            date: d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' }),
+            sent: daySends.filter((s) => s.status === 'sent').length,
+            failed: daySends.filter((s) => s.status === 'failed').length,
           };
         }),
       });
@@ -107,188 +161,432 @@ export default function AnalyticsPage() {
       </>
     );
 
-  const bars = [
-    { label: 'Letters printed', value: stats.printed },
-    { label: 'Letters downloaded (PDF)', value: stats.downloaded },
-    { label: 'Emails sent', value: stats.emailsSent },
-    { label: 'Emails failed', value: stats.emailsFailed },
+  const totalEmails = stats.emailsSent + stats.emailsFailed;
+  const successRate = totalEmails ? Math.round((stats.emailsSent / totalEmails) * 100) : null;
+  const lettersOut = stats.printed + stats.downloaded;
+  const nothingYet =
+    lettersOut === 0 && totalEmails === 0 && stats.campaigns.length === 0 && stats.databases.length === 0;
+
+  // Per-campaign email bars (real sends grouped by campaign).
+  const byCampaign = new Map<string, { sent: number; failed: number }>();
+  for (const s of stats.sends) {
+    if (!s.campaign_id) continue;
+    const cur = byCampaign.get(s.campaign_id) ?? { sent: 0, failed: 0 };
+    if (s.status === 'sent') cur.sent++;
+    else cur.failed++;
+    byCampaign.set(s.campaign_id, cur);
+  }
+  const campaignBars = stats.campaigns
+    .map((c) => ({ campaign: c, ...(byCampaign.get(c.id) ?? { sent: 0, failed: 0 }) }))
+    .filter((c) => c.sent + c.failed > 0)
+    .sort((a, b) => b.sent + b.failed - (a.sent + a.failed))
+    .slice(0, 8);
+  const campaignPeak = Math.max(1, ...campaignBars.map((c) => c.sent + c.failed));
+  const dayPeak = Math.max(1, ...stats.last14.map((d) => d.sent + d.failed));
+
+  // Insights — only statements the data actually supports.
+  const insights: { icon: typeof IconCheck; text: string }[] = [];
+  if (successRate !== null)
+    insights.push({
+      icon: successRate >= 95 ? IconCheck : IconAlert,
+      text:
+        successRate >= 95
+          ? `Delivery is healthy: ${successRate}% of ${totalEmails.toLocaleString('en-IN')} emails reached SMTP successfully.`
+          : `Delivery needs a look: ${stats.emailsFailed} of ${totalEmails.toLocaleString('en-IN')} emails failed (${successRate}% success). Check the email log below for the errors.`,
+    });
+  const bestDay = [...stats.last14].sort((a, b) => b.sent - a.sent)[0];
+  if (bestDay && bestDay.sent > 0)
+    insights.push({
+      icon: IconSend,
+      text: `Busiest email day in the last 14 days: ${bestDay.date} with ${bestDay.sent} email${bestDay.sent === 1 ? '' : 's'} sent.`,
+    });
+  if (campaignBars.length)
+    insights.push({
+      icon: IconRocket,
+      text: `Most-emailed campaign: “${campaignBars[0].campaign.name}” (${campaignBars[0].sent} sent${campaignBars[0].failed ? `, ${campaignBars[0].failed} failed` : ''}).`,
+    });
+  if (stats.databases.length)
+    insights.push({
+      icon: IconDatabase,
+      text: `Largest database: “${stats.databases[0].name}” with ${stats.databases[0].row_count.toLocaleString('en-IN')} people. ${stats.people.toLocaleString('en-IN')} people across ${stats.databases.length} database${stats.databases.length === 1 ? '' : 's'} in total.`,
+    });
+  const thisMonth = stats.campaigns.filter((c) => {
+    const d = new Date(c.created_at);
+    const now = new Date();
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  }).length;
+  if (stats.campaigns.length)
+    insights.push({
+      icon: IconChart,
+      text: `${thisMonth} campaign${thisMonth === 1 ? '' : 's'} created this month, ${stats.campaigns.length} in total. Letters output so far: ${lettersOut.toLocaleString('en-IN')} (${stats.printed.toLocaleString('en-IN')} printed, ${stats.downloaded.toLocaleString('en-IN')} downloaded).`,
+    });
+
+  const statCards = [
+    {
+      label: 'letters output', value: lettersOut,
+      sub: `${stats.printed.toLocaleString('en-IN')} printed · ${stats.downloaded.toLocaleString('en-IN')} PDF`,
+      Icon: IconPrinter, tile: styles.iconOrange,
+    },
+    {
+      label: 'emails sent', value: stats.emailsSent,
+      sub: successRate === null ? 'no emails yet' : `${successRate}% delivery success`,
+      Icon: IconSend, tile: styles.iconTeal,
+    },
+    {
+      label: 'campaigns', value: stats.campaigns.length,
+      sub: `${thisMonth} created this month`,
+      Icon: IconRocket, tile: styles.iconIndigo,
+    },
+    {
+      label: `people in ${stats.databases.length} databases`, value: stats.people,
+      sub: `${stats.imports} import${stats.imports === 1 ? '' : 's'} recorded`,
+      Icon: IconUsers, tile: styles.iconRose,
+    },
   ];
-  const max = Math.max(1, ...bars.map((b) => b.value));
+
+  // Delivery donut geometry.
+  const R = 52;
+  const CIRC = 2 * Math.PI * R;
+  const sentFrac = totalEmails ? stats.emailsSent / totalEmails : 0;
 
   return (
     <>
       <h1 className={styles.h1}>Analytics</h1>
-      <p className={styles.sub}>Your Creative Director usage at a glance.</p>
+      <p className={styles.sub}>Your Creative Director usage at a glance — real numbers from your own account.</p>
 
       <div className={styles.statRow}>
-        <div className={`${styles.card} ${styles.statCard}`}>
-          <div className={`${styles.iconBadge} ${styles.iconOrange}`} style={{ marginBottom: 0 }}>
-            <IconPrinter size={22} />
-          </div>
-          <div>
-            <div className={styles.stat}>{(stats.printed + stats.downloaded).toLocaleString('en-IN')}</div>
-            <div className={styles.statLabel}>letters output</div>
-          </div>
-        </div>
-        <div className={`${styles.card} ${styles.statCard}`}>
-          <div className={`${styles.iconBadge} ${styles.iconTeal}`} style={{ marginBottom: 0 }}>
-            <IconSend size={22} />
-          </div>
-          <div>
-            <div className={styles.stat}>{stats.emailsSent.toLocaleString('en-IN')}</div>
-            <div className={styles.statLabel}>emails sent</div>
-          </div>
-        </div>
-        <div className={`${styles.card} ${styles.statCard}`}>
-          <div className={`${styles.iconBadge} ${styles.iconIndigo}`} style={{ marginBottom: 0 }}>
-            <IconRocket size={22} />
-          </div>
-          <div>
-            <div className={styles.stat}>{stats.campaigns}</div>
-            <div className={styles.statLabel}>campaigns</div>
-          </div>
-        </div>
-        <div className={`${styles.card} ${styles.statCard}`}>
-          <div className={`${styles.iconBadge} ${styles.iconRose}`} style={{ marginBottom: 0 }}>
-            <IconUsers size={22} />
-          </div>
-          <div>
-            <div className={styles.stat}>{stats.people.toLocaleString('en-IN')}</div>
-            <div className={styles.statLabel}>people in {stats.databases} databases</div>
-          </div>
-        </div>
-      </div>
-
-      <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>
-          <IconChart size={17} /> Output breakdown
-        </h3>
-        {bars.map((b) => (
-          <div key={b.label} style={{ marginBottom: 14 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13.5, marginBottom: 5 }}>
-              <span>{b.label}</span>
-              <strong>{b.value.toLocaleString('en-IN')}</strong>
+        {statCards.map((c) => (
+          <div key={c.label} className={`${styles.card} ${styles.statCard}`}>
+            <div className={`${styles.iconBadge} ${c.tile}`} style={{ marginBottom: 0 }}>
+              <c.Icon size={22} />
             </div>
-            <div style={{ height: 10, borderRadius: 99, background: 'var(--cd-surface-2)', overflow: 'hidden' }}>
-              <div
-                style={{
-                  width: `${Math.max((b.value / max) * 100, b.value > 0 ? 3 : 0)}%`,
-                  height: '100%',
-                  borderRadius: 99,
-                  background: 'linear-gradient(90deg,#f26a36,#ea7c28)',
-                  transition: 'width .6s ease',
-                }}
-              />
+            <div style={{ minWidth: 0 }}>
+              <div className={styles.stat}>{c.value.toLocaleString('en-IN')}</div>
+              <div className={styles.statLabel}>{c.label}</div>
+              <div className={styles.muted} style={{ fontSize: 11.5 }}>{c.sub}</div>
             </div>
           </div>
         ))}
       </div>
 
-      <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Recent activity</h3>
-        {stats.recent.length === 0 ? (
-          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-            <PenMascot size={64} />
-            <p style={{ margin: '8px 0 0' }}>No activity yet — create your first campaign.</p>
-          </div>
-        ) : (
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
-            {stats.recent.map((r, i) => (
-              <li key={i}>
-                {KIND_LABEL[r.kind] || r.kind}
-                {r.count > 1 ? ` × ${r.count}` : ''} — {fmtDateTime(r.created_at)}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-
-      <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>
-          Last 7 days
-        </h3>
-        <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: 110 }}>
-          {stats.last7.map((d, i) => {
-            const total = d.emails + d.letters;
-            const peak = Math.max(1, ...stats.last7.map((x) => x.emails + x.letters));
-            return (
-              <div key={i} style={{ flex: 1, textAlign: 'center' }}>
-                <div style={{ fontSize: 12, fontWeight: 700, marginBottom: 4 }}>{total || ''}</div>
-                <div
-                  style={{
-                    height: Math.max(6, (total / peak) * 72),
-                    borderRadius: 8,
-                    background:
-                      total > 0
-                        ? 'linear-gradient(180deg,#f26a36,#ea580c)'
-                        : 'repeating-linear-gradient(45deg,#e7e5e4 0 5px,#f5f5f4 5px 10px)',
-                  }}
-                />
-                <div className={styles.muted} style={{ fontSize: 11.5, marginTop: 5 }}>{d.day}</div>
-              </div>
-            );
-          })}
+      {nothingYet && (
+        <div className={`${styles.card} ${styles.emptyState}`} style={{ marginTop: 16 }}>
+          <PenMascot size={84} />
+          <p style={{ margin: '10px 0 14px' }}>
+            Nothing to analyse yet. Import a database and send your first campaign —
+            charts and insights will grow from your real activity.
+          </p>
+          <Link href="/dashboard/databases" className={styles.btn}>
+            <IconDatabase size={16} /> Import a database
+          </Link>
         </div>
-        <p className={styles.muted} style={{ marginBottom: 0 }}>
-          Emails + printed/downloaded letters per day.
-        </p>
-      </div>
+      )}
 
-      <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>
-          Email log — every send, saved
-        </h3>
-        {stats.emailLog.length === 0 ? (
-          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-            <PenMascot size={64} />
-            <p style={{ margin: '8px 0 0' }}>No emails sent yet. Every campaign email will be logged here with time and status.</p>
+      {!nothingYet && (
+        <>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconSend size={17} /> Emails — last 14 days
+              </h3>
+              {stats.last14.every((d) => d.sent + d.failed === 0) ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>No emails in the last 14 days.</p>
+                </div>
+              ) : (
+                <>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'flex-end', height: 130 }}>
+                    {stats.last14.map((d, i) => {
+                      const total = d.sent + d.failed;
+                      return (
+                        <div key={i} style={{ flex: 1, textAlign: 'center', minWidth: 0 }} title={`${d.date}: ${d.sent} sent, ${d.failed} failed`}>
+                          <div style={{ fontSize: 11, fontWeight: 700, marginBottom: 4 }}>{total || ''}</div>
+                          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', height: 84 }}>
+                            {d.failed > 0 && (
+                              <div style={{ height: Math.max(4, (d.failed / dayPeak) * 84), background: '#dc2626', borderRadius: '6px 6px 0 0' }} />
+                            )}
+                            <div
+                              style={{
+                                height: total ? Math.max(5, (d.sent / dayPeak) * 84) : 6,
+                                borderRadius: d.failed ? '0 0 6px 6px' : 6,
+                                background: total
+                                  ? 'linear-gradient(180deg,#f26a36,#ea580c)'
+                                  : 'repeating-linear-gradient(45deg,var(--cd-border) 0 5px,var(--cd-surface-2) 5px 10px)',
+                              }}
+                            />
+                          </div>
+                          <div className={styles.muted} style={{ fontSize: 11, marginTop: 5 }}>{d.day}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <p className={styles.muted} style={{ marginBottom: 0, display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+                    <span><span className={styles.legendDot} style={{ background: '#ea580c' }} /> Sent</span>
+                    <span><span className={styles.legendDot} style={{ background: '#dc2626' }} /> Failed</span>
+                  </p>
+                </>
+              )}
+            </div>
+
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconCheck size={17} /> Delivery success
+              </h3>
+              {totalEmails === 0 ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>No emails sent yet — delivery rate will appear here.</p>
+                </div>
+              ) : (
+                <div className={styles.donutWrap}>
+                  <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${successRate}% of emails sent successfully`}>
+                    <circle cx="66" cy="66" r={R} fill="none" stroke="#fee2e2" strokeWidth="15" />
+                    <circle
+                      cx="66" cy="66" r={R} fill="none"
+                      stroke="url(#cdDonutGrad)" strokeWidth="15" strokeLinecap="round"
+                      strokeDasharray={`${sentFrac * CIRC} ${CIRC}`}
+                      transform="rotate(-90 66 66)"
+                    />
+                    <defs>
+                      <linearGradient id="cdDonutGrad" x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" stopColor="#f26a36" />
+                        <stop offset="100%" stopColor="#ea7c28" />
+                      </linearGradient>
+                    </defs>
+                    <text x="66" y="64" textAnchor="middle" fontSize="25" fontWeight="800" fill="currentColor">
+                      {successRate}%
+                    </text>
+                    <text x="66" y="84" textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">
+                      delivered to SMTP
+                    </text>
+                  </svg>
+                  <div style={{ display: 'grid', gap: 10, fontSize: 14 }}>
+                    <span>
+                      <span className={styles.legendDot} style={{ background: '#ea580c' }} />{' '}
+                      <strong>{stats.emailsSent.toLocaleString('en-IN')}</strong> sent
+                    </span>
+                    <span>
+                      <span className={styles.legendDot} style={{ background: '#dc2626' }} />{' '}
+                      <strong>{stats.emailsFailed.toLocaleString('en-IN')}</strong> failed
+                    </span>
+                    <span className={styles.muted}>
+                      {totalEmails.toLocaleString('en-IN')} emails in total, through your own SMTP.
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
-        ) : (
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
-              <thead>
-                <tr><th>Time</th><th>To</th><th>Subject</th><th>Status</th></tr>
-              </thead>
-              <tbody>
-                {stats.emailLog.map((log, i) => (
-                  <tr key={i}>
-                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(log.created_at)}</td>
-                    <td>{log.recipient_name ? `${log.recipient_name} <${log.recipient_email}>` : log.recipient_email}</td>
-                    <td>{log.subject || '—'}</td>
-                    <td>
-                      <span
-                        className={`${styles.pill} ${styles[statusPill(log.status)]}`}
-                        title={log.error || ''}
-                      >
-                        {log.status === 'sent' ? 'Sent' : 'Failed'}
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconRocket size={17} /> Emails per campaign
+              </h3>
+              {campaignBars.length === 0 ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>No campaign emails yet.</p>
+                </div>
+              ) : (
+                campaignBars.map(({ campaign, sent, failed }) => (
+                  <div key={campaign.id} className={styles.barRow}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, marginBottom: 5 }}>
+                      <span style={{ overflowWrap: 'anywhere' }}>{campaign.name}</span>
+                      <strong style={{ whiteSpace: 'nowrap' }}>
+                        {sent} sent{failed ? ` · ${failed} failed` : ''}
+                      </strong>
+                    </div>
+                    <div className={styles.barTrack} style={{ display: 'flex' }}>
+                      <div
+                        className={styles.barFill}
+                        style={{
+                          width: `${(sent / campaignPeak) * 100}%`,
+                          background: 'linear-gradient(90deg,#f26a36,#ea7c28)',
+                          borderRadius: failed ? '99px 0 0 99px' : 99,
+                        }}
+                      />
+                      {failed > 0 && (
+                        <div
+                          className={styles.barFill}
+                          style={{ width: `${(failed / campaignPeak) * 100}%`, background: '#dc2626', borderRadius: '0 99px 99px 0' }}
+                        />
+                      )}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconSparkles size={17} /> Insights
+              </h3>
+              {insights.length === 0 ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>Insights appear as you send letters and emails.</p>
+                </div>
+              ) : (
+                insights.map((ins, i) => (
+                  <div key={i} className={styles.insightRow}>
+                    <span className={`${styles.iconBadge} ${styles.iconOrange}`} style={{ width: 36, height: 36, borderRadius: 12, marginBottom: 0, flexShrink: 0 }}>
+                      <ins.icon size={17} />
+                    </span>
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.55 }}>{ins.text}</p>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconDatabase size={17} /> Top databases
+              </h3>
+              {stats.databases.length === 0 ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>No databases yet.</p>
+                </div>
+              ) : (
+                stats.databases.slice(0, 6).map((d) => (
+                  <div key={d.id} className={styles.barRow}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, marginBottom: 5 }}>
+                      <span style={{ overflowWrap: 'anywhere' }}>
+                        {d.name}{' '}
+                        <span className={`${styles.pill} ${styles.pillNeutral}`}>{d.source.toUpperCase()}</span>
                       </span>
-                      {log.status !== 'sent' && log.error ? (
-                        <div className={styles.muted} style={{ fontSize: 11.5 }}>{log.error}</div>
-                      ) : null}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
+                      <strong style={{ whiteSpace: 'nowrap' }}>{d.row_count.toLocaleString('en-IN')} people</strong>
+                    </div>
+                    <div className={styles.barTrack}>
+                      <div
+                        className={styles.barFill}
+                        style={{
+                          width: `${Math.max(3, (d.row_count / Math.max(1, stats.databases[0].row_count)) * 100)}%`,
+                          background: 'linear-gradient(90deg,#0f766e,#115e59)',
+                        }}
+                      />
+                    </div>
+                    <div className={styles.muted} style={{ fontSize: 11.5, marginTop: 4 }}>
+                      {Array.isArray(d.columns) ? d.columns.length : 0} columns · updated {relTime(d.updated_at)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
 
-      <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Login log</h3>
-        {stats.loginLog.length === 0 ? (
-          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-            <PenMascot size={64} />
-            <p style={{ margin: '8px 0 0' }}>No logins recorded yet.</p>
+            <div className={styles.card}>
+              <h3 style={{ marginTop: 0 }}>
+                <IconLayers size={17} /> Templates library
+              </h3>
+              {stats.templates.length === 0 ? (
+                <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                  <PenMascot size={64} />
+                  <p style={{ margin: '8px 0 0' }}>
+                    No saved templates yet — save a letter as a template in Create Campaign.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  {stats.templates.map((t) => (
+                    <div key={t.id} className={styles.insightRow}>
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{t.name}</strong>
+                        <div className={styles.muted} style={{ fontSize: 12 }}>
+                          {t.category} · {t.lang.toUpperCase()} · updated {fmtDate(t.updated_at)}
+                        </div>
+                      </div>
+                      <Link href="/dashboard/templates" className={`${styles.btnGhost} ${styles.btnSmall}`}>
+                        Open
+                      </Link>
+                    </div>
+                  ))}
+                  <p className={styles.muted} style={{ marginBottom: 0, fontSize: 12 }}>
+                    Recently updated templates. (Template usage is not tracked yet, so no
+                    “most used” ranking is shown.)
+                  </p>
+                </>
+              )}
+            </div>
           </div>
-        ) : (
-          <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
-            {stats.loginLog.map((log, i) => (
-              <li key={i}>Signed in — {fmtDateTime(log.created_at)}</li>
-            ))}
-          </ul>
-        )}
-      </div>
+
+          <div className={styles.card} style={{ marginTop: 16 }}>
+            <h3 style={{ marginTop: 0 }}>
+              <IconChart size={17} /> Recent activity
+            </h3>
+            {stats.recent.length === 0 ? (
+              <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                <PenMascot size={64} />
+                <p style={{ margin: '8px 0 0' }}>No activity yet — create your first campaign.</p>
+              </div>
+            ) : (
+              <div className={styles.timeline}>
+                {stats.recent.map((r, i) => (
+                  <div key={i} className={styles.timelineRow}>
+                    <span className={styles.timelineIcon}>
+                      <IconChart size={17} />
+                    </span>
+                    <div>
+                      <strong style={{ fontSize: 14 }}>
+                        {KIND_LABEL[r.kind] || r.kind}
+                        {r.count > 1 ? ` × ${r.count.toLocaleString('en-IN')}` : ''}
+                      </strong>
+                      <div className={styles.muted} style={{ fontSize: 12.5 }}>
+                        {relTime(r.created_at)} · {fmtDateTime(r.created_at)}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div className={styles.card} style={{ marginTop: 16 }}>
+            <h3 style={{ marginTop: 0 }}>
+              <IconSend size={17} /> Email log — every send, saved
+            </h3>
+            {stats.emailLog.length === 0 ? (
+              <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                <PenMascot size={64} />
+                <p style={{ margin: '8px 0 0' }}>
+                  No emails sent yet. Every campaign email will be logged here with time and status.
+                </p>
+              </div>
+            ) : (
+              <div className={styles.tableWrap}>
+                <table className={styles.table}>
+                  <thead>
+                    <tr><th>Time</th><th>To</th><th>Subject</th><th>Status</th></tr>
+                  </thead>
+                  <tbody>
+                    {stats.emailLog.map((log, i) => (
+                      <tr key={i}>
+                        <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(log.created_at)}</td>
+                        <td>{log.recipient_name ? `${log.recipient_name} <${log.recipient_email}>` : log.recipient_email}</td>
+                        <td>{log.subject || '—'}</td>
+                        <td>
+                          <span
+                            className={`${styles.pill} ${styles[statusPill(log.status)]}`}
+                            title={log.error || ''}
+                          >
+                            {log.status === 'sent' ? 'Sent' : 'Failed'}
+                          </span>
+                          {log.status !== 'sent' && log.error ? (
+                            <div className={styles.muted} style={{ fontSize: 11.5, whiteSpace: 'normal' }}>{log.error}</div>
+                          ) : null}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
+      )}
     </>
   );
 }

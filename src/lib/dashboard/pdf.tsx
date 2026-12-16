@@ -5,6 +5,7 @@
 import React from 'react';
 import { Document, Page, Text, View, Image, StyleSheet, Font, pdf } from '@react-pdf/renderer';
 import { htmlToTextLines, mergeFields, type CommProfile, type DbRow } from './client';
+import { resolveClosing } from './closing';
 
 // Real fonts with the ₹ glyph + Devanagari fallback — the built-in
 // Times-Roman rendered ₹ as a superscript 1 in the first live test.
@@ -24,10 +25,20 @@ Font.register({
   ],
 });
 const SERIF = ['CampaignSerif', 'CampaignDeva'] as unknown as string;
+// Poppins (full Latin + Devanagari files in public/fonts) for
+// Hindi/Marathi letters; CampaignDeva stays as glyph fallback.
+Font.register({
+  family: 'CampaignPoppins',
+  fonts: [
+    { src: `${ORIGIN}/fonts/Poppins-Regular.ttf` },
+    { src: `${ORIGIN}/fonts/Poppins-Bold.ttf`, fontWeight: 'bold' },
+  ],
+});
+const POPPINS = ['CampaignPoppins', 'CampaignDeva'] as unknown as string;
 
 const s = StyleSheet.create({
   page: {
-    paddingTop: 52, paddingBottom: 64, paddingHorizontal: 60,
+    paddingTop: 36, paddingBottom: 44, paddingHorizontal: 40,
     fontFamily: SERIF, fontSize: 11.8, lineHeight: 1.68, color: '#1c1917',
   },
   header: { textAlign: 'center', marginBottom: 4 },
@@ -42,12 +53,17 @@ const s = StyleSheet.create({
   },
   salutation: { marginBottom: 12 },
   body: { marginBottom: 12, textAlign: 'justify' },
-  sign: { marginTop: 30 },
+  // Closing block: right side of the page, lines centre-aligned
+  // inside the block's own 45% width (never flush right / page-centred).
+  sign: {
+    marginTop: 30, alignSelf: 'flex-end', width: '45%',
+    alignItems: 'center', textAlign: 'center',
+  },
   footer: {
     position: 'absolute',
-    bottom: 36,
-    left: 60,
-    right: 60,
+    bottom: 24,
+    left: 40,
+    right: 40,
     textAlign: 'center',
     fontSize: 9,
     color: '#64748b',
@@ -101,7 +117,7 @@ function LetterPage({
   const mergedBody = mergeFields(body, row);
   const paragraphs = mergedBody.split(/\n{2,}/).filter((p) => p.trim());
   return (
-    <Page size="A4" style={s.page}>
+    <Page size="A4" style={{ ...s.page, fontFamily: lang === 'en' ? SERIF : POPPINS }}>
       {profile?.header_mode === 'image' && profile.header_image_url ? (
         <Image src={profile.header_image_url} style={{ width: '100%', objectFit: 'contain' }} />
       ) : profile?.header_mode === 'html' && profile.header_html ? (
@@ -209,25 +225,34 @@ function LetterPage({
           {p}
         </Text>
       ))}
-      {profile && (profile.signature_name || profile.name) && (
-        <View style={{ ...s.sign, alignItems: 'flex-end', textAlign: 'right' }}>
-          <Text>{L.closing}</Text>
-          {profile.signature_url ? (
-            <Image src={profile.signature_url} style={{ height: 48, objectFit: 'contain', marginTop: 8 }} />
-          ) : (
-            <View style={{ height: 34 }} />
-          )}
-          <Text style={{ fontWeight: 'bold' }}>
-            {profile.signature_name || profile.name}
-          </Text>
-          {!!profile.designation && <Text>{profile.designation}</Text>}
-          {!!profile.organisation && <Text>{profile.organisation}</Text>}
-        </View>
-      )}
+      {(() => {
+        const closing = resolveClosing(profile, lang);
+        if (!closing) return null;
+        return (
+          <View style={s.sign}>
+            {closing.topLines.map((line, i) => (
+              <Text key={i} style={{ textAlign: 'center' }}>{line}</Text>
+            ))}
+            {profile?.signature_url ? (
+              <Image src={profile.signature_url} style={{ height: 48, objectFit: 'contain', marginTop: 8 }} />
+            ) : (
+              <View style={{ height: 34 }} />
+            )}
+            {closing.bottomLines.map((line, i) => (
+              <Text
+                key={i}
+                style={{ textAlign: 'center', fontWeight: line.bold ? 'bold' : 'normal' }}
+              >
+                {line.text}
+              </Text>
+            ))}
+          </View>
+        );
+      })()}
       {profile?.footer_mode === 'image' && profile.footer_image_url ? (
         <Image
           src={profile.footer_image_url}
-          style={{ position: 'absolute', bottom: 28, left: 60, right: 60, objectFit: 'contain' }}
+          style={{ position: 'absolute', bottom: 20, left: 40, right: 40, objectFit: 'contain' }}
         />
       ) : profile?.footer_mode === 'html' && profile.footer_html ? (
         <Text style={s.footer}>{htmlToTextLines(profile.footer_html).join('  ·  ')}</Text>

@@ -102,6 +102,8 @@ export interface LetterProfile {
   footer_image_url?: string;
   footer_html?: string;
   header_layout?: string;
+  closing_style?: string;
+  closing_text?: string;
 }
 
 export const cleanLetterHtmlServer = (html: string) =>
@@ -121,7 +123,7 @@ export function letterHtml(
   body: string,
   profile?: LetterProfile | null,
   subject?: string,
-  meta?: { toName?: string; toAddress?: string; outwardNo?: string; lang?: string }
+  meta?: { toName?: string; toAddress?: string; outwardNo?: string; lang?: string; closing?: { topLines: string[]; bottomLines: { text: string; bold?: boolean }[] } | null }
 ): string {
   const L =
     meta?.lang === 'hi'
@@ -180,7 +182,7 @@ export function letterHtml(
       <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
     : '';
   const sign = profile?.signature_url
-    ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px 0 2px">`
+    ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px auto 2px">`
     : '';
   const footer =
     profile?.footer_mode === 'image' && profile.footer_image_url
@@ -190,18 +192,45 @@ export function letterHtml(
         : profile?.footer_text
           ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
           : '';
-  // Body already carries the text signature; inject sign image before it.
+  // Closing block (batch B): right side of the letter, lines
+  // centre-aligned inside the block's own 45% width — same as the
+  // preview and PDF. New clients send closingLines separately and the
+  // body carries no signature; legacy bodies with the signature baked
+  // in still get the sign image injected at the closing line.
   let bodyWithSign = paras;
-  for (const closing of ['Yours faithfully,', 'भवदीय,', 'आपला विश्वासू,']) {
-    if (bodyWithSign.includes(closing)) {
-      bodyWithSign = bodyWithSign.replace(
-        closing,
-        `<span style="display:block;text-align:right">${closing}${sign}</span>`
-      );
-      break;
+  let closingHtml = '';
+  if (meta?.closing && (meta.closing.topLines.length || meta.closing.bottomLines.length)) {
+    closingHtml =
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin-top:26px"><tr>` +
+      `<td></td><td width="45%" align="center" style="text-align:center">` +
+      meta.closing.topLines.map((line) => `<div>${escHtml(line)}</div>`).join('') +
+      (sign || '<div style="height:38px"></div>') +
+      meta.closing.bottomLines
+        .map(
+          (line) =>
+            `<div${line.bold ? ' style="font-weight:bold"' : ''}>${escHtml(line.text)}</div>`
+        )
+        .join('') +
+      `</td></tr></table>`;
+  } else if (meta?.closing === undefined) {
+    for (const closing of ['Yours faithfully,', 'भवदीय,', 'आपला विश्वासू,']) {
+      if (bodyWithSign.includes(closing)) {
+        bodyWithSign = bodyWithSign.replace(
+          closing,
+          `<span style="display:block;text-align:right">${closing}${sign}</span>`
+        );
+        break;
+      }
     }
   }
-  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Georgia,'Times New Roman',serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:42px 46px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${footer}</div></div>`;
+  // Hindi/Marathi letters use Poppins (Devanagari) when the reader's
+  // device has it; email clients cannot embed fonts reliably, so this
+  // is a font stack with Noto Sans Devanagari / system fallbacks.
+  const fontStack =
+    meta?.lang === 'hi' || meta?.lang === 'mr'
+      ? "'Poppins','Noto Sans Devanagari',sans-serif"
+      : "Georgia,'Times New Roman',serif";
+  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:${fontStack};font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div></div>`;
 }
 
 export function apiError(err: unknown): Response {

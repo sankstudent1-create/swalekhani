@@ -1,13 +1,16 @@
 'use client';
 
-/** Data Support (Phase 3): help topics + support tickets to the
- *  SWInfoSystems team, with status and replies. */
+/** Data Support (Phase 3, redesigned batch B 2026-12-16): help topics
+ *  + support tickets with a chat conversation thread
+ *  (cd_ticket_messages). Behaviour preserved from the batch-2 thread. */
 import { useCallback, useEffect, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconLifeBuoy, IconCheck, IconPlus } from '../icons';
+import {
+  IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat,
+} from '../icons';
 import { PenMascot } from '../mascot';
-import { fmtDate, fmtDateTime, statusPill } from '../format';
+import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 interface Ticket {
   id: string;
@@ -28,10 +31,21 @@ interface TicketMessage {
   created_at: string;
 }
 
+const CATEGORIES: { value: string; label: string }[] = [
+  { value: 'general', label: 'General' },
+  { value: 'data-import', label: 'Data import' },
+  { value: 'smtp-email', label: 'SMTP / email' },
+  { value: 'campaign', label: 'Campaigns' },
+  { value: 'plan', label: 'Plan / billing' },
+  { value: 'bug', label: 'Something is broken' },
+];
+const categoryLabel = (v: string) =>
+  CATEGORIES.find((c) => c.value === v)?.label ?? v;
+
 const HELP: { q: string; a: string }[] = [
   {
     q: 'How do I import my customers?',
-    a: 'Databases → Import CSV / Excel, or paste SQL INSERT data. Columns like name, email, phone, amount and date of birth are detected automatically.',
+    a: 'Databases → Import CSV / Excel, paste SQL INSERT data, create a database manually, or link a Google Sheet. Columns like name, email, phone, amount and date of birth are detected automatically.',
   },
   {
     q: 'Gmail says my password is wrong in SMTP',
@@ -62,6 +76,7 @@ export default function SupportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [myInitial, setMyInitial] = useState('Y');
 
   const load = useCallback(async () => {
     const supabase = getDashboardClient();
@@ -126,6 +141,14 @@ export default function SupportPage() {
 
   useEffect(() => {
     load();
+    getDashboardClient()
+      .auth.getUser()
+      .then(({ data }) => {
+        const name =
+          (data.user?.user_metadata?.full_name as string) || data.user?.email || 'You';
+        setMyInitial(name.charAt(0).toUpperCase());
+      })
+      .catch(() => undefined);
   }, [load]);
 
   async function submit(e: React.FormEvent) {
@@ -154,6 +177,17 @@ export default function SupportPage() {
     }
   }
 
+  const threadOf = (t: Ticket) => messages.filter((m) => m.ticket_id === t.id);
+  const isUnread = (t: Ticket) => {
+    const thread = threadOf(t);
+    return (
+      t.status === 'answered' ||
+      (thread.length > 0 && thread[thread.length - 1].sender_type === 'admin')
+    );
+  };
+  const unreadCount = tickets.filter(isUnread).length;
+  const openCount = tickets.filter((t) => t.status === 'open').length;
+
   return (
     <>
       <h1 className={styles.h1}>Data Support</h1>
@@ -169,12 +203,33 @@ export default function SupportPage() {
         </div>
       )}
 
+      {tickets.length > 0 && (
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+          <span className={`${styles.pill} ${styles.pillNeutral}`}>
+            {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
+          </span>
+          {openCount > 0 && (
+            <span className={`${styles.pill} ${styles.pillWarning}`}>
+              {openCount} waiting for the team
+            </span>
+          )}
+          {unreadCount > 0 && (
+            <span className={`${styles.pill} ${styles.pillDanger}`}>
+              {unreadCount} team repl{unreadCount === 1 ? 'y' : 'ies'} to read
+            </span>
+          )}
+        </div>
+      )}
+
       <div className={styles.card} style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Common questions</h3>
+        <h3 style={{ marginTop: 0 }}>Common questions</h3>
         {HELP.map((h) => (
-          <details key={h.q} style={{ padding: '10px 0', borderTop: '1px solid var(--cd-border)' }}>
-            <summary style={{ cursor: 'pointer', fontWeight: 600, fontSize: 14.5 }}>{h.q}</summary>
-            <p className={styles.muted} style={{ margin: '8px 0 2px', lineHeight: 1.6 }}>{h.a}</p>
+          <details key={h.q} className={styles.helpItem}>
+            <summary>
+              {h.q}
+              <IconChevronDown size={17} />
+            </summary>
+            <p className={styles.muted} style={{ margin: '8px 0 2px', lineHeight: 1.6, fontSize: 14 }}>{h.a}</p>
           </details>
         ))}
       </div>
@@ -190,32 +245,32 @@ export default function SupportPage() {
           </div>
         </div>
         <form onSubmit={submit}>
-          <div className={styles.row}>
-            <div className={styles.field} style={{ maxWidth: 220 }}>
-              <label className={styles.label}>Category</label>
-              <select
-                className={styles.select}
-                value={form.category}
-                onChange={(e) => setForm({ ...form, category: e.target.value })}
-              >
-                <option value="general">General</option>
-                <option value="data-import">Data import</option>
-                <option value="smtp-email">SMTP / email</option>
-                <option value="campaign">Campaigns</option>
-                <option value="plan">Plan / billing</option>
-                <option value="bug">Something is broken</option>
-              </select>
+          <div className={styles.field}>
+            <label className={styles.label}>Category</label>
+            <div className={styles.categoryChips} role="radiogroup" aria-label="Ticket category">
+              {CATEGORIES.map((c) => (
+                <button
+                  key={c.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.category === c.value}
+                  className={`${styles.categoryChip} ${form.category === c.value ? styles.categoryChipActive : ''}`}
+                  onClick={() => setForm({ ...form, category: c.value })}
+                >
+                  {c.label}
+                </button>
+              ))}
             </div>
-            <div className={styles.field}>
-              <label className={styles.label}>Subject *</label>
-              <input
-                className={styles.input}
-                required
-                value={form.subject}
-                onChange={(e) => setForm({ ...form, subject: e.target.value })}
-                placeholder="Short summary"
-              />
-            </div>
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Subject *</label>
+            <input
+              className={styles.input}
+              required
+              value={form.subject}
+              onChange={(e) => setForm({ ...form, subject: e.target.value })}
+              placeholder="Short summary"
+            />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Message *</label>
@@ -245,113 +300,124 @@ export default function SupportPage() {
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
           {tickets.map((t) => {
-            const thread = messages.filter((m) => m.ticket_id === t.id);
-            const lastFromAdmin =
-              thread.length > 0 && thread[thread.length - 1].sender_type === 'admin';
-            const unread = t.status === 'answered' || lastFromAdmin;
+            const thread = threadOf(t);
+            const unread = isUnread(t);
             const open = openTicket === t.id;
-            const stamp = (v: string) => fmtDateTime(v);
+            const lastAt = thread.length ? thread[thread.length - 1].created_at : t.created_at;
             return (
-              <div key={t.id} className={styles.card}>
-                <strong>{t.subject}</strong>{' '}
-                <span
-                  className={`${styles.pill} ${styles[statusPill(t.status === 'answered' ? 'success' : t.status)]}`}
-                >
-                  {t.status === 'answered' ? 'replied' : t.status}
-                </span>{' '}
-                {unread && (
-                  <span className={`${styles.pill} ${styles.pillDanger}`}>team replied</span>
-                )}{' '}
-                <span className={styles.muted}>
-                  {t.category} · {fmtDate(t.created_at)}
-                  {thread.length > 0 ? ` · ${thread.length} message${thread.length > 1 ? 's' : ''}` : ''}
-                </span>
-                <p style={{ margin: '8px 0 0', fontSize: 14, lineHeight: 1.6 }}>{t.message}</p>
-                {!threadReady && t.admin_reply && (
+              <div
+                key={t.id}
+                className={styles.card}
+                style={unread ? { borderColor: 'var(--cd-accent)' } : undefined}
+              >
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                  {unread && <span className={styles.unreadDot} style={{ marginTop: 7 }} aria-label="Team replied" />}
+                  <div style={{ flex: 1, minWidth: 200 }}>
+                    <strong style={{ fontSize: 15.5, overflowWrap: 'anywhere' }}>{t.subject}</strong>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
+                      <span
+                        className={`${styles.pill} ${styles[statusPill(t.status === 'answered' ? 'success' : t.status)]}`}
+                      >
+                        {t.status === 'answered' ? 'replied' : t.status}
+                      </span>
+                      <span className={`${styles.pill} ${styles.pillNeutral}`}>
+                        {categoryLabel(t.category)}
+                      </span>
+                      {unread && (
+                        <span className={`${styles.pill} ${styles.pillDanger}`}>team replied</span>
+                      )}
+                      <span className={`${styles.pill} ${styles.pillNeutral}`}>
+                        <IconChat size={12} /> {thread.length + 1} message{thread.length ? 's' : ''}
+                      </span>
+                    </div>
+                    <p className={styles.muted} style={{ margin: '8px 0 0', fontSize: 12.5 }}>
+                      Raised {fmtDate(t.created_at)} · last activity {relTime(lastAt)} ({fmtDateTime(lastAt)})
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${open ? styles.btnGhost : ''} ${styles.btnSmall}`}
+                    onClick={() => {
+                      setOpenTicket(open ? null : t.id);
+                      setReplyDraft('');
+                    }}
+                  >
+                    {open ? 'Hide conversation' : unread ? 'Read reply' : 'Open conversation'}
+                  </button>
+                </div>
+                {!open && (
+                  <p
+                    className={styles.muted}
+                    style={{
+                      margin: '10px 0 0', fontSize: 14, lineHeight: 1.55,
+                      display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {thread.length ? thread[thread.length - 1].body : t.message}
+                  </p>
+                )}
+                {!threadReady && t.admin_reply && !open && (
                   <div className={styles.notice} style={{ marginTop: 12, marginBottom: 0 }}>
                     <span>
                       <strong>SWInfoSystems reply:</strong> {t.admin_reply}
                     </span>
                   </div>
                 )}
-                <button
-                  type="button"
-                  className={`${styles.btn} ${styles.btnGhost} ${styles.btnSmall}`}
-                  style={{ marginTop: 12 }}
-                  onClick={() => {
-                    setOpenTicket(open ? null : t.id);
-                    setReplyDraft('');
-                  }}
-                >
-                  {open ? 'Hide conversation' : 'Open conversation'}
-                </button>
                 {open && (
                   <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
-                    <div
-                      style={{
-                        display: 'grid', gap: 9, maxHeight: 380, overflowY: 'auto',
-                        padding: 14, borderRadius: 16,
-                        background: 'var(--cd-surface-2, #fbf9f4)',
-                        border: '1px solid var(--cd-border)',
-                      }}
-                    >
-                      <div
-                        style={{
-                          justifySelf: 'end', maxWidth: '82%', padding: '10px 13px',
-                          borderRadius: 16, borderBottomRightRadius: 5, fontSize: 14,
-                          lineHeight: 1.55, overflowWrap: 'anywhere',
-                          background: 'linear-gradient(135deg,#f26a36,#ea7c28)', color: '#fff',
-                        }}
-                      >
-                        {t.message}
-                        <small style={{ display: 'block', marginTop: 5, fontSize: 11, opacity: 0.8, fontWeight: 650 }}>
-                          You · {stamp(t.created_at)} · first message
-                        </small>
-                      </div>
-                      {thread.map((m) => (
-                        <div
-                          key={m.id}
-                          style={{
-                            justifySelf: m.sender_type === 'user' ? 'end' : 'start',
-                            maxWidth: '82%', padding: '10px 13px', borderRadius: 16,
-                            borderBottomRightRadius: m.sender_type === 'user' ? 5 : 16,
-                            borderBottomLeftRadius: m.sender_type === 'admin' ? 5 : 16,
-                            fontSize: 14, lineHeight: 1.55, overflowWrap: 'anywhere',
-                            background:
-                              m.sender_type === 'user'
-                                ? 'linear-gradient(135deg,#f26a36,#ea7c28)'
-                                : 'var(--cd-surface, #fff)',
-                            color: m.sender_type === 'user' ? '#fff' : 'inherit',
-                            border:
-                              m.sender_type === 'admin' ? '1px solid var(--cd-border)' : 'none',
-                          }}
-                        >
-                          {m.body}
-                          <small style={{ display: 'block', marginTop: 5, fontSize: 11, opacity: 0.75, fontWeight: 650 }}>
-                            {m.sender_type === 'admin' ? 'SWInfoSystems team' : 'You'} · {stamp(m.created_at)}
+                    <div className={styles.chatScroll}>
+                      <div className={`${styles.chatRow} ${styles.chatRowMine}`}>
+                        <span className={styles.chatAvatar} aria-hidden="true">{myInitial}</span>
+                        <div className={`${styles.chatBubble} ${styles.chatBubbleMine}`}>
+                          {t.message}
+                          <small className={styles.chatMeta}>
+                            You · {fmtDateTime(t.created_at)} · first message
                           </small>
                         </div>
-                      ))}
+                      </div>
+                      {thread.map((m) => {
+                        const mine = m.sender_type === 'user';
+                        return (
+                          <div
+                            key={m.id}
+                            className={`${styles.chatRow} ${mine ? styles.chatRowMine : styles.chatRowTheirs}`}
+                          >
+                            <span
+                              className={`${styles.chatAvatar} ${mine ? '' : styles.chatAvatarTeam}`}
+                              aria-hidden="true"
+                            >
+                              {mine ? myInitial : <IconPen size={16} />}
+                            </span>
+                            <div
+                              className={`${styles.chatBubble} ${mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}`}
+                            >
+                              {m.body}
+                              <small className={styles.chatMeta}>
+                                {mine ? 'You' : 'SWInfoSystems team'} · {fmtDateTime(m.created_at)} ({relTime(m.created_at)})
+                              </small>
+                            </div>
+                          </div>
+                        );
+                      })}
                       {thread.length === 0 && t.admin_reply && (
-                        <div
-                          style={{
-                            justifySelf: 'start', maxWidth: '82%', padding: '10px 13px',
-                            borderRadius: 16, borderBottomLeftRadius: 5, fontSize: 14,
-                            lineHeight: 1.55, overflowWrap: 'anywhere',
-                            background: 'var(--cd-surface, #fff)',
-                            border: '1px solid var(--cd-border)',
-                          }}
-                        >
-                          {t.admin_reply}
-                          <small style={{ display: 'block', marginTop: 5, fontSize: 11, opacity: 0.75, fontWeight: 650 }}>
-                            SWInfoSystems team · earlier reply
-                          </small>
+                        <div className={`${styles.chatRow} ${styles.chatRowTheirs}`}>
+                          <span className={`${styles.chatAvatar} ${styles.chatAvatarTeam}`} aria-hidden="true">
+                            <IconPen size={16} />
+                          </span>
+                          <div className={`${styles.chatBubble} ${styles.chatBubbleTheirs}`}>
+                            {t.admin_reply}
+                            <small className={styles.chatMeta}>SWInfoSystems team · earlier reply</small>
+                          </div>
                         </div>
                       )}
                       {thread.length === 0 && !t.admin_reply && (
-                        <p className={styles.muted} style={{ margin: 0, textAlign: 'center' }}>
-                          No replies yet — the team will answer here.
-                        </p>
+                        <div className={styles.emptyState} style={{ padding: '10px 6px' }}>
+                          <PenMascot size={56} />
+                          <p style={{ margin: '6px 0 0', fontSize: 13.5 }}>
+                            No replies yet — the team will answer here.
+                          </p>
+                        </div>
                       )}
                     </div>
                     {threadReady ? (
@@ -371,7 +437,7 @@ export default function SupportPage() {
                           disabled={replyBusy || !replyDraft.trim()}
                           onClick={() => sendReply(t)}
                         >
-                          {replyBusy ? 'Sending…' : 'Send reply'}
+                          <IconSend size={15} /> {replyBusy ? 'Sending…' : 'Send reply'}
                         </button>
                       </div>
                     ) : (

@@ -6,9 +6,24 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, CD_PLANS } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUser, IconCheck, IconCrown } from '../icons';
+import {
+  IconUser, IconCheck, IconCrown, IconSmartphone, IconMonitor,
+  IconTablet, IconMapPin, IconGlobe,
+} from '../icons';
 import { PenMascot } from '../mascot';
 import { fmtDate, fmtDateTime, relTime } from '../format';
+
+interface LoginLog {
+  event: string;
+  created_at: string;
+  ip_address?: string | null;
+  device?: string | null;
+  browser?: string | null;
+  os?: string | null;
+  city?: string | null;
+  region?: string | null;
+  country?: string | null;
+}
 
 interface ProfileRow {
   full_name: string;
@@ -27,7 +42,8 @@ export default function ProfilePage() {
     full_name: '', photo_url: '', plan: 'free', phone: '',
     organisation: '', role_title: '', city: '', created_at: '',
   });
-  const [logs, setLogs] = useState<{ event: string; created_at: string }[]>([]);
+  const [logs, setLogs] = useState<LoginLog[]>([]);
+  const [logsRich, setLogsRich] = useState(true);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -39,16 +55,31 @@ export default function ProfilePage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
       setEmail(auth.user.email || '');
-      const [{ data: profile }, { data: logRows }] = await Promise.all([
-        supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
-        supabase
+      const { data: profile } = await supabase
+        .from('cd_profiles')
+        .select('*')
+        .eq('id', auth.user.id)
+        .maybeSingle();
+      if (profile) setForm((f) => ({ ...f, ...(profile as ProfileRow) }));
+      // Own login rows only (owner-only RLS on cd_login_logs). Rich
+      // columns (IP/device/location) exist after the activity
+      // migration — fall back to the original columns until then.
+      const rich = await supabase
+        .from('cd_login_logs')
+        .select('event,created_at,ip_address,device,browser,os,city,region,country')
+        .order('created_at', { ascending: false })
+        .limit(15);
+      if (rich.error) {
+        setLogsRich(false);
+        const { data: logRows } = await supabase
           .from('cd_login_logs')
           .select('event,created_at')
           .order('created_at', { ascending: false })
-          .limit(8),
-      ]);
-      if (profile) setForm((f) => ({ ...f, ...(profile as ProfileRow) }));
-      setLogs((logRows as { event: string; created_at: string }[]) ?? []);
+          .limit(15);
+        setLogs((logRows as LoginLog[]) ?? []);
+      } else {
+        setLogs((rich.data as LoginLog[]) ?? []);
+      }
     })();
   }, []);
 
@@ -177,7 +208,7 @@ export default function ProfilePage() {
 
       <div className={styles.grid}>
         <div className={styles.card}>
-          <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Change password</h3>
+          <h3 style={{ marginTop: 0 }}>Change password</h3>
           <form onSubmit={changePassword}>
             <div className={styles.field}>
               <label className={styles.label}>New password</label>
@@ -198,21 +229,67 @@ export default function ProfilePage() {
           </form>
         </div>
         <div className={styles.card}>
-          <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Recent login activity</h3>
+          <h3 style={{ marginTop: 0 }}>Recent login activity</h3>
+          <p className={styles.muted} style={{ marginTop: 0 }}>
+            Only you can see this. If a login looks unfamiliar, change your password.
+          </p>
           {logs.length === 0 ? (
             <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
               <PenMascot size={64} />
               <p style={{ margin: '8px 0 0' }}>No activity recorded yet.</p>
             </div>
           ) : (
-            <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
-              {logs.map((l, i) => (
-                <li key={i}>
-                  {l.event} — {fmtDateTime(l.created_at)}{' '}
-                  <span className={styles.muted}>({relTime(l.created_at)})</span>
-                </li>
-              ))}
-            </ul>
+            <div className={styles.timeline}>
+              {logs.map((l, i) => {
+                const DeviceIcon =
+                  l.device === 'Mobile'
+                    ? IconSmartphone
+                    : l.device === 'Tablet'
+                      ? IconTablet
+                      : IconMonitor;
+                const place = [l.city, l.region, l.country].filter(Boolean).join(', ');
+                return (
+                  <div key={i} className={styles.timelineRow}>
+                    <span className={styles.timelineIcon}>
+                      <DeviceIcon size={19} />
+                    </span>
+                    <div style={{ minWidth: 0, flex: 1 }}>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                        <strong style={{ fontSize: 14 }}>
+                          {l.device || 'Signed in'}
+                          {l.browser ? ` · ${l.browser}` : ''}
+                          {l.os ? ` on ${l.os}` : ''}
+                        </strong>
+                        {i === 0 && (
+                          <span className={`${styles.pill} ${styles.pillSuccess}`}>Latest</span>
+                        )}
+                      </div>
+                      <div className={styles.muted} style={{ fontSize: 12.5, marginTop: 3, display: 'flex', gap: 12, flexWrap: 'wrap' }}>
+                        <span>
+                          {relTime(l.created_at)} · {fmtDateTime(l.created_at)}
+                        </span>
+                        {place && (
+                          <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                            <IconMapPin size={13} /> {place}
+                          </span>
+                        )}
+                        {l.ip_address && (
+                          <span style={{ display: 'inline-flex', gap: 4, alignItems: 'center' }}>
+                            <IconGlobe size={13} /> IP {l.ip_address}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          {!logsRich && logs.length > 0 && (
+            <p className={styles.muted} style={{ marginBottom: 0 }}>
+              Device and location details will appear here once activity tracking is
+              switched on for your account.
+            </p>
           )}
         </div>
       </div>

@@ -20,14 +20,25 @@ function registerFonts() {
   });
   Font.register({
     family: 'NotoSansDevanagari',
-    fonts: [{ src: path.join(dir, 'NotoSansDevanagari-Regular.ttf') }],
+    fonts: [
+      { src: path.join(dir, 'NotoSansDevanagari-Regular.ttf') },
+      { src: path.join(dir, 'NotoSansDevanagari-Bold.ttf'), fontWeight: 'bold' },
+    ],
+  });
+  // Poppins full files (Latin + Devanagari) for Hindi/Marathi letters.
+  Font.register({
+    family: 'Poppins',
+    fonts: [
+      { src: path.join(dir, 'Poppins-Regular.ttf') },
+      { src: path.join(dir, 'Poppins-Bold.ttf'), fontWeight: 'bold' },
+    ],
   });
   fontsReady = true;
 }
 
 const s = StyleSheet.create({
   page: {
-    paddingTop: 52, paddingBottom: 52, paddingLeft: 56, paddingRight: 56,
+    paddingTop: 36, paddingBottom: 40, paddingLeft: 40, paddingRight: 40,
     fontFamily: 'LiberationSerif', fontSize: 11.8, lineHeight: 1.68, color: '#1c1917',
   },
   header: { textAlign: 'center', alignItems: 'center' },
@@ -48,10 +59,19 @@ const s = StyleSheet.create({
   },
 });
 
+export interface LetterPdfOpts {
+  lang?: string;
+  closing?: { topLines: string[]; bottomLines: { text: string; bold?: boolean }[] } | null;
+  toName?: string;
+  toAddress?: string;
+  outwardNo?: string;
+}
+
 export async function letterPdfBuffer(
   subject: string,
   body: string,
-  profile?: LetterProfile | null
+  profile?: LetterProfile | null,
+  opts?: LetterPdfOpts
 ): Promise<Buffer> {
   registerFonts();
   const dateStr = new Date().toLocaleDateString('en-IN', {
@@ -61,9 +81,24 @@ export async function letterPdfBuffer(
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
     : '';
+  const lang = opts?.lang === 'hi' || opts?.lang === 'mr' ? opts.lang : 'en';
+  const L =
+    lang === 'hi'
+      ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.' }
+      : lang === 'mr'
+        ? { to: 'प्रति,', subject: 'विषय', date: 'दिनांक', outward: 'जावक क्र.' }
+        : { to: 'To,', subject: 'Subject', date: 'Date', outward: 'Outward No.' };
   const doc = (
     <Document title={subject || 'Letter'}>
-      <Page size="A4" style={s.page}>
+      <Page
+        size="A4"
+        style={{
+          ...s.page,
+          fontFamily: (lang === 'en'
+            ? ['LiberationSerif', 'NotoSansDevanagari']
+            : ['Poppins', 'NotoSansDevanagari']) as unknown as string,
+        }}
+      >
         {profile?.header_mode === 'image' && profile.header_image_url ? (
         <Image src={profile.header_image_url} style={{ width: '100%', objectFit: 'contain' }} />
       ) : profile?.header_mode === 'html' && profile.header_html ? (
@@ -145,13 +180,60 @@ export async function letterPdfBuffer(
         ) : null}
         <View style={s.rule} />
         <View style={s.ruleThin} />
-        <Text style={s.date}>Date: {dateStr}</Text>
-        {!!subject && <Text style={s.subject}>Subject: {subject}</Text>}
+        <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginBottom: 14 }}>
+          <Text style={{ fontSize: 11, color: '#44403c' }}>
+            {opts?.outwardNo ? `${L.outward}: ${opts.outwardNo}` : ''}
+          </Text>
+          <Text style={{ fontSize: 11, color: '#44403c' }}>
+            {L.date}: {dateStr}
+          </Text>
+        </View>
+        {!!(opts?.toName || opts?.toAddress) && (
+          <View style={{ marginBottom: 14 }}>
+            <Text>{L.to}</Text>
+            {!!opts?.toName && <Text style={{ fontWeight: 'bold' }}>{opts.toName}</Text>}
+            {!!opts?.toAddress && <Text>{opts.toAddress}</Text>}
+          </View>
+        )}
+        {!!subject && (
+          <Text style={s.subject}>
+            {L.subject}: {subject}
+          </Text>
+        )}
         {paragraphs.map((p, i) => (
           <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
             {p}
           </Text>
         ))}
+        {opts?.closing &&
+          (opts.closing.topLines.length > 0 || opts.closing.bottomLines.length > 0) && (
+            <View
+              style={{
+                marginTop: 30, alignSelf: 'flex-end', width: '45%',
+                alignItems: 'center', textAlign: 'center',
+              }}
+            >
+              {opts.closing.topLines.map((line, i) => (
+                <Text key={i} style={{ textAlign: 'center' }}>{line}</Text>
+              ))}
+              {profile?.signature_url ? (
+                <Image
+                  src={profile.signature_url}
+                  style={{ height: 48, objectFit: 'contain', marginTop: 8 }}
+                />
+              ) : (
+                <View style={{ height: 34 }} />
+              )}
+              {opts.closing.bottomLines.map((line, i) => (
+                <Text
+                  key={i}
+                  style={{ textAlign: 'center', fontWeight: line.bold ? 'bold' : 'normal' }}
+                >
+                  {line.text}
+                </Text>
+              ))}
+            </View>
+          )}
         {profile?.footer_mode === 'image' && profile.footer_image_url ? (
           <Image src={profile.footer_image_url} style={{ width: '100%', objectFit: 'contain', marginTop: 40 }} />
         ) : profile?.footer_mode === 'html' && profile.footer_html ? (

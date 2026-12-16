@@ -4,7 +4,10 @@
  *  conversion), inline header/footer editing and live PDF-look
  *  preview (2026-12-13, his ask). */
 import { useEffect, useRef, useState } from 'react';
-import { cleanLetterHtml, getDashboardClient, type CommProfile } from '@/lib/dashboard/client';
+import {
+  cleanLetterHtml, getDashboardClient, isMissingColumnError, type CommProfile,
+} from '@/lib/dashboard/client';
+import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
 import { PenMascot } from '../mascot';
@@ -18,6 +21,7 @@ const EMPTY = {
   header_mode: 'manual', header_image_url: '', header_html: '',
   footer_mode: 'manual', footer_image_url: '', footer_html: '',
   header_layout: 'stacked',
+  closing_style: 'letter', closing_text: '',
 };
 
 /** Resize an image file to a data URL (max dimension). */
@@ -110,11 +114,24 @@ export default function ProfilesPage() {
           .update({ is_default: false }).eq('user_id', auth.user.id);
       }
       const payload = { ...form, user_id: auth.user.id, updated_at: new Date().toISOString() };
-      const { error: err } = editingId
+      let { error: err } = editingId
         ? await supabase.from('cd_communication_profiles').update(payload).eq('id', editingId)
         : await supabase.from('cd_communication_profiles').insert(payload);
+      let closingNote = '';
+      if (err && isMissingColumnError(err)) {
+        // Batch-B migration not run yet: save everything else and say
+        // plainly that the closing choice could not be stored.
+        const rest: Record<string, unknown> = { ...payload };
+        delete rest.closing_style;
+        delete rest.closing_text;
+        ({ error: err } = editingId
+          ? await supabase.from('cd_communication_profiles').update(rest).eq('id', editingId)
+          : await supabase.from('cd_communication_profiles').insert(rest));
+        closingNote =
+          ' Note: the closing style was not saved — it needs the one-time database update (dashboard-batch-b-schema.sql). Letters keep the Yours faithfully closing until then.';
+      }
       if (err) throw err;
-      setNotice(editingId ? 'Profile updated.' : 'Profile saved. Use it in any campaign.');
+      setNotice((editingId ? 'Profile updated.' : 'Profile saved. Use it in any campaign.') + closingNote);
       setForm({ ...EMPTY }); setEditingId(null); setRawSign('');
       await load();
     } catch (err) {
@@ -225,7 +242,14 @@ export default function ProfilesPage() {
                 {p.organisation || p.name || 'Profile'}{' '}
                 {p.is_default && (
                   <span className={`${styles.pill} ${styles.pillSuccess}`}>Default</span>
-                )}
+                )}{' '}
+                <span className={`${styles.pill} ${styles.pillNeutral}`}>
+                  {p.closing_style === 'notice'
+                    ? 'Notice closing'
+                    : p.closing_style === 'custom'
+                      ? 'Custom closing'
+                      : 'Letter closing'}
+                </span>
               </h3>
             </div>
             <p className={styles.muted} style={{ margin: '10px 0 4px', overflowWrap: 'anywhere' }}>
@@ -263,6 +287,8 @@ export default function ProfilesPage() {
                     footer_image_url: p.footer_image_url ?? '',
                     footer_html: p.footer_html ?? '',
                     header_layout: p.header_layout ?? 'stacked',
+                    closing_style: p.closing_style ?? 'letter',
+                    closing_text: p.closing_text ?? '',
                   });
                   setRawSign('');
                   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -432,6 +458,50 @@ export default function ProfilesPage() {
         <div className={styles.field}>
           <label className={styles.label}>Signature name (printed under sign)</label>
           <input className={styles.input} value={form.signature_name} onChange={set('signature_name')} />
+        </div>
+
+        <div className={styles.field}>
+          <label className={styles.label}>Closing style (end of every letter)</label>
+          <div className={styles.categoryChips} role="radiogroup" aria-label="Closing style">
+            {(
+              [
+                ['letter', 'Letter — Yours faithfully'],
+                ['notice', 'Notice — For organisation + Authorised Signatory'],
+                ['custom', 'Custom closing text'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="radio"
+                aria-checked={form.closing_style === value}
+                className={`${styles.categoryChip} ${form.closing_style === value ? styles.categoryChipActive : ''}`}
+                onClick={() => setForm((f) => ({ ...f, closing_style: value }))}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className={styles.muted} style={{ margin: '8px 0 0' }}>
+            {form.closing_style === 'notice'
+              ? 'Notices do not use “Yours faithfully”. The letter ends with “For ' +
+                (form.organisation || 'your organisation') +
+                '”, your sign, and “Authorised Signatory”.'
+              : form.closing_style === 'custom'
+                ? 'Your own closing lines print above the sign, then name, designation and organisation.'
+                : 'Classic letter closing: “Yours faithfully,” (भवदीय / आपला विश्वासू in Hindi/Marathi), then sign, name, designation and organisation.'}
+          </p>
+          {form.closing_style === 'custom' && (
+            <textarea
+              className={styles.textarea}
+              style={{ marginTop: 10 }}
+              rows={3}
+              value={form.closing_text}
+              onChange={set('closing_text')}
+              placeholder={'e.g. With warm regards,\nor one line per row'}
+              aria-label="Custom closing text"
+            />
+          )}
         </div>
 
 
@@ -695,18 +765,33 @@ export default function ProfilesPage() {
             Your personalised letter body appears here, exactly as it will print on the PDF —
             same letterhead, same signature, same footer.
           </p>
-          <div style={{ marginTop: 30, textAlign: 'right' }}>
-            Yours faithfully,
-            {form.signature_url ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={form.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px auto' }} />
-            ) : (
-              <div style={{ height: 44 }} />
-            )}
-            <div style={{ fontWeight: 700 }}>{form.signature_name || form.name || 'Your Name'}</div>
-            {form.designation && <div>{form.designation}</div>}
-            {form.organisation && <div>{form.organisation}</div>}
-          </div>
+          {(() => {
+            const closing = resolveClosing(
+              {
+                ...form,
+                signature_name: form.signature_name || form.name || 'Your Name',
+                organisation: form.organisation || 'Your Organisation',
+              },
+              'en'
+            );
+            if (!closing) return null;
+            return (
+              <div className={styles.closingBlock}>
+                {closing.topLines.map((line, i) => (
+                  <div key={i}>{line}</div>
+                ))}
+                {form.signature_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={form.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain' }} />
+                ) : (
+                  <div style={{ height: 44 }} />
+                )}
+                {closing.bottomLines.map((line, i) => (
+                  <div key={i} style={{ fontWeight: line.bold ? 700 : 400 }}>{line.text}</div>
+                ))}
+              </div>
+            );
+          })()}
           {form.footer_mode === 'image' && form.footer_image_url ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={form.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />

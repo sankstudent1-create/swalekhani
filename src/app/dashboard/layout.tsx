@@ -25,9 +25,9 @@ import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo } from './logo';
 import {
-  IconSparkles, IconHome, IconRocket, IconDatabase, IconMail, IconPen,
+  IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
-  IconSearch,
+  IconHelp, IconShieldStar, IconSearch,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -39,7 +39,7 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
     title: 'LETTERS',
     items: [
       { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
-      { href: '/dashboard/templates', label: 'My Templates', Icon: IconSparkles },
+      { href: '/dashboard/templates', label: 'My Templates', Icon: IconLayers },
       { href: '/tools/letterpad-generator', label: 'Letter Studio', Icon: IconPen },
     ],
   },
@@ -62,8 +62,8 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
       { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
       { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
       { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy, badge: 'support' },
-      { href: '/dashboard/help', label: 'Help — How to', Icon: IconSparkles },
-      { href: '/super-admin', label: 'Super Admin', Icon: IconCrown },
+      { href: '/dashboard/help', label: 'Help — How to', Icon: IconHelp },
+      { href: '/super-admin', label: 'Super Admin', Icon: IconShieldStar },
     ],
   },
 ];
@@ -212,9 +212,8 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               className={styles.topIconBtn}
               aria-label="Help — how to do everything"
               title="Help — how to do everything"
-              style={{ fontWeight: 800, fontSize: 17, fontFamily: 'var(--font-sora), sans-serif' }}
             >
-              ?
+              <IconHelp size={18} />
             </Link>
             <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data support">
               <IconLifeBuoy size={18} />

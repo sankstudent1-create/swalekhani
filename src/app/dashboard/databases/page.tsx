@@ -1,18 +1,32 @@
 'use client';
 
-/** Manage Databases: import CSV/XLSX, view people table, delete. */
-import { useEffect, useRef, useState } from 'react';
+/** Manage Databases: import CSV/XLSX/SQL, create manually, link a
+ *  Google Sheet (re-syncable), spreadsheet-style editing of columns
+ *  and rows, export, delete. Batch B (2026-12-16). People storage is
+ *  cd_databases.columns/rows JSONB — no schema change needed for
+ *  editing; only source_url (sheet re-sync) is a new column, handled
+ *  tolerantly until dashboard-batch-b-schema.sql runs. */
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  CD_PLANS,
+  dashboardApi,
   getDashboardClient,
+  isMissingColumnError,
   logUsage,
   parseCsv,
   parseSqlInserts,
+  slugKey,
   tableToDatabase,
+  type DbColumn,
+  type DbRow,
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch } from '../icons';
+import {
+  IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch,
+  IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
+} from '../icons';
 import { PenMascot } from '../mascot';
 import { fmtDate, relTime } from '../format';
 
@@ -21,9 +35,20 @@ Ramesh Patil,male,9876543210,ramesh@example.com,Gangamasla,50000,2025-06-15,1990
 Sunita Deshmukh,female,9876543211,sunita@example.com,Majalgaon,25000,2026-01-10,1995-03-04
 Amit Jadhav,male,9876543212,amit@example.com,Gangamasla,120000,2024-11-01,1988-07-21`;
 
+const COLUMN_TYPES: DbColumn['type'][] = ['text', 'number', 'date', 'email', 'phone'];
+const PAGE_SIZE = 25;
+
+interface EditorDraft {
+  id: string;
+  name: string;
+  columns: DbColumn[];
+  rows: DbRow[];
+  source: string;
+  source_url?: string | null;
+}
+
 export default function DatabasesPage() {
   const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
-  const [selected, setSelected] = useState<PeopleDatabase | null>(null);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -33,47 +58,137 @@ export default function DatabasesPage() {
   const [showSql, setShowSql] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState('');
   const [search, setSearch] = useState('');
+  const [planId, setPlanId] = useState('free');
+
+  // Manual create
+  const [showManual, setShowManual] = useState(false);
+  const [manualName, setManualName] = useState('');
+  const [manualCols, setManualCols] = useState<{ label: string; type: DbColumn['type'] }[]>([
+    { label: 'Name', type: 'text' },
+    { label: 'Phone', type: 'phone' },
+    { label: 'Email', type: 'email' },
+  ]);
+
+  // Google Sheets / CSV URL
+  const [showSheet, setShowSheet] = useState(false);
+  const [sheetUrl, setSheetUrl] = useState('');
+  const [confirmResync, setConfirmResync] = useState('');
+  const [resyncBusy, setResyncBusy] = useState('');
+
+  // Editor
+  const [draft, setDraft] = useState<EditorDraft | null>(null);
+  const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [rowSearch, setRowSearch] = useState('');
+  const [page, setPage] = useState(0);
+  const [confirmColDelete, setConfirmColDelete] = useState('');
+  const [confirmRowDelete, setConfirmRowDelete] = useState(-1);
+  const [newColLabel, setNewColLabel] = useState('');
+  const [newColType, setNewColType] = useState<DbColumn['type']>('text');
+
+  const plan = CD_PLANS.find((p) => p.id === planId) ?? CD_PLANS[0];
+  const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
 
   async function load() {
-    const { data, error: err } = await getDashboardClient()
+    const supabase = getDashboardClient();
+    const { data, error: err } = await supabase
       .from('cd_databases')
       .select('*')
       .order('created_at', { ascending: false });
     if (err) setError(err.message);
     else setDatabases((data as PeopleDatabase[]) ?? []);
+    const { data: auth } = await supabase.auth.getUser();
+    if (auth.user) {
+      const { data: profile } = await supabase
+        .from('cd_profiles')
+        .select('plan')
+        .eq('id', auth.user.id)
+        .maybeSingle();
+      if (profile?.plan) setPlanId(profile.plan as string);
+    }
   }
   useEffect(() => {
     load();
   }, []);
 
-  async function saveDatabase(dbName: string, source: string, header: string[], data: string[][]) {
+  function checkDatabaseLimit(additionalPeople = 0): string | null {
+    if (databases.length >= plan.databases)
+      return `Your ${plan.name} plan allows ${plan.databases} databases and you already have ${databases.length}. Delete one or upgrade your plan to add more.`;
+    if (totalPeople + additionalPeople > plan.people)
+      return `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total (you have ${totalPeople.toLocaleString('en-IN')}). This would go over the limit — upgrade your plan or import fewer people.`;
+    return null;
+  }
+
+  function openEditor(db: PeopleDatabase) {
+    if (dirty && draft && draft.id !== db.id) {
+      setError('You have unsaved changes in the editor below. Save or discard them first, then open another database.');
+      return;
+    }
+    setDraft({
+      id: db.id,
+      name: db.name,
+      columns: db.columns.map((c) => ({ ...c })),
+      rows: db.rows.map((r) => ({ ...r })),
+      source: db.source,
+      source_url: db.source_url ?? null,
+    });
+    setDirty(false);
+    setRowSearch('');
+    setPage(0);
+    setConfirmColDelete('');
+    setConfirmRowDelete(-1);
+  }
+
+  async function saveDatabase(
+    dbName: string,
+    source: string,
+    header: string[],
+    data: string[][],
+    sourceUrl?: string
+  ) {
     const { columns, rows } = tableToDatabase(header, data);
     if (!columns.length || !rows.length)
       throw new Error('No data rows found. The first row must be column names like name, phone, email.');
+    const limitError = checkDatabaseLimit(rows.length);
+    if (limitError) throw new Error(limitError);
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) throw new Error('Please log in again.');
-    const { data: inserted, error: err } = await supabase
-      .from('cd_databases')
-      .insert({
-        user_id: auth.user.id,
-        name: dbName || 'Imported database',
-        source,
-        columns,
-        rows,
-        row_count: rows.length,
-      })
-      .select('*')
-      .single();
-    if (err) throw err;
+    const base = {
+      user_id: auth.user.id,
+      name: dbName || 'Imported database',
+      source,
+      columns,
+      rows,
+      row_count: rows.length,
+    };
+    let inserted: PeopleDatabase | null = null;
+    let syncNote = '';
+    if (sourceUrl) {
+      const res = await supabase
+        .from('cd_databases')
+        .insert({ ...base, source_url: sourceUrl, source_synced_at: new Date().toISOString() })
+        .select('*')
+        .single();
+      if (res.error && isMissingColumnError(res.error)) {
+        syncNote =
+          ' Note: re-sync needs the one-time database update (dashboard-batch-b-schema.sql) — until then, paste the sheet link again to refresh.';
+      } else if (res.error) throw res.error;
+      else inserted = res.data as PeopleDatabase;
+    }
+    if (!inserted) {
+      const res = await supabase.from('cd_databases').insert(base).select('*').single();
+      if (res.error) throw res.error;
+      inserted = res.data as PeopleDatabase;
+    }
     await logUsage('database_imported');
     setNotice(
       `Imported ${rows.length} people with ${columns.length} columns (${columns
         .map((c) => c.label)
-        .join(', ')}).`
+        .join(', ')}).${syncNote}`
     );
-    setSelected(inserted as PeopleDatabase);
     await load();
+    openEditor(inserted);
   }
 
   async function onFile(file: File) {
@@ -107,7 +222,7 @@ export default function DatabasesPage() {
   async function loadSample() {
     const existing = databases.find((d) => d.name === 'Sample customers');
     if (existing) {
-      setSelected(existing);
+      openEditor(existing);
       setNotice('Sample data is already in your account — showing it below.');
       return;
     }
@@ -132,7 +247,10 @@ export default function DatabasesPage() {
     const { error: err } = await getDashboardClient().from('cd_databases').delete().eq('id', id);
     if (err) setError(err.message);
     else {
-      if (selected?.id === id) setSelected(null);
+      if (draft?.id === id) {
+        setDraft(null);
+        setDirty(false);
+      }
       load();
     }
   }
@@ -158,6 +276,195 @@ export default function DatabasesPage() {
     }
   }
 
+  async function createManual() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const cols = manualCols.filter((c) => c.label.trim());
+      if (!manualName.trim()) throw new Error('Give the database a name.');
+      if (!cols.length) throw new Error('Add at least one column.');
+      const limitError = checkDatabaseLimit(0);
+      if (limitError) throw new Error(limitError);
+      const used = new Set<string>();
+      const columns: DbColumn[] = cols.map((c) => ({
+        key: slugKey(c.label, used),
+        label: c.label.trim(),
+        type: c.type,
+      }));
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please log in again.');
+      const { data: inserted, error: err } = await supabase
+        .from('cd_databases')
+        .insert({
+          user_id: auth.user.id,
+          name: manualName.trim(),
+          source: 'manual',
+          columns,
+          rows: [],
+          row_count: 0,
+        })
+        .select('*')
+        .single();
+      if (err) throw err;
+      setNotice(`Database “${manualName.trim()}” created. Add people in the editor below, then Save.`);
+      setManualName('');
+      setShowManual(false);
+      await load();
+      openEditor(inserted as PeopleDatabase);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not create database.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function importSheet() {
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const res = await dashboardApi<{
+        header: string[];
+        rows: string[][];
+        kind: string;
+        sourceUrl: string;
+      }>('/api/dashboard/sheet-import', {
+        method: 'POST',
+        body: JSON.stringify({ url: sheetUrl.trim() }),
+      });
+      await saveDatabase(
+        name.trim() || (res.kind === 'google-sheet' ? 'Google Sheet import' : 'Online CSV import'),
+        res.kind === 'google-sheet' ? 'google-sheet' : 'csv-url',
+        res.header,
+        res.rows,
+        res.sourceUrl
+      );
+      setSheetUrl('');
+      setName('');
+      setShowSheet(false);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Sheet import failed.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function resync(db: PeopleDatabase) {
+    if (!db.source_url) return;
+    if (confirmResync !== db.id) {
+      setConfirmResync(db.id);
+      return;
+    }
+    setConfirmResync('');
+    setResyncBusy(db.id);
+    setError('');
+    setNotice('');
+    try {
+      const res = await dashboardApi<{ header: string[]; rows: string[][] }>(
+        '/api/dashboard/sheet-import',
+        { method: 'POST', body: JSON.stringify({ url: db.source_url }) }
+      );
+      const { columns, rows } = tableToDatabase(res.header, res.rows);
+      if (!rows.length) throw new Error('The sheet now has no data rows. Nothing was changed.');
+      const others = totalPeople - (db.row_count || 0);
+      if (others + rows.length > plan.people)
+        throw new Error(
+          `Re-sync would take you over your ${plan.name} plan limit of ${plan.people.toLocaleString('en-IN')} people. Nothing was changed.`
+        );
+      const supabase = getDashboardClient();
+      let { error: err } = await supabase
+        .from('cd_databases')
+        .update({
+          columns,
+          rows,
+          row_count: rows.length,
+          source_synced_at: new Date().toISOString(),
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', db.id);
+      if (err && isMissingColumnError(err)) {
+        ({ error: err } = await supabase
+          .from('cd_databases')
+          .update({ columns, rows, row_count: rows.length, updated_at: new Date().toISOString() })
+          .eq('id', db.id));
+      }
+      if (err) throw err;
+      setNotice(`Re-synced “${db.name}”: now ${rows.length} people, ${columns.length} columns.`);
+      if (draft?.id === db.id) setDirty(false);
+      await load();
+      const fresh = { ...db, columns, rows, row_count: rows.length };
+      openEditor(fresh);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Re-sync failed. Your existing data is unchanged.');
+    } finally {
+      setResyncBusy('');
+    }
+  }
+
+  /* ── Editor operations ─────────────────────────────────────── */
+  const filteredRows = useMemo(() => {
+    if (!draft) return [];
+    const q = rowSearch.trim().toLowerCase();
+    return draft.rows
+      .map((row, index) => ({ row, index }))
+      .filter(
+        ({ row }) =>
+          !q || draft.columns.some((c) => String(row[c.key] ?? '').toLowerCase().includes(q))
+      );
+  }, [draft, rowSearch]);
+  const pageCount = Math.max(1, Math.ceil(filteredRows.length / PAGE_SIZE));
+  const safePage = Math.min(page, pageCount - 1);
+  const pageRows = filteredRows.slice(safePage * PAGE_SIZE, safePage * PAGE_SIZE + PAGE_SIZE);
+
+  function editDraft(next: EditorDraft) {
+    setDraft(next);
+    setDirty(true);
+  }
+
+  async function saveDraft() {
+    if (!draft) return;
+    setSaving(true);
+    setError('');
+    setNotice('');
+    try {
+      const labels = draft.columns.map((c) => c.label.trim());
+      if (!draft.name.trim()) throw new Error('Database name cannot be empty.');
+      if (!draft.columns.length) throw new Error('Keep at least one column.');
+      if (labels.some((l) => !l)) throw new Error('Every column needs a name.');
+      const dup = labels.find(
+        (l, i) => labels.findIndex((x) => x.toLowerCase() === l.toLowerCase()) !== i
+      );
+      if (dup) throw new Error(`Two columns are both named “${dup}”. Rename one of them.`);
+      const others = totalPeople - (databases.find((d) => d.id === draft.id)?.row_count || 0);
+      if (others + draft.rows.length > plan.people)
+        throw new Error(
+          `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total. Remove some rows or upgrade your plan.`
+        );
+      const columns = draft.columns.map((c) => ({ ...c, label: c.label.trim() }));
+      const { error: err } = await getDashboardClient()
+        .from('cd_databases')
+        .update({
+          name: draft.name.trim(),
+          columns,
+          rows: draft.rows,
+          row_count: draft.rows.length,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', draft.id);
+      if (err) throw err;
+      setDraft({ ...draft, name: draft.name.trim(), columns });
+      setDirty(false);
+      setNotice(`Saved “${draft.name.trim()}” — ${draft.rows.length} people, ${columns.length} columns.`);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not save changes.');
+    } finally {
+      setSaving(false);
+    }
+  }
+
   const shown = databases.filter(
     (db) => !search.trim() || db.name.toLowerCase().includes(search.trim().toLowerCase())
   );
@@ -166,14 +473,42 @@ export default function DatabasesPage() {
     <>
       <h1 className={styles.h1}>Manage Databases</h1>
       <p className={styles.sub}>
-        Import your people — customers, members, students — from CSV, Excel or SQL. First row should be
-        column names like <code>name, phone, email, village, amount</code>.
+        Import your people — customers, members, students — from CSV, Excel, SQL or a Google
+        Sheet, create a database manually, and edit everything like a spreadsheet. First row
+        should be column names like <code>name, phone, email, village, amount</code>.
       </p>
       {error && <div className={styles.error}>{error}</div>}
-      {notice && <div className={styles.notice}>{notice}</div>}
+      {notice && (
+        <div className={styles.notice}>
+          <IconCheck size={17} />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      <div
+        className={styles.card}
+        style={{ marginBottom: 16, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}
+      >
+        <div style={{ flex: '1 1 220px' }}>
+          <strong>{plan.name} plan</strong>
+          <div className={styles.muted} style={{ fontSize: 12.5 }}>
+            {databases.length} of {plan.databases} databases ·{' '}
+            {totalPeople.toLocaleString('en-IN')} of {plan.people.toLocaleString('en-IN')} people
+          </div>
+          <div className={styles.usageTrack} style={{ marginTop: 8 }}>
+            <div
+              className={`${styles.usageFill} ${databases.length >= plan.databases ? styles.usageFillHot : ''}`}
+              style={{ width: `${Math.min(100, (databases.length / plan.databases) * 100)}%` }}
+            />
+          </div>
+        </div>
+        <Link href="/dashboard/plan" className={`${styles.btnGhost} ${styles.btnSmall}`}>
+          View plans
+        </Link>
+      </div>
 
       <div className={styles.card} style={{ marginBottom: 22 }}>
-        <h2 style={{ marginTop: 0, fontSize: 18 }}>Import a database</h2>
+        <h2 style={{ marginTop: 0, fontSize: 18 }}>Add a database</h2>
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Database name (optional)</label>
@@ -193,16 +528,134 @@ export default function DatabasesPage() {
               onChange={(e) => e.target.files?.[0] && onFile(e.target.files[0])}
             />
             <button className={styles.btn} disabled={busy} onClick={() => fileRef.current?.click()}>
-              {busy ? 'Importing…' : <><IconUpload size={16} /> Import CSV / Excel</>}
+              {busy ? 'Working…' : <><IconUpload size={16} /> Import CSV / Excel</>}
+            </button>
+            <button
+              className={styles.btnGhost}
+              disabled={busy}
+              onClick={() => { setShowSheet((v) => !v); setShowManual(false); setShowSql(false); }}
+            >
+              <IconLink size={16} /> Google Sheet link
+            </button>
+            <button
+              className={styles.btnGhost}
+              disabled={busy}
+              onClick={() => { setShowManual((v) => !v); setShowSheet(false); setShowSql(false); }}
+            >
+              <IconTable size={16} /> Create manually
+            </button>
+            <button
+              className={styles.btnGhost}
+              disabled={busy}
+              onClick={() => { setShowSql((v) => !v); setShowSheet(false); setShowManual(false); }}
+            >
+              Import from SQL
             </button>
             <button className={styles.btnGhost} disabled={busy} onClick={loadSample}>
               <IconSparkles size={16} /> Try sample data
             </button>
-            <button className={styles.btnGhost} disabled={busy} onClick={() => setShowSql((v) => !v)}>
-              Import from SQL
-            </button>
           </div>
         </div>
+
+        {showSheet && (
+          <div style={{ marginTop: 16 }}>
+            <div className={styles.field}>
+              <label className={styles.label}>Google Sheet link, sheet ID, or public CSV link</label>
+              <input
+                className={styles.input}
+                value={sheetUrl}
+                onChange={(e) => setSheetUrl(e.target.value)}
+                placeholder="https://docs.google.com/spreadsheets/d/…/edit?usp=sharing"
+              />
+            </div>
+            <div
+              style={{
+                background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+                padding: '12px 15px', marginBottom: 14, fontSize: 13.5, lineHeight: 1.6, color: '#92400e',
+              }}
+            >
+              <strong>Before you paste:</strong> in Google Sheets tap <strong>Share</strong> and
+              set <strong>“Anyone with the link”</strong> to Viewer — or use File → Share →
+              Publish to web. Private sheets cannot be read. The first row must be column names.
+              After importing, a <strong>Re-sync</strong> button on the database refreshes the
+              rows from the same sheet whenever you update it.
+            </div>
+            <button className={styles.btn} disabled={busy || !sheetUrl.trim()} onClick={importSheet}>
+              <IconLink size={16} /> {busy ? 'Importing…' : 'Import from link'}
+            </button>
+          </div>
+        )}
+
+        {showManual && (
+          <div style={{ marginTop: 16 }}>
+            <div className={styles.field}>
+              <label className={styles.label}>Database name *</label>
+              <input
+                className={styles.input}
+                value={manualName}
+                onChange={(e) => setManualName(e.target.value)}
+                placeholder="e.g. Village members"
+              />
+            </div>
+            <label className={styles.label}>Columns</label>
+            <div style={{ display: 'grid', gap: 9, marginBottom: 12 }}>
+              {manualCols.map((c, i) => (
+                <div key={i} style={{ display: 'flex', gap: 9, flexWrap: 'wrap' }}>
+                  <input
+                    className={styles.input}
+                    style={{ flex: '2 1 180px', width: 'auto' }}
+                    value={c.label}
+                    placeholder={`Column ${i + 1} name, e.g. Village`}
+                    aria-label={`Column ${i + 1} name`}
+                    onChange={(e) =>
+                      setManualCols((all) => all.map((x, j) => (j === i ? { ...x, label: e.target.value } : x)))
+                    }
+                  />
+                  <select
+                    className={styles.select}
+                    style={{ flex: '1 1 130px', width: 'auto' }}
+                    value={c.type}
+                    aria-label={`Column ${i + 1} type`}
+                    onChange={(e) =>
+                      setManualCols((all) =>
+                        all.map((x, j) => (j === i ? { ...x, type: e.target.value as DbColumn['type'] } : x))
+                      )
+                    }
+                  >
+                    {COLUMN_TYPES.map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    disabled={manualCols.length <= 1}
+                    onClick={() => setManualCols((all) => all.filter((_, j) => j !== i))}
+                    aria-label={`Remove column ${i + 1}`}
+                  >
+                    <IconX size={14} />
+                  </button>
+                </div>
+              ))}
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={styles.btnGhost}
+                onClick={() => setManualCols((all) => [...all, { label: '', type: 'text' }])}
+              >
+                <IconPlus size={15} /> Add column
+              </button>
+              <button className={styles.btn} disabled={busy} onClick={createManual}>
+                <IconTable size={16} /> {busy ? 'Creating…' : 'Create database'}
+              </button>
+            </div>
+            <p className={styles.muted}>
+              The database opens in the editor below — add people row by row, then Save.
+            </p>
+          </div>
+        )}
+
         {showSql && (
           <div style={{ marginTop: 16 }}>
             <div className={styles.field}>
@@ -226,7 +679,7 @@ export default function DatabasesPage() {
             </p>
           </div>
         )}
-        {!showSql && (
+        {!showSql && !showSheet && !showManual && (
           <p className={styles.muted} style={{ margin: 0 }}>
             Your data stays in your account only — nobody else can see it.
           </p>
@@ -254,7 +707,11 @@ export default function DatabasesPage() {
 
       <div className={styles.grid} style={{ marginBottom: 22 }}>
         {shown.map((db) => (
-          <div key={db.id} className={styles.card} style={{ minWidth: 0 }}>
+          <div
+            key={db.id}
+            className={styles.card}
+            style={{ minWidth: 0, borderColor: draft?.id === db.id ? 'var(--cd-accent)' : undefined }}
+          >
             <h3 style={{ margin: '0 0 8px', overflowWrap: 'anywhere' }}>{db.name}</h3>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
               <span className={`${styles.pill} ${styles.pillInfo}`}>
@@ -262,6 +719,11 @@ export default function DatabasesPage() {
               </span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.columns.length} columns</span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.source.toUpperCase()}</span>
+              {db.source_url && (
+                <span className={`${styles.pill} ${styles.pillSuccess}`}>
+                  <IconLink size={11} /> linked sheet
+                </span>
+              )}
             </div>
             <p className={styles.muted} style={{ margin: '0 0 6px', overflowWrap: 'anywhere' }}>
               {db.columns.map((c) => c.label).join(', ')}
@@ -269,14 +731,41 @@ export default function DatabasesPage() {
             <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 12.5 }}>
               Created {fmtDate(db.created_at)}
               {db.updated_at ? ` · Updated ${relTime(db.updated_at)}` : ''}
+              {db.source_synced_at ? ` · Synced ${relTime(db.source_synced_at)}` : ''}
             </p>
+            {confirmResync === db.id && (
+              <div
+                style={{
+                  background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12,
+                  padding: '10px 12px', marginBottom: 12, fontSize: 13, lineHeight: 1.55, color: '#92400e',
+                }}
+              >
+                Re-sync replaces all {db.row_count.toLocaleString('en-IN')} rows in “{db.name}”
+                with the current sheet contents. Any manual edits here will be lost.
+              </div>
+            )}
             <div className={styles.cardActions} style={{ flexWrap: 'wrap' }}>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => setSelected(db)}>
-                <IconEye size={15} /> View
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => openEditor(db)}>
+                <IconPencil size={15} /> View / edit
               </button>
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }}>
                 <IconRocket size={15} /> Campaign
               </Link>
+              {db.source_url && (
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  style={{ flex: '1 1 110px' }}
+                  disabled={resyncBusy === db.id}
+                  onClick={() => resync(db)}
+                >
+                  <IconRefresh size={15} />{' '}
+                  {resyncBusy === db.id
+                    ? 'Syncing…'
+                    : confirmResync === db.id
+                      ? 'Tap again to replace rows'
+                      : 'Re-sync sheet'}
+                </button>
+              )}
               <button
                 className={`${styles.btnGhost} ${styles.btnSmall}`}
                 style={{ flex: '1 1 110px' }}
@@ -304,12 +793,15 @@ export default function DatabasesPage() {
           <div className={`${styles.card} ${styles.emptyState}`}>
             <PenMascot size={84} />
             <p style={{ margin: '12px 0 16px' }}>
-              No databases yet. Import your people from a CSV or Excel file above — or start
-              with the sample data to see how it works.
+              No databases yet. Import your people from a CSV or Excel file above, link a
+              Google Sheet, create one manually — or start with the sample data.
             </p>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
               <button className={styles.btn} disabled={busy} onClick={() => fileRef.current?.click()}>
                 <IconUpload size={16} /> Import CSV / Excel
+              </button>
+              <button className={styles.btnGhost} disabled={busy} onClick={() => setShowManual(true)}>
+                <IconTable size={16} /> Create manually
               </button>
               <button className={styles.btnGhost} disabled={busy} onClick={loadSample}>
                 <IconSparkles size={16} /> Try sample data
@@ -328,37 +820,293 @@ export default function DatabasesPage() {
         )}
       </div>
 
-      {selected && (
-        <>
-          <h2 style={{ fontSize: 18, overflowWrap: 'anywhere' }}>
-            {selected.name} — {selected.row_count.toLocaleString('en-IN')} people
-          </h2>
-          <div className={styles.tableWrap}>
-            <table className={styles.table}>
+      {draft && (
+        <div className={styles.card} style={{ marginBottom: 22 }}>
+          <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', marginBottom: 14 }}>
+            <div className={styles.field} style={{ flex: '1 1 240px', marginBottom: 0 }}>
+              <label className={styles.label}>
+                <IconEye size={13} /> Editing database — name
+              </label>
+              <input
+                className={styles.input}
+                value={draft.name}
+                onChange={(e) => editDraft({ ...draft, name: e.target.value })}
+              />
+            </div>
+            <span className={`${styles.pill} ${dirty ? styles.pillWarning : styles.pillSuccess}`} style={{ marginBottom: 12 }}>
+              {dirty ? 'Unsaved changes' : 'All changes saved'}
+            </span>
+            <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ marginBottom: 12 }}>
+              {draft.rows.length.toLocaleString('en-IN')} people · {draft.columns.length} columns
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', gap: 9, flexWrap: 'wrap', alignItems: 'end', marginBottom: 14 }}>
+            <div className={styles.field} style={{ flex: '1 1 200px', marginBottom: 0 }}>
+              <label className={styles.label}>
+                <IconSearch size={13} /> Search people
+              </label>
+              <input
+                className={styles.input}
+                value={rowSearch}
+                onChange={(e) => { setRowSearch(e.target.value); setPage(0); }}
+                placeholder="Search any column…"
+              />
+            </div>
+            <div className={styles.field} style={{ flex: '1 1 170px', marginBottom: 0 }}>
+              <label className={styles.label}>New column name</label>
+              <input
+                className={styles.input}
+                value={newColLabel}
+                onChange={(e) => setNewColLabel(e.target.value)}
+                placeholder="e.g. Village"
+              />
+            </div>
+            <select
+              className={styles.select}
+              style={{ flex: '0 1 130px', width: 'auto' }}
+              value={newColType}
+              aria-label="New column type"
+              onChange={(e) => setNewColType(e.target.value as DbColumn['type'])}
+            >
+              {COLUMN_TYPES.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+            <button
+              type="button"
+              className={styles.btnGhost}
+              disabled={!newColLabel.trim()}
+              onClick={() => {
+                const used = new Set(draft.columns.map((c) => c.key));
+                const col: DbColumn = {
+                  key: slugKey(newColLabel, used),
+                  label: newColLabel.trim(),
+                  type: newColType,
+                };
+                editDraft({
+                  ...draft,
+                  columns: [...draft.columns, col],
+                  rows: draft.rows.map((r) => ({ ...r, [col.key]: '' })),
+                });
+                setNewColLabel('');
+              }}
+            >
+              <IconPlus size={15} /> Add column
+            </button>
+            <button
+              type="button"
+              className={styles.btnGhost}
+              onClick={() => {
+                const empty: DbRow = {};
+                draft.columns.forEach((c) => { empty[c.key] = ''; });
+                const rows = [...draft.rows, empty];
+                editDraft({ ...draft, rows });
+                setRowSearch('');
+                setPage(Math.floor((rows.length - 1) / PAGE_SIZE));
+                setConfirmRowDelete(-1);
+              }}
+            >
+              <IconPlus size={15} /> Add person
+            </button>
+          </div>
+
+          <p className={styles.muted} style={{ marginTop: 0 }}>
+            Tap any cell to edit it. Renaming a column changes its heading only — merge fields
+            like <code>{`{${draft.columns[0]?.key ?? 'name'}}`}</code> in your letters keep working.
+            Nothing is stored until you press Save changes.
+          </p>
+
+          <div className={styles.sheetWrap}>
+            <table className={styles.sheetTable}>
               <thead>
                 <tr>
-                  {selected.columns.map((c) => (
-                    <th key={c.key}>
-                      {c.label} <span className={styles.muted}>({c.type})</span>
+                  <th className={styles.sheetRowNum}>#</th>
+                  {draft.columns.map((col) => (
+                    <th key={col.key}>
+                      <input
+                        className={styles.sheetHeadInput}
+                        value={col.label}
+                        aria-label={`Column name ${col.label}`}
+                        onChange={(e) =>
+                          editDraft({
+                            ...draft,
+                            columns: draft.columns.map((c) =>
+                              c.key === col.key ? { ...c, label: e.target.value } : c
+                            ),
+                          })
+                        }
+                      />
+                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', padding: '2px 4px 0' }}>
+                        <select
+                          value={col.type}
+                          aria-label={`Type of ${col.label}`}
+                          style={{
+                            fontSize: 11.5, borderRadius: 7, padding: '2px 4px',
+                            border: '1px solid var(--cd-border)', background: 'var(--cd-surface)',
+                            color: 'var(--cd-muted)', fontFamily: 'inherit',
+                          }}
+                          onChange={(e) =>
+                            editDraft({
+                              ...draft,
+                              columns: draft.columns.map((c) =>
+                                c.key === col.key
+                                  ? { ...c, type: e.target.value as DbColumn['type'] }
+                                  : c
+                              ),
+                            })
+                          }
+                        >
+                          {COLUMN_TYPES.map((t) => (
+                            <option key={t} value={t}>{t}</option>
+                          ))}
+                        </select>
+                        <code className={styles.muted} style={{ fontSize: 11 }}>{`{${col.key}}`}</code>
+                        <button
+                          type="button"
+                          className={`${styles.btnGhost} ${styles.btnSmall}`}
+                          style={{ padding: '3px 8px', marginLeft: 'auto' }}
+                          disabled={draft.columns.length <= 1}
+                          title={`Delete column ${col.label}`}
+                          onClick={() => {
+                            if (confirmColDelete !== col.key) {
+                              setConfirmColDelete(col.key);
+                              return;
+                            }
+                            setConfirmColDelete('');
+                            editDraft({
+                              ...draft,
+                              columns: draft.columns.filter((c) => c.key !== col.key),
+                              rows: draft.rows.map((r) => {
+                                const next = { ...r };
+                                delete next[col.key];
+                                return next;
+                              }),
+                            });
+                          }}
+                        >
+                          <IconTrash size={13} />{' '}
+                          {confirmColDelete === col.key ? 'Tap again: delete column + its data' : ''}
+                        </button>
+                      </div>
                     </th>
                   ))}
+                  <th style={{ padding: 8 }}>
+                    <span className={styles.muted} style={{ fontSize: 11.5 }}>Row</span>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {selected.rows.slice(0, 100).map((row, i) => (
-                  <tr key={i}>
-                    {selected.columns.map((c) => (
-                      <td key={c.key}>{row[c.key]}</td>
+                {pageRows.map(({ row, index }) => (
+                  <tr key={index}>
+                    <td className={styles.sheetRowNum}>{index + 1}</td>
+                    {draft.columns.map((col) => (
+                      <td key={col.key}>
+                        <input
+                          className={styles.sheetCell}
+                          value={row[col.key] ?? ''}
+                          inputMode={col.type === 'number' ? 'decimal' : col.type === 'phone' ? 'tel' : col.type === 'email' ? 'email' : undefined}
+                          aria-label={`${col.label}, person ${index + 1}`}
+                          onChange={(e) =>
+                            editDraft({
+                              ...draft,
+                              rows: draft.rows.map((r, j) =>
+                                j === index ? { ...r, [col.key]: e.target.value } : r
+                              ),
+                            })
+                          }
+                        />
+                      </td>
                     ))}
+                    <td style={{ padding: '4px 8px', whiteSpace: 'nowrap' }}>
+                      <button
+                        type="button"
+                        className={`${styles.btnGhost} ${styles.btnSmall}`}
+                        style={{ padding: '5px 9px' }}
+                        title={`Delete person ${index + 1}`}
+                        onClick={() => {
+                          if (confirmRowDelete !== index) {
+                            setConfirmRowDelete(index);
+                            return;
+                          }
+                          setConfirmRowDelete(-1);
+                          editDraft({
+                            ...draft,
+                            rows: draft.rows.filter((_, j) => j !== index),
+                          });
+                        }}
+                      >
+                        <IconTrash size={13} />{' '}
+                        {confirmRowDelete === index ? 'Tap again to delete' : ''}
+                      </button>
+                    </td>
                   </tr>
                 ))}
+                {pageRows.length === 0 && (
+                  <tr>
+                    <td colSpan={draft.columns.length + 2} style={{ padding: 22, textAlign: 'center' }}>
+                      {draft.rows.length === 0 ? (
+                        <>
+                          <PenMascot size={64} />
+                          <p className={styles.muted} style={{ margin: '8px 0 0' }}>
+                            No people yet — tap “Add person” above to add the first row.
+                          </p>
+                        </>
+                      ) : (
+                        <span className={styles.muted}>No person matches “{rowSearch}”.</span>
+                      )}
+                    </td>
+                  </tr>
+                )}
               </tbody>
             </table>
           </div>
-          {selected.rows.length > 100 && (
-            <p className={styles.muted}>Showing first 100 of {selected.rows.length} people.</p>
-          )}
-        </>
+
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
+            <button className={styles.btn} disabled={!dirty || saving} onClick={saveDraft}>
+              <IconCheck size={16} /> {saving ? 'Saving…' : 'Save changes'}
+            </button>
+            <button
+              className={styles.btnGhost}
+              disabled={!dirty || saving}
+              onClick={() => {
+                const original = databases.find((d) => d.id === draft.id);
+                if (original) openEditor(original);
+                setDirty(false);
+              }}
+            >
+              Discard changes
+            </button>
+            <button
+              className={styles.btnGhost}
+              onClick={() => { setDraft(null); setDirty(false); }}
+            >
+              Close editor
+            </button>
+            <div className={styles.spacer} />
+            {pageCount > 1 && (
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  disabled={safePage <= 0}
+                  onClick={() => setPage(safePage - 1)}
+                >
+                  Previous
+                </button>
+                <span className={styles.muted} style={{ fontSize: 13 }}>
+                  Page {safePage + 1} of {pageCount} · {filteredRows.length.toLocaleString('en-IN')} people
+                </span>
+                <button
+                  className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  disabled={safePage >= pageCount - 1}
+                  onClick={() => setPage(safePage + 1)}
+                >
+                  Next
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
       )}
     </>
   );

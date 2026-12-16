@@ -22,10 +22,12 @@ import {
   type PeopleDatabase,
   type LetterTemplate,
 } from '@/lib/dashboard/client';
+import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
 import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
+  IconSearch, IconChevronDown, IconX as IconClose,
 } from '../icons';
 import { PenMascot } from '../mascot';
 import { fmtDate, statusPill } from '../format';
@@ -74,6 +76,31 @@ const OPS: { value: CampaignFilter['op']; label: string }[] = [
   { value: 'birthday_today', label: 'birthday is today' },
 ];
 
+interface EmailLetter {
+  email: string;
+  name: string;
+  subject: string;
+  body: string;
+  toAddress: string;
+  outwardNo: string;
+  lang: string;
+  closing: { topLines: string[]; bottomLines: { text: string; bold?: boolean }[] } | null;
+}
+interface EmailJob {
+  phase: 'confirm' | 'sending' | 'done';
+  letters: EmailLetter[];
+  skipped: number;
+  sent: number;
+  failed: number;
+  failures: { email: string; error: string }[];
+  failedLetters: EmailLetter[];
+  from: string;
+  subjectPreview: string;
+  minimised: boolean;
+  stopped: boolean;
+  remaining: number;
+}
+
 function CampaignBuilder() {
   const params = useSearchParams();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -99,7 +126,14 @@ function CampaignBuilder() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
-  const [confirmEmail, setConfirmEmail] = useState(false);
+  const [campaignSearch, setCampaignSearch] = useState('');
+  const [campaignStatus, setCampaignStatus] = useState('all');
+  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
+  const [groupsTouched, setGroupsTouched] = useState(false);
+  const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
+  const emailRunRef = useRef<{ running: boolean; stop: boolean; doneChunks: Set<number> }>({
+    running: false, stop: false, doneChunks: new Set(),
+  });
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
@@ -468,7 +502,15 @@ function CampaignBuilder() {
     return `https://wa.me/${intl}?text=${encodeURIComponent(text)}`;
   }
 
-  async function emailAll() {
+  /** Email-all (batch B): confirmation + live progress in a popup.
+   *  Sends are client-driven in chunks of 10 through the existing
+   *  send-campaign API, so progress is real. Minimising (or closing
+   *  the popup while sending) keeps sending in the background of this
+   *  page; "Stop after this batch" ends it cleanly. Completed chunks
+   *  are never re-sent: a running guard + completed-chunk set block
+   *  double-clicks and retries, and "Retry failed" only re-sends
+   *  letters that actually failed. */
+  async function openEmailPopup() {
     if (!db || !emailColumn || emailable.length === 0) {
       setError('No selected person has a valid email address. Check the email column in your database.');
       return;
@@ -477,48 +519,142 @@ function CampaignBuilder() {
       setError('Write the letter first.');
       return;
     }
-    if (!confirmEmail) {
-      setConfirmEmail(true);
-      setNotice(
-        `Ready to email ${emailable.length} people from your saved SMTP credential — each gets their own personalised letter. Tap "Confirm email" to send.`
-      );
-      return;
+    setError('');
+    const closing = resolveClosing(profile, letterLang);
+    const letters: EmailLetter[] = emailable.map((r, i) => ({
+      email: r[emailColumn.key].trim(),
+      name: nameColumn ? r[nameColumn.key] : '',
+      subject: mergeFields(subject, r),
+      body: mergeFields(body, r),
+      toAddress: [r.address, r.city].filter(Boolean).join(', '),
+      outwardNo: profile?.outward_next
+        ? `${profile.outward_prefix || ''}${profile.outward_next + i}`
+        : '',
+      lang: letterLang,
+      closing,
+    }));
+    let from = '';
+    try {
+      const { data } = await getDashboardClient()
+        .from('cd_smtp_credentials')
+        .select('from_email,from_name,is_default')
+        .order('created_at', { ascending: true });
+      const rows = (data as { from_email: string; from_name: string; is_default: boolean }[]) ?? [];
+      const chosen = rows.find((r) => r.is_default) ?? rows[0];
+      if (chosen)
+        from = chosen.from_name ? `${chosen.from_name} <${chosen.from_email}>` : chosen.from_email;
+    } catch {
+      /* from stays blank; the popup explains and blocks sending */
     }
-    setConfirmEmail(false);
+    setEmailJob({
+      phase: 'confirm',
+      letters,
+      skipped: recipients.length - emailable.length,
+      sent: 0,
+      failed: 0,
+      failures: [],
+      failedLetters: [],
+      from,
+      subjectPreview: letters[0]?.subject || '(no subject)',
+      minimised: false,
+      stopped: false,
+      remaining: letters.length,
+    });
+  }
+
+  async function runEmailChunks(job: EmailJob) {
+    if (emailRunRef.current.running) return; // double-click / retry guard
+    emailRunRef.current = { running: true, stop: false, doneChunks: new Set() };
     setBusy('email');
     setError('');
+    const CHUNK = 10;
+    const chunks: EmailLetter[][] = [];
+    for (let i = 0; i < job.letters.length; i += CHUNK)
+      chunks.push(job.letters.slice(i, i + CHUNK));
+    let sent = 0;
+    let failed = 0;
+    const failures: { email: string; error: string }[] = [];
+    const failedLetters: EmailLetter[] = [];
+    let stopped = false;
     try {
       const id = await save('ready');
-      const signature = profile
-        ? `\n\nYours faithfully,\n${profile.signature_name || profile.name}${profile.designation ? `\n${profile.designation}` : ''}${profile.organisation ? `\n${profile.organisation}` : ''}`
-        : '';
-      const letters = emailable.map((r, i) => ({
-        email: r[emailColumn.key].trim(),
-        name: nameColumn ? r[nameColumn.key] : '',
-        subject: mergeFields(subject, r),
-        body: mergeFields(body, r) + signature,
-        toAddress: [r.address, r.city].filter(Boolean).join(', '),
-        outwardNo: profile?.outward_next
-          ? `${profile.outward_prefix || ''}${profile.outward_next + i}`
-          : '',
-        lang: letterLang,
-      }));
-      const result = await dashboardApi<{ sent: number; failed: number; from: string; failures?: { email: string; error: string }[] }>(
-        '/api/dashboard/send-campaign',
-        { method: 'POST', body: JSON.stringify({ campaignId: id, letters, attachPdf, profile: profile ?? null }) }
-      );
-      await logUsage('emails_sent', result.sent);
-      if (result.sent > 0) await bumpOutward(result.sent);
-      setNotice(
-        `Emailed ${result.sent} personalised letters from ${result.from}` +
-          (result.failed
-            ? ` — ${result.failed} failed. First error: ${result.failures?.[0]?.error || 'unknown'}`
-            : '. All delivered to SMTP.')
-      );
+      setEmailJob((j) => (j ? { ...j, phase: 'sending', minimised: false } : j));
+      for (let ci = 0; ci < chunks.length; ci++) {
+        if (emailRunRef.current.doneChunks.has(ci)) continue;
+        const chunk = chunks[ci];
+        try {
+          const result = await dashboardApi<{
+            sent: number; failed: number; from: string;
+            failures?: { email: string; error: string }[];
+          }>('/api/dashboard/send-campaign', {
+            method: 'POST',
+            body: JSON.stringify({ campaignId: id, letters: chunk, attachPdf, profile: profile ?? null }),
+          });
+          emailRunRef.current.doneChunks.add(ci);
+          sent += result.sent;
+          failed += result.failed;
+          const chunkFailures = result.failures ?? [];
+          failures.push(...chunkFailures);
+          const failedEmails = new Set(chunkFailures.map((f) => f.email.toLowerCase()));
+          // Letters the server did not report as sent count as failed
+          // for retry purposes only when named in failures; a short
+          // count (early auth stop) marks the rest of the chunk failed.
+          const accounted = result.sent + result.failed;
+          chunk.forEach((letter, li) => {
+            if (failedEmails.has(letter.email.toLowerCase()) || li >= accounted) {
+              if (!failedLetters.includes(letter)) failedLetters.push(letter);
+            }
+          });
+          if (result.sent > 0) {
+            await logUsage('emails_sent', result.sent);
+            await bumpOutward(result.sent);
+          }
+          if (result.from)
+            setEmailJob((j) => (j ? { ...j, from: result.from } : j));
+        } catch (chunkErr) {
+          // Ambiguous failure (network/timeout): do NOT auto-retry —
+          // some letters in this chunk may already have gone. Mark
+          // the chunk failed and stop, so nothing is duplicated.
+          emailRunRef.current.doneChunks.add(ci);
+          const msg = chunkErr instanceof Error ? chunkErr.message : 'Send failed.';
+          failed += chunk.length;
+          failures.push({ email: chunk[0]?.email || '', error: msg });
+          failedLetters.push(...chunk);
+          stopped = true;
+          setError(
+            `Sending stopped after a connection problem (${msg}). Letters already sent were not re-sent. Check Analytics → Email log before retrying the failed ones.`
+          );
+          break;
+        }
+        const remaining = job.letters.length - sent - failed;
+        setEmailJob((j) =>
+          j ? { ...j, sent, failed, failures: [...failures], failedLetters: [...failedLetters], remaining } : j
+        );
+        if (emailRunRef.current.stop && ci < chunks.length - 1) {
+          stopped = true;
+          break;
+        }
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Email sending failed.');
+      stopped = true;
     } finally {
+      emailRunRef.current.running = false;
       setBusy('');
+      const remaining = Math.max(0, job.letters.length - sent - failed);
+      setEmailJob((j) =>
+        j
+          ? {
+              ...j, phase: 'done', sent, failed,
+              failures, failedLetters, stopped, remaining, minimised: false,
+            }
+          : j
+      );
+      if (sent > 0)
+        setNotice(
+          `Emailed ${sent} personalised letter${sent === 1 ? '' : 's'}` +
+            (failed ? ` — ${failed} failed (see the popup / Analytics email log).` : '. All delivered to SMTP.')
+        );
     }
   }
 
@@ -567,18 +703,141 @@ function CampaignBuilder() {
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}>{notice}</div>}
 
-      {campaigns.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
-          <button className={styles.chip} onClick={newCampaign}><IconPlus size={14} /> New campaign</button>
-          {campaigns.map((c) => (
-            <button key={c.id} className={styles.chip} style={{ maxWidth: '100%', flexWrap: 'wrap', justifyContent: 'center' }} onClick={() => loadCampaign(c)}>
-              {c.name} ({c.recipient_count})
-              <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
-              <span className={styles.muted} style={{ fontSize: 11.5 }}>{fmtDate(c.updated_at || c.created_at)}</span>
-            </button>
-          ))}
-        </div>
-      )}
+      {campaigns.length > 0 && (() => {
+        const q = campaignSearch.trim().toLowerCase();
+        const filtered = campaigns.filter(
+          (c) =>
+            (campaignStatus === 'all' || c.status === campaignStatus) &&
+            (!q || c.name.toLowerCase().includes(q) || (c.subject || '').toLowerCase().includes(q))
+        );
+        const statuses = [...new Set(campaigns.map((c) => c.status))];
+        // Group by month of last update, newest first. Compact by
+        // default: with many campaigns only the newest month starts
+        // open; search/filter opens everything that matches.
+        const groups = new Map<string, Campaign[]>();
+        for (const c of filtered) {
+          const d = new Date(c.updated_at || c.created_at);
+          const key = Number.isNaN(d.getTime())
+            ? 'Earlier'
+            : d.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+          groups.set(key, [...(groups.get(key) ?? []), c]);
+        }
+        const groupKeys = [...groups.keys()];
+        const isOpen = (key: string, idx: number) => {
+          if (q || campaignStatus !== 'all') return true;
+          if (!groupsTouched) return campaigns.length <= 8 || idx === 0;
+          return !closedGroups.has(key);
+        };
+        const toggleGroup = (key: string, idx: number) => {
+          setGroupsTouched(true);
+          setClosedGroups((cur) => {
+            const next = new Set(cur);
+            if (isOpen(key, idx)) next.add(key);
+            else next.delete(key);
+            return next;
+          });
+        };
+        return (
+          <div className={styles.card} style={{ marginBottom: 18, padding: '16px 18px' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
+              <strong style={{ fontSize: 15 }}>My campaigns ({campaigns.length})</strong>
+              <div className={styles.spacer} />
+              <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 320 }}>
+                <input
+                  className={styles.input}
+                  style={{ paddingLeft: 38, paddingTop: 9, paddingBottom: 9 }}
+                  value={campaignSearch}
+                  onChange={(e) => setCampaignSearch(e.target.value)}
+                  placeholder="Search campaigns…"
+                  aria-label="Search campaigns"
+                />
+                <span style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--cd-faint)', display: 'grid' }}>
+                  <IconSearch size={15} />
+                </span>
+              </div>
+              <select
+                className={styles.select}
+                style={{ flex: '0 1 160px', width: 'auto', paddingTop: 9, paddingBottom: 9 }}
+                value={campaignStatus}
+                onChange={(e) => setCampaignStatus(e.target.value)}
+                aria-label="Filter by status"
+              >
+                <option value="all">All statuses</option>
+                {statuses.map((st) => (
+                  <option key={st} value={st}>{st}</option>
+                ))}
+              </select>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={newCampaign}>
+                <IconPlus size={14} /> New campaign
+              </button>
+              {groupKeys.length > 1 && (
+                <>
+                  <button
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    onClick={() => { setGroupsTouched(true); setClosedGroups(new Set()); }}
+                  >
+                    Expand all
+                  </button>
+                  <button
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    onClick={() => { setGroupsTouched(true); setClosedGroups(new Set(groupKeys)); }}
+                  >
+                    Collapse all
+                  </button>
+                </>
+              )}
+            </div>
+            {filtered.length === 0 ? (
+              <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+                <PenMascot size={64} />
+                <p style={{ margin: '8px 0 0' }}>No campaign matches your search/filter.</p>
+              </div>
+            ) : (
+              groupKeys.map((key, gi) => {
+                const open = isOpen(key, gi);
+                const items = groups.get(key) ?? [];
+                return (
+                  <div key={key} style={{ marginTop: gi ? 14 : 0 }}>
+                    <button
+                      type="button"
+                      className={`${styles.groupHead} ${open ? '' : styles.groupHeadClosed}`}
+                      onClick={() => toggleGroup(key, gi)}
+                      aria-expanded={open}
+                    >
+                      <IconChevronDown size={17} />
+                      <strong style={{ fontSize: 13.5 }}>{key}</strong>
+                      <span className={`${styles.pill} ${styles.pillNeutral}`}>
+                        {items.length} campaign{items.length === 1 ? '' : 's'}
+                      </span>
+                    </button>
+                    {open && (
+                      <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
+                        {items.map((c) => (
+                          <button
+                            key={c.id}
+                            type="button"
+                            className={`${styles.campaignRow} ${campaignId === c.id ? styles.campaignRowActive : ''}`}
+                            onClick={() => loadCampaign(c)}
+                          >
+                            <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{c.name}</strong>
+                            <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
+                            <span className={styles.muted} style={{ fontSize: 12 }}>
+                              {c.recipient_count} recipient{c.recipient_count === 1 ? '' : 's'} · {fmtDate(c.updated_at || c.created_at)}
+                            </span>
+                            {campaignId === c.id && (
+                              <span className={`${styles.pill} ${styles.pillSuccess}`}>open now</span>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        );
+      })()}
 
       <div className={styles.stepper}>
         {['Data & sender', 'Letter', 'Preview & output'].map((label, i) => (
@@ -992,7 +1251,7 @@ function CampaignBuilder() {
                   <span className={styles.muted} style={{ marginLeft: 'auto', fontSize: 12 }}>now</span>
                 </div>
                 <div className={styles.emailSubject}>{mergeFields(subject || '(no subject)', previewRow)}</div>
-                <div className={styles.emailBody}>
+                <div className={`${styles.emailBody} ${letterLang !== 'en' ? styles.letterDeva : ''}`}>
                   {profile?.header_mode === 'image' && profile.header_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={profile.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block', marginBottom: 12 }} />
@@ -1031,13 +1290,26 @@ function CampaignBuilder() {
                     .map((p, i) => (
                       <p key={i} style={{ margin: '0 0 12px', whiteSpace: 'pre-wrap' }}>{p}</p>
                     ))}
-                  {profile && (
-                    <p style={{ margin: '18px 0 0', color: '#57534e' }}>
-                      {[profile.signature_name || profile.name, profile.designation, profile.organisation]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </p>
-                  )}
+                  {(() => {
+                    const closing = resolveClosing(profile, letterLang);
+                    if (!closing) return null;
+                    return (
+                      <div className={styles.closingBlock}>
+                        {closing.topLines.map((line, i) => (
+                          <div key={i}>{line}</div>
+                        ))}
+                        {profile?.signature_url ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={profile.signature_url} alt="Signature" style={{ height: 52, objectFit: 'contain' }} />
+                        ) : (
+                          <div style={{ height: 38 }} />
+                        )}
+                        {closing.bottomLines.map((line, i) => (
+                          <div key={i} style={{ fontWeight: line.bold ? 700 : 400 }}>{line.text}</div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                   {profile?.footer_mode === 'image' && profile.footer_image_url ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={profile.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 24 }} />
@@ -1085,7 +1357,7 @@ function CampaignBuilder() {
             <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 12.5 }}>
               Exact preview — this is precisely how the PDF and print will look.
             </p>
-            <div className={styles.letterPreview}>
+            <div className={`${styles.letterPreview} ${letterLang !== 'en' ? styles.letterDeva : ''}`}>
               {profile?.header_mode === 'image' && profile.header_image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={profile.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block' }} />
@@ -1206,20 +1478,26 @@ function CampaignBuilder() {
                     {p}
                   </p>
                 ))}
-              {profile && (profile.signature_name || profile.name) && (
-                <div style={{ marginTop: 30, textAlign: 'right' }}>
-                  {L.closing}
-                  {profile.signature_url ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={profile.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain', display: 'block', margin: '8px 0 2px auto' }} />
-                  ) : (
-                    <div style={{ height: 40 }} />
-                  )}
-                  <div style={{ fontWeight: 700 }}>{profile.signature_name || profile.name}</div>
-                  {profile.designation && <div>{profile.designation}</div>}
-                  {profile.organisation && <div>{profile.organisation}</div>}
-                </div>
-              )}
+              {(() => {
+                const closing = resolveClosing(profile, letterLang);
+                if (!closing) return null;
+                return (
+                  <div className={styles.closingBlock}>
+                    {closing.topLines.map((line, i) => (
+                      <div key={i}>{line}</div>
+                    ))}
+                    {profile?.signature_url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={profile.signature_url} alt="Signature" style={{ height: 54, objectFit: 'contain' }} />
+                    ) : (
+                      <div style={{ height: 40 }} />
+                    )}
+                    {closing.bottomLines.map((line, i) => (
+                      <div key={i} style={{ fontWeight: line.bold ? 700 : 400 }}>{line.text}</div>
+                    ))}
+                  </div>
+                );
+              })()}
               {profile?.footer_mode === 'image' && profile.footer_image_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={profile.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />
@@ -1266,8 +1544,8 @@ function CampaignBuilder() {
           <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
             {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
-          <button className={styles.btn} disabled={!!busy} onClick={emailAll}>
-            {busy === 'email' ? 'Emailing…' : confirmEmail ? <><IconSend size={16} /> Confirm email ({emailable.length})</> : <><IconSend size={16} /> Email all ({emailable.length})</>}
+          <button className={styles.btn} disabled={!!busy} onClick={openEmailPopup}>
+            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length})</>}
           </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={() => setShowWhatsApp((v) => !v)}>
             <IconChat size={16} /> WhatsApp ({whatsappable.length})
@@ -1309,7 +1587,7 @@ function CampaignBuilder() {
         )}
         <p className={styles.muted} style={{ marginBottom: 0 }}>
           Email goes through your own SMTP — set it up once in{' '}
-          <Link href="/dashboard/credentials">Manage Credentials</Link>. Maximum 200 emails per send.
+          <Link href="/dashboard/credentials">Manage Credentials</Link>. Emails send in batches of 10 with live progress in a popup.
         </p>
       </div>
       <div className={styles.wizardNav}>
@@ -1317,6 +1595,231 @@ function CampaignBuilder() {
         <button className={styles.btnGhost} onClick={() => setStep(1)}>Back: Data &amp; sender</button>
       </div>
       </>
+      )}
+      {emailJob?.minimised && emailJob.phase === 'sending' && (
+        <button
+          type="button"
+          className={styles.sendPill}
+          onClick={() => setEmailJob((j) => (j ? { ...j, minimised: false } : j))}
+          aria-label="Show email sending progress"
+        >
+          <span className={styles.pulseDot} />
+          Sending emails… {emailJob.sent + emailJob.failed} of {emailJob.letters.length}
+          {emailJob.failed > 0 ? ` · ${emailJob.failed} failed` : ''}
+        </button>
+      )}
+      {emailJob && !emailJob.minimised && (
+        <div
+          className={styles.modalOverlay}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Email campaign"
+          onClick={() => {
+            if (emailJob.phase === 'sending')
+              setEmailJob((j) => (j ? { ...j, minimised: true } : j));
+            else if (emailJob.phase === 'confirm') setEmailJob(null);
+          }}
+        >
+          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+              <span className={`${styles.iconBadge} ${styles.iconTeal}`} style={{ marginBottom: 0, flexShrink: 0 }}>
+                <IconSend size={22} />
+              </span>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <h2>
+                  {emailJob.phase === 'confirm'
+                    ? 'Send this campaign by email?'
+                    : emailJob.phase === 'sending'
+                      ? 'Sending emails…'
+                      : emailJob.stopped
+                        ? 'Sending stopped'
+                        : 'Email sending complete'}
+                </h2>
+                <p className={styles.muted} style={{ margin: 0, overflowWrap: 'anywhere' }}>
+                  Subject: <strong>{emailJob.subjectPreview}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                className={styles.btnGhost}
+                style={{ padding: '7px 10px', borderRadius: 999 }}
+                aria-label={emailJob.phase === 'sending' ? 'Minimise — sending continues' : 'Close'}
+                onClick={() => {
+                  if (emailJob.phase === 'sending')
+                    setEmailJob((j) => (j ? { ...j, minimised: true } : j));
+                  else setEmailJob(null);
+                }}
+              >
+                <IconClose size={15} />
+              </button>
+            </div>
+
+            {emailJob.phase === 'confirm' && (
+              <>
+                <div style={{ display: 'grid', gap: 9, margin: '18px 0', fontSize: 14.5 }}>
+                  <div>
+                    <strong>{emailJob.letters.length}</strong> personalised email
+                    {emailJob.letters.length === 1 ? '' : 's'} will be sent, in batches of 10
+                    with live progress here.
+                  </div>
+                  <div>
+                    From:{' '}
+                    {emailJob.from ? (
+                      <strong style={{ overflowWrap: 'anywhere' }}>{emailJob.from}</strong>
+                    ) : (
+                      <span style={{ color: 'var(--cd-danger)', fontWeight: 700 }}>
+                        no SMTP credential saved yet
+                      </span>
+                    )}
+                  </div>
+                  {emailJob.skipped > 0 && (
+                    <div>
+                      <strong>{emailJob.skipped}</strong> selected person
+                      {emailJob.skipped === 1 ? '' : 's'} will be skipped (no valid email address).
+                    </div>
+                  )}
+                  <div className={styles.muted}>
+                    Closing: {profile?.closing_style === 'notice' ? 'Notice (For organisation + Authorised Signatory)' : profile?.closing_style === 'custom' ? 'Custom closing from your profile' : 'Letter (Yours faithfully)'}
+                    {attachPdf ? ' · PDF attached to each email' : ' · no PDF attachment'}
+                  </div>
+                </div>
+                {!emailJob.from && (
+                  <p className={styles.muted}>
+                    Add your email account in{' '}
+                    <Link href="/dashboard/credentials">Manage Credentials</Link> first, then
+                    come back and send.
+                  </p>
+                )}
+                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                  <button
+                    className={styles.btn}
+                    disabled={!emailJob.from || !!busy}
+                    onClick={() => runEmailChunks(emailJob)}
+                  >
+                    <IconSend size={16} /> Send {emailJob.letters.length} email
+                    {emailJob.letters.length === 1 ? '' : 's'}
+                  </button>
+                  <button className={styles.btnGhost} onClick={() => setEmailJob(null)}>
+                    Cancel
+                  </button>
+                </div>
+              </>
+            )}
+
+            {emailJob.phase !== 'confirm' && (
+              <>
+                <div style={{ margin: '18px 0 8px' }}>
+                  <div className={styles.progressTrack} role="progressbar" aria-valuemin={0} aria-valuemax={emailJob.letters.length} aria-valuenow={emailJob.sent + emailJob.failed}>
+                    <div
+                      className={styles.progressFill}
+                      style={{
+                        width: `${emailJob.letters.length ? ((emailJob.sent + emailJob.failed) / emailJob.letters.length) * 100 : 0}%`,
+                      }}
+                    />
+                  </div>
+                  <p style={{ margin: '10px 0 0', fontSize: 14.5 }}>
+                    <strong>
+                      {emailJob.sent + emailJob.failed} of {emailJob.letters.length}
+                    </strong>{' '}
+                    done · <strong style={{ color: 'var(--cd-success)' }}>{emailJob.sent} sent</strong>
+                    {emailJob.failed > 0 && (
+                      <>
+                        {' '}· <strong style={{ color: 'var(--cd-danger)' }}>{emailJob.failed} failed</strong>
+                      </>
+                    )}
+                    {emailJob.phase === 'sending' && emailJob.remaining > 0
+                      ? ` · ${emailJob.remaining} to go`
+                      : ''}
+                  </p>
+                </div>
+                {emailJob.phase === 'sending' && (
+                  <>
+                    <p className={styles.muted}>
+                      You can minimise this popup — sending continues on this page. Please keep
+                      this tab open until it finishes. Closing the popup does not stop sending;
+                      use “Stop after this batch” if you want to end it.
+                    </p>
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <button
+                        className={styles.btnGhost}
+                        onClick={() => setEmailJob((j) => (j ? { ...j, minimised: true } : j))}
+                      >
+                        Minimise (keep sending)
+                      </button>
+                      <button
+                        className={styles.btnGhost}
+                        onClick={() => {
+                          emailRunRef.current.stop = true;
+                          setNotice('Sending will stop after the current batch of 10 finishes.');
+                        }}
+                      >
+                        Stop after this batch
+                      </button>
+                    </div>
+                  </>
+                )}
+                {emailJob.phase === 'done' && (
+                  <>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0 14px' }}>
+                      <span className={`${styles.pill} ${styles.pillSuccess}`}>{emailJob.sent} sent</span>
+                      <span className={`${styles.pill} ${emailJob.failed ? styles.pillDanger : styles.pillNeutral}`}>
+                        {emailJob.failed} failed
+                      </span>
+                      <span className={`${styles.pill} ${styles.pillNeutral}`}>{emailJob.skipped} skipped (no email)</span>
+                      {emailJob.remaining > 0 && (
+                        <span className={`${styles.pill} ${styles.pillWarning}`}>{emailJob.remaining} not attempted</span>
+                      )}
+                    </div>
+                    {emailJob.failures.length > 0 && (
+                      <div
+                        style={{
+                          background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12,
+                          padding: '10px 13px', marginBottom: 14, fontSize: 13, lineHeight: 1.55,
+                          color: '#991b1b', maxHeight: 150, overflowY: 'auto',
+                        }}
+                      >
+                        {emailJob.failures.slice(0, 8).map((f, i) => (
+                          <div key={i} style={{ overflowWrap: 'anywhere' }}>
+                            {f.email ? `${f.email}: ` : ''}{f.error}
+                          </div>
+                        ))}
+                        {emailJob.failures.length > 8 && (
+                          <div>…and {emailJob.failures.length - 8} more in Analytics → Email log.</div>
+                        )}
+                      </div>
+                    )}
+                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                      <button className={styles.btn} onClick={() => setEmailJob(null)}>
+                        <IconCheck size={16} /> Done
+                      </button>
+                      {emailJob.failedLetters.length > 0 && (
+                        <button
+                          className={styles.btnGhost}
+                          disabled={!!busy}
+                          onClick={() =>
+                            runEmailChunks({
+                              ...emailJob,
+                              letters: emailJob.failedLetters,
+                              sent: 0, failed: 0, failures: [], failedLetters: [],
+                              skipped: 0, stopped: false,
+                              remaining: emailJob.failedLetters.length,
+                              phase: 'sending',
+                            })
+                          }
+                        >
+                          Retry {emailJob.failedLetters.length} failed only
+                        </button>
+                      )}
+                      <Link href="/dashboard/analytics" className={styles.btnGhost}>
+                        View email log
+                      </Link>
+                    </div>
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
       )}
     </>
   );

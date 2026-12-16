@@ -54,6 +54,11 @@ export interface CommProfile {
   footer_image_url?: string;
   footer_html?: string;
   header_layout?: string;
+  /** Closing style: 'letter' | 'notice' | 'custom' (batch B; column
+   *  added by supabase/dashboard-batch-b-schema.sql — code is tolerant
+   *  until it runs, defaulting to 'letter'). */
+  closing_style?: string;
+  closing_text?: string;
   is_default: boolean;
   created_at: string;
 }
@@ -74,6 +79,9 @@ export interface PeopleDatabase {
   columns: DbColumn[];
   rows: DbRow[];
   row_count: number;
+  /** Google Sheet / CSV URL this database syncs from (batch B). */
+  source_url?: string | null;
+  source_synced_at?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -216,7 +224,7 @@ export function suggestFilters(db: PeopleDatabase): { label: string; filter: Cam
   return out.slice(0, 6);
 }
 
-function slugKey(label: string, used: Set<string>): string {
+export function slugKey(label: string, used: Set<string>): string {
   let key = label
     .trim()
     .toLowerCase()
@@ -230,7 +238,7 @@ function slugKey(label: string, used: Set<string>): string {
   return k;
 }
 
-function detectType(label: string, values: string[]): DbColumn['type'] {
+export function detectType(label: string, values: string[]): DbColumn['type'] {
   const l = label.toLowerCase();
   if (/email|mail/.test(l)) return 'email';
   if (/phone|mobile|contact|whatsapp/.test(l)) return 'phone';
@@ -571,4 +579,12 @@ export function htmlToTextLines(html: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+}
+
+/** True when a Supabase error means a batch-B column does not exist
+ *  yet (migration not run) — callers retry without that column and
+ *  tell the user, instead of failing the whole save. */
+export function isMissingColumnError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String((err as { message?: string })?.message ?? err ?? '');
+  return /column .* does not exist|Could not find the .* column|schema cache/i.test(msg);
 }

@@ -18,9 +18,33 @@ interface Data {
   commProfiles: Row[]; authUsers: Row[];
 }
 
-const ORANGE = '#f26a36';
-const INK = '#1c2434';
-const MUTED = '#64748b';
+/* ── Colour tokens (single source of truth; mirrored as CSS vars) ────── */
+const C = {
+  bg: '#faf8f3',          // page canvas (warm cream)
+  surface: '#ffffff',     // cards
+  surfaceSoft: '#fbf9f4', // inset panels
+  border: '#e9e1d2',      // warm hairline
+  borderSoft: '#f3ecdd',
+  text: '#1c2434',        // ink
+  muted: '#5d6d84',       // secondary text (readable on cream + white)
+  faint: '#8a97ab',       // decorative / timestamps only
+  accent: '#f26a36',      // brand orange
+  accentDeep: '#ea7c28',
+  accentInk: '#9a3412',   // orange text on light orange
+  accentSoft: '#fdeadd',
+  accentRing: '#fdba9b',
+  success: '#15803d', successBg: '#dcfce7', successInk: '#166534',
+  warning: '#b45309', warningBg: '#fef3c7', warningInk: '#92400e',
+  danger: '#dc2626', dangerBg: '#fee2e2', dangerInk: '#991b1b',
+  info: '#0369a1', infoBg: '#dbeafe', infoInk: '#1e40af',
+  teal: '#0f766e', tealBg: '#ccfbf1', tealInk: '#115e59',
+} as const;
+const ORANGE = C.accent;
+const INK = C.text;
+const MUTED = C.muted;
+/* Fonts loaded in src/app/super-admin/layout.tsx (Sora + Manrope). */
+const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
+const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Section = 'overview' | 'users' | 'approvals' | 'site' | 'performance' | 'calendar' | 'activity';
 
@@ -129,6 +153,10 @@ const I = {
   chart: icon(<><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></>),
   check: icon(<path d="m4.5 12.5 5 5 10-11" />, 16),
   x: icon(<path d="M6 6l12 12M18 6 6 18" />, 15),
+  login: icon(<><path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" /><path d="M4 12h11" /><path d="m11 7 5 5-5 5" /></>, 18),
+  send: icon(<><path d="M21 3 10.5 13.5" /><path d="M21 3 14 21l-3.5-7.5L3 10z" /></>, 18),
+  ticket: icon(<><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2.5 2.5 0 0 0 0-5z" /><path d="M14 6v2M14 11v2M14 16v2" /></>, 18),
+  rocket: icon(<><path d="M5 15c-1.5 1.2-2 5-2 5s3.8-.5 5-2" /><path d="M14 4c3-1.5 7-1 7-1s.5 4-1 7l-8.5 8.5a2.1 2.1 0 0 1-3-3z" /><circle cx="15" cy="9" r="2" /></>, 18),
 };
 
 /* Friendly pen mascot for empty states (inline SVG, gentle float). */
@@ -176,6 +204,37 @@ function fmtTime(v: unknown) {
   if (!v) return '—';
   return new Date(String(v)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
+/** Full readable stamp for log rows, e.g. "16 Dec 2026, 8:41 PM". */
+function fmtDateTime(v: unknown) {
+  if (!v) return '—';
+  const d = new Date(String(v));
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleString('en-IN', {
+    day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
+  });
+}
+function relTime(v: unknown) {
+  if (!v) return '';
+  const then = new Date(String(v)).getTime();
+  if (Number.isNaN(then)) return '';
+  const mins = Math.max(0, Math.round((Date.now() - then) / 60000));
+  if (mins < 1) return 'just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hours = Math.round(mins / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.round(hours / 24);
+  if (days < 30) return `${days}d ago`;
+  const months = Math.round(days / 30);
+  return months < 12 ? `${months}mo ago` : `${Math.round(months / 12)}y ago`;
+}
+function dayLabel(v: unknown) {
+  const d = new Date(String(v));
+  const today = new Date();
+  const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1);
+  if (d.toDateString() === today.toDateString()) return 'Today';
+  if (d.toDateString() === yesterday.toDateString()) return 'Yesterday';
+  return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+}
 
 const SECTION_META: Record<Section, { title: string; desc: string }> = {
   overview: { title: 'Overview', desc: 'Your whole platform at a glance — users, letters, health.' },
@@ -184,54 +243,72 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
   performance: { title: 'Performance', desc: 'Page speed and uptime from the live check, plus product numbers.' },
   calendar: { title: 'Calendar', desc: 'Emails, campaigns and tickets across all users, this month.' },
-  activity: { title: 'Activity', desc: 'Latest emails, logins and campaigns across the platform.' },
+  activity: { title: 'Activity Log', desc: 'One chronological log of logins, campaigns, emails and tickets across the platform.' },
 };
 
 const STYLES = `
-.sa-root{min-height:100dvh;color:${INK};font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+.sa-root{
+  --sa-bg:${C.bg};--sa-surface:${C.surface};--sa-soft:${C.surfaceSoft};
+  --sa-border:${C.border};--sa-border-soft:${C.borderSoft};
+  --sa-text:${C.text};--sa-muted:${C.muted};--sa-faint:${C.faint};
+  --sa-accent:${C.accent};--sa-accent-deep:${C.accentDeep};
+  --sa-accent-ink:${C.accentInk};--sa-accent-soft:${C.accentSoft};--sa-accent-ring:${C.accentRing};
+  --sa-success:${C.success};--sa-success-bg:${C.successBg};--sa-success-ink:${C.successInk};
+  --sa-warning:${C.warning};--sa-warning-bg:${C.warningBg};--sa-warning-ink:${C.warningInk};
+  --sa-danger:${C.danger};--sa-danger-bg:${C.dangerBg};--sa-danger-ink:${C.dangerInk};
+  --sa-info:${C.info};--sa-info-bg:${C.infoBg};--sa-info-ink:${C.infoInk};
+  min-height:100dvh;color:var(--sa-text);
+  font-family:var(--font-manrope),system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
   background:radial-gradient(900px 420px at 88% -10%,rgba(242,106,54,.10),transparent 60%),
-  radial-gradient(700px 380px at -10% 0%,rgba(234,124,40,.07),transparent 55%),#faf8f3}
+  radial-gradient(700px 380px at -10% 0%,rgba(234,124,40,.07),transparent 55%),var(--sa-bg)}
+.sa-root h1,.sa-root h2,.sa-root h3,.sa-brand b,.sa-num{
+  font-family:var(--font-sora),var(--font-manrope),system-ui,sans-serif;letter-spacing:-.015em}
+.sa-root button,.sa-root input,.sa-root select{font-family:inherit}
 .sa-shell{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100dvh}
-.sa-side{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:4px;
-  padding:22px 16px 18px;border-right:1px solid #e9e1d2;background:rgba(255,255,255,.72);backdrop-filter:blur(8px)}
-.sa-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 18px}
-.sa-brand img{border-radius:14px;border:2px solid #fdba9b;box-shadow:0 6px 16px rgba(242,106,54,.25)}
-.sa-brand b{display:block;font-family:var(--font-outfit),system-ui,sans-serif;font-size:18px;letter-spacing:-.01em;line-height:1.15}
-.sa-brand span{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:${ORANGE}}
-.sa-group{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#94a3b8;padding:16px 12px 6px}
+.sa-side{position:sticky;top:0;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
+  padding:22px 16px 18px;border-right:1px solid var(--sa-border);background:rgba(255,255,255,.78);backdrop-filter:blur(8px)}
+.sa-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 18px;min-width:0}
+.sa-brand img{flex:none;border-radius:14px;border:2px solid var(--sa-accent-ring);box-shadow:0 6px 16px rgba(242,106,54,.25)}
+.sa-brand>div{min-width:0}
+.sa-brand b{display:block;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.sa-brand span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.18em;color:var(--sa-accent);line-height:1.5}
+.sa-group{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--sa-faint);padding:16px 12px 6px}
 .sa-nav{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:none;background:none;cursor:pointer;
-  padding:10.5px 12px;border-radius:13px;font-size:14.5px;font-weight:650;color:#475569;
-  transition:background .18s ease,color .18s ease,transform .18s ease;font-family:inherit}
-.sa-nav:hover{background:#f6f1e7;color:${INK};transform:translateX(2px)}
-.sa-nav.on{background:linear-gradient(135deg,#f26a36,#ea7c28);color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.32)}
-.sa-nav .sa-badge{margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;min-width:22px;height:22px;
-  display:grid;place-items:center;font-size:12px;font-weight:800;padding:0 6px}
+  padding:10.5px 12px;border-radius:13px;font-size:14.5px;font-weight:650;color:#46566c;line-height:1.35;
+  transition:background .18s ease,color .18s ease,transform .18s ease}
+.sa-nav svg{flex:none}
+.sa-nav:hover{background:#f6f1e7;color:var(--sa-text);transform:translateX(2px)}
+.sa-nav.on{background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep));color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.32)}
+.sa-nav .sa-badge{margin-left:auto;background:var(--sa-danger);color:#fff;border-radius:999px;min-width:22px;height:22px;
+  display:grid;place-items:center;font-size:12px;font-weight:800;padding:0 6px;flex:none}
 .sa-nav.on .sa-badge{background:#fff;color:#c2410c}
-.sa-side-foot{margin-top:auto;display:grid;gap:4px;padding-top:16px;border-top:1px solid #e9e1d2}
-.sa-side-foot a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:#475569;
+.sa-side-foot{margin-top:auto;display:grid;gap:4px;padding-top:16px;border-top:1px solid var(--sa-border)}
+.sa-side-foot a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:#46566c;
   font-size:13.5px;font-weight:650;text-decoration:none;transition:background .18s ease,color .18s ease}
-.sa-side-foot a:hover{background:#f6f1e7;color:${INK}}
-.sa-main{padding:30px 34px 70px;min-width:0}
+.sa-side-foot a:hover{background:#f6f1e7;color:var(--sa-text)}
+.sa-main{padding:30px 34px 56px;min-width:0}
 .sa-inner{max-width:1120px;margin:0 auto}
-.sa-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
-.sa-head h1{margin:0;font-family:var(--font-outfit),system-ui,sans-serif;font-size:32px;letter-spacing:-.02em}
-.sa-head p{margin:5px 0 0;color:${MUTED};font-size:14.5px;max-width:620px}
-.sa-head-tools{display:flex;align-items:center;gap:12px}
-.sa-updated{color:#94a3b8;font-size:12.5px;font-weight:600}
+.sa-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px 20px;flex-wrap:wrap;margin-bottom:22px}
+.sa-head>div:first-child{min-width:0;flex:1 1 280px}
+.sa-head h1{margin:0;font-size:32px;line-height:1.15;overflow-wrap:anywhere}
+.sa-head p{margin:6px 0 0;color:var(--sa-muted);font-size:14.5px;line-height:1.55;max-width:640px}
+.sa-head-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding-top:4px}
+.sa-updated{color:var(--sa-muted);font-size:12.5px;font-weight:600;white-space:nowrap}
 .sa-btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;border-radius:999px;
-  padding:11px 19px;font-weight:800;font-size:13.5px;font-family:inherit;
+  padding:11px 19px;font-weight:800;font-size:13.5px;line-height:1.3;
   transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
 .sa-btn:active{transform:scale(.97)}
-.sa-btn-primary{background:linear-gradient(135deg,#f26a36,#ea7c28);color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.3)}
+.sa-btn-primary{background:linear-gradient(135deg,var(--sa-accent),var(--sa-accent-deep));color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.3)}
 .sa-btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(242,106,54,.38)}
-.sa-btn-ghost{background:#fff;color:${INK};border:1px solid #e9e1d2}
-.sa-btn-ghost:hover{border-color:#fdba9b;color:#9a3412}
+.sa-btn-ghost{background:var(--sa-surface);color:var(--sa-text);border:1px solid var(--sa-border)}
+.sa-btn-ghost:hover{border-color:var(--sa-accent-ring);color:var(--sa-accent-ink)}
 .sa-btn:disabled{opacity:.55;cursor:wait;transform:none}
 .sa-spin{animation:sa-spin .8s linear infinite}
 @keyframes sa-spin{to{transform:rotate(360deg)}}
 .sa-section{animation:sa-in .38s cubic-bezier(.22,.9,.3,1) both}
 @keyframes sa-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
-.sa-card{background:#fff;border:1px solid #efe7d8;border-radius:20px;padding:22px;
+.sa-card{background:var(--sa-surface);border:1px solid var(--sa-border-soft);border-radius:20px;padding:22px;
   box-shadow:0 6px 24px rgba(30,41,59,.05);transition:transform .2s ease,box-shadow .2s ease}
 .sa-lift:hover{transform:translateY(-3px);box-shadow:0 16px 38px rgba(30,41,59,.11)}
 .sa-grid{display:grid;gap:16px}
@@ -239,61 +316,92 @@ const STYLES = `
 .sa-bar-track{background:#f6f1e7;border-radius:999px;height:9px;overflow:hidden}
 .sa-bar-fill{display:block;height:100%;border-radius:999px;animation:sa-grow .9s cubic-bezier(.22,.9,.3,1) both}
 @keyframes sa-grow{from{width:0}}
-.sa-chip{border:1px solid #e9e1d2;background:#fff;color:#475569;border-radius:999px;padding:8px 16px;
-  font-weight:750;font-size:13px;cursor:pointer;font-family:inherit;transition:all .15s ease}
-.sa-chip:hover{border-color:#fdba9b;color:#9a3412}
-.sa-chip.on{background:#fdeadd;border-color:#fdba9b;color:#9a3412}
-.sa-search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e9e1d2;border-radius:14px;
-  padding:0 15px;max-width:440px;flex:1;min-width:230px;color:#94a3b8;transition:border-color .15s ease,box-shadow .15s ease}
-.sa-search:focus-within{border-color:#fdba9b;box-shadow:0 0 0 4px rgba(242,106,54,.12);color:${ORANGE}}
-.sa-search input{border:none;outline:none;background:none;padding:13px 0;font-size:15px;width:100%;color:${INK};font-family:inherit}
+.sa-chip{border:1px solid var(--sa-border);background:var(--sa-surface);color:#46566c;border-radius:999px;padding:8px 16px;
+  font-weight:750;font-size:13px;cursor:pointer;transition:all .15s ease}
+.sa-chip:hover{border-color:var(--sa-accent-ring);color:var(--sa-accent-ink)}
+.sa-chip.on{background:var(--sa-accent-soft);border-color:var(--sa-accent-ring);color:var(--sa-accent-ink)}
+.sa-search{display:flex;align-items:center;gap:10px;background:var(--sa-surface);border:1px solid var(--sa-border);border-radius:14px;
+  padding:0 15px;max-width:440px;flex:1;min-width:230px;color:var(--sa-faint);transition:border-color .15s ease,box-shadow .15s ease}
+.sa-search:focus-within{border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12);color:var(--sa-accent)}
+.sa-search input{border:none;outline:none;background:none;padding:13px 0;font-size:15px;width:100%;color:var(--sa-text)}
 .sa-table{width:100%;border-collapse:collapse;font-size:14px;min-width:840px}
-.sa-table th{text-align:left;color:${MUTED};font-size:11.5px;letter-spacing:.07em;padding:12px 14px}
-.sa-table td{padding:13px 14px;border-top:1px solid #f6f1e7}
+.sa-table th{text-align:left;color:var(--sa-muted);font-size:11.5px;letter-spacing:.07em;padding:12px 14px;white-space:nowrap}
+.sa-table td{padding:13px 14px;border-top:1px solid var(--sa-border-soft);vertical-align:middle}
 .sa-table tbody tr{transition:background .15s ease}
 .sa-table tbody tr:hover{background:#fffaf4}
-.sa-select{padding:8px 10px;border-radius:10px;border:1px solid #e9e1d2;font-weight:650;font-family:inherit;background:#fff;cursor:pointer}
+.sa-select{padding:8px 10px;border-radius:10px;border:1px solid var(--sa-border);font-weight:650;background:var(--sa-surface);cursor:pointer;color:var(--sa-text)}
 .sa-plan{display:inline-block;border-radius:999px;padding:4px 11px;font-weight:800;font-size:12.5px;text-transform:capitalize}
+.sa-pill{display:inline-flex;align-items:center;gap:5px;border-radius:999px;padding:3px 10px;font-weight:800;font-size:12px;line-height:1.45;text-transform:capitalize;white-space:nowrap}
+.sa-pill.ok{background:var(--sa-success-bg);color:var(--sa-success-ink)}
+.sa-pill.bad{background:var(--sa-danger-bg);color:var(--sa-danger-ink)}
+.sa-pill.wait{background:var(--sa-warning-bg);color:var(--sa-warning-ink)}
+.sa-pill.info{background:var(--sa-info-bg);color:var(--sa-info-ink)}
+.sa-pill.neutral{background:#f6f1e7;color:var(--sa-muted)}
 .sa-page-row{display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:14px;transition:background .15s ease}
 .sa-page-row:hover{background:#fffaf4}
 .sa-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#e2e8f0;transition:background .3s ease}
 .sa-dot.ok{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.16)}
-.sa-dot.bad{background:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.14)}
-.sa-dot.checking{background:${ORANGE};animation:sa-pulse 1s ease-in-out infinite}
+.sa-dot.bad{background:var(--sa-danger);box-shadow:0 0 0 4px rgba(220,38,38,.14)}
+.sa-dot.checking{background:var(--sa-accent);animation:sa-pulse 1s ease-in-out infinite}
 @keyframes sa-pulse{50%{opacity:.35}}
-.sa-open{display:inline-flex;align-items:center;gap:5px;color:#9a3412;font-weight:800;font-size:13px;text-decoration:none;
-  padding:7px 12px;border-radius:999px;background:#fdeadd;transition:background .15s ease,transform .15s ease}
-.sa-open:hover{background:#fdba9b;transform:translateY(-1px)}
+.sa-open{display:inline-flex;align-items:center;gap:5px;color:var(--sa-accent-ink);font-weight:800;font-size:13px;text-decoration:none;
+  padding:7px 12px;border-radius:999px;background:var(--sa-accent-soft);transition:background .15s ease,transform .15s ease;flex:none}
+.sa-open:hover{background:var(--sa-accent-ring);transform:translateY(-1px)}
 .sa-progress{height:10px;background:#f6f1e7;border-radius:999px;overflow:hidden}
-.sa-progress>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#f26a36,#ea7c28);
+.sa-progress>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--sa-accent),var(--sa-accent-deep));
   transition:width .35s ease}
 .sa-mascot{animation:sa-float 3.2s ease-in-out infinite}
 @keyframes sa-float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-8px) rotate(1.5deg)}}
 .sa-empty{text-align:center;padding:38px 22px}
 .sa-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
-.sa-cal-day{min-height:78px;border-radius:14px;padding:8px;min-width:0;background:#fbf9f4;border:1px solid #f6f1e7}
+.sa-cal-day{min-height:78px;border-radius:14px;padding:8px;min-width:0;background:var(--sa-soft);border:1px solid var(--sa-border-soft)}
 .sa-cal-chip{border-radius:7px;padding:2px 7px;font-size:11px;margin-top:5px;font-weight:700;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sa-quick{display:flex;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;font-family:inherit}
+.sa-quick{display:flex;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;color:var(--sa-text)}
 .sa-quick .sa-quick-ic{width:46px;height:46px;flex:none;border-radius:15px;display:grid;place-items:center;color:#fff}
-.sa-quick .sa-quick-go{margin-left:auto;color:#cbd5e1;transition:transform .18s ease,color .18s ease}
-.sa-quick:hover .sa-quick-go{transform:translateX(4px);color:${ORANGE}}
+.sa-quick .sa-quick-go{margin-left:auto;color:#c3ccd9;transition:transform .18s ease,color .18s ease;flex:none}
+.sa-quick:hover .sa-quick-go{transform:translateX(4px);color:var(--sa-accent)}
+.sa-bar-row{display:grid;grid-template-columns:minmax(120px,230px) 1fr 70px;gap:14px;align-items:center}
+.sa-bar-row .sa-bar-name{font-size:14px;font-weight:650;min-width:0;overflow-wrap:anywhere;line-height:1.4}
+.sa-log-day{font-size:12px;font-weight:800;letter-spacing:.12em;color:var(--sa-muted);text-transform:uppercase;margin:22px 4px 10px}
+.sa-log-day:first-child{margin-top:2px}
+.sa-log-list{background:var(--sa-surface);border:1px solid var(--sa-border-soft);border-radius:20px;padding:8px;box-shadow:0 6px 24px rgba(30,41,59,.05)}
+.sa-log-row{display:flex;gap:14px;align-items:flex-start;padding:13px 12px;border-radius:14px;transition:background .15s ease}
+.sa-log-row+.sa-log-row{border-top:1px solid var(--sa-border-soft)}
+.sa-log-row:hover{background:#fffaf4}
+.sa-log-ic{width:40px;height:40px;flex:none;border-radius:13px;display:grid;place-items:center}
+.sa-log-main{flex:1;min-width:0}
+.sa-log-title{font-weight:700;font-size:14.5px;line-height:1.45;overflow-wrap:anywhere}
+.sa-log-sub{color:var(--sa-muted);font-size:13px;line-height:1.5;overflow-wrap:anywhere;margin-top:1px}
+.sa-log-meta{flex:none;text-align:right;display:grid;justify-items:end;gap:4px}
+.sa-log-time{font-size:12.5px;font-weight:650;color:var(--sa-muted);white-space:nowrap}
+.sa-log-rel{font-size:12px;color:var(--sa-faint);white-space:nowrap}
 @media (max-width:900px){
   .sa-shell{grid-template-columns:1fr}
-  .sa-side{position:sticky;top:0;height:auto;z-index:40;padding:12px 14px 10px;border-right:none;border-bottom:1px solid #e9e1d2}
+  .sa-side{position:sticky;top:0;height:auto;overflow:visible;z-index:40;padding:12px 14px 10px;border-right:none;border-bottom:1px solid var(--sa-border)}
   .sa-brand{padding:0 4px 10px}
   .sa-brand img{width:34px;height:34px}
   .sa-group{display:none}
-  .sa-navrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .sa-navrow{display:flex;gap:6px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
   .sa-navrow::-webkit-scrollbar{display:none}
   .sa-nav{width:auto;flex:none;padding:9px 14px}
   .sa-nav:hover{transform:none}
-  .sa-side-foot{display:flex;margin-top:8px;padding-top:10px}
+  .sa-side-foot{display:flex;flex-wrap:wrap;margin-top:8px;padding-top:10px}
   .sa-side-foot a{padding:7px 10px}
-  .sa-main{padding:22px 16px 56px}
+  .sa-main{padding:22px 16px 48px}
   .sa-head h1{font-size:26px}
   .sa-cal-day{min-height:60px;padding:6px}
   .sa-cal-chip{font-size:10px;padding:1px 5px}
+}
+@media (max-width:560px){
+  .sa-head{gap:10px}
+  .sa-head-tools{width:100%;justify-content:space-between}
+  .sa-card{padding:18px}
+  .sa-bar-row{grid-template-columns:1fr 64px;grid-template-rows:auto auto}
+  .sa-bar-row .sa-bar-name{grid-column:1/-1}
+  .sa-log-row{gap:11px;padding:12px 8px}
+  .sa-log-meta{justify-items:end}
+  .sa-log-time{white-space:normal}
 }
 @media (prefers-reduced-motion:reduce){
   .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking{animation:none!important}
@@ -315,6 +423,8 @@ export default function SuperAdminPage() {
   const [checking, setChecking] = useState(false);
   const [checkedCount, setCheckedCount] = useState(0);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
+  const [logFilter, setLogFilter] = useState<'all' | 'login' | 'campaign' | 'email' | 'ticket'>('all');
+  const [logShown, setLogShown] = useState(100);
 
   const load = useCallback(async () => {
     try {
@@ -433,6 +543,75 @@ export default function SuperAdminPage() {
     return { sent, failed, openTickets, letters, health, months };
   }, [data]);
 
+  /* ── Unified activity log ───────────────────────────────────────────
+     Merges logins, campaigns, emails and tickets into one feed,
+     newest first. Deduped by type+id; user attribution via the same
+     users list the rest of the panel uses; no raw IDs ever shown. */
+  const logEntries = useMemo(() => {
+    if (!data) return [];
+    type LogKind = 'login' | 'campaign' | 'email' | 'ticket';
+    interface LogEntry {
+      key: string; kind: LogKind; at: string; title: string; sub: string;
+      pill?: { label: string; cls: 'ok' | 'bad' | 'wait' | 'info' | 'neutral' };
+    }
+    const who = (userId: unknown) => {
+      const u = users.find((x) => x.id === userId);
+      if (!u) return { name: 'Unknown user', email: '' };
+      return { name: u.organisation || u.name || u.email || 'User', email: u.email };
+    };
+    const entries: LogEntry[] = [];
+    const seen = new Set<string>();
+    const push = (e: LogEntry) => {
+      if (!e.at || Number.isNaN(new Date(e.at).getTime())) return;
+      if (seen.has(e.key)) return;
+      seen.add(e.key);
+      entries.push(e);
+    };
+    for (const l of data.logins) {
+      const u = who(l.user_id);
+      push({
+        key: `login:${String(l.id)}`, kind: 'login', at: String(l.created_at),
+        title: `${u.name} signed in`,
+        sub: u.email && u.email !== u.name ? u.email : 'Creative Director dashboard',
+      });
+    }
+    for (const c of data.campaigns) {
+      const u = who(c.user_id);
+      const status = String(c.status || '').trim();
+      push({
+        key: `campaign:${String(c.id)}`, kind: 'campaign',
+        at: String(c.updated_at || c.created_at),
+        title: `Campaign “${String(c.name || 'Untitled')}”`,
+        sub: [u.name, c.subject ? `Subject: ${String(c.subject)}` : ''].filter(Boolean).join(' · '),
+        pill: status ? { label: status, cls: status === 'sent' ? 'ok' : status === 'failed' ? 'bad' : 'info' } : undefined,
+      });
+    }
+    for (const e of data.emails) {
+      const u = who(e.user_id);
+      const sent = e.status === 'sent';
+      push({
+        key: `email:${String(e.id)}`, kind: 'email', at: String(e.created_at),
+        title: `Email to ${String(e.to_name || e.to_email || 'recipient')}`,
+        sub: [e.subject ? String(e.subject) : '', `from ${u.name}`].filter(Boolean).join(' · '),
+        pill: { label: sent ? 'sent' : String(e.status || 'failed'), cls: sent ? 'ok' : 'bad' },
+      });
+    }
+    for (const t of data.tickets) {
+      const u = who(t.user_id);
+      const status = String(t.status || 'open');
+      push({
+        key: `ticket:${String(t.id)}`, kind: 'ticket', at: String(t.created_at),
+        title: `Ticket: ${String(t.subject || 'Support request')}`,
+        sub: [u.name, t.category ? String(t.category) : ''].filter(Boolean).join(' · '),
+        pill: {
+          label: status,
+          cls: status === 'approved' ? 'ok' : status === 'rejected' ? 'bad' : status === 'open' ? 'wait' : 'neutral',
+        },
+      });
+    }
+    return entries.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }, [data, users]);
+
   if (error && !data) {
     return (
       <main className="sa-root" style={{ padding: 32 }}>
@@ -440,7 +619,7 @@ export default function SuperAdminPage() {
         <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/dashboard-logo.png" alt="Swalekhani" width={64} height={64} style={{ borderRadius: 18, border: '2px solid #fdba9b' }} />
-          <h1 style={{ fontSize: 22, fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>Super Admin</h1>
+          <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
             Sign in to the dashboard with your admin account first, then open this page again.
@@ -535,7 +714,7 @@ export default function SuperAdminPage() {
             {navItem('performance', 'Performance', I.gauge)}
             <div className="sa-group">WORK</div>
             {navItem('calendar', 'Calendar', I.calendar)}
-            {navItem('activity', 'Activity', I.pulse)}
+            {navItem('activity', 'Activity Log', I.pulse)}
           </nav>
           <div className="sa-side-foot">
             <Link href="/dashboard">{I.back} Back to dashboard</Link>
@@ -564,8 +743,8 @@ export default function SuperAdminPage() {
               </div>
             </header>
 
-            {notice && <div className="sa-notice" style={{ background: '#dcfce7', color: '#166534' }}>{notice}</div>}
-            {error && <div className="sa-notice" style={{ background: '#fee2e2', color: '#991b1b' }}>{error}</div>}
+            {notice && <div className="sa-notice" style={{ background: C.successBg, color: C.successInk }}>{notice}</div>}
+            {error && <div className="sa-notice" style={{ background: C.dangerBg, color: C.dangerInk }}>{error}</div>}
 
             <div key={section} className="sa-section">
             {section === 'overview' && (
@@ -585,7 +764,7 @@ export default function SuperAdminPage() {
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
                     <div>
                       <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
-                      <div style={{ fontSize: 40, fontWeight: 850, letterSpacing: '-0.03em', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                      <div style={{ fontSize: 40, fontWeight: 850, letterSpacing: '-0.03em', fontFamily: FONT_HEAD }}>
                         <CountUp value={stats.sent + stats.letters} />
                       </div>
                       <div style={{ color: MUTED, fontSize: 13.5 }}>
@@ -621,7 +800,7 @@ export default function SuperAdminPage() {
                         <span style={{ fontSize: 13.5, fontWeight: 650 }}>{label}</span>
                         <button onClick={() => setSection(go)} style={{ background: 'rgba(255,255,255,.75)', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 750, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' }}>Open →</button>
                       </div>
-                      <div style={{ fontSize: 32, fontWeight: 850, margin: '14px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                      <div style={{ fontSize: 32, fontWeight: 850, margin: '14px 0 2px', fontFamily: FONT_HEAD }}>
                         <CountUp value={value} />
                       </div>
                       <div style={{ color: '#4b5563', fontSize: 13 }}>{sub}</div>
@@ -671,7 +850,7 @@ export default function SuperAdminPage() {
                   </div>
                 </section>
 
-                <h3 style={{ margin: '26px 0 12px', fontFamily: 'var(--font-outfit), system-ui, sans-serif', fontSize: 18 }}>Quick actions</h3>
+                <h3 style={{ margin: '26px 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>Quick actions</h3>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))' }}>
                   {([
                     ['users', I.users, '#f26a36', 'Manage users', 'Search accounts, change plans'],
@@ -679,7 +858,7 @@ export default function SuperAdminPage() {
                     ['site', I.globe, '#0369a1', 'View the site', `${ALL_PAGES.length} pages, open or check live`],
                     ['performance', I.gauge, '#b45309', 'Site performance', 'Speed, uptime, slowest pages'],
                     ['calendar', I.calendar, '#15803d', 'Calendar', 'This month across all users'],
-                    ['activity', I.pulse, '#9a3412', 'Recent activity', 'Emails, logins, campaigns'],
+                    ['activity', I.pulse, '#9a3412', 'Activity log', 'Logins, campaigns, emails, tickets'],
                   ] as const).map(([go, ic, colour, title, sub]) => (
                     <button key={go} className="sa-card sa-lift sa-quick" onClick={() => setSection(go)}>
                       <span className="sa-quick-ic" style={{ background: `linear-gradient(135deg, ${colour}, ${colour}cc)` }}>{ic}</span>
@@ -705,8 +884,8 @@ export default function SuperAdminPage() {
                       const max = Math.max(1, users[0]?.emails || 1);
                       const colours = ['#b45309', '#0369a1', '#9a3412', '#0f766e', '#15803d', '#a16207'];
                       return (
-                        <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,220px) 1fr 60px', gap: 14, alignItems: 'center' }}>
-                          <span style={{ fontSize: 14, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div key={u.id} className="sa-bar-row">
+                          <span className="sa-bar-name">
                             {u.organisation || u.name || u.email}
                           </span>
                           <span className="sa-bar-track">
@@ -798,7 +977,7 @@ export default function SuperAdminPage() {
                   ] as const).map(([label, value, sub]) => (
                     <div key={label} className="sa-card sa-lift">
                       <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>{label}</div>
-                      <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                      <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
                         <CountUp value={value} />
                       </div>
                       <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div>
@@ -817,7 +996,7 @@ export default function SuperAdminPage() {
                 {stats.openTickets.length === 0 && (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
                     <PenMascot />
-                    <h3 style={{ margin: '12px 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>All clear, Sanket</h3>
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear, Sanket</h3>
                     <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
                   </section>
                 )}
@@ -850,7 +1029,7 @@ export default function SuperAdminPage() {
                             </button>
                           </div>
                         ) : (
-                          <span style={{ background: t.status === 'approved' ? '#dcfce7' : '#fee2e2', color: t.status === 'approved' ? '#166534' : '#991b1b', borderRadius: 999, padding: '5px 12px', fontWeight: 800, fontSize: 13, textTransform: 'capitalize' }}>{String(t.status)}</span>
+                          <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>{String(t.status)}</span>
                         )}
                       </article>
                     );
@@ -869,7 +1048,7 @@ export default function SuperAdminPage() {
               <>
                 <section className="sa-card" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
                   <div style={{ flex: 1, minWidth: 240 }}>
-                    <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                    <h3 style={{ margin: '0 0 4px', fontFamily: FONT_HEAD }}>
                       {ALL_PAGES.length} pages on the site
                     </h3>
                     <p style={{ margin: 0, color: MUTED, fontSize: 13.5 }}>
@@ -923,7 +1102,7 @@ export default function SuperAdminPage() {
                 {checkList.length === 0 && !checking ? (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
                     <PenMascot />
-                    <h3 style={{ margin: '12px 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>No site check yet</h3>
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>No site check yet</h3>
                     <p style={{ color: MUTED, margin: '0 0 18px' }}>
                       Run one live check and this page fills with page speed, uptime and the slowest pages.
                     </p>
@@ -934,7 +1113,7 @@ export default function SuperAdminPage() {
                     <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
                       <div className="sa-card sa-lift" style={{ background: pagesUp === checkList.length ? '#dcfce7' : '#fef3c7', border: 'none' }}>
                         <div style={{ fontSize: 13.5, fontWeight: 650 }}>Pages up</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
                           <CountUp value={pagesUp} /> <span style={{ fontSize: 18, color: MUTED }}>/ {ALL_PAGES.length}</span>
                         </div>
                         <div style={{ color: '#4b5563', fontSize: 13 }}>
@@ -943,14 +1122,14 @@ export default function SuperAdminPage() {
                       </div>
                       <div className="sa-card sa-lift" style={{ background: '#dbeafe', border: 'none' }}>
                         <div style={{ fontSize: 13.5, fontWeight: 650 }}>Average response</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
                           <CountUp value={avgMs} /> <span style={{ fontSize: 18, color: MUTED }}>ms</span>
                         </div>
                         <div style={{ color: '#4b5563', fontSize: 13 }}>Across {checkList.length} pages checked</div>
                       </div>
                       <div className="sa-card sa-lift" style={{ background: '#ffedd5', border: 'none' }}>
                         <div style={{ fontSize: 13.5, fontWeight: 650 }}>Fastest page</div>
-                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: FONT_HEAD }}>
                           {checkList.length ? Math.min(...checkList.map((p) => p.result.ms)) : 0} <span style={{ fontSize: 18, color: MUTED }}>ms</span>
                         </div>
                         <div style={{ color: '#4b5563', fontSize: 13 }}>
@@ -967,8 +1146,8 @@ export default function SuperAdminPage() {
                       <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Where a visitor waits longest — fix these first.</p>
                       <div style={{ display: 'grid', gap: 13 }}>
                         {slowest.map((p) => (
-                          <div key={p.path} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,240px) 1fr 90px', gap: 14, alignItems: 'center' }}>
-                            <span style={{ fontSize: 14, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          <div key={p.path} className="sa-bar-row">
+                            <span className="sa-bar-name">
                               {p.name} <span style={{ color: MUTED, fontWeight: 500, fontSize: 12.5 }}>{p.path}</span>
                             </span>
                             <span className="sa-bar-track">
@@ -1057,7 +1236,7 @@ export default function SuperAdminPage() {
 
             {section === 'calendar' && (
               <section className="sa-card">
-                <h3 style={{ margin: '0 0 16px', fontFamily: 'var(--font-outfit), system-ui, sans-serif', fontSize: 19 }}>
+                <h3 style={{ margin: '0 0 16px', fontFamily: FONT_HEAD, fontSize: 19 }}>
                   {today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
                 </h3>
                 <div className="sa-cal">
@@ -1073,7 +1252,7 @@ export default function SuperAdminPage() {
                       <strong style={{ fontSize: 13 }}>{d.getDate()}</strong>
                       {emails > 0 && <div className="sa-cal-chip" style={{ background: '#fdeadd', color: '#9a3412' }}>{emails} emails</div>}
                       {campaigns > 0 && <div className="sa-cal-chip" style={{ background: '#dbeafe', color: '#1e40af' }}>{campaigns} campaigns</div>}
-                      {tickets > 0 && <div className="sa-cal-chip" style={{ background: '#fee2e2', color: '#991b1b' }}>{tickets} tickets</div>}
+                      {tickets > 0 && <div className="sa-cal-chip" style={{ background: C.dangerBg, color: C.dangerInk }}>{tickets} tickets</div>}
                     </div>
                   ))}
                 </div>
@@ -1085,53 +1264,92 @@ export default function SuperAdminPage() {
               </section>
             )}
 
-            {section === 'activity' && (
-              <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
-                <section className="sa-card">
-                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.mail}</span> Recent emails
-                  </h3>
-                  {data.emails.slice(0, 10).map((e) => (
-                    <div key={String(e.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
-                      <strong>{String(e.to_name || e.to_email)}</strong>
-                      <div style={{ color: MUTED, fontSize: 13 }}>{String(e.subject)} · {fmtTime(e.created_at)}</div>
-                      <span style={{ background: e.status === 'sent' ? '#dcfce7' : '#fee2e2', color: e.status === 'sent' ? '#166534' : '#991b1b', borderRadius: 999, padding: '2px 9px', fontWeight: 800, fontSize: 12 }}>{String(e.status)}</span>
-                    </div>
-                  ))}
-                  {data.emails.length === 0 && <p style={{ color: MUTED }}>No emails yet.</p>}
-                </section>
-                <section className="sa-card">
-                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.users}</span> Recent logins
-                  </h3>
-                  {data.logins.slice(0, 10).map((l) => {
-                    const user = users.find((u) => u.id === l.user_id);
-                    return (
-                      <div key={String(l.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
-                        <strong>{user?.organisation || user?.email || 'User'}</strong>
-                        <div style={{ color: MUTED, fontSize: 13 }}>{fmtTime(l.created_at)}</div>
-                      </div>
-                    );
-                  })}
-                  {data.logins.length === 0 && <p style={{ color: MUTED }}>No logins recorded.</p>}
-                </section>
-                <section className="sa-card">
-                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
-                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.chart}</span> Recent campaigns
-                  </h3>
-                  {data.campaigns.slice(0, 10).map((c) => {
-                    const user = users.find((u) => u.id === c.user_id);
-                    return (
-                      <div key={String(c.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
-                        <strong>{String(c.name)}</strong>
-                        <div style={{ color: MUTED, fontSize: 13 }}>{user?.organisation || user?.email || ''} · {fmtTime(c.updated_at)}</div>
-                      </div>
-                    );
-                  })}
-                  {data.campaigns.length === 0 && <p style={{ color: MUTED }}>No campaigns yet.</p>}
-                </section>
-              </div>
-            )}
+            {section === 'activity' && (() => {
+              const kinds = [
+                ['all', 'All', logEntries.length],
+                ['login', 'Logins', logEntries.filter((e) => e.kind === 'login').length],
+                ['campaign', 'Campaigns', logEntries.filter((e) => e.kind === 'campaign').length],
+                ['email', 'Emails', logEntries.filter((e) => e.kind === 'email').length],
+                ['ticket', 'Tickets', logEntries.filter((e) => e.kind === 'ticket').length],
+              ] as const;
+              const filtered = logFilter === 'all'
+                ? logEntries
+                : logEntries.filter((e) => e.kind === logFilter);
+              const visible = filtered.slice(0, logShown);
+              const iconFor = (kind: string) =>
+                kind === 'login' ? I.login : kind === 'campaign' ? I.rocket : kind === 'email' ? I.send : I.ticket;
+              const tintFor = (kind: string) =>
+                kind === 'login'
+                  ? { background: C.infoBg, color: C.infoInk }
+                  : kind === 'campaign'
+                    ? { background: C.accentSoft, color: C.accentInk }
+                    : kind === 'email'
+                      ? { background: C.successBg, color: C.successInk }
+                      : { background: C.warningBg, color: C.warningInk };
+              const groups: { day: string; rows: typeof visible }[] = [];
+              for (const e of visible) {
+                const day = dayLabel(e.at);
+                const last = groups[groups.length - 1];
+                if (last && last.day === day) last.rows.push(e);
+                else groups.push({ day, rows: [e] });
+              }
+              return (
+                <>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
+                    {kinds.map(([key, label, count]) => (
+                      <button key={key}
+                        className={`sa-chip${logFilter === key ? ' on' : ''}`}
+                        onClick={() => { setLogFilter(key); setLogShown(100); }}>
+                        {label} ({count})
+                      </button>
+                    ))}
+                  </div>
+                  {visible.length === 0 ? (
+                    <section className="sa-card sa-empty">
+                      <PenMascot size={80} />
+                      <h3 style={{ margin: '12px 0 4px' }}>Nothing logged yet</h3>
+                      <p style={{ color: MUTED, margin: 0 }}>
+                        {logFilter === 'all'
+                          ? 'Logins, campaigns, emails and tickets will appear here as they happen.'
+                          : 'No entries of this type yet. Try another filter.'}
+                      </p>
+                    </section>
+                  ) : (
+                    <>
+                      {groups.map((g) => (
+                        <div key={g.day}>
+                          <div className="sa-log-day">{g.day}</div>
+                          <div className="sa-log-list">
+                            {g.rows.map((e) => (
+                              <div key={e.key} className="sa-log-row">
+                                <span className="sa-log-ic" style={tintFor(e.kind)}>{iconFor(e.kind)}</span>
+                                <span className="sa-log-main">
+                                  <span className="sa-log-title" style={{ display: 'block' }}>{e.title}</span>
+                                  {e.sub && <span className="sa-log-sub" style={{ display: 'block' }}>{e.sub}</span>}
+                                </span>
+                                <span className="sa-log-meta">
+                                  {e.pill && <span className={`sa-pill ${e.pill.cls}`}>{e.pill.label}</span>}
+                                  <span className="sa-log-time">{fmtDateTime(e.at)}</span>
+                                  <span className="sa-log-rel">{relTime(e.at)}</span>
+                                </span>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                      {filtered.length > visible.length && (
+                        <div style={{ textAlign: 'center', marginTop: 18 }}>
+                          <button className="sa-btn sa-btn-ghost"
+                            onClick={() => setLogShown((n) => n + 100)}>
+                            Show more ({filtered.length - visible.length} older entries)
+                          </button>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </>
+              );
+            })()}
             </div>
           </div>
         </div>

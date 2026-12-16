@@ -8,8 +8,9 @@ import { useSiteLang } from '@/lib/site-i18n/context';
 export default function Footer() {
   const { t } = useSiteLang();
   const pathname = usePathname();
-  // Dashboard has its own shell — no site footer inside the app.
+  // Dashboard and Super Admin have their own shells — no site footer inside the app.
   if (pathname === '/dashboard' || pathname.startsWith('/dashboard/')) return null;
+  if (pathname === '/super-admin' || pathname.startsWith('/super-admin/')) return null;
   return (
     <footer className="relative z-10 border-t border-slate-200 dark:border-white/10 bg-white dark:bg-[#0d1117]">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">

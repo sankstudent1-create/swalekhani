@@ -33,13 +33,18 @@ const ADMIN_EMAILS = new Set([
 
 async function requireAdmin(req: Request) {
   const { email, userId, emailConfirmedAt } = await requireDashboardUser(req);
-  if (!ADMIN_EMAILS.has(email.toLowerCase())) throw new Error('FORBIDDEN');
+  // Distinct reasons (caller's own email is safe to echo back) so the
+  // panel can tell the user exactly what to fix instead of a generic
+  // "sign in with your admin account" for every failure.
+  if (!ADMIN_EMAILS.has(email.toLowerCase())) {
+    throw new Error(`FORBIDDEN_NOT_ADMIN:${email}`);
+  }
   // The admin gate is an email allowlist, so the email must be
   // proven owned: an unconfirmed account that merely typed an
   // admin address at signup must not pass. (If this locks Sanket
   // out, the admin account's email needs confirming in Supabase
   // Auth — see the security report. Fail closed on purpose.)
-  if (!emailConfirmedAt) throw new Error('FORBIDDEN');
+  if (!emailConfirmedAt) throw new Error(`FORBIDDEN_UNCONFIRMED:${email}`);
   // Optional stronger gate: SUPER_ADMIN_USER_IDS (comma-separated
   // auth user UUIDs). When set, the user ID must also be listed.
   const allowedIds = (process.env.SUPER_ADMIN_USER_IDS || '')
@@ -47,7 +52,7 @@ async function requireAdmin(req: Request) {
     .map((v) => v.trim().toLowerCase())
     .filter(Boolean);
   if (allowedIds.length && !allowedIds.includes(userId.toLowerCase())) {
-    throw new Error('FORBIDDEN');
+    throw new Error(`FORBIDDEN_NOT_ADMIN:${email}`);
   }
   return { email, userId };
 }
@@ -56,6 +61,22 @@ function adminError(err: unknown): Response {
   const msg = err instanceof Error ? err.message : '';
   if (msg === 'UNAUTHORIZED') {
     return Response.json({ error: 'Please log in again.' }, { status: 401 });
+  }
+  if (msg.startsWith('FORBIDDEN_NOT_ADMIN:')) {
+    const email = msg.slice('FORBIDDEN_NOT_ADMIN:'.length);
+    return Response.json(
+      { error: `Signed in as ${email}, which is not an admin account.` },
+      { status: 403 }
+    );
+  }
+  if (msg.startsWith('FORBIDDEN_UNCONFIRMED:')) {
+    const email = msg.slice('FORBIDDEN_UNCONFIRMED:'.length);
+    return Response.json(
+      {
+        error: `Admin email ${email} is not confirmed yet. Confirm it, then sign in again.`,
+      },
+      { status: 403 }
+    );
   }
   if (msg === 'FORBIDDEN') {
     return Response.json(

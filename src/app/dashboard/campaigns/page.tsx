@@ -132,6 +132,9 @@ function CampaignBuilder() {
   // newest month when many; filtering opens matches). Once the user
   // toggles, the explicit set is honoured exactly.
   const [openGroups, setOpenGroups] = useState<Set<string> | null>(null);
+  // Show-more pagination: latest campaigns first, older revealed in
+  // batches so nothing looks missing behind collapsed months.
+  const [visibleCampaignCount, setVisibleCampaignCount] = useState(5);
   // Campaign accordion: one campaign expanded at a time.
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
   const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
@@ -718,11 +721,21 @@ function CampaignBuilder() {
             (!q || c.name.toLowerCase().includes(q) || (c.subject || '').toLowerCase().includes(q))
         );
         const statuses = [...new Set(campaigns.map((c) => c.status))];
-        // Group by month of last update, newest first. Compact by
-        // default: with many campaigns only the newest month starts
-        // open; search/filter opens everything that matches.
+        // Show-more: latest campaigns first (list is sorted by last
+        // update). Searching/filtering shows every match; otherwise
+        // reveal in batches. The campaign open in the wizard is
+        // always included so it never disappears from the list.
+        const filtering = Boolean(q) || campaignStatus !== 'all';
+        let visible = filtering ? filtered : filtered.slice(0, visibleCampaignCount);
+        if (!filtering && campaignId && !visible.some((c) => c.id === campaignId)) {
+          const openIdx = filtered.findIndex((c) => c.id === campaignId);
+          if (openIdx >= 0) visible = filtered.slice(0, openIdx + 1);
+        }
+        // Group the visible campaigns by month of last update,
+        // newest first. Visible groups start open — Show more, not
+        // month collapse, controls how many campaigns are listed.
         const groups = new Map<string, Campaign[]>();
-        for (const c of filtered) {
+        for (const c of visible) {
           const d = new Date(c.updated_at || c.created_at);
           const key = Number.isNaN(d.getTime())
             ? 'Earlier'
@@ -730,13 +743,12 @@ function CampaignBuilder() {
           groups.set(key, [...(groups.get(key) ?? []), c]);
         }
         const groupKeys = [...groups.keys()];
-        const isOpen = (key: string, idx: number) => {
+        const isOpen = (key: string) => {
           if (openGroups !== null) return openGroups.has(key);
-          if (q || campaignStatus !== 'all') return true;
-          return campaigns.length <= 8 || idx === 0;
+          return true;
         };
-        const toggleGroup = (key: string, idx: number) => {
-          const current = new Set(groupKeys.filter((k, i) => isOpen(k, i)));
+        const toggleGroup = (key: string) => {
+          const current = new Set(groupKeys.filter((k) => isOpen(k)));
           if (current.has(key)) current.delete(key);
           else current.add(key);
           setOpenGroups(current);
@@ -751,7 +763,7 @@ function CampaignBuilder() {
                   className={styles.input}
                   style={{ paddingLeft: 38, paddingTop: 9, paddingBottom: 9 }}
                   value={campaignSearch}
-                  onChange={(e) => { setCampaignSearch(e.target.value); setOpenGroups(null); }}
+                  onChange={(e) => { setCampaignSearch(e.target.value); setOpenGroups(null); setVisibleCampaignCount(5); }}
                   placeholder="Search campaigns…"
                   aria-label="Search campaigns"
                 />
@@ -763,7 +775,7 @@ function CampaignBuilder() {
                 className={styles.select}
                 style={{ flex: '0 1 160px', width: 'auto', paddingTop: 9, paddingBottom: 9 }}
                 value={campaignStatus}
-                onChange={(e) => { setCampaignStatus(e.target.value); setOpenGroups(null); }}
+                onChange={(e) => { setCampaignStatus(e.target.value); setOpenGroups(null); setVisibleCampaignCount(5); }}
                 aria-label="Filter by status"
               >
                 <option value="all">All statuses</option>
@@ -798,14 +810,14 @@ function CampaignBuilder() {
               </div>
             ) : (
               groupKeys.map((key, gi) => {
-                const open = isOpen(key, gi);
+                const open = isOpen(key);
                 const items = groups.get(key) ?? [];
                 return (
                   <div key={key} style={{ marginTop: gi ? 14 : 0 }}>
                     <button
                       type="button"
                       className={`${styles.groupHead} ${open ? '' : styles.groupHeadClosed}`}
-                      onClick={() => toggleGroup(key, gi)}
+                      onClick={() => toggleGroup(key)}
                       aria-expanded={open}
                     >
                       <IconChevronDown size={17} />
@@ -884,6 +896,35 @@ function CampaignBuilder() {
                   </div>
                 );
               })
+            )}
+            {filtered.length > 0 && (
+              <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
+                <span className={styles.muted} style={{ fontSize: 12.5 }}>
+                  Showing {visible.length} of {filtered.length} campaign{filtered.length === 1 ? '' : 's'}
+                  {filtering && filtered.length !== campaigns.length
+                    ? ` matching your search/filter (${campaigns.length} total)`
+                    : ''}
+                </span>
+                <div className={styles.spacer} />
+                {!filtering && visible.length < filtered.length && (
+                  <button
+                    type="button"
+                    className={`${styles.btn} ${styles.btnSmall}`}
+                    onClick={() => setVisibleCampaignCount((n) => n + 10)}
+                  >
+                    Show more campaigns ({filtered.length - visible.length} older)
+                  </button>
+                )}
+                {!filtering && visibleCampaignCount > 5 && (
+                  <button
+                    type="button"
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    onClick={() => setVisibleCampaignCount(5)}
+                  >
+                    Show less
+                  </button>
+                )}
+              </div>
             )}
           </div>
         );

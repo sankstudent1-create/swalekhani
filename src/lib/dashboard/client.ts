@@ -374,25 +374,57 @@ export function detectSmtp(email: string): {
   };
 }
 
-/** Call a dashboard server API with the signed-in user's access token. */
+/** Call a dashboard server API with the signed-in user's access token.
+ *  Refreshes the session first when the access token is expired or
+ *  about to expire, and retries once after a refresh on a 401 — an
+ *  idle tab must not fail every API call until manual re-login. */
 export async function dashboardApi<T>(path: string, init?: RequestInit): Promise<T> {
   const supabase = getDashboardClient();
-  const { data } = await supabase.auth.getSession();
-  const token = data.session?.access_token;
+
+  async function freshToken(forceRefresh: boolean): Promise<string | null> {
+    const { data } = await supabase.auth.getSession();
+    const session = data.session;
+    if (!session) return null;
+    const expiresAtMs = (session.expires_at ?? 0) * 1000;
+    const expiringSoon = !expiresAtMs || expiresAtMs - Date.now() < 60_000;
+    if (forceRefresh || expiringSoon) {
+      const { data: refreshed } = await supabase.auth.refreshSession();
+      if (refreshed.session?.access_token) return refreshed.session.access_token;
+      // Refresh failed: fall back to the existing token only if it
+      // has not actually expired yet.
+      if (expiresAtMs > Date.now()) return session.access_token;
+      return null;
+    }
+    return session.access_token;
+  }
+
+  async function attempt(token: string): Promise<Response> {
+    const bust =
+      !init?.method || init.method === 'GET'
+        ? `${path}${path.includes('?') ? '&' : '?'}_t=${Date.now()}`
+        : path;
+    return fetch(bust, {
+      cache: 'no-store',
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+        ...(init?.headers || {}),
+      },
+    });
+  }
+
+  const token = await freshToken(false);
   if (!token) throw new Error('Please log in again.');
-  const bust =
-    !init?.method || init.method === 'GET'
-      ? `${path}${path.includes('?') ? '&' : '?'}_t=${Date.now()}`
-      : path;
-  const res = await fetch(bust, {
-    cache: 'no-store',
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: `Bearer ${token}`,
-      ...(init?.headers || {}),
-    },
-  });
+  let res = await attempt(token);
+  if (res.status === 401) {
+    // Token may have expired between getSession and the request, or
+    // the stored session is stale. Refresh once and retry once; a
+    // 401 means the server rejected before processing, so replaying
+    // the same JSON body is safe.
+    const retryToken = await freshToken(true);
+    if (retryToken && retryToken !== token) res = await attempt(retryToken);
+  }
   const json = (await res.json().catch(() => ({}))) as T & { error?: string };
   if (!res.ok) throw new Error(json.error || `Request failed (${res.status}).`);
   return json;

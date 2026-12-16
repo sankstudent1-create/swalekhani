@@ -26,7 +26,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
     </div>
   ),
 });
-import { CD_PLANS, dashboardApi } from '@/lib/dashboard/client';
+import { CD_PLANS, dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import { csvCell } from '@/lib/security/csv';
 
 interface Row { [k: string]: unknown }
@@ -640,6 +640,8 @@ const STYLES = `
 export default function SuperAdminPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
+  // undefined = still checking, null = no session on this browser.
+  const [signedInEmail, setSignedInEmail] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState('');
   const [section, setSection] = useState<Section>('overview');
   const [search, setSearch] = useState('');
@@ -684,9 +686,18 @@ export default function SuperAdminPage() {
     try {
       const d = await dashboardApi<Data>('/api/super-admin');
       setData(d);
+      setError('');
       setLastUpdated(new Date());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load admin data.');
+      // Show who this browser is actually signed in as, so a wrong
+      // account / stale session is obvious instead of guesswork.
+      try {
+        const { data: sessionData } = await getDashboardClient().auth.getSession();
+        setSignedInEmail(sessionData.session?.user?.email ?? null);
+      } catch {
+        setSignedInEmail(null);
+      }
     }
   }, []);
   useEffect(() => { load(); }, [load]);
@@ -1130,6 +1141,15 @@ export default function SuperAdminPage() {
   }, [data, users]);
 
   if (error && !data) {
+    const notAdmin = error.includes('is not an admin account');
+    const unconfirmed = error.includes('is not confirmed yet');
+    const nextStep = notAdmin
+      ? 'Sign out of this account, then sign in with your admin account and open this page again.'
+      : unconfirmed
+        ? 'Open the confirmation email for this admin address and confirm it, then sign in again.'
+        : signedInEmail
+          ? 'Your session may have expired. Sign in again with your admin account, then open this page again.'
+          : 'Sign in to the dashboard with your admin account first, then open this page again.';
     return (
       <main className="sa-root" style={{ padding: 32 }}>
         <style>{STYLES}</style>
@@ -1139,11 +1159,33 @@ export default function SuperAdminPage() {
           <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
-            Sign in to the dashboard with your admin account first, then open this page again.
+            {signedInEmail === undefined
+              ? 'Checking who is signed in on this browser…'
+              : signedInEmail
+                ? <>Signed in on this browser as <strong>{signedInEmail}</strong>.</>
+                : 'Not signed in on this browser.'}
           </p>
-          <Link href="/dashboard/login" className="sa-btn sa-btn-primary" style={{ textDecoration: 'none' }}>
-            Go to dashboard login
-          </Link>
+          <p style={{ color: MUTED, fontSize: 14 }}>{nextStep}</p>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'center', flexWrap: 'wrap' }}>
+            <Link href="/dashboard/login" className="sa-btn sa-btn-primary" style={{ textDecoration: 'none' }}>
+              Go to dashboard login
+            </Link>
+            {signedInEmail && (
+              <button
+                type="button"
+                className="sa-btn"
+                onClick={async () => {
+                  try { await getDashboardClient().auth.signOut(); } catch { /* go to login anyway */ }
+                  window.location.href = '/dashboard/login';
+                }}
+              >
+                Sign out and switch account
+              </button>
+            )}
+            <button type="button" className="sa-btn" onClick={() => { setError(''); load(); }}>
+              Try again
+            </button>
+          </div>
         </div>
       </main>
     );

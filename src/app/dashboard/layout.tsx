@@ -21,7 +21,7 @@ const manrope = Manrope({
 const fontVars = `${jakarta.variable} ${manrope.variable}`;
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { getDashboardClient } from '@/lib/dashboard/client';
+import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo } from './logo';
 import {
@@ -88,7 +88,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           },
           { onConflict: 'id', ignoreDuplicates: true }
         );
-        await supabase.from('cd_login_logs').insert({ user_id: user.id, event: 'login' });
+        // Server route records IP / device / location headers too
+        // (Super Admin activity analysis); best-effort, never blocks UI.
+        await dashboardApi('/api/dashboard/login-log', { method: 'POST' }).catch(() => {});
       }
     });
     return () => {

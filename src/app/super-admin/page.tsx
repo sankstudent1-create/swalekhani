@@ -9,13 +9,14 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
-import { dashboardApi } from '@/lib/dashboard/client';
+import { CD_PLANS, dashboardApi } from '@/lib/dashboard/client';
 
 interface Row { [k: string]: unknown }
 interface Data {
   profiles: Row[]; campaigns: Row[]; databases: Row[]; tickets: Row[];
   emails: Row[]; usage: Row[]; logins: Row[]; templates: Row[];
   commProfiles: Row[]; authUsers: Row[];
+  newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
 }
 
 /* ── Colour tokens (single source of truth; mirrored as CSS vars) ────── */
@@ -157,6 +158,17 @@ const I = {
   send: icon(<><path d="M21 3 10.5 13.5" /><path d="M21 3 14 21l-3.5-7.5L3 10z" /></>, 18),
   ticket: icon(<><path d="M4 8a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a2.5 2.5 0 0 0 0 5v1a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-1a2.5 2.5 0 0 0 0-5z" /><path d="M14 6v2M14 11v2M14 16v2" /></>, 18),
   rocket: icon(<><path d="M5 15c-1.5 1.2-2 5-2 5s3.8-.5 5-2" /><path d="M14 4c3-1.5 7-1 7-1s.5 4-1 7l-8.5 8.5a2.1 2.1 0 0 1-3-3z" /><circle cx="15" cy="9" r="2" /></>, 18),
+  alert: icon(<><path d="M12 3 2.5 20h19z" /><path d="M12 9.5V14" /><circle cx="12" cy="17.2" r="0.6" fill="currentColor" /></>, 18),
+  trash: icon(<><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" /><path d="M10 11v6M14 11v6" /></>, 16),
+  pencil: icon(<><path d="M16.5 4.5a2.1 2.1 0 0 1 3 3L8 19l-4 1 1-4z" /></>, 15),
+  download: icon(<><path d="M12 4v11M7 11l5 5 5-5" /><path d="M4 20h16" /></>, 16),
+  ban: icon(<><circle cx="12" cy="12" r="9" /><path d="M5.5 5.5l13 13" /></>, 16),
+  pin: icon(<><path d="M12 21s-7-5.6-7-11a7 7 0 0 1 14 0c0 5.4-7 11-7 11z" /><circle cx="12" cy="10" r="2.6" /></>, 16),
+  device: icon(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>, 16),
+  shield: icon(<><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6z" /><path d="m9 12 2 2 4-4.5" /></>, 18),
+  database: icon(<><ellipse cx="12" cy="5.5" rx="8" ry="3" /><path d="M4 5.5v13c0 1.7 3.6 3 8 3s8-1.3 8-3v-13" /><path d="M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3" /></>, 17),
+  clock: icon(<><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3.5 2" /></>, 16),
+  eye: icon(<><path d="M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7-9.5-7-9.5-7z" /><circle cx="12" cy="12" r="3" /></>, 16),
 };
 
 /* Friendly pen mascot for empty states (inline SVG, gentle float). */
@@ -403,6 +415,41 @@ const STYLES = `
   .sa-log-meta{justify-items:end}
   .sa-log-time{white-space:normal}
 }
+.sa-alert{display:flex;gap:13px;align-items:flex-start;padding:15px 17px;border-radius:16px;border:1px solid;margin-bottom:10px;animation:sa-in .35s ease both}
+.sa-alert.high{background:var(--sa-danger-bg);border-color:#fecaca;color:var(--sa-danger-ink)}
+.sa-alert.medium{background:var(--sa-warning-bg);border-color:#fde68a;color:var(--sa-warning-ink)}
+.sa-alert.info{background:var(--sa-info-bg);border-color:#bfdbfe;color:var(--sa-info-ink)}
+.sa-alert button{margin-left:auto;flex:none;background:rgba(255,255,255,.75);border:none;border-radius:999px;padding:7px 13px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;color:inherit}
+.sa-overlay{position:fixed;inset:0;background:rgba(28,36,52,.45);backdrop-filter:blur(3px);z-index:80;animation:sa-fade .2s ease both}
+@keyframes sa-fade{from{opacity:0}}
+.sa-drawer{position:fixed;top:0;right:0;height:100dvh;width:min(560px,96vw);background:var(--sa-bg);z-index:90;overflow-y:auto;
+  box-shadow:-24px 0 60px rgba(28,36,52,.25);padding:24px 24px 44px;animation:sa-slide .32s cubic-bezier(.22,.9,.3,1) both}
+@keyframes sa-slide{from{transform:translateX(60px);opacity:0}}
+.sa-modal{position:fixed;inset:0;z-index:100;display:grid;place-items:center;padding:18px}
+.sa-modal-card{background:var(--sa-surface);border-radius:22px;padding:26px;width:min(460px,100%);box-shadow:0 30px 80px rgba(28,36,52,.35);animation:sa-in .3s ease both}
+.sa-field{display:grid;gap:6px;font-size:13px;font-weight:700;color:var(--sa-muted)}
+.sa-input{border:1px solid var(--sa-border);border-radius:12px;padding:11px 13px;font-size:14.5px;background:var(--sa-surface);color:var(--sa-text);font-family:inherit;width:100%;box-sizing:border-box}
+.sa-input:focus{outline:none;border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12)}
+.sa-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sa-kv>div{background:var(--sa-soft);border:1px solid var(--sa-border-soft);border-radius:14px;padding:12px 14px}
+.sa-kv span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--sa-muted);text-transform:uppercase}
+.sa-kv strong{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
+.sa-mini-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--sa-border-soft);font-size:14px}
+.sa-icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--sa-border);background:var(--sa-surface);cursor:pointer;color:var(--sa-muted);transition:all .15s ease;flex:none}
+.sa-icon-btn:hover{color:var(--sa-danger);border-color:#fecaca;background:#fff5f5}
+.sa-icon-btn.safe:hover{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring);background:var(--sa-accent-soft)}
+.sa-cal2{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.sa-cal2-day{min-height:86px;border-radius:14px;padding:8px;min-width:0;background:var(--sa-soft);border:1px solid var(--sa-border-soft);cursor:pointer;text-align:left;font-family:inherit;color:var(--sa-text);transition:transform .15s ease,border-color .15s ease}
+.sa-cal2-day:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring)}
+.sa-cal2-day.sel{border:2px solid var(--sa-accent);background:#fff7ed}
+.sa-dots{display:flex;gap:4px;flex-wrap:wrap;margin-top:7px}
+.sa-dots i{width:8px;height:8px;border-radius:50%;display:block}
+.sa-counts{font-size:11px;color:var(--sa-muted);font-weight:700;margin-top:5px;line-height:1.5;overflow-wrap:anywhere}
+.sa-gsearch{position:relative;flex:1;min-width:220px;max-width:430px}
+.sa-gresults{position:absolute;top:calc(100% + 8px);left:0;right:0;background:var(--sa-surface);border:1px solid var(--sa-border);border-radius:16px;box-shadow:0 24px 60px rgba(28,36,52,.18);padding:8px;z-index:60;max-height:380px;overflow-y:auto}
+.sa-gresults button{display:flex;width:100%;gap:10px;align-items:center;text-align:left;border:none;background:none;padding:10px;border-radius:11px;cursor:pointer;font-family:inherit;color:var(--sa-text);font-size:14px}
+.sa-gresults button:hover{background:#fffaf4}
+@media (max-width:640px){.sa-cal2-day{min-height:64px;padding:6px}.sa-counts{display:none}.sa-drawer{padding:18px 16px 40px}}
 @media (prefers-reduced-motion:reduce){
   .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking{animation:none!important}
   .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go{transition:none!important}
@@ -425,6 +472,20 @@ export default function SuperAdminPage() {
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'login' | 'campaign' | 'email' | 'ticket'>('all');
   const [logShown, setLogShown] = useState(100);
+  const [logQuery, setLogQuery] = useState('');
+  const [activityTab, setActivityTab] = useState<'log' | 'ips'>('log');
+  const [drawerUserId, setDrawerUserId] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState<null | {
+    title: string; body: string; confirmLabel: string; danger?: boolean;
+    run: () => Promise<void> | void;
+  }>(null);
+  const [selectedTickets, setSelectedTickets] = useState<Set<string>>(new Set());
+  const [calCursor, setCalCursor] = useState(() => {
+    const n = new Date();
+    return { y: n.getFullYear(), m: n.getMonth() };
+  });
+  const [selectedDay, setSelectedDay] = useState<string>(() => new Date().toDateString());
+  const [globalQuery, setGlobalQuery] = useState('');
 
   const load = useCallback(async () => {
     try {
@@ -454,6 +515,34 @@ export default function SuperAdminPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed.');
     } finally { setBusy(''); }
+  }
+
+  function askConfirm(title: string, body: string, confirmLabel: string, danger: boolean,
+    run: () => Promise<void> | void) {
+    setConfirm({ title, body, confirmLabel, danger, run });
+  }
+  function askDelete(table: string, id: unknown, label: string, extra = '') {
+    askConfirm(
+      `Delete this ${label}?`,
+      `“${label}” will be permanently deleted.${extra} This cannot be undone.`,
+      'Delete permanently', true,
+      () => act({ action: 'delete-row', table, id: String(id), label }, `del-${String(id)}`)
+    );
+  }
+  function exportUsersCsv() {
+    const head = 'email,name,organisation,plan,suspended,campaigns,databases,people,emails_sent,emails_failed,templates,joined,last_login';
+    const lines = users.map((u) => [
+      u.email, u.name, u.organisation, u.plan, u.suspended ? 'yes' : 'no',
+      u.campaigns, u.databases, u.people, u.sent, u.failed, u.templates,
+      u.created ? String(u.created).slice(0, 10) : '',
+      u.lastLogin ? String(u.lastLogin).slice(0, 10) : '',
+    ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    const blob = new Blob([[head, ...lines].join('\n')], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'swalekhani-users.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
   }
 
   /* Live site check: fetch every page same-origin, 6 at a time. */
@@ -495,22 +584,43 @@ export default function SuperAdminPage() {
     return data.authUsers.map((u) => {
       const profile = data.profiles.find((p) => p.id === u.id) || {};
       const orgs = data.commProfiles.filter((c) => c.user_id === u.id);
+      const myEmails = data.emails.filter((c) => c.user_id === u.id);
+      const bannedUntil = u.banned_until ? new Date(String(u.banned_until)).getTime() : 0;
       return {
         id: String(u.id),
         email: String(u.email || ''),
-        name: String(profile.full_name || orgs[0]?.name || ''),
-        organisation: String(profile.organisation || orgs[0]?.organisation || ''),
+        // Account identity first. A sender-profile organisation (e.g. a
+        // client letterhead created under this account) is only a
+        // secondary label — never the account's name. This was the
+        // "Sarthi sent most" bug: the admin account was labelled by
+        // one of its sender profiles instead of admin@swt.com.
+        name: String(profile.full_name || ''),
+        organisation: String(profile.organisation || ''),
+        senderOrgs: orgs.map((o) => String(o.organisation || o.name || '')).filter(Boolean),
         plan: String(profile.plan || 'free'),
         created: u.created_at,
         lastLogin: u.last_sign_in_at,
+        provider: String(u.provider || 'email'),
+        suspended: bannedUntil > Date.now(),
+        profile: {
+          full_name: String(profile.full_name || ''),
+          organisation: String(profile.organisation || ''),
+          phone: String(profile.phone || ''),
+          role_title: String(profile.role_title || ''),
+          city: String(profile.city || ''),
+        },
         campaigns: data.campaigns.filter((c) => c.user_id === u.id).length,
         databases: data.databases.filter((c) => c.user_id === u.id).length,
         people: data.databases.filter((c) => c.user_id === u.id)
           .reduce((a, c) => a + Number(c.row_count || 0), 0),
-        emails: data.emails.filter((c) => c.user_id === u.id).length,
+        emails: myEmails.length,
+        sent: myEmails.filter((e) => e.status === 'sent').length,
+        failed: myEmails.filter((e) => e.status !== 'sent').length,
         templates: data.templates.filter((c) => c.owner_id === u.id).length,
+        tickets: data.tickets.filter((t) => t.user_id === u.id).length,
+        logins: data.logins.filter((l) => l.user_id === u.id && l.event === 'login').length,
       };
-    }).sort((a, b) => b.emails + b.campaigns - (a.emails + a.campaigns));
+    }).sort((a, b) => b.sent - a.sent || b.campaigns - a.campaigns);
   }, [data]);
 
   const stats = useMemo(() => {
@@ -552,12 +662,13 @@ export default function SuperAdminPage() {
     type LogKind = 'login' | 'campaign' | 'email' | 'ticket';
     interface LogEntry {
       key: string; kind: LogKind; at: string; title: string; sub: string;
+      meta?: string; userEmail: string; ip: string;
       pill?: { label: string; cls: 'ok' | 'bad' | 'wait' | 'info' | 'neutral' };
     }
     const who = (userId: unknown) => {
       const u = users.find((x) => x.id === userId);
       if (!u) return { name: 'Unknown user', email: '' };
-      return { name: u.organisation || u.name || u.email || 'User', email: u.email };
+      return { name: u.email || u.name || 'User', email: u.email };
     };
     const entries: LogEntry[] = [];
     const seen = new Set<string>();
@@ -569,11 +680,29 @@ export default function SuperAdminPage() {
     };
     for (const l of data.logins) {
       const u = who(l.user_id);
-      push({
-        key: `login:${String(l.id)}`, kind: 'login', at: String(l.created_at),
-        title: `${u.name} signed in`,
-        sub: u.email && u.email !== u.name ? u.email : 'Creative Director dashboard',
-      });
+      const event = String(l.event || 'login');
+      const ip = String(l.ip_address || '');
+      const place = [l.city, l.region, l.country].filter(Boolean).join(', ');
+      const deviceInfo = [l.device, l.browser, l.os].filter(Boolean).join(' · ');
+      const meta = ip || place || deviceInfo
+        ? `IP ${ip || '—'} · ${place || 'Location —'} · ${deviceInfo || 'Device —'}`
+        : 'IP — · Location — · Device — (before activity logging)';
+      if (event.startsWith('superadmin:')) {
+        push({
+          key: `login:${String(l.id)}`, kind: 'login', at: String(l.created_at),
+          title: `Super Admin action by ${u.email || u.name}`,
+          sub: event.replace('superadmin:', ''),
+          meta, userEmail: u.email, ip,
+          pill: { label: 'admin', cls: 'info' },
+        });
+      } else {
+        push({
+          key: `login:${String(l.id)}`, kind: 'login', at: String(l.created_at),
+          title: `${u.email || u.name} signed in`,
+          sub: 'Creative Director dashboard',
+          meta, userEmail: u.email, ip,
+        });
+      }
     }
     for (const c of data.campaigns) {
       const u = who(c.user_id);
@@ -584,6 +713,7 @@ export default function SuperAdminPage() {
         title: `Campaign “${String(c.name || 'Untitled')}”`,
         sub: [u.name, c.subject ? `Subject: ${String(c.subject)}` : ''].filter(Boolean).join(' · '),
         pill: status ? { label: status, cls: status === 'sent' ? 'ok' : status === 'failed' ? 'bad' : 'info' } : undefined,
+        userEmail: u.email, ip: '',
       });
     }
     for (const e of data.emails) {
@@ -594,6 +724,7 @@ export default function SuperAdminPage() {
         title: `Email to ${String(e.to_name || e.to_email || 'recipient')}`,
         sub: [e.subject ? String(e.subject) : '', `from ${u.name}`].filter(Boolean).join(' · '),
         pill: { label: sent ? 'sent' : String(e.status || 'failed'), cls: sent ? 'ok' : 'bad' },
+        userEmail: u.email, ip: '',
       });
     }
     for (const t of data.tickets) {
@@ -607,9 +738,157 @@ export default function SuperAdminPage() {
           label: status,
           cls: status === 'approved' ? 'ok' : status === 'rejected' ? 'bad' : status === 'open' ? 'wait' : 'neutral',
         },
+        userEmail: u.email, ip: '',
       });
     }
     return entries.sort((a, b) => new Date(b.at).getTime() - new Date(a.at).getTime());
+  }, [data, users]);
+
+  /* ── Alerts: recomputed on every data load / refresh ─────────────── */
+  const alerts = useMemo(() => {
+    if (!data) return [];
+    type Alert = { level: 'high' | 'medium' | 'info'; title: string; detail: string; go: Section };
+    const out: Alert[] = [];
+    const emailOf = (id: unknown) => users.find((u) => u.id === id)?.email || 'unknown account';
+    const now = Date.now();
+
+    // Same IP used by multiple accounts (multi-account signal)
+    const byIp = new Map<string, Set<string>>();
+    for (const l of data.logins) {
+      const ip = String(l.ip_address || '');
+      if (!ip) continue;
+      if (!byIp.has(ip)) byIp.set(ip, new Set());
+      byIp.get(ip)!.add(String(l.user_id));
+    }
+    for (const [ip, accounts] of byIp) {
+      if (accounts.size >= 2) {
+        out.push({
+          level: 'high',
+          title: `Same IP used by ${accounts.size} accounts`,
+          detail: `${ip} — ${[...accounts].map(emailOf).join(', ')}`,
+          go: 'activity',
+        });
+      }
+    }
+    // Login bursts: 5+ logins by one account within an hour
+    const loginsByUser = new Map<string, number[]>();
+    for (const l of data.logins) {
+      if (l.event !== 'login') continue;
+      const t = new Date(String(l.created_at)).getTime();
+      if (Number.isNaN(t)) continue;
+      const arr = loginsByUser.get(String(l.user_id)) || [];
+      arr.push(t);
+      loginsByUser.set(String(l.user_id), arr);
+    }
+    for (const [uid, times] of loginsByUser) {
+      times.sort((a, b) => a - b);
+      let burst = 0;
+      for (let i = 0; i < times.length; i++) {
+        let j = i;
+        while (j < times.length && times[j] - times[i] <= 3600000) j++;
+        burst = Math.max(burst, j - i);
+      }
+      if (burst >= 5) {
+        out.push({
+          level: 'medium',
+          title: `Login burst: ${emailOf(uid)}`,
+          detail: `${burst} logins within one hour. Check the Activity Log for IPs and devices.`,
+          go: 'activity',
+        });
+      }
+    }
+    // Failed-email spike
+    const failed24 = data.emails.filter(
+      (e) => e.status !== 'sent' && now - new Date(String(e.created_at)).getTime() < 86400000
+    ).length;
+    const week = data.emails.filter((e) => now - new Date(String(e.created_at)).getTime() < 7 * 86400000);
+    const weekFailed = week.filter((e) => e.status !== 'sent').length;
+    if (failed24 >= 5) {
+      out.push({
+        level: 'high', title: 'Failed emails spiking',
+        detail: `${failed24} emails failed in the last 24 hours. Check SMTP credentials of the senders.`,
+        go: 'activity',
+      });
+    } else if (week.length >= 10 && weekFailed / week.length > 0.3) {
+      out.push({
+        level: 'medium', title: 'High email failure rate',
+        detail: `${weekFailed} of ${week.length} emails failed this week (${Math.round((weekFailed / week.length) * 100)}%).`,
+        go: 'performance',
+      });
+    }
+    // Approvals ageing
+    const old = data.tickets.filter(
+      (t) => t.status === 'open' && now - new Date(String(t.created_at)).getTime() > 2 * 86400000
+    );
+    if (old.length) {
+      out.push({
+        level: 'medium',
+        title: `${old.length} approval${old.length > 1 ? 's' : ''} waiting over 2 days`,
+        detail: `Oldest: “${String(old[old.length - 1].subject)}” from ${emailOf(old[old.length - 1].user_id)}.`,
+        go: 'approvals',
+      });
+    }
+    // Plan limits (this calendar month)
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    for (const u of users) {
+      const plan = CD_PLANS.find((pl) => pl.id === u.plan) || CD_PLANS[0];
+      const sentThisMonth = data.emails.filter(
+        (e) => e.user_id === u.id && e.status === 'sent' &&
+          new Date(String(e.created_at)).getTime() >= monthStart
+      ).length;
+      const over: string[] = [];
+      if (sentThisMonth > plan.emailsPerMonth) over.push(`${sentThisMonth}/${plan.emailsPerMonth} emails this month`);
+      if (u.databases > plan.databases) over.push(`${u.databases}/${plan.databases} databases`);
+      if (u.people > plan.people) over.push(`${u.people.toLocaleString('en-IN')}/${plan.people.toLocaleString('en-IN')} people`);
+      if (over.length) {
+        out.push({
+          level: 'info',
+          title: `${u.email} is over the ${plan.name} plan limit`,
+          detail: over.join(' · ') + '. Upgrade candidate.',
+          go: 'users',
+        });
+      }
+    }
+    const rank = { high: 0, medium: 1, info: 2 } as const;
+    return out.sort((a, b) => rank[a.level] - rank[b.level]);
+  }, [data, users]);
+
+  /* ── IP & device analysis (rows captured since activity logging) ─── */
+  const ipAnalysis = useMemo(() => {
+    if (!data) return null;
+    const rows = data.logins.filter((l) => String(l.ip_address || ''));
+    const emailOf = (id: unknown) => users.find((u) => u.id === id)?.email || 'unknown';
+    const ipMap = new Map<string, { ip: string; count: number; accounts: Set<string>; places: Set<string>; last: string }>();
+    const countBy = (key: (l: Row) => string) => {
+      const m = new Map<string, number>();
+      for (const l of rows) {
+        const k = key(l);
+        if (k) m.set(k, (m.get(k) || 0) + 1);
+      }
+      return [...m.entries()].map(([label, count]) => ({ label, count }))
+        .sort((a, b) => b.count - a.count);
+    };
+    for (const l of rows) {
+      const ip = String(l.ip_address);
+      const entry = ipMap.get(ip) || { ip, count: 0, accounts: new Set(), places: new Set(), last: '' };
+      entry.count += 1;
+      entry.accounts.add(emailOf(l.user_id));
+      const place = [l.city, l.country].filter(Boolean).join(', ');
+      if (place) entry.places.add(place);
+      if (String(l.created_at) > entry.last) entry.last = String(l.created_at);
+      ipMap.set(ip, entry);
+    }
+    return {
+      captured: rows.length,
+      total: data.logins.length,
+      topIps: [...ipMap.values()]
+        .map((e) => ({ ...e, accounts: [...e.accounts], places: [...e.places] }))
+        .sort((a, b) => b.count - a.count),
+      locations: countBy((l) => [l.city, l.region, l.country].filter(Boolean).join(', ')),
+      devices: countBy((l) => String(l.device || '')),
+      browsers: countBy((l) => String(l.browser || '')),
+      osList: countBy((l) => String(l.os || '')),
+    };
   }, [data, users]);
 
   if (error && !data) {
@@ -651,19 +930,8 @@ export default function SuperAdminPage() {
     stats.months.map((m, i) => `${(i / 11) * 100},${36 - (m[key] / maxMonth) * 32}`).join(' ');
   const shownUsers = users.filter(
     (u) => (planFilter === 'all' || u.plan === planFilter) &&
-      (!search || `${u.email} ${u.name} ${u.organisation} ${u.plan}`.toLowerCase().includes(search.toLowerCase()))
+      (!search || `${u.email} ${u.name} ${u.organisation} ${u.senderOrgs.join(' ')} ${u.plan}`.toLowerCase().includes(search.toLowerCase()))
   );
-  const calDays = Array.from({ length: 35 }, (_, i) => {
-    const d = new Date(today.getFullYear(), today.getMonth(), i - today.getDay() + 1);
-    const same = (v: unknown) => new Date(String(v)).toDateString() === d.toDateString();
-    return {
-      d,
-      emails: data.emails.filter((e) => same(e.created_at)).length,
-      campaigns: data.campaigns.filter((c) => same(c.created_at)).length,
-      tickets: data.tickets.filter((t) => same(t.created_at)).length,
-    };
-  });
-
   const checkList = ALL_PAGES
     .map((p) => ({ ...p, result: checks[p.path] }))
     .filter((p) => p.result);
@@ -731,6 +999,58 @@ export default function SuperAdminPage() {
                 <p>{SECTION_META[section].desc}</p>
               </div>
               <div className="sa-head-tools">
+                <div className="sa-gsearch">
+                  <label className="sa-search" style={{ maxWidth: 'none' }}>
+                    {I.search}
+                    <input value={globalQuery} onChange={(e) => setGlobalQuery(e.target.value)}
+                      placeholder="Search users, campaigns, tickets…" aria-label="Global search" />
+                  </label>
+                  {globalQuery.trim().length >= 2 && (() => {
+                    const q = globalQuery.trim().toLowerCase();
+                    const uHits = users.filter((u) =>
+                      `${u.email} ${u.name} ${u.organisation} ${u.senderOrgs.join(' ')}`.toLowerCase().includes(q)).slice(0, 5);
+                    const cHits = data.campaigns.filter((c) =>
+                      `${String(c.name)} ${String(c.subject)}`.toLowerCase().includes(q)).slice(0, 4);
+                    const tHits = data.tickets.filter((t) =>
+                      `${String(t.subject)} ${String(t.category)}`.toLowerCase().includes(q)).slice(0, 4);
+                    const nHits = data.newsletter.filter((n) =>
+                      String(n.email).toLowerCase().includes(q)).slice(0, 3);
+                    const none = !uHits.length && !cHits.length && !tHits.length && !nHits.length;
+                    return (
+                      <div className="sa-gresults">
+                        {none && <p style={{ margin: 8, color: MUTED, fontSize: 13.5 }}>Nothing matches “{globalQuery}”.</p>}
+                        {uHits.map((u) => (
+                          <button key={u.id} onClick={() => { setGlobalQuery(''); setSection('users'); setDrawerUserId(u.id); }}>
+                            <span style={{ color: ORANGE }}>{I.users}</span>
+                            <span><strong>{u.email}</strong><br />
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>{u.name || u.organisation || 'User'} · {u.plan} plan</span></span>
+                          </button>
+                        ))}
+                        {cHits.map((c) => (
+                          <button key={String(c.id)} onClick={() => { setGlobalQuery(''); setSection('activity'); }}>
+                            <span style={{ color: ORANGE }}>{I.rocket}</span>
+                            <span><strong>{String(c.name)}</strong><br />
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>Campaign · {users.find((u) => u.id === c.user_id)?.email || ''}</span></span>
+                          </button>
+                        ))}
+                        {tHits.map((t) => (
+                          <button key={String(t.id)} onClick={() => { setGlobalQuery(''); setSection('approvals'); }}>
+                            <span style={{ color: ORANGE }}>{I.ticket}</span>
+                            <span><strong>{String(t.subject)}</strong><br />
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>Ticket · {String(t.status)}</span></span>
+                          </button>
+                        ))}
+                        {nHits.map((n, i) => (
+                          <button key={i} onClick={() => { setGlobalQuery(''); setSection('overview'); }}>
+                            <span style={{ color: ORANGE }}>{I.mail}</span>
+                            <span><strong>{String(n.email)}</strong><br />
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>Newsletter · {String(n.status)}</span></span>
+                          </button>
+                        ))}
+                      </div>
+                    );
+                  })()}
+                </div>
                 {lastUpdated && (
                   <span className="sa-updated">
                     Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
@@ -759,6 +1079,26 @@ export default function SuperAdminPage() {
                     Review approvals {I.chevron}
                   </button>
                 </div>
+
+                {alerts.length > 0 && (
+                  <div style={{ marginTop: 18 }}>
+                    {alerts.slice(0, 5).map((a, i) => (
+                      <div key={i} className={`sa-alert ${a.level}`}>
+                        <span style={{ flex: 'none', marginTop: 1 }}>{I.alert}</span>
+                        <span>
+                          <strong style={{ display: 'block' }}>{a.title}</strong>
+                          <span style={{ fontSize: 13.5 }}>{a.detail}</span>
+                        </span>
+                        <button onClick={() => setSection(a.go)}>View</button>
+                      </div>
+                    ))}
+                    {alerts.length > 5 && (
+                      <p style={{ color: MUTED, fontSize: 13, margin: '2px 4px 0' }}>
+                        +{alerts.length - 5} more alerts in the Activity Log.
+                      </p>
+                    )}
+                  </div>
+                )}
 
                 <section className="sa-card" style={{ marginTop: 20 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
@@ -874,28 +1214,111 @@ export default function SuperAdminPage() {
                 <section className="sa-card" style={{ marginTop: 16 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                     <div>
-                      <h3 style={{ margin: 0 }}>Top organisations</h3>
-                      <p style={{ margin: '2px 0 0', color: MUTED, fontSize: 13.5 }}>By letters sent</p>
+                      <h3 style={{ margin: 0 }}>Top sending accounts</h3>
+                      <p style={{ margin: '2px 0 0', color: MUTED, fontSize: 13.5 }}>
+                        Ranked by emails actually sent, per login account — accounts are never merged.
+                      </p>
                     </div>
                     <button onClick={() => setSection('users')} style={{ background: 'none', border: 'none', color: ORANGE, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>All users</button>
                   </div>
                   <div style={{ marginTop: 16, display: 'grid', gap: 13 }}>
-                    {users.slice(0, 6).map((u, i) => {
-                      const max = Math.max(1, users[0]?.emails || 1);
+                    {users.filter((u) => u.sent > 0).slice(0, 6).map((u, i) => {
+                      const max = Math.max(1, users.find((x) => x.sent > 0)?.sent || 1);
                       const colours = ['#b45309', '#0369a1', '#9a3412', '#0f766e', '#15803d', '#a16207'];
                       return (
                         <div key={u.id} className="sa-bar-row">
                           <span className="sa-bar-name">
-                            {u.organisation || u.name || u.email}
+                            <strong style={{ display: 'block' }}>{u.email}</strong>
+                            <span style={{ color: MUTED, fontSize: 12.5, fontWeight: 550 }}>
+                              {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name set'}
+                              {u.senderOrgs.length > 0 && ` · sender profiles: ${u.senderOrgs.slice(0, 3).join(', ')}`}
+                            </span>
                           </span>
                           <span className="sa-bar-track">
-                            <span className="sa-bar-fill" style={{ width: `${Math.max(4, (u.emails / max) * 100)}%`, background: colours[i % colours.length] }} />
+                            <span className="sa-bar-fill" style={{ width: `${Math.max(4, (u.sent / max) * 100)}%`, background: colours[i % colours.length] }} />
                           </span>
-                          <strong style={{ textAlign: 'right' }}>{u.emails}</strong>
+                          <span style={{ textAlign: 'right' }}>
+                            <strong>{u.sent} sent</strong>
+                            <span style={{ display: 'block', color: MUTED, fontSize: 12 }}>
+                              {u.campaigns} campaigns{u.failed ? ` · ${u.failed} failed` : ''}
+                            </span>
+                          </span>
                         </div>
                       );
                     })}
-                    {users.length === 0 && <p style={{ color: MUTED }}>No users yet.</p>}
+                    {users.every((u) => u.sent === 0) && (
+                      <p style={{ color: MUTED }}>No emails sent by any account yet.</p>
+                    )}
+                  </div>
+                </section>
+
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', marginTop: 16 }}>
+                  <div className="sa-card">
+                    <h3 style={{ margin: '0 0 4px' }}>Site audience</h3>
+                    <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>Linked from the public site, same database</p>
+                    <div style={{ display: 'grid', gap: 8, fontSize: 14.5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Newsletter subscribers</span>
+                        <strong>{data.newsletter.filter((n) => n.status === 'subscribed').length}
+                          <span style={{ color: MUTED, fontWeight: 600 }}> / {data.newsletter.length} total</span></strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Push subscriptions</span><strong>{data.pushSubscriptions.length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Relationship notes</span><strong>{data.peopleNotes.length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>SMTP credentials saved</span><strong>{data.smtpMeta.length}</strong>
+                      </div>
+                    </div>
+                    {data.newsletter.length > 0 && (
+                      <div style={{ marginTop: 12 }}>
+                        <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.08em', color: MUTED }}>LATEST SUBSCRIBERS</div>
+                        {data.newsletter.slice(0, 5).map((n, i) => (
+                          <div key={i} className="sa-mini-row">
+                            <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>{String(n.email)}</span>
+                            <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>{String(n.status)}</span>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>{fmtDate(n.created_at)}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                    {data.newsletter.length === 0 && data.pushSubscriptions.length === 0 && (
+                      <p style={{ color: MUTED, fontSize: 13.5, margin: '12px 0 0' }}>
+                        No newsletter or push subscribers recorded yet.
+                      </p>
+                    )}
+                  </div>
+                  <div className="sa-card">
+                    <h3 style={{ margin: '0 0 4px' }}>System health</h3>
+                    <p style={{ margin: '0 0 14px', color: MUTED, fontSize: 13.5 }}>Recomputed on every refresh</p>
+                    <div style={{ display: 'grid', gap: 8, fontSize: 14.5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Active alerts</span>
+                        <strong style={{ color: alerts.length ? C.dangerInk : C.successInk }}>{alerts.length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Email delivery</span><strong>{stats.health}%</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Open approvals</span><strong>{stats.openTickets.length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Suspended accounts</span><strong>{users.filter((u) => u.suspended).length}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Logins with IP/device captured</span>
+                        <strong>{ipAnalysis ? `${ipAnalysis.captured} / ${ipAnalysis.total}` : '—'}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Site pages</span>
+                        <strong>{checkedAt ? `${pagesUp}/${ALL_PAGES.length} up` : 'not checked yet'}</strong>
+                      </div>
+                    </div>
+                    <button className="sa-btn sa-btn-ghost" style={{ marginTop: 14 }} onClick={() => setSection('activity')}>
+                      {I.shield} Open Activity Log &amp; alerts
+                    </button>
                   </div>
                 </section>
               </>
@@ -907,7 +1330,7 @@ export default function SuperAdminPage() {
                   <label className="sa-search">
                     {I.search}
                     <input value={search} onChange={(e) => setSearch(e.target.value)}
-                      placeholder="Search name, organisation, email…" aria-label="Search users" />
+                      placeholder="Search email, name, organisation, sender profile…" aria-label="Search users" />
                   </label>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {(['all', 'free', 'pro', 'business'] as const).map((p) => (
@@ -916,23 +1339,29 @@ export default function SuperAdminPage() {
                         {p === 'all' ? `All (${users.length})` : `${p} (${users.filter((u) => u.plan === p).length})`}
                       </button>
                     ))}
+                    <button className="sa-btn sa-btn-ghost" onClick={exportUsersCsv}>
+                      {I.download} Export CSV
+                    </button>
                   </div>
                 </div>
                 <section className="sa-card" style={{ padding: 8, overflowX: 'auto' }}>
                   <table className="sa-table">
                     <thead>
                       <tr>
-                        {['USER', 'PLAN', 'CAMPAIGNS', 'PEOPLE', 'EMAILS', 'JOINED', 'LAST LOGIN', 'CHANGE PLAN'].map((h) => (
+                        {['ACCOUNT', 'PLAN', 'SENT', 'CAMPAIGNS', 'PEOPLE', 'LOGINS', 'JOINED', 'LAST LOGIN', ''].map((h) => (
                           <th key={h}>{h}</th>
                         ))}
                       </tr>
                     </thead>
                     <tbody>
                       {shownUsers.map((u) => (
-                        <tr key={u.id}>
+                        <tr key={u.id} onClick={() => setDrawerUserId(u.id)} style={{ cursor: 'pointer' }}>
                           <td>
-                            <strong style={{ display: 'block' }}>{u.organisation || u.name || '—'}</strong>
-                            <span style={{ color: MUTED, fontSize: 13 }}>{u.email}</span>
+                            <strong style={{ display: 'block' }}>{u.email}</strong>
+                            <span style={{ color: MUTED, fontSize: 13 }}>
+                              {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name set'}
+                              {u.suspended && <> · <span className="sa-pill bad">suspended</span></>}
+                            </span>
                           </td>
                           <td>
                             <span className="sa-plan" style={{
@@ -940,19 +1369,17 @@ export default function SuperAdminPage() {
                               color: u.plan === 'free' ? MUTED : '#9a3412',
                             }}>{u.plan}</span>
                           </td>
+                          <td><strong>{u.sent}</strong>{u.failed ? <span style={{ color: C.dangerInk }}> · {u.failed} failed</span> : null}</td>
                           <td>{u.campaigns}</td>
                           <td>{u.people.toLocaleString('en-IN')}</td>
-                          <td>{u.emails}</td>
+                          <td>{u.logins}</td>
                           <td>{fmtDate(u.created)}</td>
                           <td>{fmtDate(u.lastLogin)}</td>
                           <td>
-                            <select className="sa-select" value={u.plan} disabled={busy === u.id}
-                              aria-label={`Change plan for ${u.email}`}
-                              onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
-                              <option value="free">Free</option>
-                              <option value="pro">Pro</option>
-                              <option value="business">Business</option>
-                            </select>
+                            <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                              onClick={(e) => { e.stopPropagation(); setDrawerUserId(u.id); }}>
+                              {I.eye} View
+                            </button>
                           </td>
                         </tr>
                       ))}
@@ -965,84 +1392,238 @@ export default function SuperAdminPage() {
                     </div>
                   )}
                 </section>
+                <p style={{ color: MUTED, fontSize: 13, marginTop: 12 }}>
+                  Click any account to see everything about it — profiles, databases, campaigns,
+                  tickets, templates, login history — and to edit, suspend or delete its data.
+                </p>
               </>
             )}
 
-            {section === 'approvals' && (
+            {section === 'approvals' && (() => {
+              const pending = data.tickets
+                .filter((t) => t.status === 'open')
+                .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+              const decided = data.tickets
+                .filter((t) => t.status !== 'open')
+                .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
+                  new Date(String(a.updated_at || a.created_at)).getTime());
+              const requestedPlan = (t: Row) =>
+                /business/i.test(`${t.subject} ${t.message}`) ? 'business'
+                  : /pro|upgrade|plan/i.test(`${t.category} ${t.subject} ${t.message}`) ? 'pro' : null;
+              const ageDays = (t: Row) =>
+                Math.floor((Date.now() - new Date(String(t.created_at)).getTime()) / 86400000);
+              const toggleSelect = (id: string) =>
+                setSelectedTickets((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(id)) next.delete(id); else next.add(id);
+                  return next;
+                });
+              const bulk = (status: 'approved' | 'rejected') => {
+                const ids = [...selectedTickets];
+                askConfirm(
+                  `${status === 'approved' ? 'Approve' : 'Reject'} ${ids.length} request${ids.length > 1 ? 's' : ''}?`,
+                  status === 'approved'
+                    ? 'Plan-upgrade requests in this batch will upgrade those users automatically.'
+                    : 'These requests will be marked rejected. Users keep their current plan.',
+                  status === 'approved' ? 'Approve all' : 'Reject all',
+                  status === 'rejected',
+                  async () => {
+                    await act({ action: 'bulk-ticket-status', ticketIds: ids, status }, 'bulk');
+                    setSelectedTickets(new Set());
+                  }
+                );
+              };
+              return (
               <>
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', marginBottom: 16 }}>
-                  {([
-                    ['Waiting on you', stats.openTickets.length, 'open requests'],
-                    ['Total tickets', data.tickets.length, 'all time'],
-                  ] as const).map(([label, value, sub]) => (
-                    <div key={label} className="sa-card sa-lift">
-                      <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>{label}</div>
-                      <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
-                        <CountUp value={value} />
-                      </div>
-                      <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
+                  <div className="sa-card sa-lift">
+                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Waiting on you</div>
+                    <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
+                      <CountUp value={pending.length} />
                     </div>
-                  ))}
+                    <div style={{ color: MUTED, fontSize: 13 }}>
+                      {pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days
+                    </div>
+                  </div>
+                  <div className="sa-card sa-lift">
+                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Decided</div>
+                    <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: FONT_HEAD }}>
+                      <CountUp value={decided.length} />
+                    </div>
+                    <div style={{ color: MUTED, fontSize: 13 }}>
+                      {decided.filter((t) => t.status === 'approved').length} approved ·{' '}
+                      {decided.filter((t) => t.status === 'rejected').length} rejected
+                    </div>
+                  </div>
                   <div className="sa-card sa-lift">
                     <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Oldest waiting</div>
                     <div style={{ fontSize: 19, fontWeight: 800, margin: '12px 0 2px' }}>
-                      {stats.openTickets.length ? fmtTime(stats.openTickets[stats.openTickets.length - 1].created_at) : '—'}
+                      {pending.length ? `${ageDays(pending[0])} day${ageDays(pending[0]) === 1 ? '' : 's'} old` : '—'}
                     </div>
                     <div style={{ color: MUTED, fontSize: 13 }}>
-                      {stats.openTickets.length ? String(stats.openTickets[stats.openTickets.length - 1].subject) : 'all clear'}
+                      {pending.length ? String(pending[0].subject) : 'all clear'}
                     </div>
                   </div>
                 </section>
-                {stats.openTickets.length === 0 && (
+
+                {selectedTickets.size > 0 && (
+                  <div className="sa-card" style={{
+                    marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+                    background: '#fff7ed', borderColor: C.accentRing,
+                  }}>
+                    <strong>{selectedTickets.size} selected</strong>
+                    <button className="sa-btn sa-btn-primary" disabled={busy === 'bulk'} onClick={() => bulk('approved')}>
+                      {I.check} Approve selected
+                    </button>
+                    <button className="sa-btn sa-btn-ghost" disabled={busy === 'bulk'}
+                      style={{ color: C.dangerInk, borderColor: '#fecaca' }} onClick={() => bulk('rejected')}>
+                      {I.x} Reject selected
+                    </button>
+                    <button className="sa-btn sa-btn-ghost" onClick={() => setSelectedTickets(new Set())}>
+                      Clear
+                    </button>
+                  </div>
+                )}
+
+                {pending.length === 0 && (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
                     <PenMascot />
                     <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear, Sanket</h3>
                     <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
                   </section>
                 )}
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
-                  {data.tickets.map((t) => {
+
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))' }}>
+                  {pending.map((t) => {
                     const user = users.find((u) => u.id === t.user_id);
-                    const open = t.status === 'open';
+                    const want = requestedPlan(t);
+                    const age = ageDays(t);
+                    const id = String(t.id);
                     return (
-                      <article key={String(t.id)} className="sa-card sa-lift">
-                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                          <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>{String(t.category)}</span>
-                          <span style={{ color: MUTED, fontSize: 12.5 }}>{fmtTime(t.created_at)}</span>
+                      <article key={id} className="sa-card sa-lift"
+                        style={age > 2 ? { borderColor: '#fde68a', background: '#fffdf5' } : undefined}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
+                          <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: MUTED }}>
+                            <input type="checkbox" checked={selectedTickets.has(id)}
+                              onChange={() => toggleSelect(id)} aria-label="Select for bulk action"
+                              style={{ width: 17, height: 17, accentColor: ORANGE }} />
+                            <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>
+                              {String(t.category)}
+                            </span>
+                          </label>
+                          <span className={`sa-pill ${age > 2 ? 'bad' : age >= 1 ? 'wait' : 'info'}`}>
+                            {I.clock} {age === 0 ? 'today' : `${age}d waiting`}
+                          </span>
                         </div>
                         <h3 style={{ margin: '14px 0 8px', fontSize: 17 }}>{String(t.subject)}</h3>
-                        <p style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55 }}>{String(t.message)}</p>
-                        <p style={{ fontSize: 13.5, color: MUTED }}>
-                          <strong style={{ color: INK }}>{user?.organisation || user?.name || 'User'}</strong> · {user?.email || ''} · plan {user?.plan || 'free'}
-                        </p>
-                        {open ? (
-                          <div style={{ display: 'flex', gap: 10 }}>
-                            <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
-                              disabled={busy === String(t.id)}
-                              onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, String(t.id))}>
-                              {I.x} Reject
-                            </button>
-                            <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
-                              disabled={busy === String(t.id)}
-                              onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, String(t.id))}>
-                              {I.check} Approve
-                            </button>
+
+                        <button onClick={() => user && setDrawerUserId(user.id)}
+                          style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, alignItems: 'center', background: C.surfaceSoft, border: `1px solid ${C.borderSoft}`, borderRadius: 14, padding: '11px 13px', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
+                          <span style={{
+                            width: 40, height: 40, flex: 'none', borderRadius: 12, display: 'grid', placeItems: 'center',
+                            background: 'linear-gradient(135deg,#f26a36,#ea7c28)', color: '#fff', fontWeight: 800,
+                          }}>{(user?.email?.[0] || 'U').toUpperCase()}</span>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
+                              {user?.email || 'Unknown account'}
+                            </strong>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>
+                              {[user?.name, user?.organisation].filter(Boolean).join(' · ') || 'No name set'} · joined {fmtDate(user?.created)}
+                            </span>
+                          </span>
+                          <span style={{ color: '#c3ccd9' }}>{I.chevron}</span>
+                        </button>
+
+                        {want && user && (
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 13, fontWeight: 800, fontSize: 14 }}>
+                            <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
+                            <span style={{ color: ORANGE }}>→</span>
+                            <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{want}</span>
+                            <span style={{ color: MUTED, fontWeight: 600, fontSize: 12.5 }}>requested upgrade</span>
                           </div>
-                        ) : (
-                          <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>{String(t.status)}</span>
                         )}
+
+                        {user && (
+                          <div className="sa-kv" style={{ marginTop: 13, gridTemplateColumns: 'repeat(4,1fr)' }}>
+                            <div><span>Sent</span><strong>{user.sent}</strong></div>
+                            <div><span>Campaigns</span><strong>{user.campaigns}</strong></div>
+                            <div><span>People</span><strong>{user.people.toLocaleString('en-IN')}</strong></div>
+                            <div><span>Databases</span><strong>{user.databases}</strong></div>
+                          </div>
+                        )}
+
+                        <p style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55, margin: '13px 0' }}>
+                          {String(t.message)}
+                        </p>
+                        <p style={{ color: MUTED, fontSize: 12.5, margin: '0 0 13px' }}>
+                          Asked {fmtDateTime(t.created_at)} · {relTime(t.created_at)}
+                        </p>
+                        <div style={{ display: 'flex', gap: 10 }}>
+                          <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
+                            disabled={busy === id}
+                            onClick={() => askConfirm('Reject this request?',
+                              `“${String(t.subject)}” from ${user?.email || 'this user'} will be marked rejected. Their plan stays ${user?.plan || 'free'}.`,
+                              'Reject request', true,
+                              () => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, id))}>
+                            {I.x} Reject
+                          </button>
+                          <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
+                            disabled={busy === id}
+                            onClick={() => askConfirm('Approve this request?',
+                              want && user
+                                ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately.`
+                                : `“${String(t.subject)}” from ${user?.email || 'this user'} will be marked approved.`,
+                              'Approve', false,
+                              () => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, id))}>
+                            {I.check} Approve
+                          </button>
+                        </div>
                       </article>
                     );
                   })}
-                  {data.tickets.length === 0 && (
-                    <div className="sa-card sa-empty">
-                      <PenMascot size={76} />
-                      <p style={{ color: MUTED, margin: '10px 0 0' }}>No tickets yet. Plan upgrade and support requests will appear here.</p>
-                    </div>
-                  )}
                 </section>
+
+                {decided.length > 0 && (
+                  <>
+                    <h3 style={{ margin: '28px 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>
+                      Decided <span style={{ color: MUTED, fontWeight: 600 }}>· {decided.length}</span>
+                    </h3>
+                    <section className="sa-card" style={{ padding: '8px 18px' }}>
+                      {decided.slice(0, 30).map((t) => {
+                        const user = users.find((u) => u.id === t.user_id);
+                        return (
+                          <div key={String(t.id)} className="sa-mini-row">
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
+                                {String(t.subject)}
+                              </strong>
+                              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                {user?.email || 'Unknown account'} · {String(t.category)} · asked {fmtDate(t.created_at)}
+                                {t.admin_reply ? ` · reply: ${String(t.admin_reply).slice(0, 80)}` : ''}
+                              </span>
+                            </span>
+                            <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>
+                              {String(t.status)}
+                            </span>
+                            <button className="sa-icon-btn" aria-label="Delete ticket"
+                              onClick={() => askDelete('cd_support_tickets', t.id, `ticket “${String(t.subject)}”`)}>
+                              {I.trash}
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </section>
+                  </>
+                )}
+                {data.tickets.length === 0 && (
+                  <div className="sa-card sa-empty">
+                    <PenMascot size={76} />
+                    <p style={{ color: MUTED, margin: '10px 0 0' }}>No tickets yet. Plan upgrade and support requests will appear here.</p>
+                  </div>
+                )}
               </>
-            )}
+              );
+            })()}
 
             {section === 'site' && (
               <>
@@ -1234,35 +1815,207 @@ export default function SuperAdminPage() {
               </>
             )}
 
-            {section === 'calendar' && (
-              <section className="sa-card">
-                <h3 style={{ margin: '0 0 16px', fontFamily: FONT_HEAD, fontSize: 19 }}>
-                  {today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
-                </h3>
-                <div className="sa-cal">
-                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                    <div key={d} style={{ color: MUTED, fontSize: 12.5, fontWeight: 750, paddingLeft: 2 }}>{d}</div>
-                  ))}
-                  {calDays.map(({ d, emails, campaigns, tickets }, i) => (
-                    <div key={i} className="sa-cal-day" style={{
-                      background: d.toDateString() === today.toDateString() ? '#fff7ed' : undefined,
-                      border: d.toDateString() === today.toDateString() ? `1.5px solid ${ORANGE}` : undefined,
-                      opacity: d.getMonth() === today.getMonth() ? 1 : 0.45,
-                    }}>
-                      <strong style={{ fontSize: 13 }}>{d.getDate()}</strong>
-                      {emails > 0 && <div className="sa-cal-chip" style={{ background: '#fdeadd', color: '#9a3412' }}>{emails} emails</div>}
-                      {campaigns > 0 && <div className="sa-cal-chip" style={{ background: '#dbeafe', color: '#1e40af' }}>{campaigns} campaigns</div>}
-                      {tickets > 0 && <div className="sa-cal-chip" style={{ background: C.dangerBg, color: C.dangerInk }}>{tickets} tickets</div>}
-                    </div>
-                  ))}
+            {section === 'calendar' && (() => {
+              const { y, m } = calCursor;
+              const first = new Date(y, m, 1);
+              const lead = (first.getDay() + 6) % 7; // Monday-first
+              const cells = Array.from({ length: 42 }, (_, i) => new Date(y, m, i - lead + 1));
+              const emailOf = (id: unknown) => users.find((u) => u.id === id)?.email || 'unknown';
+              const dayItems = (d: Date) => {
+                const same = (v: unknown) => v && new Date(String(v)).toDateString() === d.toDateString();
+                return {
+                  signups: data.authUsers.filter((u) => same(u.created_at)),
+                  logins: data.logins.filter((l) => l.event === 'login' && same(l.created_at)),
+                  campaigns: data.campaigns.filter((c) => same(c.created_at)),
+                  emails: data.emails.filter((e) => same(e.created_at)),
+                  tickets: data.tickets.filter((t) => same(t.created_at)),
+                };
+              };
+              const sel = new Date(selectedDay);
+              const selItems = dayItems(sel);
+              const monthLabel = first.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+              const move = (delta: number) => {
+                const n = new Date(y, m + delta, 1);
+                setCalCursor({ y: n.getFullYear(), m: n.getMonth() });
+              };
+              const ageing = data.tickets
+                .filter((t) => t.status === 'open')
+                .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+              const dot = (colour: string, n: number, label: string) =>
+                n > 0 ? (
+                  <span key={label} title={`${n} ${label}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <i style={{ background: colour }} />
+                  </span>
+                ) : null;
+              return (
+              <>
+                <section className="sa-card">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
+                    <h3 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, flex: 1 }}>{monthLabel}</h3>
+                    <button className="sa-btn sa-btn-ghost" onClick={() => move(-1)} aria-label="Previous month">← Prev</button>
+                    <button className="sa-btn sa-btn-ghost" onClick={() => {
+                      const n = new Date();
+                      setCalCursor({ y: n.getFullYear(), m: n.getMonth() });
+                      setSelectedDay(n.toDateString());
+                    }}>Today</button>
+                    <button className="sa-btn sa-btn-ghost" onClick={() => move(1)} aria-label="Next month">Next →</button>
+                  </div>
+                  <div className="sa-cal2">
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                      <div key={d} style={{ color: MUTED, fontSize: 12.5, fontWeight: 750, paddingLeft: 2 }}>{d}</div>
+                    ))}
+                    {cells.map((d, i) => {
+                      const items = dayItems(d);
+                      const total = items.signups.length + items.campaigns.length +
+                        items.emails.length + items.tickets.length;
+                      const isToday = d.toDateString() === today.toDateString();
+                      const isSel = d.toDateString() === selectedDay;
+                      return (
+                        <button key={i} className={`sa-cal2-day${isSel ? ' sel' : ''}`}
+                          onClick={() => setSelectedDay(d.toDateString())}
+                          style={{
+                            opacity: d.getMonth() === m ? 1 : 0.42,
+                            background: isToday && !isSel ? '#fff7ed' : undefined,
+                            borderColor: isToday && !isSel ? ORANGE : undefined,
+                          }}>
+                          <strong style={{ fontSize: 13.5, color: isToday ? C.accentInk : undefined }}>
+                            {d.getDate()}{isToday ? ' · today' : ''}
+                          </strong>
+                          <span className="sa-dots">
+                            {dot('#15803d', items.signups.length, 'signups')}
+                            {dot('#f26a36', items.emails.length, 'emails')}
+                            {dot('#3b82f6', items.campaigns.length, 'campaigns')}
+                            {dot('#dc2626', items.tickets.length, 'tickets')}
+                            {dot('#0369a1', items.logins.length, 'logins')}
+                          </span>
+                          {total > 0 && (
+                            <span className="sa-counts" style={{ display: 'block' }}>
+                              {[
+                                items.signups.length ? `${items.signups.length} signup${items.signups.length > 1 ? 's' : ''}` : '',
+                                items.emails.length ? `${items.emails.length} emails` : '',
+                                items.campaigns.length ? `${items.campaigns.length} campaigns` : '',
+                                items.tickets.length ? `${items.tickets.length} tickets` : '',
+                                items.logins.length ? `${items.logins.length} logins` : '',
+                              ].filter(Boolean).join(' · ')}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div style={{ display: 'flex', gap: 16, marginTop: 16, fontSize: 13, color: MUTED, flexWrap: 'wrap' }}>
+                    {[['#15803d', 'Signups'], ['#f26a36', 'Emails'], ['#3b82f6', 'Campaigns'],
+                      ['#dc2626', 'Tickets'], ['#0369a1', 'Logins']].map(([colour, label]) => (
+                      <span key={label} style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <i style={{ width: 9, height: 9, borderRadius: '50%', background: colour, display: 'block' }} />{label}
+                      </span>
+                    ))}
+                    <span>Tap any day for its full list below.</span>
+                  </div>
+                </section>
+
+                <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', marginTop: 16 }}>
+                  <section className="sa-card">
+                    <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>
+                      {sel.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
+                    </h3>
+                    {selItems.signups.length + selItems.campaigns.length + selItems.emails.length +
+                      selItems.tickets.length + selItems.logins.length === 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 0' }}>
+                        <PenMascot size={58} />
+                        <p style={{ color: MUTED, margin: 0 }}>Quiet day — nothing recorded.</p>
+                      </div>
+                    )}
+                    {selItems.signups.map((u) => (
+                      <div key={String(u.id)} className="sa-mini-row">
+                        <span style={{ color: C.successInk }}>{I.users}</span>
+                        <span style={{ flex: 1 }}><strong>New signup</strong> · {String(u.email)}</span>
+                        <span style={{ color: MUTED, fontSize: 12.5 }}>{fmtTime(u.created_at)}</span>
+                      </div>
+                    ))}
+                    {selItems.campaigns.map((c) => (
+                      <div key={String(c.id)} className="sa-mini-row">
+                        <span style={{ color: ORANGE }}>{I.rocket}</span>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ overflowWrap: 'anywhere' }}>{String(c.name || 'Campaign')}</strong>
+                          <span style={{ color: MUTED }}> · {emailOf(c.user_id)}</span>
+                        </span>
+                        <span className="sa-pill info">{String(c.status || 'draft')}</span>
+                      </div>
+                    ))}
+                    {selItems.tickets.map((t) => (
+                      <div key={String(t.id)} className="sa-mini-row">
+                        <span style={{ color: C.warningInk }}>{I.ticket}</span>
+                        <span style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ overflowWrap: 'anywhere' }}>{String(t.subject)}</strong>
+                          <span style={{ color: MUTED }}> · {emailOf(t.user_id)}</span>
+                        </span>
+                        <span className={`sa-pill ${t.status === 'open' ? 'wait' : t.status === 'approved' ? 'ok' : 'neutral'}`}>
+                          {String(t.status)}
+                        </span>
+                      </div>
+                    ))}
+                    {selItems.emails.length > 0 && (
+                      <div className="sa-mini-row">
+                        <span style={{ color: ORANGE }}>{I.send}</span>
+                        <span style={{ flex: 1 }}>
+                          <strong>{selItems.emails.filter((e) => e.status === 'sent').length} emails sent</strong>
+                          {selItems.emails.some((e) => e.status !== 'sent') &&
+                            <span style={{ color: C.dangerInk }}>
+                              {' '}· {selItems.emails.filter((e) => e.status !== 'sent').length} failed
+                            </span>}
+                          <span style={{ color: MUTED }}>
+                            {' '}by {[...new Set(selItems.emails.map((e) => emailOf(e.user_id)))].join(', ')}
+                          </span>
+                        </span>
+                      </div>
+                    )}
+                    {selItems.logins.length > 0 && (
+                      <div className="sa-mini-row">
+                        <span style={{ color: C.infoInk }}>{I.login}</span>
+                        <span style={{ flex: 1 }}>
+                          <strong>{selItems.logins.length} logins</strong>
+                          <span style={{ color: MUTED }}>
+                            {' '}· {[...new Set(selItems.logins.map((l) => emailOf(l.user_id)))].join(', ')}
+                          </span>
+                        </span>
+                      </div>
+                    )}
+                  </section>
+
+                  <section className="sa-card">
+                    <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>Needs your attention</h3>
+                    <p style={{ margin: '0 0 10px', color: MUTED, fontSize: 13.5 }}>
+                      Pending approvals, oldest first. Birthday reminders live in each
+                      user&apos;s own dashboard — people rows are not loaded here.
+                    </p>
+                    {ageing.length === 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 0' }}>
+                        <PenMascot size={58} />
+                        <p style={{ color: MUTED, margin: 0 }}>Nothing pending. All clear.</p>
+                      </div>
+                    )}
+                    {ageing.slice(0, 8).map((t) => {
+                      const age = Math.floor((Date.now() - new Date(String(t.created_at)).getTime()) / 86400000);
+                      return (
+                        <button key={String(t.id)} onClick={() => setSection('approvals')}
+                          style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '11px 4px', border: 'none', borderTop: `1px solid ${C.borderSoft}`, background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', fontSize: 14, overflowWrap: 'anywhere' }}>{String(t.subject)}</strong>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>{emailOf(t.user_id)} · {String(t.category)}</span>
+                          </span>
+                          <span className={`sa-pill ${age > 2 ? 'bad' : age >= 1 ? 'wait' : 'info'}`}>
+                            {age === 0 ? 'today' : `${age}d`}
+                          </span>
+                          <span style={{ color: ORANGE }}>{I.chevron}</span>
+                        </button>
+                      );
+                    })}
+                  </section>
                 </div>
-                <div style={{ display: 'flex', gap: 18, marginTop: 16, fontSize: 13, color: MUTED, flexWrap: 'wrap' }}>
-                  <span><span className="sa-dot ok" style={{ display: 'inline-block', background: '#f26a36', boxShadow: 'none', marginRight: 6 }} />Emails</span>
-                  <span><span className="sa-dot ok" style={{ display: 'inline-block', background: '#3b82f6', boxShadow: 'none', marginRight: 6 }} />Campaigns</span>
-                  <span><span className="sa-dot bad" style={{ display: 'inline-block', boxShadow: 'none', marginRight: 6 }} />Tickets</span>
-                </div>
-              </section>
-            )}
+              </>
+              );
+            })()}
 
             {section === 'activity' && (() => {
               const kinds = [
@@ -1272,9 +2025,10 @@ export default function SuperAdminPage() {
                 ['email', 'Emails', logEntries.filter((e) => e.kind === 'email').length],
                 ['ticket', 'Tickets', logEntries.filter((e) => e.kind === 'ticket').length],
               ] as const;
-              const filtered = logFilter === 'all'
-                ? logEntries
-                : logEntries.filter((e) => e.kind === logFilter);
+              const q = logQuery.trim().toLowerCase();
+              const filtered = logEntries.filter((e) =>
+                (logFilter === 'all' || e.kind === logFilter) &&
+                (!q || `${e.title} ${e.sub} ${e.meta || ''} ${e.userEmail} ${e.ip}`.toLowerCase().includes(q)));
               const visible = filtered.slice(0, logShown);
               const iconFor = (kind: string) =>
                 kind === 'login' ? I.login : kind === 'campaign' ? I.rocket : kind === 'email' ? I.send : I.ticket;
@@ -1293,57 +2047,179 @@ export default function SuperAdminPage() {
                 if (last && last.day === day) last.rows.push(e);
                 else groups.push({ day, rows: [e] });
               }
-              return (
-                <>
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 6 }}>
-                    {kinds.map(([key, label, count]) => (
-                      <button key={key}
-                        className={`sa-chip${logFilter === key ? ' on' : ''}`}
-                        onClick={() => { setLogFilter(key); setLogShown(100); }}>
-                        {label} ({count})
-                      </button>
+              const barList = (title: string, rows: { label: string; count: number }[], colour: string) => (
+                <div className="sa-card">
+                  <h3 style={{ margin: '0 0 14px' }}>{title}</h3>
+                  {rows.length === 0 && <p style={{ color: MUTED, fontSize: 13.5, margin: 0 }}>No data captured yet.</p>}
+                  <div style={{ display: 'grid', gap: 11 }}>
+                    {rows.slice(0, 8).map((r) => (
+                      <div key={r.label} className="sa-bar-row" style={{ gridTemplateColumns: 'minmax(110px,200px) 1fr 44px' }}>
+                        <span className="sa-bar-name" style={{ fontSize: 13.5 }}>{r.label}</span>
+                        <span className="sa-bar-track">
+                          <span className="sa-bar-fill" style={{
+                            width: `${Math.max(4, (r.count / Math.max(1, rows[0]?.count || 1)) * 100)}%`,
+                            background: colour,
+                          }} />
+                        </span>
+                        <strong style={{ textAlign: 'right' }}>{r.count}</strong>
+                      </div>
                     ))}
                   </div>
-                  {visible.length === 0 ? (
-                    <section className="sa-card sa-empty">
-                      <PenMascot size={80} />
-                      <h3 style={{ margin: '12px 0 4px' }}>Nothing logged yet</h3>
-                      <p style={{ color: MUTED, margin: 0 }}>
-                        {logFilter === 'all'
-                          ? 'Logins, campaigns, emails and tickets will appear here as they happen.'
-                          : 'No entries of this type yet. Try another filter.'}
-                      </p>
-                    </section>
-                  ) : (
-                    <>
-                      {groups.map((g) => (
-                        <div key={g.day}>
-                          <div className="sa-log-day">{g.day}</div>
-                          <div className="sa-log-list">
-                            {g.rows.map((e) => (
-                              <div key={e.key} className="sa-log-row">
-                                <span className="sa-log-ic" style={tintFor(e.kind)}>{iconFor(e.kind)}</span>
-                                <span className="sa-log-main">
-                                  <span className="sa-log-title" style={{ display: 'block' }}>{e.title}</span>
-                                  {e.sub && <span className="sa-log-sub" style={{ display: 'block' }}>{e.sub}</span>}
-                                </span>
-                                <span className="sa-log-meta">
-                                  {e.pill && <span className={`sa-pill ${e.pill.cls}`}>{e.pill.label}</span>}
-                                  <span className="sa-log-time">{fmtDateTime(e.at)}</span>
-                                  <span className="sa-log-rel">{relTime(e.at)}</span>
-                                </span>
-                              </div>
-                            ))}
-                          </div>
+                </div>
+              );
+              return (
+                <>
+                  {alerts.length > 0 && (
+                    <div style={{ marginBottom: 18 }}>
+                      <h3 style={{ margin: '0 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>
+                        Alerts <span style={{ color: MUTED, fontWeight: 600 }}>· {alerts.length}</span>
+                      </h3>
+                      {alerts.map((a, i) => (
+                        <div key={i} className={`sa-alert ${a.level}`}>
+                          <span style={{ flex: 'none', marginTop: 1 }}>{I.alert}</span>
+                          <span>
+                            <strong style={{ display: 'block' }}>{a.title}</strong>
+                            <span style={{ fontSize: 13.5 }}>{a.detail}</span>
+                          </span>
+                          <button onClick={() => setSection(a.go)}>View</button>
                         </div>
                       ))}
-                      {filtered.length > visible.length && (
-                        <div style={{ textAlign: 'center', marginTop: 18 }}>
-                          <button className="sa-btn sa-btn-ghost"
-                            onClick={() => setLogShown((n) => n + 100)}>
-                            Show more ({filtered.length - visible.length} older entries)
-                          </button>
+                    </div>
+                  )}
+
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+                    <button className={`sa-chip${activityTab === 'log' ? ' on' : ''}`}
+                      onClick={() => setActivityTab('log')}>
+                      Detailed log ({logEntries.length})
+                    </button>
+                    <button className={`sa-chip${activityTab === 'ips' ? ' on' : ''}`}
+                      onClick={() => setActivityTab('ips')}>
+                      IP &amp; devices analysis
+                    </button>
+                  </div>
+
+                  {activityTab === 'ips' && ipAnalysis && (
+                    <>
+                      <section className="sa-card" style={{ marginBottom: 16 }}>
+                        <h3 style={{ margin: '0 0 4px' }}>Traffic capture</h3>
+                        <p style={{ margin: 0, color: MUTED, fontSize: 13.5, lineHeight: 1.6 }}>
+                          {ipAnalysis.captured} of {ipAnalysis.total} login records carry IP, location and
+                          device data. Capture starts from the first login after the activity migration
+                          is run in Supabase; older rows show “—” and cannot be backfilled.
+                          Analysis recomputes on every refresh.
+                        </p>
+                      </section>
+                      {ipAnalysis.captured === 0 ? (
+                        <section className="sa-card sa-empty">
+                          <PenMascot size={80} />
+                          <h3 style={{ margin: '12px 0 4px' }}>No IP data yet</h3>
+                          <p style={{ color: MUTED, margin: 0 }}>
+                            Run supabase/super-admin-activity-schema.sql once in Supabase, then every
+                            new login records IP, city/country, device, browser and OS here.
+                          </p>
+                        </section>
+                      ) : (
+                        <>
+                          <section className="sa-card" style={{ marginBottom: 16, padding: '18px 20px 10px' }}>
+                            <h3 style={{ margin: '0 0 6px' }}>Top IP addresses</h3>
+                            <p style={{ margin: '0 0 8px', color: MUTED, fontSize: 13.5 }}>
+                              An IP used by more than one account is flagged — possible multi-account use.
+                            </p>
+                            {ipAnalysis.topIps.slice(0, 15).map((row) => (
+                              <div key={row.ip} className="sa-mini-row">
+                                <span style={{ color: row.accounts.length > 1 ? C.dangerInk : C.infoInk }}>{I.pin}</span>
+                                <span style={{ flex: 1, minWidth: 0 }}>
+                                  <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                                    {row.ip}
+                                    {row.accounts.length > 1 && <> <span className="sa-pill bad">{row.accounts.length} accounts</span></>}
+                                  </strong>
+                                  <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                    {row.accounts.join(', ')}
+                                    {row.places.length ? ` · ${row.places.join(' / ')}` : ''}
+                                    {row.last ? ` · last ${relTime(row.last)}` : ''}
+                                  </span>
+                                </span>
+                                <strong>{row.count}</strong>
+                              </div>
+                            ))}
+                          </section>
+                          <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+                            {barList('Locations', ipAnalysis.locations, '#0369a1')}
+                            {barList('Devices', ipAnalysis.devices, '#f26a36')}
+                            {barList('Browsers', ipAnalysis.browsers, '#0f766e')}
+                            {barList('Operating systems', ipAnalysis.osList, '#b45309')}
+                          </div>
+                        </>
+                      )}
+                    </>
+                  )}
+
+                  {activityTab === 'log' && (
+                    <>
+                      <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+                        <label className="sa-search">
+                          {I.search}
+                          <input value={logQuery}
+                            onChange={(e) => { setLogQuery(e.target.value); setLogShown(100); }}
+                            placeholder="Search user email, IP, city, device…" aria-label="Search activity log" />
+                        </label>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          {kinds.map(([key, label, count]) => (
+                            <button key={key}
+                              className={`sa-chip${logFilter === key ? ' on' : ''}`}
+                              onClick={() => { setLogFilter(key); setLogShown(100); }}>
+                              {label} ({count})
+                            </button>
+                          ))}
                         </div>
+                      </div>
+                      {visible.length === 0 ? (
+                        <section className="sa-card sa-empty">
+                          <PenMascot size={80} />
+                          <h3 style={{ margin: '12px 0 4px' }}>Nothing logged here</h3>
+                          <p style={{ color: MUTED, margin: 0 }}>
+                            {q
+                              ? `No entries match “${logQuery}”. Try an email, IP or city.`
+                              : 'Logins, campaigns, emails and tickets will appear here as they happen.'}
+                          </p>
+                        </section>
+                      ) : (
+                        <>
+                          {groups.map((g) => (
+                            <div key={g.day}>
+                              <div className="sa-log-day">{g.day}</div>
+                              <div className="sa-log-list">
+                                {g.rows.map((e) => (
+                                  <div key={e.key} className="sa-log-row">
+                                    <span className="sa-log-ic" style={tintFor(e.kind)}>{iconFor(e.kind)}</span>
+                                    <span className="sa-log-main">
+                                      <span className="sa-log-title" style={{ display: 'block' }}>{e.title}</span>
+                                      {e.sub && <span className="sa-log-sub" style={{ display: 'block' }}>{e.sub}</span>}
+                                      {e.meta && (
+                                        <span className="sa-log-sub" style={{ display: 'block', fontSize: 12.5 }}>
+                                          {e.meta}
+                                        </span>
+                                      )}
+                                    </span>
+                                    <span className="sa-log-meta">
+                                      {e.pill && <span className={`sa-pill ${e.pill.cls}`}>{e.pill.label}</span>}
+                                      <span className="sa-log-time">{fmtDateTime(e.at)}</span>
+                                      <span className="sa-log-rel">{relTime(e.at)}</span>
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
+                          {filtered.length > visible.length && (
+                            <div style={{ textAlign: 'center', marginTop: 18 }}>
+                              <button className="sa-btn sa-btn-ghost"
+                                onClick={() => setLogShown((n) => n + 100)}>
+                                Show more ({filtered.length - visible.length} older entries)
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   )}
@@ -1354,6 +2230,375 @@ export default function SuperAdminPage() {
           </div>
         </div>
       </div>
+
+      {drawerUserId && (() => {
+        const u = users.find((x) => x.id === drawerUserId);
+        if (!u) return null;
+        return (
+          <UserDrawer
+            key={u.id}
+            user={u}
+            data={data}
+            busy={busy}
+            act={act}
+            askConfirm={askConfirm}
+            askDelete={askDelete}
+            onClose={() => setDrawerUserId(null)}
+          />
+        );
+      })()}
+
+      {confirm && (
+        <div className="sa-overlay" onClick={() => setConfirm(null)}>
+          <div className="sa-modal" role="dialog" aria-modal="true" aria-label={confirm.title}>
+            <div className="sa-modal-card" onClick={(e) => e.stopPropagation()}>
+              <div style={{
+                width: 52, height: 52, borderRadius: 16, display: 'grid', placeItems: 'center',
+                background: confirm.danger ? C.dangerBg : C.accentSoft,
+                color: confirm.danger ? C.dangerInk : C.accentInk, marginBottom: 14,
+              }}>{confirm.danger ? I.alert : I.shield}</div>
+              <h3 style={{ margin: '0 0 8px', fontFamily: FONT_HEAD, fontSize: 19 }}>{confirm.title}</h3>
+              <p style={{ color: MUTED, margin: '0 0 22px', lineHeight: 1.6 }}>{confirm.body}</p>
+              <div style={{ display: 'flex', gap: 10 }}>
+                <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
+                  onClick={() => setConfirm(null)}>Cancel</button>
+                <button className="sa-btn" style={{
+                  flex: 1.3, justifyContent: 'center', color: '#fff',
+                  background: confirm.danger ? 'linear-gradient(135deg,#dc2626,#b91c1c)' : 'linear-gradient(135deg,#f26a36,#ea7c28)',
+                }} onClick={async () => { const run = confirm.run; setConfirm(null); await run(); }}>
+                  {confirm.confirmLabel}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </main>
+  );
+}
+
+/* ── User detail drawer: everything about one account + actions ─────── */
+interface DrawerUser {
+  id: string; email: string; name: string; organisation: string;
+  senderOrgs: string[]; plan: string; created: unknown; lastLogin: unknown;
+  provider: string; suspended: boolean;
+  profile: { full_name: string; organisation: string; phone: string; role_title: string; city: string };
+  campaigns: number; databases: number; people: number; emails: number;
+  sent: number; failed: number; templates: number; tickets: number; logins: number;
+}
+
+function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }: {
+  user: DrawerUser;
+  data: Data;
+  busy: string;
+  act: (body: Record<string, unknown>, key: string) => Promise<void>;
+  askConfirm: (title: string, body: string, label: string, danger: boolean,
+    run: () => Promise<void> | void) => void;
+  askDelete: (table: string, id: unknown, label: string, extra?: string) => void;
+  onClose: () => void;
+}) {
+  const [form, setForm] = useState(u.profile);
+  const [editingProfile, setEditingProfile] = useState<string | null>(null);
+  const [profileForm, setProfileForm] = useState({ name: '', organisation: '', email: '', phone: '' });
+
+  const commProfiles = data.commProfiles.filter((c) => c.user_id === u.id);
+  const databases = data.databases.filter((d) => d.user_id === u.id);
+  const campaigns = data.campaigns.filter((c) => c.user_id === u.id);
+  const templates = data.templates.filter((t) => t.owner_id === u.id);
+  const tickets = data.tickets.filter((t) => t.user_id === u.id);
+  const smtp = data.smtpMeta.filter((c) => c.user_id === u.id);
+  const loginHistory = data.logins.filter((l) => l.user_id === u.id).slice(0, 15);
+  const recentEmails = data.emails.filter((e) => e.user_id === u.id).slice(0, 10);
+  const plan = CD_PLANS.find((pl) => pl.id === u.plan) || CD_PLANS[0];
+
+  const sectionTitle = (t: string, n?: number) => (
+    <h3 style={{ margin: '26px 0 10px', fontFamily: FONT_HEAD, fontSize: 16 }}>
+      {t}{n !== undefined && <span style={{ color: MUTED, fontWeight: 600 }}> · {n}</span>}
+    </h3>
+  );
+  const empty = (t: string) => <p style={{ color: MUTED, fontSize: 13.5, margin: 0 }}>{t}</p>;
+
+  return (
+    <>
+      <div className="sa-overlay" onClick={onClose} />
+      <aside className="sa-drawer" role="dialog" aria-modal="true" aria-label={`User ${u.email}`}>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+          <span style={{
+            width: 52, height: 52, flex: 'none', borderRadius: 16, display: 'grid', placeItems: 'center',
+            background: 'linear-gradient(135deg,#f26a36,#ea7c28)', color: '#fff',
+            fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 20,
+          }}>{(u.email[0] || 'U').toUpperCase()}</span>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <h2 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, overflowWrap: 'anywhere' }}>{u.email}</h2>
+            <p style={{ margin: '3px 0 0', color: MUTED, fontSize: 13.5 }}>
+              {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name / organisation set'}
+            </p>
+            <div style={{ display: 'flex', gap: 7, marginTop: 8, flexWrap: 'wrap' }}>
+              <span className="sa-plan" style={{
+                background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
+                color: u.plan === 'free' ? MUTED : '#9a3412',
+              }}>{u.plan} plan</span>
+              {u.suspended && <span className="sa-pill bad">suspended</span>}
+              <span className="sa-pill neutral">{u.provider} sign-in</span>
+            </div>
+          </div>
+          <button className="sa-icon-btn safe" onClick={onClose} aria-label="Close user details">{I.x}</button>
+        </div>
+
+        <div className="sa-kv" style={{ marginTop: 20 }}>
+          <div><span>Emails sent</span><strong>{u.sent}</strong></div>
+          <div><span>Failed</span><strong>{u.failed}</strong></div>
+          <div><span>Campaigns</span><strong>{u.campaigns}</strong></div>
+          <div><span>People</span><strong>{u.people.toLocaleString('en-IN')}</strong></div>
+          <div><span>Databases</span><strong>{u.databases} / {plan.databases}</strong></div>
+          <div><span>Templates</span><strong>{u.templates}</strong></div>
+          <div><span>Joined</span><strong>{fmtDate(u.created)}</strong></div>
+          <div><span>Last login</span><strong>{fmtDate(u.lastLogin)}</strong></div>
+          <div><span>Logins recorded</span><strong>{u.logins}</strong></div>
+          <div><span>Tickets</span><strong>{u.tickets}</strong></div>
+        </div>
+
+        {sectionTitle('Account actions')}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: MUTED }}>
+            Plan
+            <select className="sa-select" value={u.plan} disabled={busy === u.id}
+              aria-label={`Change plan for ${u.email}`}
+              onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
+              <option value="free">Free</option>
+              <option value="pro">Pro</option>
+              <option value="business">Business</option>
+            </select>
+          </label>
+          {u.suspended ? (
+            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
+              onClick={() => askConfirm('Reactivate this account?',
+                `${u.email} will be able to sign in again immediately.`,
+                'Reactivate', false,
+                () => act({ action: 'reactivate-user', userId: u.id }, `susp-${u.id}`))}>
+              {I.check} Reactivate account
+            </button>
+          ) : (
+            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
+              style={{ color: C.dangerInk, borderColor: '#fecaca' }}
+              onClick={() => askConfirm('Suspend this account?',
+                `${u.email} will no longer be able to sign in. Their data stays untouched and you can reactivate any time.`,
+                'Suspend account', true,
+                () => act({ action: 'suspend-user', userId: u.id }, `susp-${u.id}`))}>
+              {I.ban} Suspend account
+            </button>
+          )}
+        </div>
+
+        {sectionTitle('Edit profile')}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
+          {([
+            ['full_name', 'Full name'], ['organisation', 'Organisation'],
+            ['phone', 'Phone'], ['role_title', 'Role / title'], ['city', 'City'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="sa-field">{label}
+              <input className="sa-input" value={form[key]}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        <button className="sa-btn sa-btn-primary" style={{ marginTop: 14 }} disabled={busy === `prof-${u.id}`}
+          onClick={() => act({ action: 'update-profile', userId: u.id, fields: form }, `prof-${u.id}`)}>
+          {I.check} Save profile
+        </button>
+
+        {sectionTitle('Sender profiles', commProfiles.length)}
+        {commProfiles.length === 0 && empty('No sender / letterhead profiles.')}
+        {commProfiles.map((c) => (
+          <div key={String(c.id)}>
+            <div className="sa-mini-row">
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                  {String(c.organisation || c.name || 'Unnamed profile')}
+                  {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
+                </strong>
+                <span style={{ color: MUTED, fontSize: 12.5 }}>
+                  {[c.name, c.designation, c.email, c.phone].filter(Boolean).join(' · ') || 'No details'}
+                </span>
+              </span>
+              <button className="sa-icon-btn safe" aria-label="Edit sender profile"
+                onClick={() => {
+                  setEditingProfile(editingProfile === String(c.id) ? null : String(c.id));
+                  setProfileForm({
+                    name: String(c.name || ''), organisation: String(c.organisation || ''),
+                    email: String(c.email || ''), phone: String(c.phone || ''),
+                  });
+                }}>{I.pencil}</button>
+              <button className="sa-icon-btn" aria-label="Delete sender profile"
+                onClick={() => askDelete('cd_communication_profiles', c.id,
+                  `sender profile “${String(c.organisation || c.name || 'Unnamed')}”`,
+                  ' Campaigns using it will keep their content but lose the letterhead link.')}>
+                {I.trash}
+              </button>
+            </div>
+            {editingProfile === String(c.id) && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10, padding: '10px 4px 14px' }}>
+                {([
+                  ['name', 'Name'], ['organisation', 'Organisation'],
+                  ['email', 'Email'], ['phone', 'Phone'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="sa-field">{label}
+                    <input className="sa-input" value={profileForm[key]}
+                      onChange={(e) => setProfileForm({ ...profileForm, [key]: e.target.value })} />
+                  </label>
+                ))}
+                <button className="sa-btn sa-btn-primary" style={{ alignSelf: 'end', justifyContent: 'center' }}
+                  disabled={busy === `cp-${String(c.id)}`}
+                  onClick={async () => {
+                    await act({ action: 'update-row', table: 'cd_communication_profiles', id: String(c.id), fields: profileForm }, `cp-${String(c.id)}`);
+                    setEditingProfile(null);
+                  }}>
+                  Save
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+
+        {sectionTitle('Databases', databases.length)}
+        {databases.length === 0 && empty('No people databases uploaded.')}
+        {databases.map((d) => (
+          <div key={String(d.id)} className="sa-mini-row">
+            <span style={{ color: ORANGE }}>{I.database}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(d.name)}</strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {Number(d.row_count || 0).toLocaleString('en-IN')} people · {String(d.source || 'import')} · {fmtDate(d.created_at)}
+              </span>
+            </span>
+            <button className="sa-icon-btn" aria-label="Delete database"
+              onClick={() => askDelete('cd_databases', d.id, `database “${String(d.name)}”`,
+                ` All ${Number(d.row_count || 0).toLocaleString('en-IN')} people rows and their notes will be deleted.`)}>
+              {I.trash}
+            </button>
+          </div>
+        ))}
+
+        {sectionTitle('Campaigns', campaigns.length)}
+        {campaigns.length === 0 && empty('No campaigns created.')}
+        {campaigns.map((c) => (
+          <div key={String(c.id)} className="sa-mini-row">
+            <span style={{ color: ORANGE }}>{I.rocket}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(c.name || 'Untitled')}</strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(c.subject || 'No subject')} · {Number(c.recipient_count || 0)} recipients · {fmtDate(c.created_at)}
+              </span>
+            </span>
+            <span className={`sa-pill ${c.status === 'sent' ? 'ok' : c.status === 'failed' ? 'bad' : 'info'}`}>
+              {String(c.status || 'draft')}
+            </span>
+            <button className="sa-icon-btn" aria-label="Delete campaign"
+              onClick={() => askDelete('cd_campaigns', c.id, `campaign “${String(c.name || 'Untitled')}”`,
+                ' Email send history is kept, unlinked from the campaign.')}>
+              {I.trash}
+            </button>
+          </div>
+        ))}
+
+        {sectionTitle('Saved templates', templates.length)}
+        {templates.length === 0 && empty('No saved templates.')}
+        {templates.map((t) => (
+          <div key={String(t.id)} className="sa-mini-row">
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(t.name)}</strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(t.category || 'General')} · {String(t.lang || 'en')} · {fmtDate(t.created_at)}
+              </span>
+            </span>
+            <button className="sa-icon-btn" aria-label="Delete template"
+              onClick={() => askDelete('cd_templates', t.id, `template “${String(t.name)}”`)}>
+              {I.trash}
+            </button>
+          </div>
+        ))}
+
+        {sectionTitle('Tickets', tickets.length)}
+        {tickets.length === 0 && empty('No support or upgrade tickets.')}
+        {tickets.map((t) => (
+          <div key={String(t.id)} className="sa-mini-row">
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(t.subject)}</strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(t.category)} · {fmtDateTime(t.created_at)}
+              </span>
+            </span>
+            <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : t.status === 'open' ? 'wait' : 'neutral'}`}>
+              {String(t.status)}
+            </span>
+            <button className="sa-icon-btn" aria-label="Delete ticket"
+              onClick={() => askDelete('cd_support_tickets', t.id, `ticket “${String(t.subject)}”`)}>
+              {I.trash}
+            </button>
+          </div>
+        ))}
+
+        {sectionTitle('SMTP credentials', smtp.length)}
+        {smtp.length === 0 && empty('No SMTP credentials saved — this user has not set up email sending.')}
+        {smtp.map((c) => (
+          <div key={String(c.id)} className="sa-mini-row">
+            <span style={{ color: ORANGE }}>{I.mail}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                {String(c.from_email || c.name || 'Credential')}
+                {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
+              </strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(c.host || '')}
+                {c.last_tested_at
+                  ? ` · last test ${c.last_test_ok ? 'passed' : 'FAILED'} ${fmtDate(c.last_tested_at)}`
+                  : ' · never tested'}
+              </span>
+            </span>
+          </div>
+        ))}
+        <p style={{ color: MUTED, fontSize: 12.5, margin: '8px 0 0' }}>
+          Passwords are encrypted and never shown, even to Super Admin.
+        </p>
+
+        {sectionTitle('Login history')}
+        {loginHistory.length === 0 && empty('No logins recorded yet.')}
+        {loginHistory.map((l) => (
+          <div key={String(l.id)} className="sa-mini-row">
+            <span style={{ color: C.infoInk }}>{I.login}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', fontSize: 13.5 }}>
+                {String(l.event || 'login').startsWith('superadmin:')
+                  ? `Super Admin: ${String(l.event).replace('superadmin:', '')}`
+                  : 'Signed in'}
+              </strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {l.ip_address
+                  ? `IP ${String(l.ip_address)} · ${[l.city, l.region, l.country].filter(Boolean).join(', ') || 'Location —'} · ${[l.device, l.browser, l.os].filter(Boolean).join(' · ') || 'Device —'}`
+                  : 'IP — · Location — · Device — (before activity logging)'}
+              </span>
+            </span>
+            <span style={{ color: MUTED, fontSize: 12.5, whiteSpace: 'nowrap' }}>{fmtDateTime(l.created_at)}</span>
+          </div>
+        ))}
+
+        {sectionTitle('Recent emails')}
+        {recentEmails.length === 0 && empty('No emails sent yet.')}
+        {recentEmails.map((e) => (
+          <div key={String(e.id)} className="sa-mini-row">
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 13.5 }}>
+                {String(e.to_name || e.to_email || 'Recipient')}
+              </strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(e.subject || 'No subject')} · {fmtDateTime(e.created_at)}
+                {e.error ? ` · ${String(e.error).slice(0, 90)}` : ''}
+              </span>
+            </span>
+            <span className={`sa-pill ${e.status === 'sent' ? 'ok' : 'bad'}`}>{String(e.status)}</span>
+          </div>
+        ))}
+      </aside>
+    </>
   );
 }

@@ -59,6 +59,7 @@ import {
   normalizeEmail,
   rateLimit,
 } from '@/lib/subscriptions';
+import { assertSmtpHost } from '@/lib/security/ssrf';
 
 const MAX_RECIPIENTS_PER_CALL = 500;
 const MAX_SUBJECT_CHARS = 200;
@@ -162,7 +163,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         ok: false,
-        error: `Could not read the subscriber store: ${err instanceof Error ? err.message : 'store error'}`,
+        error: 'Could not read the subscriber store. Please try again.',
       },
       { status: 503 },
     );
@@ -201,6 +202,14 @@ export async function POST(req: NextRequest) {
   // ── Real send, one email per reader (own unsubscribe link each) ──
   // smtpConfig is set here: a non-dry-run request with missing SMTP vars
   // already returned 503 above.
+  try {
+    await assertSmtpHost(smtpConfig!.host, smtpConfig!.port);
+  } catch {
+    return NextResponse.json(
+      { ok: false, error: 'The configured SMTP host/port is not allowed. Check SMTP_HOST and SMTP_PORT.' },
+      { status: 503 },
+    );
+  }
   const transporter = createNewsletterTransport(smtpConfig!);
 
   // Fail fast with ONE clear error instead of one failure per recipient:

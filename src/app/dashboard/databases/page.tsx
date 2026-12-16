@@ -23,6 +23,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { csvCell } from '@/lib/security/csv';
 import {
   IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch,
   IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
@@ -364,7 +365,7 @@ export default function DatabasesPage() {
     try {
       const res = await dashboardApi<{ header: string[]; rows: string[][] }>(
         '/api/dashboard/sheet-import',
-        { method: 'POST', body: JSON.stringify({ url: db.source_url }) }
+        { method: 'POST', body: JSON.stringify({ url: db.source_url, databaseId: db.id }) }
       );
       const { columns, rows } = tableToDatabase(res.header, res.rows);
       if (!rows.length) throw new Error('The sheet now has no data rows. Nothing was changed.');
@@ -770,7 +771,7 @@ export default function DatabasesPage() {
                 className={`${styles.btnGhost} ${styles.btnSmall}`}
                 style={{ flex: '1 1 110px' }}
                 onClick={() => {
-                  const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+                  const esc = csvCell; // incl. formula-injection prefix
                   const csv = [
                     db.columns.map((c) => esc(c.label)).join(','),
                     ...db.rows.map((r) => db.columns.map((c) => esc(r[c.key] ?? '')).join(',')),

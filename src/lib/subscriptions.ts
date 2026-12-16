@@ -16,11 +16,11 @@
  * write them at all. The service key lives only in Vercel env, never in
  * browser code or git.
  *
- * API SHAPES UNCHANGED: the route handlers in src/app/api/{newsletter,push}
- * are untouched — same request/response fields, same rate limits, same
- * 48-char unsubscribe tokens, same push_ IDs, same do-not-email behaviour
- * on unsubscribe (the row is kept with status 'unsubscribed' so an old
- * signup cannot re-add the person; re-subscribing keeps the same token).
+ * SECURITY (hardening pass): the newsletter route no longer returns
+ * the unsubscribe token, an existing/unsubscribed address is never
+ * silently re-subscribed by the public form, and new push IDs carry
+ * 16 random bytes (old short IDs remain deletable). Unsubscribe keeps
+ * the row with status 'unsubscribed' (do-not-email).
  *
  * What is stored (and nothing more):
  * - Newsletter: email (lower-cased), consent timestamp, one unsubscribe
@@ -33,6 +33,8 @@
 
 import { getSupabaseServer } from './supabase-server';
 import crypto from 'node:crypto';
+
+export { rateLimit } from './security/rate-limit';
 
 // ── Types ────────────────────────────────────────────────────────────────
 
@@ -176,8 +178,11 @@ export function normalizeEmail(email: string): string {
 }
 
 export function isValidEmail(email: string): boolean {
-  // Deliberately simple: one @, something before and after, a dot in the domain.
-  return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
+  // One @, a dot in the domain, and none of the characters that make
+  // an address dangerous downstream (HTML/header injection):
+  // whitespace, control chars, < > " ' and backslash are rejected.
+  if (email.length > 254) return false;
+  return /^[^\s@<>"'\\\u0000-\u001f\u007f]+@[^\s@<>"'\\\u0000-\u001f\u007f]+\.[^\s@<>"'\\\u0000-\u001f\u007f]{2,}$/.test(email);
 }
 
 export function newUnsubscribeToken(): string {
@@ -185,7 +190,10 @@ export function newUnsubscribeToken(): string {
 }
 
 export function newPushId(): string {
-  return `push_${crypto.randomBytes(4).toString('hex')}`;
+  // 16 random bytes (was 4): the visible ID is also a deletion
+  // handle, so it must not be guessable/enumerable. Old short IDs
+  // already stored keep working — deletion matches the stored ID.
+  return `push_${crypto.randomBytes(16).toString('hex')}`;
 }
 
 // ── Newsletter ───────────────────────────────────────────────────────────
@@ -198,24 +206,16 @@ export async function subscribeNewsletter(
   const normalized = normalizeEmail(email);
   const existing = await findNewsletter(normalized);
   if (existing) {
-    // Re-subscribe after an earlier unsubscribe: keep the same token so an
-    // old unsubscribe link cannot silently re-subscribe them later, but
-    // record the fresh consent.
-    const { data, error } = await supabase
-      .from('swalekhani_newsletter')
-      .update({
-        status: 'subscribed',
-        consent_at: new Date().toISOString(),
-        unsubscribed_at: null,
-        ...(source ? { source } : {}),
-      })
-      .eq('email', normalized)
-      .select()
-      .single();
-    if (error || !data) {
-      throw new Error(`Supabase re-subscribe failed: ${error?.message ?? 'no row returned'}`);
-    }
-    return { record: toNewsletterRecord(data as NewsletterRow), isNew: false };
+    // SECURITY: an existing address is never silently re-subscribed
+    // and its token is never handed back. Anyone can type someone
+    // else's email into the public form; flipping an unsubscribed
+    // address back to subscribed (or returning its unsubscribe
+    // token) would let a stranger undo that person's unsubscribe.
+    // The route answers with the same generic message either way,
+    // so the form also cannot be used to probe who is subscribed.
+    // A person who unsubscribed and wants back in can be re-added
+    // by the admin, or by a future double-opt-in flow.
+    return { record: existing, isNew: false };
   }
   const record: NewsletterRecord = {
     email: normalized,
@@ -353,20 +353,4 @@ export async function listPushSubscriptions(): Promise<PushRecord[]> {
     .order('created_at', { ascending: true });
   if (error) throw new Error(`Supabase push list failed: ${error.message}`);
   return (data as PushRow[]).map(toPushRecord);
-}
-
-// ── Tiny in-memory rate limit (per key, best-effort; resets on restart) ──
-
-const hits = new Map<string, { count: number; resetAt: number }>();
-
-/** Allow `limit` calls per `windowMs` for `key`. Returns false when over the limit. */
-export function rateLimit(key: string, limit: number, windowMs: number): boolean {
-  const now = Date.now();
-  const entry = hits.get(key);
-  if (!entry || now > entry.resetAt) {
-    hits.set(key, { count: 1, resetAt: now + windowMs });
-    return true;
-  }
-  entry.count += 1;
-  return entry.count <= limit;
 }

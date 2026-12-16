@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit, clientIp } from '@/lib/security/rate-limit';
 import {
   TYPE_PROTOCOLS,
   resolveLetterType,
@@ -229,6 +230,17 @@ const str = (v: unknown): string => (typeof v === 'string' ? v : '');
 
 export async function POST(request: NextRequest) {
   try {
+    // Public route: per-IP rate limit + input caps so it cannot be
+    // used to burn the AI quota or push oversized prompts.
+    if (!rateLimit(`ai-generate:${clientIp(request)}`, 30, 10 * 60 * 1000)) {
+      return NextResponse.json(
+        { error: 'Too many AI requests from this address. Please wait a few minutes and try again.' },
+        { status: 429 }
+      );
+    }
+    if (Number(request.headers.get('content-length') || 0) > 65_536) {
+      return NextResponse.json({ error: 'That request is too large.' }, { status: 413 });
+    }
     const body = (await request.json()) as LetterGenerationRequest;
     const {
       description,
@@ -241,10 +253,20 @@ export async function POST(request: NextRequest) {
     const generationMode: 'content' | 'full' =
       body.generationMode || currentContext.mode || 'content';
 
-    if (!description || description.trim().length === 0) {
+    if (!description || typeof description !== 'string' || description.trim().length === 0) {
       return NextResponse.json(
         { error: 'Description is required' },
         { status: 400 }
+      );
+    }
+    if (
+      description.length > 8000 ||
+      JSON.stringify(currentForm ?? {}).length > 30_000 ||
+      JSON.stringify(currentContext ?? {}).length > 30_000
+    ) {
+      return NextResponse.json(
+        { error: 'That brief is too long. Please shorten it and try again.' },
+        { status: 413 }
       );
     }
 
@@ -256,7 +278,7 @@ export async function POST(request: NextRequest) {
       // retry matcher recognises as non-retryable (see
       // isRetryableAiError in generationGuards.ts).
       return NextResponse.json(
-        { error: 'AI_NOT_CONFIGURED: The AI service is not configured (GROQ_API_KEY is not set). Please add it to your Vercel environment variables.', code: 'AI_NOT_CONFIGURED' },
+        { error: 'AI_NOT_CONFIGURED: The AI service is not configured on this deployment.', code: 'AI_NOT_CONFIGURED' },
         { status: 503 }
       );
     }
@@ -1194,7 +1216,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     return NextResponse.json({
       success: true,
       data: { ...finalData, missing_fields: missingFields },
-      model: resultModel,
+      // Model names are server-side detail; clients get a generic label.
+      model: resultModel === 'offline-template' ? 'offline-template' : 'Swalekhani AI',
       missing_fields: missingFields,
       detected_type: detected,
       letter_type: resolved,
@@ -1204,10 +1227,10 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       language: targetLang,
     });
   } catch (error) {
+    // Provider/model detail stays in server logs only.
     console.error('Letter generation error:', error);
-
     return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Failed to generate letter' },
+      { error: 'The AI service is temporarily unavailable. Please try again.' },
       { status: 500 }
     );
   }

@@ -3,7 +3,7 @@
 /**
  * Dashboard shell (2026-12-13 redesign, Fernly/Toundra style):
  * calm left sidebar with menu sections + promo card, top search pill
- * and user chip. /dashboard/login renders bare.
+ * and user chip. Auth pages render bare.
  */
 import { useEffect, useState } from 'react';
 import { Sora, Manrope } from 'next/font/google';
@@ -27,7 +27,7 @@ import { CdLogo } from './logo';
 import {
   IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
-  IconHelp, IconShieldStar, IconSearch,
+  IconHelp, IconShieldStar, IconSearch, IconCake,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -48,6 +48,7 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
     items: [
       { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
       { href: '/dashboard/people', label: 'Relationship Manager', Icon: IconUsers },
+      { href: '/dashboard/birthdays', label: 'Birthdays', Icon: IconCake },
       { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
     ],
   },
@@ -76,7 +77,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [checking, setChecking] = useState(true);
   const [search, setSearch] = useState('');
   const [supportBadge, setSupportBadge] = useState(0);
-  const isLogin = pathname === '/dashboard/login';
+  const isLogin = [
+    '/dashboard/login',
+    '/dashboard/signup',
+    '/dashboard/forgot-password',
+    '/dashboard/reset-password',
+    '/dashboard/auth/confirm',
+  ].includes(pathname);
 
   useEffect(() => {
     if (isLogin) {

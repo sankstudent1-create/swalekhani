@@ -98,7 +98,14 @@ export function createNewsletterTransport(config: SmtpConfig) {
     host: config.host,
     port: config.port,
     secure: config.secure,
+    // STARTTLS mandatory on plain ports — never send the password
+    // in clear text. Callers validate host/port with
+    // assertSmtpHost (lib/security/ssrf) before connecting.
+    requireTLS: !config.secure,
     auth: { user: config.user, pass: config.pass },
+    connectionTimeout: 20_000,
+    greetingTimeout: 20_000,
+    socketTimeout: 30_000,
   });
 }
 

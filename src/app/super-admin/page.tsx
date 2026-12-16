@@ -27,6 +27,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
   ),
 });
 import { CD_PLANS, dashboardApi } from '@/lib/dashboard/client';
+import { csvCell } from '@/lib/security/csv';
 
 interface Row { [k: string]: unknown }
 interface Data {
@@ -729,7 +730,7 @@ export default function SuperAdminPage() {
       u.campaigns, u.databases, u.people, u.sent, u.failed, u.templates,
       u.created ? String(u.created).slice(0, 10) : '',
       u.lastLogin ? String(u.lastLogin).slice(0, 10) : '',
-    ].map((v) => `"${String(v).replace(/"/g, '""')}"`).join(','));
+    ].map(csvCell).join(','));
     const blob = new Blob([[head, ...lines].join('\n')], { type: 'text/csv' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
@@ -2230,7 +2231,7 @@ export default function SuperAdminPage() {
                   n.email, n.status, n.source,
                   n.consent_at ? String(n.consent_at).slice(0, 10) : '',
                   n.unsubscribed_at ? String(n.unsubscribed_at).slice(0, 10) : '',
-                ].map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(','));
+                ].map(csvCell).join(','));
                 const blob = new Blob([[head, ...lines].join('\n')], { type: 'text/csv' });
                 const a = document.createElement('a');
                 a.href = URL.createObjectURL(blob);

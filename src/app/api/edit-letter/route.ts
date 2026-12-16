@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { rateLimit, clientIp } from '@/lib/security/rate-limit';
 
 interface GroqMessage {
   role: 'user' | 'system' | 'assistant';
@@ -102,11 +103,20 @@ async function callGroqWithFallback(
 }
 
 export async function POST(request: NextRequest) {
+  if (!rateLimit(`ai-edit:${clientIp(request)}`, 30, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { error: 'Too many AI requests from this address. Please wait a few minutes and try again.' },
+      { status: 429 }
+    );
+  }
+  if (Number(request.headers.get('content-length') || 0) > 65_536) {
+    return NextResponse.json({ error: 'That request is too large.' }, { status: 413 });
+  }
   if (!process.env.GROQ_API_KEY) {
     // Audit F2: a missing API key carries a distinct code and a
     // message the retry matcher recognises as non-retryable.
     return NextResponse.json(
-      { error: 'AI_NOT_CONFIGURED: The AI service is not configured (GROQ_API_KEY is not set). Please add it to your Vercel environment variables.', code: 'AI_NOT_CONFIGURED' },
+      { error: 'AI_NOT_CONFIGURED: The AI service is not configured on this deployment.', code: 'AI_NOT_CONFIGURED' },
       { status: 503 }
     );
   }
@@ -114,8 +124,14 @@ export async function POST(request: NextRequest) {
   const body = (await request.json()) as EditLetterRequest;
   const { instruction, currentForm } = body;
 
-  if (!instruction) {
+  if (!instruction || typeof instruction !== 'string') {
     return NextResponse.json({ error: 'Instruction is required' }, { status: 400 });
+  }
+  if (instruction.length > 2000 || JSON.stringify(currentForm ?? {}).length > 30_000) {
+    return NextResponse.json(
+      { error: 'That instruction or letter is too long. Please shorten it and try again.' },
+      { status: 413 }
+    );
   }
 
   try {
@@ -237,10 +253,10 @@ Return ONLY the JSON object with the modified fields based on the instruction.`;
       data: modifiedFields,
     });
 
-  } catch (error: any) {
+  } catch (error) {
     console.error('Edit letter error:', error);
     return NextResponse.json(
-      { error: error.message || 'Failed to edit letter' },
+      { error: 'The AI service is temporarily unavailable. Please try again.' },
       { status: 500 }
     );
   }

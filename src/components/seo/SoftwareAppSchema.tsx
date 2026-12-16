@@ -1,4 +1,5 @@
 import React from 'react';
+import { jsonLdStringify } from '@/lib/security/json-ld';
 
 export default function SoftwareAppSchema() {
  const schemaData = {
@@ -35,7 +36,7 @@ export default function SoftwareAppSchema() {
  return (
  <script
  type="application/ld+json"
- dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+ dangerouslySetInnerHTML={{ __html: jsonLdStringify(schemaData) }}
  />
  );
 }

@@ -17,6 +17,7 @@
  */
 import crypto from 'node:crypto';
 import type { PushRecord } from './subscriptions';
+import { isAllowedPushEndpoint } from './security/push-endpoint';
 
 // ── base64url helpers ────────────────────────────────────────────────────
 
@@ -180,6 +181,9 @@ export interface PushSendResult {
 /** Send one message to one subscription. Never throws. */
 export async function sendPush(record: PushRecord, message: PushMessage): Promise<PushSendResult> {
   const base: PushSendResult = { id: record.id, ok: false, status: 0, gone: false };
+  if (!isAllowedPushEndpoint(record.endpoint)) {
+    return { ...base, error: 'Stored push endpoint is not an allowed push service.' };
+  }
   let audience: string;
   try {
     audience = new URL(record.endpoint).origin;
@@ -212,6 +216,7 @@ export async function sendPush(record: PushRecord, message: PushMessage): Promis
         Urgency: 'normal',
       },
       body: new Uint8Array(body),
+      signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
     return {

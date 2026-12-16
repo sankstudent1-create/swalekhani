@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { jsonLdStringify } from '@/lib/security/json-ld';
 import { EN } from '@/lib/site-i18n/lang/en';
 import ShopContent from './ShopContent';
 
@@ -57,8 +58,8 @@ export default function ShopLetterpadPage() {
  ]);
  return (
  <>
- <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(faq) }} />
- <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumb) }} />
+ <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdStringify(faq) }} />
+ <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdStringify(breadcrumb) }} />
  <ShopContent />
  </>
  );

@@ -5,6 +5,8 @@
  * client (lib/supabase-server.ts) from dashboard code.
  */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { sanitizeLetterHtml } from '@/lib/security/sanitize-html';
+import { parseDob, istToday, occurrenceInYear } from './birthdays';
 
 let client: SupabaseClient | null = null;
 
@@ -162,15 +164,12 @@ export function applyFilters(rows: DbRow[], filters: CampaignFilter[]): DbRow[] 
         case 'notempty':
           return raw !== '';
         case 'birthday_today': {
-          // Date-of-birth column: month+day equals today (any year).
-          const m = raw.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/) ||
-            raw.match(/(\d{1,2})[-/](\d{1,2})[-/](\d{4})/);
-          if (!m) return false;
-          const isYmd = m[1].length === 4;
-          const month = parseInt(isYmd ? m[2] : m[2], 10);
-          const day = parseInt(isYmd ? m[3] : m[1], 10);
-          const now = new Date();
-          return month === now.getMonth() + 1 && day === now.getDate();
+          // Shared parser + Asia/Kolkata today (lib/dashboard/birthdays).
+          const dob = parseDob(raw);
+          if (!dob) return false;
+          const today = istToday();
+          const occ = occurrenceInYear(dob, today.year);
+          return occ.month === today.month && occ.day === today.day;
         }
         default:
           return true;
@@ -558,14 +557,10 @@ export interface LetterTemplate {
   updated_at: string;
 }
 
-/** Clean pasted header/footer HTML: remove scripts, handlers, frames. */
+/** Clean pasted header/footer HTML with the allowlist sanitizer. */
 export function cleanLetterHtml(html: string): string {
-  return (html || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<(iframe|object|embed|form|link|meta)[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+  // Real allowlist sanitizer (DOMPurify) — see lib/security/sanitize-html.
+  return sanitizeLetterHtml(html || '');
 }
 
 /** Plain-text lines from header/footer HTML (for PDF). */

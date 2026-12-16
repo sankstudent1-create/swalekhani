@@ -42,6 +42,7 @@ import {
   findPushSubscription,
   rateLimit,
 } from '@/lib/subscriptions';
+import { isAllowedPushEndpoint } from '@/lib/security/push-endpoint';
 
 // ── base64url helpers ────────────────────────────────────────────────────
 
@@ -183,6 +184,12 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  if (!isAllowedPushEndpoint(record.endpoint)) {
+    return NextResponse.json(
+      { ok: false, error: 'The stored push endpoint is not an allowed push service.' },
+      { status: 400 },
+    );
+  }
   let audience: string;
   try {
     audience = new URL(record.endpoint).origin;
@@ -215,6 +222,7 @@ export async function POST(req: NextRequest) {
         TTL: '60',
         Urgency: 'normal',
       },
+      signal: AbortSignal.timeout(15_000),
     });
   } catch (err) {
     return NextResponse.json(

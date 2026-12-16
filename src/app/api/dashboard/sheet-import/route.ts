@@ -4,80 +4,26 @@
  * as a people database. No OAuth: the sheet must be shared "Anyone
  * with the link" or published to the web.
  *
- * SSRF safety: http/https only, default ports only, no credentials in
- * the URL, hostname resolved and every resulting IP checked against
- * private/reserved ranges, redirects re-validated hop by hop (max 5),
- * 15s timeout, 5 MB response cap. (Residual risk: DNS rebinding
- * between check and connect — accepted for a public-CSV fetcher that
- * sends no credentials and returns only parsed CSV to the owner.)
+ * SSRF safety (lib/security/ssrf.ts): http/https only, default ports
+ * only, no credentials in the URL, hostname resolved and every
+ * resulting IP checked against private/reserved ranges (incl.
+ * 192.0.0.0/24, 198.18.0.0/15, documentation ranges and
+ * IPv4-mapped IPv6), redirects re-validated hop by hop (max 5),
+ * 30s overall timeout incl. body read, 5 MB response cap, per-user
+ * rate limit, plan database/people limits enforced server-side.
+ * (Residual risk: DNS rebinding between check and connect — accepted
+ * for a public-CSV fetcher that sends no credentials and returns
+ * only parsed CSV to the owner.)
  */
-import { lookup } from 'node:dns/promises';
-import { isIP } from 'node:net';
-import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
+import { requireDashboardUser, apiError, planForUser } from '@/lib/dashboard/server';
 import { parseCsv } from '@/lib/dashboard/client';
+import { assertPublicUrl } from '@/lib/security/ssrf';
+import { rateLimit } from '@/lib/security/rate-limit';
 
 export const maxDuration = 60;
 
 const MAX_BYTES = 5 * 1024 * 1024;
 const MAX_ROWS = 20000;
-
-function isPrivateIp(ip: string): boolean {
-  if (isIP(ip) === 4) {
-    const [a, b] = ip.split('.').map(Number);
-    return (
-      a === 0 || a === 10 || a === 127 ||
-      (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168) ||
-      (a === 100 && b >= 64 && b <= 127) ||
-      a >= 224
-    );
-  }
-  const lower = ip.toLowerCase();
-  return (
-    lower === '::1' || lower === '::' ||
-    lower.startsWith('fe8') || lower.startsWith('fe9') ||
-    lower.startsWith('fea') || lower.startsWith('feb') ||
-    lower.startsWith('fc') || lower.startsWith('fd') ||
-    lower.startsWith('::ffff:127.') || lower.startsWith('::ffff:10.') ||
-    lower.startsWith('::ffff:192.168.')
-  );
-}
-
-async function assertPublicUrl(raw: string): Promise<URL> {
-  let url: URL;
-  try {
-    url = new URL(raw);
-  } catch {
-    throw new Error('That does not look like a valid link. Paste the full Google Sheet share link.');
-  }
-  if (url.protocol !== 'http:' && url.protocol !== 'https:')
-    throw new Error('Only http/https links are supported.');
-  if (url.username || url.password)
-    throw new Error('Links with a username/password inside are not supported.');
-  if (url.port && url.port !== '80' && url.port !== '443')
-    throw new Error('Only standard web ports (80/443) are supported.');
-  const host = url.hostname.toLowerCase();
-  if (
-    host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal') ||
-    host.endsWith('.lan') || !host.includes('.')
-  )
-    throw new Error('That link points to a private/local address and cannot be imported.');
-  if (isIP(host)) {
-    if (isPrivateIp(host))
-      throw new Error('That link points to a private/local address and cannot be imported.');
-    return url;
-  }
-  let addresses: { address: string }[];
-  try {
-    addresses = await lookup(host, { all: true });
-  } catch {
-    throw new Error(`Could not find the website "${host}". Check the link and try again.`);
-  }
-  if (!addresses.length || addresses.some((a) => isPrivateIp(a.address)))
-    throw new Error('That link points to a private/local address and cannot be imported.');
-  return url;
-}
 
 /** Turn whatever the user pasted into a CSV export URL. */
 function toCsvUrl(input: string): { url: string; kind: 'google-sheet' | 'csv-url' } {
@@ -124,7 +70,7 @@ async function fetchCsv(startUrl: string): Promise<string> {
   for (let hop = 0; hop <= 5; hop++) {
     const url = await assertPublicUrl(current);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 15_000);
+    const timer = setTimeout(() => controller.abort(), 30_000);
     let res: Response;
     try {
       res = await fetch(url, {
@@ -135,11 +81,13 @@ async function fetchCsv(startUrl: string): Promise<string> {
     } catch (err) {
       clearTimeout(timer);
       if (err instanceof Error && err.name === 'AbortError')
-        throw new Error('The sheet took too long to respond (15 seconds). Try again.');
+        throw new Error('The sheet took too long to respond (30 seconds). Try again.');
       throw new Error('Could not reach that link. Check it opens in your browser, then try again.');
     }
-    clearTimeout(timer);
+    // Timer stays armed while the body is read below, so a slow-drip
+    // response cannot hold the function open indefinitely.
     if ([301, 302, 303, 307, 308].includes(res.status)) {
+      clearTimeout(timer);
       const location = res.headers.get('location');
       if (!location) throw new Error('The link redirected without a destination.');
       current = new URL(location, url).toString();
@@ -151,18 +99,26 @@ async function fetchCsv(startUrl: string): Promise<string> {
       );
     if (!res.ok) throw new Error(`The link returned an error (${res.status}). Check the sheet exists and is shared.`);
     const reader = res.body?.getReader();
-    if (!reader) throw new Error('The link returned no data.');
+    if (!reader) { clearTimeout(timer); throw new Error('The link returned no data.'); }
     const chunks: Uint8Array[] = [];
     let total = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      total += value.byteLength;
-      if (total > MAX_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        throw new Error('That sheet is larger than 5 MB. Split it or remove unused columns, then try again.');
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        total += value.byteLength;
+        if (total > MAX_BYTES) {
+          await reader.cancel().catch(() => undefined);
+          throw new Error('That sheet is larger than 5 MB. Split it or remove unused columns, then try again.');
+        }
+        chunks.push(value);
       }
-      chunks.push(value);
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError')
+        throw new Error('The sheet took too long to download (30 seconds). Try again.');
+      throw err;
+    } finally {
+      clearTimeout(timer);
     }
     return new TextDecoder('utf-8').decode(Buffer.concat(chunks));
   }
@@ -171,9 +127,35 @@ async function fetchCsv(startUrl: string): Promise<string> {
 
 export async function POST(req: Request) {
   try {
-    await requireDashboardUser(req);
-    const b = (await req.json()) as { url?: string };
+    const { supabase, userId } = await requireDashboardUser(req);
+    if (!rateLimit(`sheet-import:${userId}`, 30, 60 * 60 * 1000)) {
+      throw new Error('Too many sheet imports in the last hour. Please wait a little and try again.');
+    }
+    const b = (await req.json()) as { url?: string; databaseId?: string };
     if (!b.url?.trim()) throw new Error('Paste your Google Sheet link first.');
+    if (b.url.length > 2000) throw new Error('That link is too long. Paste the sheet share link only.');
+
+    // Plan limits, enforced server-side. A re-sync passes its own
+    // databaseId: that database is excluded from the counts and the
+    // database-count check does not apply (no new database is made).
+    const plan = await planForUser(supabase, userId);
+    const { data: dbs, error: dbErr } = await supabase
+      .from('cd_databases')
+      .select('id,row_count')
+      .eq('user_id', userId);
+    if (dbErr) throw dbErr;
+    const existing = b.databaseId
+      ? (dbs ?? []).find((d) => d.id === b.databaseId)
+      : undefined;
+    if (b.databaseId && !existing) throw new Error('That database was not found.');
+    if (!existing && (dbs?.length ?? 0) >= plan.databases) {
+      throw new Error(
+        `Your ${plan.name} plan allows ${plan.databases} databases and you already have ${dbs?.length}. Delete one or upgrade your plan to add more.`
+      );
+    }
+    const otherPeople = (dbs ?? [])
+      .filter((d) => d.id !== existing?.id)
+      .reduce((sum, d) => sum + (d.row_count || 0), 0);
     const { url, kind } = toCsvUrl(b.url);
     const text = await fetchCsv(url);
     if (/^\s*<!doctype html|^\s*<html/i.test(text)) {
@@ -188,6 +170,11 @@ export async function POST(req: Request) {
       throw new Error('No data rows found. The first row must be column names like name, phone, email, with people below it.');
     if (table.length - 1 > MAX_ROWS)
       throw new Error(`That sheet has more than ${MAX_ROWS.toLocaleString('en-IN')} rows. Split it into smaller sheets.`);
+    if (otherPeople + (table.length - 1) > plan.people) {
+      throw new Error(
+        `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total (you have ${otherPeople.toLocaleString('en-IN')} in other databases). This sheet would go over the limit — upgrade your plan or import fewer people.`
+      );
+    }
     return Response.json({
       header: table[0],
       rows: table.slice(1),

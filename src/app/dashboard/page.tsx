@@ -14,6 +14,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import { PenMascot } from './mascot';
+import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
 import styles from './dashboard.module.css';
 import {
@@ -125,28 +126,12 @@ export default function DashboardHomePage() {
   const name = profile?.full_name || email.split('@')[0] || 'Director';
   const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
 
-  // Today's birthdays from any date-of-birth column.
   const today = new Date();
-  const birthdays: string[] = [];
-  let birthdayDbId = '';
-  for (const db of databases) {
-    const dobCol = db.columns.find(
-      (c) => c.type === 'date' && /birth|dob/i.test(c.label)
-    );
-    if (!dobCol) continue;
-    const nameCol = db.columns.find((c) => /name/i.test(c.label)) ?? db.columns[0];
-    for (const row of db.rows) {
-      const v = row[dobCol.key] || '';
-      const m = v.match(/(\d{1,2})[-/](\d{1,2})/);
-      const iso = v.match(/^\d{4}-(\d{2})-(\d{2})/);
-      const day = iso ? parseInt(iso[2]) : m ? parseInt(m[1]) : 0;
-      const month = iso ? parseInt(iso[1]) : m ? parseInt(m[2]) : 0;
-      if (day === today.getDate() && month === today.getMonth() + 1) {
-        birthdays.push(nameCol ? row[nameCol.key] || 'Someone' : 'Someone');
-        if (!birthdayDbId) birthdayDbId = db.id;
-      }
-    }
-  }
+  // Birthdays: shared real-data logic (DOB columns, Asia/Kolkata
+  // today) — same counts as the Birthdays page.
+  const birthdayEntries = collectBirthdays(databases);
+  const todaysBirthdays = birthdayEntries.filter((e) => e.daysLeft === 0);
+  const upcomingBirthdays = birthdayEntries.filter((e) => e.daysLeft > 0 && e.daysLeft < 7);
 
   // Sparkline series: letters output per day, last 14 days.
   const dayKey = (d: Date) =>
@@ -181,8 +166,7 @@ export default function DashboardHomePage() {
   };
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
-  const uniqueBirthdays = [...new Set(birthdays)];
-
+  
   return (
     <>
       {welcome && (
@@ -237,9 +221,11 @@ export default function DashboardHomePage() {
           </h1>
           <p className={styles.sub} style={{ marginBottom: 18 }}>
             {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}
-            {uniqueBirthdays.length > 0
-              ? ` · ${uniqueBirthdays.length} birthday${uniqueBirthdays.length === 1 ? '' : 's'} today`
-              : ' · Write once. Reach everyone.'}
+            {todaysBirthdays.length > 0
+              ? ` · ${todaysBirthdays.length} birthday${todaysBirthdays.length === 1 ? '' : 's'} today`
+              : upcomingBirthdays.length > 0
+                ? ` · ${upcomingBirthdays.length} birthday${upcomingBirthdays.length === 1 ? '' : 's'} in the next 7 days`
+                : ' · Write once. Reach everyone.'}
           </p>
         </div>
         <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
@@ -321,25 +307,36 @@ export default function DashboardHomePage() {
           <span className={styles.badge} style={{ background: 'rgba(255,255,255,.2)', color: '#fff', alignSelf: 'flex-start' }}>
             <IconCake size={12} /> Reminders
           </span>
-          {uniqueBirthdays.length > 0 ? (
+          {todaysBirthdays.length > 0 ? (
             <>
               <h3 style={{ marginTop: 14 }}>
-                Birthday letters for {uniqueBirthdays.slice(0, 2).join(', ')}
-                {uniqueBirthdays.length > 2 ? ` +${uniqueBirthdays.length - 2} more` : ''}
+                Birthday letters for {todaysBirthdays.slice(0, 2).map((e) => e.name).join(', ')}
+                {todaysBirthdays.length > 2 ? ` +${todaysBirthdays.length - 2} more` : ''}
               </h3>
-              <p>Today is their day — personalised birthday letters are ready to print or email.</p>
-              <Link href={`/dashboard/campaigns?db=${birthdayDbId}&starter=birthday&birthday=1`}>
+              <p>Today is their day — personalised birthday letters are ready to email, print or WhatsApp.</p>
+              <Link href="/dashboard/birthdays?period=today">
                 Prepare birthday letters
               </Link>
+            </>
+          ) : upcomingBirthdays.length > 0 ? (
+            <>
+              <h3 style={{ marginTop: 14 }}>
+                {upcomingBirthdays.length} birthday{upcomingBirthdays.length === 1 ? '' : 's'} in the next 7 days
+              </h3>
+              <p>
+                Next: {upcomingBirthdays[0].name} in {upcomingBirthdays[0].daysLeft} day{upcomingBirthdays[0].daysLeft === 1 ? '' : 's'}.
+                Prepare letters early for the whole week, month or any period.
+              </p>
+              <Link href="/dashboard/birthdays">Open Birthdays</Link>
             </>
           ) : (
             <>
               <h3 style={{ marginTop: 14 }}>No birthdays today</h3>
               <p>
-                Add a date-of-birth column to a database and birthday reminders will appear here
-                every morning, ready in one click.
+                Add a date-of-birth column to a database and birthday reminders will appear here,
+                ready to email or print for any period.
               </p>
-              <Link href="/dashboard/databases">Manage databases</Link>
+              <Link href="/dashboard/birthdays">Open Birthdays</Link>
             </>
           )}
         </div>

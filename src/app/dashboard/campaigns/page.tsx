@@ -128,8 +128,12 @@ function CampaignBuilder() {
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [campaignSearch, setCampaignSearch] = useState('');
   const [campaignStatus, setCampaignStatus] = useState('all');
-  const [closedGroups, setClosedGroups] = useState<Set<string>>(new Set());
-  const [groupsTouched, setGroupsTouched] = useState(false);
+  // Month groups: null = default (all open when few campaigns, only
+  // newest month when many; filtering opens matches). Once the user
+  // toggles, the explicit set is honoured exactly.
+  const [openGroups, setOpenGroups] = useState<Set<string> | null>(null);
+  // Campaign accordion: one campaign expanded at a time.
+  const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
   const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
   const emailRunRef = useRef<{ running: boolean; stop: boolean; doneChunks: Set<number> }>({
     running: false, stop: false, doneChunks: new Set(),
@@ -162,7 +166,7 @@ function CampaignBuilder() {
         setSubject(tpl.subject);
         setBody(tpl.body);
         if (tpl.lang === 'hi' || tpl.lang === 'mr' || tpl.lang === 'en') setLetterLang(tpl.lang);
-        setStep(2);
+        setStep(1);
       }
       const def = ps.find((x) => x.is_default) ?? ps[0];
       if (def) setProfileId((cur) => cur || def.id);
@@ -194,6 +198,7 @@ function CampaignBuilder() {
     setDatabaseId(c.database_id ?? '');
     setFilters(c.filters ?? []);
     setPreviewIdx(0);
+    setStep(1); // opening a campaign always shows Step 1 first
   }
 
   function newCampaign() {
@@ -204,6 +209,8 @@ function CampaignBuilder() {
     setFilters([]);
     setPreviewIdx(0);
     setNotice('');
+    setStep(1);
+    setExpandedCampaignId(null);
   }
 
   const db = databases.find((d) => d.id === databaseId) ?? null;
@@ -724,18 +731,15 @@ function CampaignBuilder() {
         }
         const groupKeys = [...groups.keys()];
         const isOpen = (key: string, idx: number) => {
+          if (openGroups !== null) return openGroups.has(key);
           if (q || campaignStatus !== 'all') return true;
-          if (!groupsTouched) return campaigns.length <= 8 || idx === 0;
-          return !closedGroups.has(key);
+          return campaigns.length <= 8 || idx === 0;
         };
         const toggleGroup = (key: string, idx: number) => {
-          setGroupsTouched(true);
-          setClosedGroups((cur) => {
-            const next = new Set(cur);
-            if (isOpen(key, idx)) next.add(key);
-            else next.delete(key);
-            return next;
-          });
+          const current = new Set(groupKeys.filter((k, i) => isOpen(k, i)));
+          if (current.has(key)) current.delete(key);
+          else current.add(key);
+          setOpenGroups(current);
         };
         return (
           <div className={styles.card} style={{ marginBottom: 18, padding: '16px 18px' }}>
@@ -747,7 +751,7 @@ function CampaignBuilder() {
                   className={styles.input}
                   style={{ paddingLeft: 38, paddingTop: 9, paddingBottom: 9 }}
                   value={campaignSearch}
-                  onChange={(e) => setCampaignSearch(e.target.value)}
+                  onChange={(e) => { setCampaignSearch(e.target.value); setOpenGroups(null); }}
                   placeholder="Search campaigns…"
                   aria-label="Search campaigns"
                 />
@@ -759,7 +763,7 @@ function CampaignBuilder() {
                 className={styles.select}
                 style={{ flex: '0 1 160px', width: 'auto', paddingTop: 9, paddingBottom: 9 }}
                 value={campaignStatus}
-                onChange={(e) => setCampaignStatus(e.target.value)}
+                onChange={(e) => { setCampaignStatus(e.target.value); setOpenGroups(null); }}
                 aria-label="Filter by status"
               >
                 <option value="all">All statuses</option>
@@ -774,13 +778,13 @@ function CampaignBuilder() {
                 <>
                   <button
                     className={`${styles.btnGhost} ${styles.btnSmall}`}
-                    onClick={() => { setGroupsTouched(true); setClosedGroups(new Set()); }}
+                    onClick={() => setOpenGroups(new Set(groupKeys))}
                   >
                     Expand all
                   </button>
                   <button
                     className={`${styles.btnGhost} ${styles.btnSmall}`}
-                    onClick={() => { setGroupsTouched(true); setClosedGroups(new Set(groupKeys)); }}
+                    onClick={() => setOpenGroups(new Set())}
                   >
                     Collapse all
                   </button>
@@ -812,23 +816,69 @@ function CampaignBuilder() {
                     </button>
                     {open && (
                       <div style={{ display: 'grid', gap: 8, marginTop: 9 }}>
-                        {items.map((c) => (
-                          <button
-                            key={c.id}
-                            type="button"
-                            className={`${styles.campaignRow} ${campaignId === c.id ? styles.campaignRowActive : ''}`}
-                            onClick={() => loadCampaign(c)}
-                          >
-                            <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{c.name}</strong>
-                            <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
-                            <span className={styles.muted} style={{ fontSize: 12 }}>
-                              {c.recipient_count} recipient{c.recipient_count === 1 ? '' : 's'} · {fmtDate(c.updated_at || c.created_at)}
-                            </span>
-                            {campaignId === c.id && (
-                              <span className={`${styles.pill} ${styles.pillSuccess}`}>open now</span>
-                            )}
-                          </button>
-                        ))}
+                        {items.map((c) => {
+                          const expanded = expandedCampaignId === c.id;
+                          const cdb = databases.find((d) => d.id === c.database_id);
+                          const cprofile = profiles.find((x) => x.id === c.comm_profile_id);
+                          return (
+                            <div key={c.id}>
+                              <button
+                                type="button"
+                                aria-expanded={expanded}
+                                className={`${styles.campaignRow} ${campaignId === c.id ? styles.campaignRowActive : ''}`}
+                                onClick={() => {
+                                  if (expanded) {
+                                    setExpandedCampaignId(null);
+                                  } else {
+                                    // Accordion: opening one collapses all others,
+                                    // and the wizard below starts at Step 1.
+                                    setExpandedCampaignId(c.id);
+                                    loadCampaign(c);
+                                  }
+                                }}
+                              >
+                                <span style={{ display: 'inline-grid', transform: expanded ? 'none' : 'rotate(-90deg)', transition: 'transform .2s', color: 'var(--cd-faint)' }}>
+                                  <IconChevronDown size={16} />
+                                </span>
+                                <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{c.name}</strong>
+                                <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
+                                <span className={styles.muted} style={{ fontSize: 12 }}>
+                                  {c.recipient_count} recipient{c.recipient_count === 1 ? '' : 's'} · {fmtDate(c.updated_at || c.created_at)}
+                                </span>
+                                {campaignId === c.id && (
+                                  <span className={`${styles.pill} ${styles.pillSuccess}`}>open now</span>
+                                )}
+                              </button>
+                              {expanded && (
+                                <div style={{ margin: '8px 0 4px 26px', padding: '13px 16px', border: '1px solid var(--cd-border)', borderRadius: 14, background: 'var(--cd-surface-2)' }}>
+                                  <p style={{ margin: '0 0 6px', fontSize: 13.5 }}>
+                                    <strong>Subject:</strong> {c.subject || '(no subject)'}
+                                  </p>
+                                  <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 12.5 }}>
+                                    Database: {cdb ? cdb.name : 'not attached'} · Sender: {cprofile ? cprofile.name : 'not chosen'} ·{' '}
+                                    {(c.filters ?? []).length} filter{(c.filters ?? []).length === 1 ? '' : 's'} · Updated {fmtDate(c.updated_at || c.created_at)}
+                                  </p>
+                                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                                    <button
+                                      type="button"
+                                      className={`${styles.btn} ${styles.btnSmall}`}
+                                      onClick={() => { loadCampaign(c); setStep(1); }}
+                                    >
+                                      Open at Step 1: Data &amp; sender
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`${styles.btnGhost} ${styles.btnSmall}`}
+                                      onClick={() => setExpandedCampaignId(null)}
+                                    >
+                                      Collapse
+                                    </button>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -844,7 +894,13 @@ function CampaignBuilder() {
           <button
             key={label}
             className={`${styles.stepPill} ${step === i + 1 ? styles.stepPillActive : ''} ${step > i + 1 ? styles.stepPillDone : ''}`}
-            onClick={() => setStep(i + 1)}
+            onClick={() => {
+              const target = i + 1;
+              if (target <= step) setStep(target);
+              else if (target === step + 1 && (target !== 2 || db)) setStep(target);
+              else if (target === 2 && !db) setError('Choose a database in Step 1 first.');
+              else setError('Complete this step first — steps go in order: Data & sender, Letter, Preview & output.');
+            }}
           >
             <span className={styles.stepPillNum}>{step > i + 1 ? <IconCheck size={14} /> : i + 1}</span> {label}
           </button>

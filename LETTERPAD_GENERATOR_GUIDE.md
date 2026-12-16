@@ -57,7 +57,7 @@ GROQ_API_KEY=your_api_key_here
 
 Example:
 ```bash
-GROQ_API_KEY=gsk_abc123def456ghi789jkl012mno345pqr
+GROQ_API_KEY=gsk_YOUR_GROQ_API_KEY_HERE
 ```
 
 ### 3. Restart Development Server

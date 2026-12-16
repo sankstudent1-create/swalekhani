@@ -26,6 +26,7 @@ import {
   rateLimit,
   savePushSubscription,
 } from '@/lib/subscriptions';
+import { isAllowedPushEndpoint, isValidPushKeys } from '@/lib/security/push-endpoint';
 
 interface PushSubscriptionJson {
   endpoint?: unknown;
@@ -41,10 +42,12 @@ function parseSubscription(body: unknown): {
     | PushSubscriptionJson
     | undefined;
   if (!sub) return null;
-  if (typeof sub.endpoint !== 'string' || !sub.endpoint.startsWith('https://')) return null;
+  if (typeof sub.endpoint !== 'string' || sub.endpoint.length > 1000) return null;
+  if (!isAllowedPushEndpoint(sub.endpoint)) return null;
   const p256dh = sub.keys?.p256dh;
   const auth = sub.keys?.auth;
   if (typeof p256dh !== 'string' || typeof auth !== 'string') return null;
+  if (!isValidPushKeys(p256dh, auth)) return null;
   return { endpoint: sub.endpoint, p256dh, auth };
 }
 
@@ -98,6 +101,14 @@ export async function POST(req: NextRequest) {
 }
 
 export async function DELETE(req: NextRequest) {
+  const ip =
+    req.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
+  if (!rateLimit(`push-del:${ip}`, 10, 10 * 60 * 1000)) {
+    return NextResponse.json(
+      { ok: false, error: 'Too many requests. Please try again later.' },
+      { status: 429 },
+    );
+  }
   let body: unknown;
   try {
     body = await req.json();

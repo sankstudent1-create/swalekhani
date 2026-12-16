@@ -1,4 +1,5 @@
 import React from 'react';
+import { jsonLdStringify } from '@/lib/security/json-ld';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { PROFESSION_TEMPLATES, ALL_PROFESSION_SLUGS } from '@/data/profession-templates';
@@ -132,13 +133,13 @@ export default async function ProfessionTemplatePage({ params }: PageProps) {
  {/* HowTo JSON-LD Injection */}
  <script
  type="application/ld+json"
- dangerouslySetInnerHTML={{ __html: JSON.stringify(howToSchema) }}
+ dangerouslySetInnerHTML={{ __html: jsonLdStringify(howToSchema) }}
  />
 
  {/* BreadcrumbList JSON-LD Injection */}
  <script
  type="application/ld+json"
- dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+ dangerouslySetInnerHTML={{ __html: jsonLdStringify(breadcrumbSchema) }}
  />
 
  <ProfessionTemplateClient template={template} adsEnabled={adsEnabled} />

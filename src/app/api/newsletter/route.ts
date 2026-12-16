@@ -7,10 +7,13 @@
  * - Stores only: email, consent timestamp, unsubscribe token. See
  *   src/lib/subscriptions.ts for the store and its honest limits.
  * - Double opt-in is NOT required (Sanket's call): the on-screen
- *   confirmation is the confirmation. No confirmation email is sent —
- *   there is NO email sender in this repo yet (see
- *   docs/push-newsletter-setup.md). Until one is added, subscribers get
- *   nothing by email; the signup only records their consent.
+ *   confirmation is the confirmation.
+ * - SECURITY: the unsubscribe token is NEVER returned by this route
+ *   (anyone can type someone else's email here). The unsubscribe
+ *   link travels only inside newsletter emails. An address that is
+ *   already subscribed — or previously unsubscribed — gets the same
+ *   generic reply with no state change, so the form can neither
+ *   probe membership nor undo someone's unsubscribe.
  * - Rate-limited: 5 signups / 10 min per IP (best-effort, in-memory).
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -31,9 +34,18 @@ export async function POST(req: NextRequest) {
     );
   }
 
+  // Oversized body → clean 400, never a 500 from the JSON parser.
+  const contentLength = Number(req.headers.get('content-length') || 0);
+  if (contentLength > 4096) {
+    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
+  }
   let body: unknown;
   try {
-    body = await req.json();
+    const text = await req.text();
+    if (text.length > 4096) {
+      return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
+    }
+    body = JSON.parse(text);
   } catch {
     return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
   }
@@ -61,19 +73,29 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  const { record } = await subscribeNewsletter(
-    email,
-    typeof source === 'string' ? source : undefined,
-  );
+  // Source is a short internal label ("footer", "newsletter-signup"):
+  // bound its length and charset before it reaches the database.
+  const cleanSource =
+    typeof source === 'string' && /^[a-zA-Z0-9_-]{1,40}$/.test(source)
+      ? source
+      : undefined;
 
-  // The token is returned so the signup confirmation can show the user
-  // their own unsubscribe link. It is NOT an auth token — it only ever
-  // unsubscribes this one email address.
+  try {
+    await subscribeNewsletter(email, cleanSource);
+  } catch (err) {
+    console.error('[newsletter subscribe]', err);
+    return NextResponse.json(
+      { ok: false, error: 'Something went wrong. Please try again.' },
+      { status: 500 },
+    );
+  }
+
+  // Same generic reply for new, existing and previously-unsubscribed
+  // addresses; no token, no membership signal.
   return NextResponse.json({
     ok: true,
     message:
-      'You are subscribed. One short email a month — new letter templates and writing tips. Unsubscribe any time with one click.',
-    email: record.email,
-    unsubscribeUrl: `/unsubscribe?email=${encodeURIComponent(record.email)}&token=${record.token}`,
+      'Thank you. If this address is not already on the list, it is now subscribed — one short email a month, with a one-click unsubscribe link in every email.',
+    email: normalizeEmail(email),
   });
 }

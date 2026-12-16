@@ -4,6 +4,7 @@
  *  against the real columns before returning. Human approves — AI
  *  never sends anything itself. */
 import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
+import { rateLimit } from '@/lib/security/rate-limit';
 
 export const maxDuration = 60;
 
@@ -28,7 +29,10 @@ interface Column {
 
 export async function POST(req: Request) {
   try {
-    await requireDashboardUser(req);
+    const { userId } = await requireDashboardUser(req);
+    if (!rateLimit(`ai-analyze:${userId}`, 30, 60 * 60 * 1000)) {
+      throw new Error('Too many AI analyses in the last hour. Please wait a little and try again.');
+    }
     const b = (await req.json()) as {
       columns?: Column[];
       rows?: Record<string, string>[];
@@ -36,11 +40,18 @@ export async function POST(req: Request) {
       question?: string;
       profile?: { organisation?: string; name?: string; designation?: string } | null;
     };
-    const columns = b.columns || [];
+    const columns = (b.columns || []).slice(0, 60);
     const rows = (b.rows || []).slice(0, 40);
+    if (
+      JSON.stringify(rows).length > 30_000 ||
+      (b.question || '').length > 1000 ||
+      columns.some((c) => String(c.key).length > 80 || String(c.label).length > 120)
+    ) {
+      throw new Error('That analysis request is too large. Please try a smaller database sample.');
+    }
     if (!columns.length || !rows.length) throw new Error('Attach a database with people first.');
     const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) throw new Error('AI is not configured on this deployment.');
+    if (!apiKey) throw new Error('AI analysis is not available right now. Please try again later.');
 
     const prompt = [
       'You analyse a people database for a letter campaign tool (bank, school, business use).',
@@ -87,7 +98,7 @@ export async function POST(req: Request) {
           // Server log only — names the failing model so a future
           // 404 is diagnosable; the user still sees the plain error.
           console.error(`ai-analyze: model ${model} failed with ${res.status}`);
-          throw new Error(`AI service error (${res.status}).`);
+          throw new Error('AI analysis is temporarily unavailable. Please try again.');
         }
         const data = await res.json();
         content = data.choices?.[0]?.message?.content || '';

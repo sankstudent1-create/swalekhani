@@ -4,24 +4,53 @@
  *  style): curved art panel with orb artwork that flips sides
  *  between sign-in and create-account, floating icon fields,
  *  show/hide password, remember me, forgot password. */
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconUser, IconMail, IconKey, IconCheck, IconPen, IconRocket, IconDatabase, IconCake, IconSend } from '../icons';
 import { CdLogo } from '../logo';
+import { friendlyAuthError } from '../auth-shell';
 
-export default function DashboardLoginPage() {
+export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
   const router = useRouter();
-  const [mode, setMode] = useState<'login' | 'signup'>('login');
+  const [mode] = useState<'login' | 'signup'>(initialMode);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
-  const [remember, setRemember] = useState(true);
+  const [pendingEmail, setPendingEmail] = useState('');
+  const [resending, setResending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  // Already signed in? Straight to the dashboard.
+  useEffect(() => {
+    getDashboardClient().auth.getSession().then(({ data }) => {
+      if (data.session) router.replace('/dashboard');
+    }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  async function resendConfirmation() {
+    const target = (pendingEmail || email).trim();
+    if (!target) { setError('Type your email first, then resend.'); return; }
+    setResending(true); setError('');
+    try {
+      const { error: err } = await getDashboardClient().auth.resend({
+        type: 'signup',
+        email: target,
+        options: { emailRedirectTo: `${window.location.origin}/dashboard/auth/confirm` },
+      });
+      if (err) throw err;
+      setPendingEmail(target);
+      setNotice(`Confirmation link sent again to ${target}. Check inbox and spam.`);
+    } catch (err) {
+      setError(friendlyAuthError(err));
+    } finally { setResending(false); }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -34,12 +63,15 @@ export default function DashboardLoginPage() {
         const { data, error: err } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { data: { full_name: name.trim() } },
+          options: {
+            data: { full_name: name.trim() },
+            emailRedirectTo: `${window.location.origin}/dashboard/auth/confirm`,
+          },
         });
         if (err) throw err;
         if (!data.session) {
-          setNotice('Account created. Please confirm your email from the link we sent, then log in.');
-          setMode('login');
+          // Email confirmation required: show check-your-email screen.
+          setPendingEmail(email.trim());
           return;
         }
       } else {
@@ -51,28 +83,9 @@ export default function DashboardLoginPage() {
       }
       router.replace('/dashboard');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Something went wrong. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function forgotPassword() {
-    if (!email.trim()) {
-      setError('Type your email above first, then tap Forgot password.');
-      return;
-    }
-    setBusy(true);
-    setError('');
-    try {
-      const { error: err } = await getDashboardClient().auth.resetPasswordForEmail(
-        email.trim(),
-        { redirectTo: `${window.location.origin}/dashboard/login` }
-      );
-      if (err) throw err;
-      setNotice(`Password reset link sent to ${email.trim()} — check your inbox.`);
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send reset link.');
+      const msg = err instanceof Error ? err.message : '';
+      if (/email not confirmed/i.test(msg)) setPendingEmail(email.trim());
+      setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
     }
@@ -144,6 +157,24 @@ export default function DashboardLoginPage() {
           <span>{notice}</span>
         </div>
       )}
+      {pendingEmail && mode === 'signup' ? (
+        <div>
+          <div className={styles.notice}>
+            <IconMail size={17} />
+            <span>
+              Account created for <strong>{pendingEmail}</strong>. We sent a confirmation
+              link — open it to activate your account, then sign in. Check spam if it
+              does not arrive in a few minutes.
+            </span>
+          </div>
+          <button className={styles.btn} style={{ width: '100%', padding: '15px 20px', borderRadius: 14, fontSize: 15 }} onClick={resendConfirmation} disabled={resending}>
+            {resending ? 'Sending…' : 'Resend confirmation email'}
+          </button>
+          <p style={{ textAlign: 'center', fontSize: 13.5, margin: '16px 0 0' }}>
+            Already confirmed? <Link href="/dashboard/login" style={{ fontWeight: 700 }}>Sign in</Link>
+          </p>
+        </div>
+      ) : (
       <form onSubmit={submit}>
         {mode === 'signup' && (
           <div className={styles.floatField}>
@@ -174,10 +205,10 @@ export default function DashboardLoginPage() {
           <input
             type={showPassword ? 'text' : 'password'}
             required
-            minLength={6}
+            minLength={mode === 'signup' ? 8 : undefined}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
+            placeholder={mode === 'signup' ? 'Password (8+ characters)' : 'Password'}
             autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
             aria-label="Password"
           />
@@ -190,30 +221,13 @@ export default function DashboardLoginPage() {
           </button>
         </div>
         {mode === 'login' && (
-          <div
-            style={{
-              display: 'flex', justifyContent: 'space-between', alignItems: 'center',
-              fontSize: 13.5, margin: '4px 0 16px',
-            }}
-          >
-            <label style={{ display: 'flex', gap: 8, alignItems: 'center', cursor: 'pointer' }}>
-              <input
-                type="checkbox"
-                checked={remember}
-                onChange={(e) => setRemember(e.target.checked)}
-              />
-              Remember me
-            </label>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                forgotPassword();
-              }}
+          <div style={{ textAlign: 'right', fontSize: 13.5, margin: '4px 0 16px' }}>
+            <Link
+              href={email.trim() ? `/dashboard/forgot-password?email=${encodeURIComponent(email.trim())}` : '/dashboard/forgot-password'}
               style={{ fontWeight: 650 }}
             >
               Forgot password?
-            </a>
+            </Link>
           </div>
         )}
         <button
@@ -224,6 +238,12 @@ export default function DashboardLoginPage() {
           {busy ? 'Please wait…' : mode === 'signup' ? 'Create account' : 'Sign in'}
         </button>
       </form>
+      )}
+      {pendingEmail && mode === 'login' && (
+        <button className={styles.btnGhost} style={{ width: '100%', marginTop: 12, padding: '13px 20px', borderRadius: 14 }} onClick={resendConfirmation} disabled={resending}>
+          {resending ? 'Sending…' : `Resend confirmation email to ${pendingEmail}`}
+        </button>
+      )}
 
       <div className={styles.orDivider}>or</div>
       <a
@@ -238,34 +258,17 @@ export default function DashboardLoginPage() {
         {mode === 'login' ? (
           <>
             Don&apos;t have an account?{' '}
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                setMode('signup');
-                setError('');
-              }}
-              style={{ fontWeight: 700 }}
-            >
-              Sign up
-            </a>
+            <Link href="/dashboard/signup" style={{ fontWeight: 700 }}>Sign up</Link>
           </>
         ) : (
           <>
             Already have an account?{' '}
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault();
-                setMode('login');
-                setError('');
-              }}
-              style={{ fontWeight: 700 }}
-            >
-              Sign in
-            </a>
+            <Link href="/dashboard/login" style={{ fontWeight: 700 }}>Sign in</Link>
           </>
         )}
+      </p>
+      <p style={{ textAlign: 'center', fontSize: 12.5, margin: '12px 0 0', color: 'var(--cd-muted)' }}>
+        By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
       </p>
     </section>
   );
@@ -287,4 +290,8 @@ export default function DashboardLoginPage() {
       </div>
     </main>
   );
+}
+
+export default function DashboardLoginPage() {
+  return <AuthForm initialMode="login" />;
 }

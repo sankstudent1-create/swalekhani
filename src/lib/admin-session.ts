@@ -4,10 +4,14 @@
  * The dashboard is a single-operator tool (Sanket). Login is the same
  * admin secret as the API routes (src/lib/admin-auth.ts:
  * NEWSLETTER_ADMIN_SECRET, falling back to PUSH_TEST_ADMIN_SECRET).
- * The secret itself is NEVER stored in the cookie and NEVER reaches the
- * browser: the cookie holds only the SHA-256 of the secret, httpOnly,
- * SameSite=strict, path=/, 24h. The server re-hashes the env secret and
- * compares in constant time.
+ * The secret itself is NEVER stored in the cookie and NEVER reaches
+ * the browser. The cookie is `<expiryUnixSeconds>.<hmac>` where the
+ * HMAC-SHA256 is keyed with the admin secret over the expiry: the
+ * expiry is enforced server-side (a stolen cookie dies at expiry
+ * even if replayed with a forged Max-Age), and rotating the secret
+ * invalidates every outstanding cookie. httpOnly, SameSite=strict,
+ * path=/, Secure in production, 24h. (Old SHA-256-only cookies from
+ * before this change no longer validate — log in once more.)
  *
  * Server components use `isAdminSession()` (next/headers cookies);
  * route handlers use `isAdminSessionRequest(req)` (NextRequest cookies).
@@ -22,18 +26,33 @@ import { getAdminSecret } from './admin-auth';
 export const ADMIN_SESSION_COOKIE = 'swalekhani-admin';
 export const ADMIN_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60; // 24 hours
 
-/** The cookie value for a given secret: its SHA-256 hex digest. */
-export function sessionTokenFor(secret: string): string {
-  return crypto.createHash('sha256').update(secret, 'utf8').digest('hex');
+function signExpiry(secret: string, expiry: number): string {
+  return crypto
+    .createHmac('sha256', secret)
+    .update(`swalekhani-admin-session:${expiry}`, 'utf8')
+    .digest('hex');
 }
 
-/** True when `value` is the session token for the configured admin secret. */
+/** Fresh cookie value: embedded expiry + HMAC signature. */
+export function sessionTokenFor(secret: string): string {
+  const expiry = Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_AGE_SECONDS;
+  return `${expiry}.${signExpiry(secret, expiry)}`;
+}
+
+/** True when `value` is an unexpired, correctly signed session token
+ *  for the configured admin secret. Timing-safe comparison. */
 export function isValidAdminSessionToken(value: string | undefined): boolean {
   if (!value) return false;
   const secret = getAdminSecret();
   if (!secret) return false;
-  const expected = Buffer.from(sessionTokenFor(secret), 'utf8');
-  const provided = Buffer.from(value, 'utf8');
+  const match = /^(\d{1,12})\.([0-9a-f]{64})$/.exec(value);
+  if (!match) return false;
+  const expiry = Number(match[1]);
+  if (!Number.isFinite(expiry) || expiry <= Math.floor(Date.now() / 1000)) return false;
+  // Reject absurd far-future expiries even if somehow signed.
+  if (expiry > Math.floor(Date.now() / 1000) + ADMIN_SESSION_MAX_AGE_SECONDS + 300) return false;
+  const expected = Buffer.from(signExpiry(secret, expiry), 'utf8');
+  const provided = Buffer.from(match[2], 'utf8');
   if (provided.length !== expected.length) return false;
   return crypto.timingSafeEqual(provided, expected);
 }

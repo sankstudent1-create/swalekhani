@@ -1,4 +1,7 @@
-const CACHE_NAME = "swalekhani-shell-v2";
+// v3 (security hardening): private areas are network-only and the
+// version bump purges every older cache on activate, including any
+// dashboard/admin/API responses an older worker may have stored.
+const CACHE_NAME = "swalekhani-shell-v3";
 const OFFLINE_URL = "/offline";
 const APP_SHELL = [
   "/",
@@ -44,10 +47,15 @@ self.addEventListener("activate", (event) => {
   self.clients.claim();
 });
 
+const NETWORK_ONLY_PREFIXES = ["/dashboard", "/super-admin", "/admin", "/api/"];
+
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  // Authenticated/private areas and APIs: never cached, never served
+  // from cache — straight to the network every time.
+  if (NETWORK_ONLY_PREFIXES.some((prefix) => url.pathname.startsWith(prefix))) return;
 
   if (event.request.mode === "navigate") {
     event.respondWith(
@@ -101,7 +109,13 @@ self.addEventListener("push", (event) => {
       const data = event.data.json();
       if (typeof data.title === "string" && data.title) title = data.title;
       if (typeof data.body === "string" && data.body) body = data.body;
-      if (typeof data.url === "string" && data.url.startsWith("/")) url = data.url;
+      if (
+        typeof data.url === "string" &&
+        data.url.startsWith("/") &&
+        !data.url.startsWith("//") &&
+        !data.url.startsWith("/\\") &&
+        !/[\s\u0000-\u001f\u007f]/.test(data.url)
+      ) url = data.url;
     } catch {
       // Non-JSON push body: keep the default test message.
     }

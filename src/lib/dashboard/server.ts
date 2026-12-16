@@ -8,11 +8,15 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
+import { sanitizeLetterHtml } from '@/lib/security/sanitize-html';
+import { getSupabaseServer } from '@/lib/supabase-server';
+import { CD_PLANS, type CdPlan } from './client';
 
 export async function requireDashboardUser(req: Request): Promise<{
   supabase: SupabaseClient;
   userId: string;
   email: string;
+  emailConfirmedAt: string | null;
 }> {
   const auth = req.headers.get('authorization') || '';
   const token = auth.replace(/^Bearer\s+/i, '');
@@ -26,7 +30,29 @@ export async function requireDashboardUser(req: Request): Promise<{
   });
   const { data, error } = await supabase.auth.getUser(token);
   if (error || !data.user) throw new Error('UNAUTHORIZED');
-  return { supabase, userId: data.user.id, email: data.user.email || '' };
+  // Suspended users (Super Admin ban) keep a valid-looking token
+  // until it expires — reject them here on every dashboard API call.
+  const bannedUntil = (data.user as { banned_until?: string | null }).banned_until;
+  if (bannedUntil && new Date(bannedUntil).getTime() > Date.now()) {
+    throw new Error('UNAUTHORIZED');
+  }
+  return {
+    supabase,
+    userId: data.user.id,
+    email: data.user.email || '',
+    emailConfirmedAt: data.user.email_confirmed_at ?? null,
+  };
+}
+
+/**
+ * Service-role client for the few paths that must read/write the
+ * encrypted SMTP password column (which the hardening migration
+ * revokes from the authenticated role). Callers MUST have validated
+ * the user via requireDashboardUser first and MUST scope every
+ * query with .eq('user_id', userId) — service role bypasses RLS.
+ */
+export function serviceClient(): SupabaseClient {
+  return getSupabaseServer();
 }
 
 function credentialKey(): Buffer {
@@ -73,6 +99,11 @@ export function makeTransporter(row: Pick<SmtpRow, 'host' | 'port' | 'secure' | 
     host: row.host,
     port: row.port,
     secure: row.secure,
+    // STARTTLS is mandatory when not using implicit TLS, so the
+    // password never crosses the wire in clear text. (A server that
+    // offers no STARTTLS at all will now fail the test/send with a
+    // clear error instead of silently downgrading.)
+    requireTLS: !row.secure,
     auth: { user: row.username, pass: decryptSecret(row.password_enc) },
     connectionTimeout: 20_000,
     greetingTimeout: 20_000,
@@ -106,16 +137,30 @@ export interface LetterProfile {
   closing_text?: string;
 }
 
-export const cleanLetterHtmlServer = (html: string) =>
-  (html || '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<(iframe|object|embed|form|link|meta)[^>]*>/gi, '')
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
-    .replace(/(href|src)\s*=\s*(["'])\s*javascript:[^"']*\2/gi, '$1="#"');
+export const cleanLetterHtmlServer = (html: string): string =>
+  sanitizeLetterHtml(html || '');
 
 const escHtml = (t: string) =>
   t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+/** Attribute-context escaping for URLs interpolated into email HTML. */
+const escAttr = (t: string) =>
+  escHtml(t).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+/**
+ * Defence in depth for profile image URLs in email HTML: only an
+ * embedded raster image or an https URL is ever emitted (the
+ * send-campaign route additionally SSRF-validates https hosts and
+ * caps data-URL size before this runs). Anything else is dropped.
+ */
+function safeImgSrc(value: string | undefined): string {
+  const v = (value || '').trim();
+  if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(v)) return escAttr(v);
+  try {
+    if (new URL(v).protocol === 'https:') return escAttr(v);
+  } catch { /* fall through */ }
+  return '';
+}
 
 /** Email HTML that looks like the PDF letter: letterhead header,
  *  double rule, subject, justified body, signature, footer. */
@@ -156,7 +201,7 @@ export function letterHtml(
   const manualHeader = profile
     ? profile.header_layout && profile.header_layout !== 'stacked'
       ? `<div style="display:flex;align-items:center;gap:16px;flex-direction:${profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row'}">
-          ${profile.header_layout !== 'data-only' && profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;flex-shrink:0">` : ''}
+          ${profile.header_layout !== 'data-only' && safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;flex-shrink:0">` : ''}
           <div style="flex:1;text-align:${profile.header_layout === 'logo-left-data-centre' ? 'center' : profile.header_layout === 'logo-left-data-right' ? 'right' : 'left'}">
             ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
             ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
@@ -164,7 +209,7 @@ export function letterHtml(
           </div>
         </div>`
       : `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
-        ${profile.logo_url ? `<img src="${profile.logo_url}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;margin-bottom:6px">` : ''}
+        ${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;margin-bottom:6px">` : ''}
         ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
         ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
         ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
@@ -172,8 +217,8 @@ export function letterHtml(
     : '';
   const header = profile
     ? `${
-        profile.header_mode === 'image' && profile.header_image_url
-          ? `<img src="${profile.header_image_url}" alt="" style="width:100%;object-fit:contain;display:block">`
+        profile.header_mode === 'image' && safeImgSrc(profile.header_image_url)
+          ? `<img src="${safeImgSrc(profile.header_image_url)}" alt="" style="width:100%;object-fit:contain;display:block">`
           : profile.header_mode === 'html' && profile.header_html
             ? cleanLetterHtmlServer(profile.header_html)
             : manualHeader
@@ -181,12 +226,12 @@ export function letterHtml(
       <div style="border-top:2.2px solid #ea580c;margin-top:12px"></div>
       <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
     : '';
-  const sign = profile?.signature_url
-    ? `<img src="${profile.signature_url}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px auto 2px">`
+  const sign = safeImgSrc(profile?.signature_url)
+    ? `<img src="${safeImgSrc(profile?.signature_url)}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px auto 2px">`
     : '';
   const footer =
-    profile?.footer_mode === 'image' && profile.footer_image_url
-      ? `<img src="${profile.footer_image_url}" alt="" style="width:100%;object-fit:contain;display:block;margin-top:40px">`
+    profile?.footer_mode === 'image' && safeImgSrc(profile?.footer_image_url)
+      ? `<img src="${safeImgSrc(profile?.footer_image_url)}" alt="" style="width:100%;object-fit:contain;display:block;margin-top:40px">`
       : profile?.footer_mode === 'html' && profile.footer_html
         ? `<div style="margin-top:40px">${cleanLetterHtmlServer(profile.footer_html)}</div>`
         : profile?.footer_text
@@ -233,12 +278,30 @@ export function letterHtml(
   return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:${fontStack};font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div></div>`;
 }
 
+/**
+ * Messages written for the user (validation, plan limits, import
+ * guidance) may be shown as-is. Everything else — database errors,
+ * SMTP/AI provider detail, configuration names — is logged
+ * server-side only and answered with a generic message.
+ */
+export const USER_FACING =
+  /^(Paste|Enter|Missing|No |Maximum|Only |Links with|That |The sheet|The link|This sheet|Google asked|Could not find the|Could not reach that link|Too many|Attach|AI returned|Credential not found|SMTP host|SMTP password|SMTP port|SMTP test failed|Your .* plan|Please|Invalid|Give|Write|Notification URL|Unknown action|The .* image|That address points|Email|Plan|Database|People|Ticket|No subscriber|No push|Conversation|Alert|Nothing|This table|Admin accounts|That address is not subscribed|Email sender|Push is not configured|Re-sync|Could not restore|SMTP authentication|Could not reach the SMTP|SMTP server rejected|SMTP connection failed)/;
+
 export function apiError(err: unknown): Response {
-  const msg = err instanceof Error ? err.message : 'Something went wrong.';
-  const status = msg === 'UNAUTHORIZED' ? 401 : 400;
+  const msg = err instanceof Error ? err.message : '';
+  if (msg === 'UNAUTHORIZED') {
+    return Response.json({ error: 'Please log in again.' }, { status: 401 });
+  }
+  if (msg === 'FORBIDDEN') {
+    return Response.json({ error: 'You do not have access to this.' }, { status: 403 });
+  }
+  if (msg && USER_FACING.test(msg)) {
+    return Response.json({ error: msg }, { status: 400 });
+  }
+  console.error('[dashboard api]', err);
   return Response.json(
-    { error: status === 401 ? 'Please log in again.' : msg },
-    { status }
+    { error: 'Something went wrong. Please try again.' },
+    { status: 500 }
   );
 }
 
@@ -252,4 +315,19 @@ export function htmlToTextLinesServer(html: string): string[] {
     .split('\n')
     .map((l) => l.trim())
     .filter(Boolean);
+}
+
+/** The user's plan (limits source of truth: CD_PLANS in client.ts,
+ *  mirrored by the hardening migration's triggers). Unknown/missing
+ *  plan rows fall back to Free — fail closed on limits. */
+export async function planForUser(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<CdPlan> {
+  const { data } = await supabase
+    .from('cd_profiles')
+    .select('plan')
+    .eq('id', userId)
+    .maybeSingle();
+  return CD_PLANS.find((p) => p.id === data?.plan) ?? CD_PLANS[0];
 }

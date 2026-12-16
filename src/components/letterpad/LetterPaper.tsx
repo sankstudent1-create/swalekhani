@@ -48,11 +48,32 @@ function Editable({ value, onChange, className, tag: Tag = 'span', placeholder, 
 
  useLayoutEffect(() => {
  if (ref.current) {
- const formatted = multiline ? (value || '').replace(/\n/g, '<br/>') : (value || '');
- // Only sync innerHTML if not actively focused or if it was forced by aiTick
+ // Only sync if not actively focused or if it was forced by aiTick.
+ // SECURITY: field values come from query params, presets and AI
+ // output — they are plain text, never HTML. Build the content from
+ // text nodes + <br> elements only (no innerHTML), so a value like
+ // <img onerror=...> renders as literal text, not markup.
  if (document.activeElement !== ref.current || (aiTick !== undefined && aiTick !== lastTick.current)) {
- if (ref.current.innerHTML !== formatted) {
- ref.current.innerHTML = formatted;
+ const text = value || '';
+ // Read current content back as plain text (text nodes + <br>),
+ // without innerText's whitespace collapsing.
+ const readText = (node: Node): string => {
+ let out = '';
+ node.childNodes.forEach((child) => {
+ if (child.nodeType === Node.TEXT_NODE) out += child.textContent || '';
+ else if ((child as HTMLElement).tagName === 'BR') out += '\n';
+ else out += readText(child);
+ });
+ return out;
+ };
+ const current = multiline ? readText(ref.current) : (ref.current.textContent || '');
+ if (current !== text) {
+ const nodes: Node[] = [];
+ text.split('\n').forEach((line, i) => {
+ if (i > 0) nodes.push(document.createElement('br'));
+ if (line) nodes.push(document.createTextNode(line));
+ });
+ ref.current.replaceChildren(...nodes);
  }
  }
  lastTick.current = aiTick;

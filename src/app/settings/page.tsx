@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { jsonLdStringify } from '@/lib/security/json-ld';
 import NewsletterSignup from "@/components/NewsletterSignup";
 import PushSettings from "@/components/PushSettings";
 
@@ -40,7 +41,7 @@ export default function SettingsPage() {
     <main className="mx-auto max-w-3xl px-4 py-10 sm:px-6">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdStringify(breadcrumbJsonLd) }}
       />
       <h1 className="font-heading text-2xl font-bold text-slate-900 dark:text-white">
         Notification &amp; email settings

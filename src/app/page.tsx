@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { jsonLdStringify } from '@/lib/security/json-ld';
 import { useSiteLang } from '@/lib/site-i18n/context';
 import Link from 'next/link';
 import {
@@ -217,11 +218,11 @@ export default function HomePage() {
     <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-900 dark:text-white font-sans overflow-x-hidden">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(orgSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdStringify(orgSchema) }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+        dangerouslySetInnerHTML={{ __html: jsonLdStringify(webSiteSchema) }}
       />
 
       {/* ── HERO ── */}

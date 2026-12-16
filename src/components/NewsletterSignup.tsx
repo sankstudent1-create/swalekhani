@@ -12,8 +12,9 @@
  *   repo. The on-screen confirmation is the confirmation, and the
  *   component says so honestly ("we'll write to you" is NOT promised
  *   until a sender exists — see docs/push-newsletter-setup.md).
- * - The unsubscribe link is shown in the confirmation, and every
- *   newsletter email must carry it in its footer (template in the docs).
+ * - The unsubscribe link is never shown on screen (the API does not
+ *   return the token — anyone could type someone else's email);
+ *   every newsletter email carries it in its footer.
  *
  * NOTE: this component is not mounted anywhere yet — layout.tsx is owned
  * by the coordinator. Suggested home: the site footer.
@@ -23,7 +24,7 @@ import { useState } from 'react';
 type State =
   | { kind: 'idle' }
   | { kind: 'working' }
-  | { kind: 'done'; email: string; unsubscribeUrl: string }
+  | { kind: 'done'; email: string }
   | { kind: 'error'; message: string };
 
 export default function NewsletterSignup() {
@@ -49,17 +50,12 @@ export default function NewsletterSignup() {
         message?: string;
         error?: string;
         email?: string;
-        unsubscribeUrl?: string;
       };
       if (!res.ok || !data.ok) {
         setState({ kind: 'error', message: data.error ?? 'Something went wrong. Please try again.' });
         return;
       }
-      setState({
-        kind: 'done',
-        email: data.email ?? email,
-        unsubscribeUrl: data.unsubscribeUrl ?? '',
-      });
+      setState({ kind: 'done', email: data.email ?? email });
     } catch {
       setState({ kind: 'error', message: 'Something went wrong reaching our server. Please try again.' });
     }
@@ -77,17 +73,9 @@ export default function NewsletterSignup() {
           templates and writing tips, nothing else.
         </p>
         <p className="mt-2 text-sm">
-          Our email sender is still being set up, so no email has been sent yet — your address is
-          saved with your consent, and you will only ever get the monthly letter. You can leave at
-          any time, in one click:
+          Your address is saved with your consent, and you will only ever get the monthly letter.
+          Every email carries a one-click unsubscribe link, so you can leave at any time.
         </p>
-        {state.unsubscribeUrl && (
-          <p className="mt-2 text-sm">
-            <a href={state.unsubscribeUrl} className="text-blue-500 hover:underline break-all">
-              Unsubscribe {state.email}
-            </a>
-          </p>
-        )}
       </section>
     );
   }

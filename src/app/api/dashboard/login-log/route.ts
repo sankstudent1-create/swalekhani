@@ -5,7 +5,7 @@
  * Falls back to the old (user_id, event) insert until the activity
  * migration (supabase/super-admin-activity-schema.sql) is run.
  */
-import { requireDashboardUser } from '@/lib/dashboard/server';
+import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { insertLoginLog } from '@/lib/dashboard/request-meta';
 
@@ -17,7 +17,6 @@ export async function POST(req: Request) {
     await insertLoginLog(getSupabaseServer(), userId, 'login', req);
     return Response.json({ ok: true });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Error';
-    return Response.json({ error: msg }, { status: msg === 'UNAUTHORIZED' ? 401 : 400 });
+    return apiError(err);
   }
 }

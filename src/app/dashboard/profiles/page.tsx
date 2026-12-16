@@ -113,7 +113,15 @@ export default function ProfilesPage() {
         await supabase.from('cd_communication_profiles')
           .update({ is_default: false }).eq('user_id', auth.user.id);
       }
-      const payload = { ...form, user_id: auth.user.id, updated_at: new Date().toISOString() };
+      // Sanitize pasted header/footer HTML at save time too (render
+      // paths sanitize again, so older rows are covered either way).
+      const payload = {
+        ...form,
+        header_html: cleanLetterHtml(form.header_html || ''),
+        footer_html: cleanLetterHtml(form.footer_html || ''),
+        user_id: auth.user.id,
+        updated_at: new Date().toISOString(),
+      };
       let { error: err } = editingId
         ? await supabase.from('cd_communication_profiles').update(payload).eq('id', editingId)
         : await supabase.from('cd_communication_profiles').insert(payload);

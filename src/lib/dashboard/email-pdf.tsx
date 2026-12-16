@@ -6,6 +6,7 @@ import {
   Document, Page, Text, View, Image, StyleSheet, Font, renderToBuffer,
 } from '@react-pdf/renderer';
 import { htmlToTextLinesServer as htmlToTextLines, type LetterProfile } from './server';
+import { validateProfileImageUrl } from '@/lib/security/ssrf';
 
 let fontsReady = false;
 function registerFonts() {
@@ -74,6 +75,18 @@ export async function letterPdfBuffer(
   opts?: LetterPdfOpts
 ): Promise<Buffer> {
   registerFonts();
+  // The PDF renderer fetches image URLs server-side — validate them
+  // exactly like the email-HTML path (embedded raster <= ~2 MB or
+  // https on a public host; no file://, local paths or private IPs).
+  if (profile) {
+    profile = {
+      ...profile,
+      logo_url: await validateProfileImageUrl(profile.logo_url, 'logo'),
+      signature_url: await validateProfileImageUrl(profile.signature_url, 'signature'),
+      header_image_url: await validateProfileImageUrl(profile.header_image_url, 'header'),
+      footer_image_url: await validateProfileImageUrl(profile.footer_image_url, 'footer'),
+    };
+  }
   const dateStr = new Date().toLocaleDateString('en-IN', {
     day: 'numeric', month: 'long', year: 'numeric',
   });

@@ -4,7 +4,7 @@
  * across users. Destructive/edit actions are audit-logged into
  * cd_login_logs (event "superadmin:…") with the admin's IP/device.
  */
-import { requireDashboardUser } from '@/lib/dashboard/server';
+import { requireDashboardUser, USER_FACING } from '@/lib/dashboard/server';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { insertLoginLog } from '@/lib/dashboard/request-meta';
 import {
@@ -20,6 +20,7 @@ import {
   normalizeEmail,
 } from '@/lib/subscriptions';
 import { pushConfigStatus, sendPush } from '@/lib/push-send';
+import { assertSmtpHost } from '@/lib/security/ssrf';
 
 export const dynamic = 'force-dynamic';
 
@@ -31,9 +32,42 @@ const ADMIN_EMAILS = new Set([
 ]);
 
 async function requireAdmin(req: Request) {
-  const { email, userId } = await requireDashboardUser(req);
+  const { email, userId, emailConfirmedAt } = await requireDashboardUser(req);
   if (!ADMIN_EMAILS.has(email.toLowerCase())) throw new Error('FORBIDDEN');
+  // The admin gate is an email allowlist, so the email must be
+  // proven owned: an unconfirmed account that merely typed an
+  // admin address at signup must not pass. (If this locks Sanket
+  // out, the admin account's email needs confirming in Supabase
+  // Auth — see the security report. Fail closed on purpose.)
+  if (!emailConfirmedAt) throw new Error('FORBIDDEN');
+  // Optional stronger gate: SUPER_ADMIN_USER_IDS (comma-separated
+  // auth user UUIDs). When set, the user ID must also be listed.
+  const allowedIds = (process.env.SUPER_ADMIN_USER_IDS || '')
+    .split(',')
+    .map((v) => v.trim().toLowerCase())
+    .filter(Boolean);
+  if (allowedIds.length && !allowedIds.includes(userId.toLowerCase())) {
+    throw new Error('FORBIDDEN');
+  }
   return { email, userId };
+}
+
+function adminError(err: unknown): Response {
+  const msg = err instanceof Error ? err.message : '';
+  if (msg === 'UNAUTHORIZED') {
+    return Response.json({ error: 'Please log in again.' }, { status: 401 });
+  }
+  if (msg === 'FORBIDDEN') {
+    return Response.json(
+      { error: 'This panel is only for the Swinfosystems admin.' },
+      { status: 403 }
+    );
+  }
+  if (msg && USER_FACING.test(msg)) {
+    return Response.json({ error: msg }, { status: 400 });
+  }
+  console.error('[super-admin api]', err);
+  return Response.json({ error: 'Something went wrong. Please try again.' }, { status: 500 });
 }
 
 type Db = ReturnType<typeof getSupabaseServer>;
@@ -173,11 +207,7 @@ export async function GET(req: Request) {
       alertDismissalsReady: !alertDismissalsRes.error,
     });
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Error';
-    return Response.json(
-      { error: msg === 'FORBIDDEN' ? 'This panel is only for the Swinfosystems admin.' : msg },
-      { status: msg === 'UNAUTHORIZED' ? 401 : msg === 'FORBIDDEN' ? 403 : 400 }
-    );
+    return adminError(err);
   }
 }
 
@@ -462,6 +492,7 @@ export async function POST(req: Request) {
             (smtpConfig ? '' : ` Note: the email sender is not configured yet (missing ${missing.join(', ')}), so a real send would not go out.`),
         });
       }
+      await assertSmtpHost(smtpConfig!.host, smtpConfig!.port);
       const transporter = createNewsletterTransport(smtpConfig!);
       try {
         await transporter.verify();
@@ -514,7 +545,8 @@ export async function POST(req: Request) {
       const text = String(body.text || '').trim().slice(0, 300);
       const url = String(body.url || '/').trim();
       if (!title) throw new Error('Give the notification a title.');
-      if (!url.startsWith('/')) throw new Error('Notification URL must be a site path starting with /.');
+      if (!url.startsWith('/') || url.startsWith('//') || url.startsWith('/\\') || /[\s\u0000-\u001f]/.test(url))
+        throw new Error('Notification URL must be a site path starting with a single /.');
       const vapid = pushConfigStatus();
       if (!vapid.configured) {
         return Response.json({
@@ -559,7 +591,6 @@ export async function POST(req: Request) {
 
     throw new Error('Unknown action');
   } catch (err) {
-    const msg = err instanceof Error ? err.message : 'Error';
-    return Response.json({ error: msg }, { status: msg === 'FORBIDDEN' ? 403 : 400 });
+    return adminError(err);
   }
 }

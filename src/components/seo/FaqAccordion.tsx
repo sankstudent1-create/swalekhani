@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState } from 'react';
+import { jsonLdStringify } from '@/lib/security/json-ld';
 import { ChevronDown, HelpCircle } from 'lucide-react';
 import { useSiteLang } from '@/lib/site-i18n/context';
 
@@ -45,7 +46,7 @@ export default function FaqAccordion({
  {/* Schema Script */}
  <script
  type="application/ld+json"
- dangerouslySetInnerHTML={{ __html: JSON.stringify(schemaData) }}
+ dangerouslySetInnerHTML={{ __html: jsonLdStringify(schemaData) }}
  />
 
  <div className="mb-8">

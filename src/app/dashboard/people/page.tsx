@@ -12,7 +12,7 @@ import {
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconSearch, IconRocket, IconPlus } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
 
 interface PersonRef {
@@ -148,7 +148,7 @@ export default function PeoplePage() {
 
       {databases.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
-          <PenMascot size={84} />
+          <BrandLogo size={84} />
           <p style={{ margin: '12px 0 16px' }}>
             No databases yet — import your people first, then everyone appears here in one place.
           </p>
@@ -161,7 +161,7 @@ export default function PeoplePage() {
           <div className={styles.card} style={{ padding: 10 }}>
             {people.length === 0 && (
               <div className={styles.emptyState} style={{ padding: '22px 14px' }}>
-                <PenMascot size={64} />
+                <BrandLogo size={64} />
                 <p style={{ margin: '10px 0 12px' }}>No person matches “{query}”.</p>
                 <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setQuery('')}>
                   Clear search
@@ -204,7 +204,7 @@ export default function PeoplePage() {
           <div className={styles.card}>
             {!selected ? (
               <div className={styles.emptyState}>
-                <PenMascot size={84} />
+                <BrandLogo size={84} />
                 <p style={{ margin: '12px 0 0' }}>
                   Select a person to see their full record, notes and letter history.
                 </p>
@@ -251,7 +251,7 @@ export default function PeoplePage() {
                 </div>
                 {notes.length === 0 ? (
                   <div className={styles.emptyState} style={{ padding: '18px 14px' }}>
-                    <PenMascot size={60} />
+                    <BrandLogo size={60} />
                     <p style={{ margin: '10px 0 0' }}>
                       No notes yet for {selected.name} — add the first one above.
                     </p>

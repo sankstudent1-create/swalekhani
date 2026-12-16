@@ -10,7 +10,7 @@ import {
   IconUser, IconCheck, IconCrown, IconSmartphone, IconMonitor,
   IconTablet, IconMapPin, IconGlobe,
 } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, fmtDateTime, relTime } from '../format';
 
 interface LoginLog {
@@ -235,7 +235,7 @@ export default function ProfilePage() {
           </p>
           {logs.length === 0 ? (
             <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-              <PenMascot size={64} />
+              <BrandLogo size={64} />
               <p style={{ margin: '8px 0 0' }}>No activity recorded yet.</p>
             </div>
           ) : (

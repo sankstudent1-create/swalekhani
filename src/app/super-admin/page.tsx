@@ -212,22 +212,18 @@ const I = {
   smartphone: icon(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>, 16),
 };
 
-/* Friendly pen mascot for empty states (inline SVG, gentle float). */
-function PenMascot({ size = 92 }: { size?: number }) {
+/* Official Swalekhani logo for empty/loading states — centred. */
+function BrandLogo({ size = 92 }: { size?: number }) {
   return (
-    <svg className="sa-mascot" width={size} height={size} viewBox="0 0 120 120" fill="none" aria-hidden="true">
-      <ellipse cx="60" cy="106" rx="30" ry="6" fill="#fdeadd" />
-      <path d="M38 84c-6 2-11 8-12 14 7-1 13-4 16-9z" fill="#fdba9b" />
-      <path d="M78 30c6-8 16-12 24-10-1 9-6 17-14 21z" fill="#fdeadd" stroke="#f26a36" strokeWidth="2.5" strokeLinejoin="round" />
-      <path d="M84 26c-14 4-30 20-38 38l-6 18 18-6c18-8 34-24 38-38 2-7-5-14-12-12z" fill="#fff" stroke="#1c2434" strokeWidth="3" strokeLinejoin="round" />
-      <path d="M40 82l18-6-9-9z" fill="#f26a36" />
-      <circle cx="66" cy="50" r="3.2" fill="#1c2434" />
-      <circle cx="78" cy="42" r="3.2" fill="#1c2434" />
-      <path d="M64 60c3 3 8 3 11 0" stroke="#1c2434" strokeWidth="2.6" strokeLinecap="round" />
-      <circle cx="58" cy="57" r="4" fill="#fdba9b" opacity=".8" />
-      <circle cx="84" cy="50" r="4" fill="#fdba9b" opacity=".8" />
-      <path d="M30 98c8-4 16 3 24 0s16 3 24 0 14 2 18 0" stroke="#f26a36" strokeWidth="3" strokeLinecap="round" />
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/dashboard-logo.png"
+      alt="Swalekhani"
+      width={size}
+      height={size}
+      className="sa-brand-logo"
+      style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '50%', border: '2px solid #fdba74', boxShadow: '0 8px 20px rgba(242,106,54,.25)', background: '#fffaf2' }}
+    />
   );
 }
 
@@ -441,7 +437,7 @@ const STYLES = `
 .sa-progress{height:10px;background:#f6f1e7;border-radius:999px;overflow:hidden}
 .sa-progress>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--sa-accent),var(--sa-accent-deep));
   transition:width .35s ease}
-.sa-mascot{animation:sa-float 3.2s ease-in-out infinite}
+.sa-brand-logo{animation:sa-float 3.2s ease-in-out infinite}
 @keyframes sa-float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-8px) rotate(1.5deg)}}
 .sa-empty{text-align:center;padding:38px 22px}
 .sa-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
@@ -631,7 +627,7 @@ const STYLES = `
 .sa-map-popup small{font-size:12px;color:var(--sa-muted);overflow-wrap:anywhere;line-height:1.5}
 @media (max-width:560px){.sa-bulkbar{top:8px}.sa-tab{flex-basis:100%}}
 @media (prefers-reduced-motion:reduce){
-  .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking,.sa-bulkbar,.sa-bubble{animation:none!important}
+  .sa-section,.sa-notice,.sa-bar-fill,.sa-brand-logo,.sa-spin,.sa-dot.checking,.sa-bulkbar,.sa-bubble{animation:none!important}
   .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go,.sa-tab,.sa-kv>div,.sa-stat-open{transition:none!important}
   .sa-lift:hover,.sa-kv>div:hover{transform:none!important}
 }
@@ -1155,7 +1151,7 @@ export default function SuperAdminPage() {
         <style>{STYLES}</style>
         <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={72} height={72} style={{ borderRadius: '50%', border: '2px solid #fdba9b', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
+          <img src="/dashboard-logo.png" alt="Swalekhani" width={72} height={72} style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '50%', border: '2px solid #fdba9b', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
           <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
@@ -1196,7 +1192,7 @@ export default function SuperAdminPage() {
         <style>{STYLES}</style>
         <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh', textAlign: 'center' }}>
           <div>
-            <PenMascot />
+            <BrandLogo />
             <p style={{ fontWeight: 700 }}>Loading Super Admin…</p>
           </div>
         </div>
@@ -1483,7 +1479,7 @@ export default function SuperAdminPage() {
                     ))}
                     {stats.openTickets.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                        <PenMascot size={64} />
+                        <BrandLogo size={64} />
                         <p style={{ color: MUTED, margin: 0 }}>All clear. No approvals waiting.</p>
                       </div>
                     )}
@@ -1713,7 +1709,7 @@ export default function SuperAdminPage() {
                   </div>
                   {shownUsers.length === 0 && (
                     <div className="sa-empty">
-                      <PenMascot size={76} />
+                      <BrandLogo size={76} />
                       <p style={{ color: MUTED, margin: '10px 0 0' }}>No users match this search.</p>
                     </div>
                   )}
@@ -1894,7 +1890,7 @@ export default function SuperAdminPage() {
 
                 {pending.length === 0 && (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
-                    <PenMascot />
+                    <BrandLogo />
                     <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear</h3>
                     <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
                   </section>
@@ -2070,7 +2066,7 @@ export default function SuperAdminPage() {
                 )}
                 {data.tickets.length === 0 && (
                   <div className="sa-card sa-empty">
-                    <PenMascot size={76} />
+                    <BrandLogo size={76} />
                     <p style={{ color: MUTED, margin: '10px 0 0' }}>No tickets yet. Plan upgrade and support requests will appear here.</p>
                   </div>
                 )}
@@ -2136,7 +2132,7 @@ export default function SuperAdminPage() {
               <>
                 {checkList.length === 0 && !checking ? (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
-                    <PenMascot />
+                    <BrandLogo />
                     <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>No site check yet</h3>
                     <p style={{ color: MUTED, margin: '0 0 18px' }}>
                       Run one live check and this page fills with page speed, uptime and the slowest pages.
@@ -2415,7 +2411,7 @@ export default function SuperAdminPage() {
                         </div>
                         {shownSubs.length === 0 ? (
                           <div className="sa-empty">
-                            <PenMascot />
+                            <BrandLogo />
                             <p>{subs.length ? 'No subscriber matches that search.' : 'No newsletter subscribers yet — the signup form is live on the site.'}</p>
                           </div>
                         ) : (
@@ -2540,7 +2536,7 @@ export default function SuperAdminPage() {
                           desc="Endpoint addresses and keys stay on the server — only the push service and device are shown. Send a test to one device before any broadcast." />
                         {push.length === 0 ? (
                           <div className="sa-empty">
-                            <PenMascot />
+                            <BrandLogo />
                             <p>No push subscriptions yet — visitors can enable notifications in site Settings.</p>
                           </div>
                         ) : (
@@ -2710,7 +2706,7 @@ export default function SuperAdminPage() {
                     {selItems.signups.length + selItems.campaigns.length + selItems.emails.length +
                       selItems.tickets.length + selItems.logins.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '10px 0' }}>
-                        <PenMascot size={58} />
+                        <BrandLogo size={58} />
                         <p style={{ color: MUTED, margin: 0 }}>Quiet day — nothing recorded.</p>
                       </div>
                     )}
@@ -2777,7 +2773,7 @@ export default function SuperAdminPage() {
                       desc="Pending approvals, oldest first. Birthday reminders live in each user's own dashboard — people rows are not loaded here." />
                     {ageing.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '8px 0' }}>
-                        <PenMascot size={58} />
+                        <BrandLogo size={58} />
                         <p style={{ color: MUTED, margin: 0 }}>Nothing pending. All clear.</p>
                       </div>
                     )}
@@ -2972,7 +2968,7 @@ export default function SuperAdminPage() {
                       </section>
                       {ipAnalysis.captured === 0 ? (
                         <section className="sa-card sa-empty">
-                          <PenMascot size={80} />
+                          <BrandLogo size={80} />
                           <h3 style={{ margin: '12px 0 4px' }}>No IP data yet</h3>
                           <p style={{ color: MUTED, margin: 0 }}>
                             Run supabase/super-admin-activity-schema.sql once in Supabase, then every
@@ -3061,7 +3057,7 @@ export default function SuperAdminPage() {
                       </div>
                       {visible.length === 0 ? (
                         <section className="sa-card sa-empty">
-                          <PenMascot size={80} />
+                          <BrandLogo size={80} />
                           <h3 style={{ margin: '12px 0 4px' }}>Nothing logged here</h3>
                           <p style={{ color: MUTED, margin: 0 }}>
                             {q

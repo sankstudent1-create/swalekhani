@@ -626,7 +626,7 @@
 @keyframes cdFloat { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1.5deg); } }
 @keyframes cdShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 .pageIn { animation: cdFadeUp .38s ease both; }
-:global(.cd-mascot-float) { animation: cdFloat 3.6s ease-in-out infinite; }
+:global(.cd-logo-float) { animation: cdFloat 3.6s ease-in-out infinite; }
 .card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
 .skeleton {
   border-radius: 16px; min-height: 92px;
@@ -676,7 +676,7 @@
   .searchPill { order: 3; flex-basis: 100%; max-width: none; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pageIn, :global(.cd-mascot-float), .skeleton { animation: none !important; }
+  .pageIn, :global(.cd-logo-float), .skeleton { animation: none !important; }
   .card, .tile, .bigStat, .btn, .usageFill, .weekBar { transition: none !important; }
 }
 

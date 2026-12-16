@@ -10,7 +10,7 @@ import {
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate } from '../format';
 
 const EMPTY = {
@@ -312,7 +312,7 @@ export default function ProfilesPage() {
         ))}
         {profiles.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <p style={{ margin: '12px 0 0' }}>
               No profiles yet — create your first sender identity in the form below.
             </p>
@@ -320,7 +320,7 @@ export default function ProfilesPage() {
         )}
         {profiles.length > 0 && shown.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={72} />
+            <BrandLogo size={72} />
             <p style={{ margin: '12px 0 16px' }}>No profile matches “{search}”.</p>
             <button className={styles.btnGhost} onClick={() => setSearch('')}>
               Clear search

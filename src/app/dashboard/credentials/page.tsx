@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { dashboardApi, detectSmtp, type SmtpCredential } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconKey, IconSend, IconTrash, IconCheck, IconPlus } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDateTime, statusPill } from '../format';
 
 export default function CredentialsPage() {
@@ -144,7 +144,7 @@ export default function CredentialsPage() {
 
       {creds.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginBottom: 18 }}>
-          <PenMascot size={84} />
+          <BrandLogo size={84} />
           <p style={{ margin: '10px 0 0' }}>
             No email credential yet — add your Gmail, Zoho or domain email below,
             send a test, and campaign emailing unlocks.

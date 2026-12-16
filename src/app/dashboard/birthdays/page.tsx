@@ -29,7 +29,7 @@ import {
 } from '@/lib/dashboard/birthdays';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import {
   IconCake, IconPrinter, IconDownload, IconSend, IconChat,
   IconCheck, IconDatabase, IconMail, IconUsers,
@@ -455,14 +455,14 @@ function BirthdaysInner() {
           <div className={styles.skeleton} />
         ) : databases.length === 0 ? (
           <div className={styles.emptyState}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <h3 style={{ margin: '10px 0 4px' }}>No databases yet</h3>
             <p style={{ margin: '0 0 14px' }}>Import people with a date-of-birth column and birthdays will appear here.</p>
             <Link href="/dashboard/databases" className={styles.btn}><IconDatabase size={15} /> Import people</Link>
           </div>
         ) : all.length === 0 ? (
           <div className={styles.emptyState}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <h3 style={{ margin: '10px 0 4px' }}>No birthdays found</h3>
             <p style={{ margin: '0 0 14px' }}>
               None of your databases has a readable date-of-birth column yet. Add a column
@@ -472,7 +472,7 @@ function BirthdaysInner() {
           </div>
         ) : shown.length === 0 ? (
           <div className={styles.emptyState}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <h3 style={{ margin: '10px 0 4px' }}>No birthdays in this period</h3>
             <p style={{ margin: 0 }}>Try Next 30 days or a specific month.</p>
           </div>

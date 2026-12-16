@@ -28,7 +28,7 @@ import {
   IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch,
   IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
 } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
@@ -792,7 +792,7 @@ export default function DatabasesPage() {
         ))}
         {databases.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <p style={{ margin: '12px 0 16px' }}>
               No databases yet. Import your people from a CSV or Excel file above, link a
               Google Sheet, create one manually — or start with the sample data.
@@ -812,7 +812,7 @@ export default function DatabasesPage() {
         )}
         {databases.length > 0 && shown.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={72} />
+            <BrandLogo size={72} />
             <p style={{ margin: '12px 0 16px' }}>No database matches “{search}”.</p>
             <button className={styles.btnGhost} onClick={() => setSearch('')}>
               Clear search
@@ -1048,7 +1048,7 @@ export default function DatabasesPage() {
                     <td colSpan={draft.columns.length + 2} style={{ padding: 22, textAlign: 'center' }}>
                       {draft.rows.length === 0 ? (
                         <>
-                          <PenMascot size={64} />
+                          <BrandLogo size={64} />
                           <p className={styles.muted} style={{ margin: '8px 0 0' }}>
                             No people yet — tap “Add person” above to add the first row.
                           </p>

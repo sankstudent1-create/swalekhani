@@ -2,17 +2,22 @@
  * sanitize-html.ts — allowlist sanitizer for pasted letterhead
  * header/footer HTML (dashboard profiles).
  *
- * Replaces the old bypassable regex cleaner. Uses DOMPurify
- * (isomorphic-dompurify: real DOMPurify in the browser, jsdom-backed
- * on the server) with a strict allowlist tuned for letterheads:
- * safe structural tags, safe attributes, safe CSS properties only.
- * Scripts, iframes, forms, <base>, SVG, buttons, event handlers,
- * javascript:/data:text URLs and position:fixed overlays are all
- * stripped. Applied at save time (profiles page) and at every
- * render (dashboard preview + email HTML), so rows saved before
- * this fix are neutralised on display too.
+ * Uses the `sanitize-html` package (htmlparser2-based, pure JS).
+ * The previous isomorphic-dompurify pulled jsdom into every API
+ * route importing dashboard/server.ts; jsdom fails to load in
+ * Vercel serverless functions, which made /api/super-admin (and
+ * sibling dashboard APIs) return 500 HTML instead of JSON.
+ * sanitize-html loads identically in browser and serverless.
+ *
+ * Strict allowlist tuned for letterheads: safe structural tags,
+ * safe attributes, safe CSS properties only. Scripts, iframes,
+ * forms, <base>, SVG, buttons, event handlers, javascript:/data:
+ * URLs (except embedded raster images) and position:fixed
+ * overlays are all stripped. Applied at save time (profiles page)
+ * and at every render (dashboard preview + email HTML), so rows
+ * saved before this fix are neutralised on display too.
  */
-import DOMPurify from 'isomorphic-dompurify';
+import sanitizeHtml from 'sanitize-html';
 
 const ALLOWED_TAGS = [
   'div', 'p', 'span', 'img', 'table', 'thead', 'tbody', 'tfoot',
@@ -62,10 +67,7 @@ function cleanStyle(style: string): string {
     const prop = decl.slice(0, idx).trim().toLowerCase();
     const value = decl.slice(idx + 1).trim().replace(/!important/gi, '').trim();
     if (!SAFE_CSS_PROPS.has(prop) || !value) continue;
-    // No url()/expression()/script-bearing values, no CSS escapes or
-    // comments that could smuggle a second declaration past us.
     if (/url\s*\(|expression\s*\(|javascript:|-moz-binding|behavior\s*:|\\|\/\*|[<>"']/.test(value.toLowerCase())) {
-      // font-family legitimately contains quotes — allow that one.
       if (prop !== 'font-family' || /url\s*\(|expression\s*\(|javascript:|\\|\/\*/.test(value.toLowerCase())) {
         continue;
       }
@@ -76,7 +78,6 @@ function cleanStyle(style: string): string {
   return kept.join(';');
 }
 
-/** img src: https, or an embedded raster image. Nothing else. */
 function isSafeImgSrc(src: string): boolean {
   const s = src.trim();
   if (/^data:image\/(png|jpeg|jpg|gif|webp);base64,[a-z0-9+/=\s]+$/i.test(s)) return true;
@@ -87,8 +88,6 @@ function isSafeImgSrc(src: string): boolean {
   }
 }
 
-/** a href: https, mailto, tel, in-page anchor, or same-site path
- *  (but never protocol-relative //host). */
 function isSafeHref(href: string): boolean {
   const s = href.trim();
   if (s.startsWith('#')) return true;
@@ -100,51 +99,35 @@ function isSafeHref(href: string): boolean {
   }
 }
 
-let hookInstalled = false;
-function installHook(): void {
-  if (hookInstalled) return;
-  hookInstalled = true;
-  DOMPurify.addHook('afterSanitizeAttributes', (node) => {
-    const el = node as unknown as {
-      tagName?: string;
-      getAttribute?: (n: string) => string | null;
-      setAttribute?: (n: string, v: string) => void;
-      removeAttribute?: (n: string) => void;
-    };
-    if (!el.getAttribute || !el.removeAttribute) return;
-    const style = el.getAttribute('style');
-    if (style) {
-      const cleaned = cleanStyle(style);
-      if (cleaned) el.setAttribute?.('style', cleaned);
-      else el.removeAttribute('style');
-    }
-    const tag = (el.tagName || '').toLowerCase();
-    if (tag === 'img') {
-      const src = el.getAttribute('src');
-      if (!src || !isSafeImgSrc(src)) el.removeAttribute('src');
-    }
-    if (tag === 'a') {
-      const href = el.getAttribute('href');
-      if (!href || !isSafeHref(href)) el.removeAttribute('href');
-      el.setAttribute?.('rel', 'noopener noreferrer');
-      const target = el.getAttribute('target');
-      if (target && target !== '_blank') el.removeAttribute('target');
-    }
-  });
-}
-
-/** Sanitize pasted letterhead HTML. Input is length-capped so a
- *  pathological paste cannot stall the parser. */
 export function sanitizeLetterHtml(html: string): string {
-  installHook();
-  return DOMPurify.sanitize((html || '').slice(0, 100_000), {
-    ALLOWED_TAGS,
-    ALLOWED_ATTR,
-    FORBID_TAGS: ['script', 'style', 'iframe', 'object', 'embed', 'form',
-      'link', 'meta', 'base', 'svg', 'math', 'button', 'input', 'select',
-      'textarea', 'video', 'audio', 'source', 'title', 'noscript'],
-    FORBID_ATTR: ['class', 'id', 'name', 'formaction', 'xlink:href', 'ping'],
-    ALLOW_DATA_ATTR: false,
-    ALLOW_ARIA_ATTR: false,
+  return sanitizeHtml((html || '').slice(0, 100_000), {
+    allowedTags: ALLOWED_TAGS,
+    allowedAttributes: { '*': ALLOWED_ATTR },
+    allowedSchemes: ['https', 'mailto', 'tel', 'data'],
+    allowedSchemesByTag: {
+      a: ['https', 'mailto', 'tel'],
+      img: ['https', 'data'],
+    },
+    allowProtocolRelative: false,
+    disallowedTagsMode: 'discard',
+    transformTags: {
+      '*': (tagName, attribs) => {
+        const clean: Record<string, string> = { ...attribs };
+        if (clean.style) {
+          const cleaned = cleanStyle(clean.style);
+          if (cleaned) clean.style = cleaned;
+          else delete clean.style;
+        }
+        if (tagName === 'img') {
+          if (!clean.src || !isSafeImgSrc(clean.src)) delete clean.src;
+        }
+        if (tagName === 'a') {
+          if (!clean.href || !isSafeHref(clean.href)) delete clean.href;
+          clean.rel = 'noopener noreferrer';
+          if (clean.target && clean.target !== '_blank') delete clean.target;
+        }
+        return { tagName, attribs: clean };
+      },
+    },
   });
 }

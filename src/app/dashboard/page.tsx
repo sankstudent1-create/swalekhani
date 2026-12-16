@@ -13,7 +13,7 @@ import {
   type CdProfile,
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
-import { PenMascot } from './mascot';
+import { BrandLogo } from './logo';
 import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
 import styles from './dashboard.module.css';
@@ -352,7 +352,7 @@ export default function DashboardHomePage() {
           </div>
           {campaigns.length === 0 ? (
             <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
-              <PenMascot size={72} />
+              <BrandLogo size={72} />
               <p className={styles.muted} style={{ margin: '8px 0 0' }}>
                 No campaigns yet — loan reminders, fee reminders or birthday letters start here.
               </p>
@@ -441,7 +441,7 @@ export default function DashboardHomePage() {
               </Link>
             </div>
             <div className={styles.card} style={{ textAlign: 'center' }}>
-              <PenMascot size={92} />
+              <BrandLogo size={92} />
               <h3 style={{ margin: '8px 0 4px', fontSize: 16 }}>Write once. Reach everyone.</h3>
               <p className={styles.muted} style={{ margin: '0 0 14px' }}>One letter, personalised for every person in your list.</p>
               <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>

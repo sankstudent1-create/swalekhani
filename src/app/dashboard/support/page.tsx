@@ -9,7 +9,7 @@ import styles from '../dashboard.module.css';
 import {
   IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat,
 } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 interface Ticket {
@@ -292,7 +292,7 @@ export default function SupportPage() {
       <h2 className={styles.sectionTitle}>My tickets</h2>
       {tickets.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
-          <PenMascot size={84} />
+          <BrandLogo size={84} />
           <p style={{ margin: '10px 0 0' }}>
             No tickets yet — everything is working. Raise one above if you need us.
           </p>
@@ -413,7 +413,7 @@ export default function SupportPage() {
                       )}
                       {thread.length === 0 && !t.admin_reply && (
                         <div className={styles.emptyState} style={{ padding: '10px 6px' }}>
-                          <PenMascot size={56} />
+                          <BrandLogo size={56} />
                           <p style={{ margin: '6px 0 0', fontSize: 13.5 }}>
                             No replies yet — the team will answer here.
                           </p>

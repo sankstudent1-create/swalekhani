@@ -29,7 +29,7 @@ import {
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
   IconSearch, IconChevronDown, IconX as IconClose,
 } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
@@ -805,7 +805,7 @@ function CampaignBuilder() {
             </div>
             {filtered.length === 0 ? (
               <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                <PenMascot size={64} />
+                <BrandLogo size={64} />
                 <p style={{ margin: '8px 0 0' }}>No campaign matches your search/filter.</p>
               </div>
             ) : (
@@ -1129,7 +1129,7 @@ function CampaignBuilder() {
             </select>
             {databases.length === 0 && (
               <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
-                <PenMascot size={64} />
+                <BrandLogo size={64} />
                 <p className={styles.muted} style={{ margin: '6px 0 0' }}>
                   No databases yet — <Link href="/dashboard/databases">import CSV / Excel first</Link>.
                 </p>

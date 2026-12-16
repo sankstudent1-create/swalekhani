@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { getDashboardClient, type LetterTemplate } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconRocket, IconTrash, IconSearch } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
 
 export default function TemplatesPage() {
@@ -100,7 +100,7 @@ export default function TemplatesPage() {
         ))}
         {shown.length === 0 && templates.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={84} />
+            <BrandLogo size={84} />
             <p style={{ margin: '12px 0 16px' }}>
               No templates yet. Write a letter in Create Campaign, then “Save this letter as
               template” — it will appear here for reuse.
@@ -112,7 +112,7 @@ export default function TemplatesPage() {
         )}
         {shown.length === 0 && templates.length > 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <PenMascot size={72} />
+            <BrandLogo size={72} />
             <p style={{ margin: '12px 0 16px' }}>No template matches “{search}”.</p>
             <button className={styles.btnGhost} onClick={() => setSearch('')}>
               Clear search

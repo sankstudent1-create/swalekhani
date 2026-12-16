@@ -69,3 +69,26 @@ export function CdLogo({
     </span>
   );
 }
+
+/** Official logo for empty/loading states — centred, gentle float. */
+export function BrandLogo({ size = 84 }: { size?: number }) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src="/dashboard-logo.png"
+      alt="Swalekhani"
+      width={size}
+      height={size}
+      className="cd-logo-float"
+      style={{
+        display: 'block',
+        margin: '0 auto',
+        objectFit: 'contain',
+        borderRadius: '50%',
+        border: '2px solid #fdba74',
+        boxShadow: '0 8px 20px rgba(242,106,54,.25)',
+        background: '#fffaf2',
+      }}
+    />
+  );
+}

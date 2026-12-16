@@ -13,7 +13,7 @@ import {
   IconChart, IconPrinter, IconSend, IconRocket, IconUsers,
   IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
 } from '../icons';
-import { PenMascot } from '../mascot';
+import { BrandLogo } from '../logo';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 interface SendRow {
@@ -271,7 +271,7 @@ export default function AnalyticsPage() {
 
       {nothingYet && (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginTop: 16 }}>
-          <PenMascot size={84} />
+          <BrandLogo size={84} />
           <p style={{ margin: '10px 0 14px' }}>
             Nothing to analyse yet. Import a database and send your first campaign —
             charts and insights will grow from your real activity.
@@ -291,7 +291,7 @@ export default function AnalyticsPage() {
               </h3>
               {stats.last14.every((d) => d.sent + d.failed === 0) ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>No emails in the last 14 days.</p>
                 </div>
               ) : (
@@ -335,7 +335,7 @@ export default function AnalyticsPage() {
               </h3>
               {totalEmails === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>No emails sent yet — delivery rate will appear here.</p>
                 </div>
               ) : (
@@ -386,7 +386,7 @@ export default function AnalyticsPage() {
               </h3>
               {campaignBars.length === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>No campaign emails yet.</p>
                 </div>
               ) : (
@@ -425,7 +425,7 @@ export default function AnalyticsPage() {
               </h3>
               {insights.length === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>Insights appear as you send letters and emails.</p>
                 </div>
               ) : (
@@ -448,7 +448,7 @@ export default function AnalyticsPage() {
               </h3>
               {stats.databases.length === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>No databases yet.</p>
                 </div>
               ) : (
@@ -484,7 +484,7 @@ export default function AnalyticsPage() {
               </h3>
               {stats.templates.length === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                  <PenMascot size={64} />
+                  <BrandLogo size={64} />
                   <p style={{ margin: '8px 0 0' }}>
                     No saved templates yet — save a letter as a template in Create Campaign.
                   </p>
@@ -519,7 +519,7 @@ export default function AnalyticsPage() {
             </h3>
             {stats.recent.length === 0 ? (
               <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                <PenMascot size={64} />
+                <BrandLogo size={64} />
                 <p style={{ margin: '8px 0 0' }}>No activity yet — create your first campaign.</p>
               </div>
             ) : (
@@ -550,7 +550,7 @@ export default function AnalyticsPage() {
             </h3>
             {stats.emailLog.length === 0 ? (
               <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                <PenMascot size={64} />
+                <BrandLogo size={64} />
                 <p style={{ margin: '8px 0 0' }}>
                   No emails sent yet. Every campaign email will be logged here with time and status.
                 </p>

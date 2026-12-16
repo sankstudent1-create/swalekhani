@@ -390,7 +390,7 @@ export function closingFor(type: KnownLetterType, lang: AILang): string {
 }
 
 // ── Female-recipient salutation (live 2026-11-28) ─────────
-// The route forced "Respected Sir" for Smt Pankaja Munde, a woman
+// The route forced "Respected Sir" for Smt Sample Member, a woman
 // minister. A recipient addressed with an explicit female honorific
 // (Smt/Shrimati/Mrs/Ms/Miss/Madam) is addressed "Respected Madam"
 // (mr/hi: आदरणीय महोदया). Only an explicit honorific counts — a
@@ -514,7 +514,7 @@ export function detectLetterType(
   if (has(/\bnoc\b/, /no objection/, /ना-हरकत/)) return 'noc';
   // An invitation is an official letter, not a student application —
   // even when the venue is a college/school ("invite him to the
-  // conclave in Gangamasla Arts College"). This must run BEFORE the
+  // conclave in Example Arts College"). This must run BEFORE the
   // student check below, or the venue word hijacks the type. The
   // trigger needs an event word, so a reminder's stock phrase
   // "invite your attention to our earlier letter" does NOT match.
@@ -525,7 +525,7 @@ export function detectLetterType(
   // Student application ONLY when the brief is actually a student's
   // application: a student/principal/roll-number/admission/leave
   // request. A bare "school" or "college" word must NOT trigger it —
-  // it is usually the venue ("conclave in Gangamasla Arts College")
+  // it is usually the venue ("conclave in Example Arts College")
   // or the recipient's institution, not the sender being a student.
   if (has(/student/, /roll\s*(no\.?|number)/, /admission/, /bonafide/, /transfer certificate/,
     /class\s+\d{1,2}/, /principal/, /headmaster/, /प्राचार्य/, /विद्यार्थी/, /शाळा/, /महाविद्यालय/)
@@ -878,9 +878,9 @@ export interface BriefSender {
   e1?: string;
   e2?: string;
   e3?: string;
-  /** Person name when the brief names one ("Shri Sanket S Wanve"). */
+  /** Person name when the brief names one ("Shri Ramesh S Kumar"). */
   sn?: string;
-  /** Office name when the brief names one ("Gangamasla Branch Post Office"). */
+  /** Office name when the brief names one ("Example Branch Post Office"). */
   ofc?: string;
   /** Town/city derived from the office name, when it carries one. */
   city?: string;
@@ -896,7 +896,7 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   if (!text) return {};
   // "by <sender> from <office>" — the brief names the sender with
   // "by" and the office with "from" ("by member for environment
-  // committee Achyut Singh from Beed municipal corporation office").
+  // committee Sample Member from Example municipal corporation office").
   // The "from"-only patterns below would take just the office as the
   // sender and lose the name and the role entirely.
   const byFrom = text.match(/by\s+(.+?)\s+from\s+(.+?)(?:\s+to\s+|$)/i);
@@ -914,7 +914,7 @@ export function extractSenderFromBrief(brief: string): BriefSender {
     segmentRaw = (fromTo?.[1] || fromFor?.[1] || fromEnd?.[1] || '').trim();
   }
   if (!segmentRaw || segmentRaw.length > 80) return {};
-  // A PIN in the sender segment ("…Post Office 431131") is an
+  // A PIN in the sender segment ("…Post Office 400001") is an
   // address field, not part of the designation — pull it out first,
   // or the whole segment title-cases into one long designation line.
   const pinMatch = segmentRaw.match(/\b(\d{6})\b/);
@@ -944,11 +944,11 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   if (!designationRaw) return {};
   // A comma inside the sender segment separates NAME, DESIGNATION
   // and OFFICE — keep them as separate fields, never run together
-  // into one designation line. "Shri Sanket S Wanve, Branch
-  // Postmaster, Gangamasla Branch Post Office" is a name + a
+  // into one designation line. "Shri Ramesh S Kumar, Branch
+  // Postmaster, Example Branch Post Office" is a name + a
   // designation + an office; the old code joined them into a single
-  // sd ("…Wanve, Branch Postmaster Gangamasla Branch Post Office")
-  // and a dept of "Office of the Shri Sanket S Wanve", and the PIN
+  // sd ("…Kumar, Branch Postmaster Example Branch Post Office")
+  // and a dept of "Office of the Shri Ramesh S Kumar", and the PIN
   // never became a pin field at all.
   const commaParts = designationRaw.split(',').map((p) => p.trim()).filter(Boolean);
   let name = '';
@@ -967,7 +967,7 @@ export function extractSenderFromBrief(brief: string): BriefSender {
       : titleCaseDesignation(designationRaw);
   }
   // A role phrase followed by a person name, with no comma between
-  // them ("member for environment committee Achyut Singh"): the
+  // them ("member for environment committee Sample Member"): the
   // trailing two capitalised words are the signatory, the role
   // phrase is the designation. Only when the leading part holds a
   // role word — a bare designation ("Branch Postmaster") never
@@ -997,7 +997,7 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   const sd = govName ? `${designation}, ${govName}` : designation;
   // Office name is NOT the letterhead line: the header already
   // prints ofc in its address block, so e1 = ofc printed the office
-  // name twice ("Gangamasla Branch Post Office" as heading AND in
+  // name twice ("Example Branch Post Office" as heading AND in
   // the address line). Only a government name heads the letter.
   const ofc = office ? titleCaseDesignation(office) : undefined;
   // Department of Posts branding (live 2026-11-27 ask): a letter
@@ -1009,14 +1009,14 @@ export function extractSenderFromBrief(brief: string): BriefSender {
   // government, when the brief names one, still rides on sd.
   const isDop = /post\s*office|postmaster|india post|department of posts|\bpostal\b/i.test(`${designation} ${office}`);
   // Try the "Branch Post Office" form first: the place name is the
-  // word(s) before "Branch", not "Gangamasla Branch" — a greedy
+  // word(s) before "Branch", not "Example Branch" — a greedy
   // capture would swallow "Branch" into the city.
   const cityMatch = ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Branch\s+Post Office$/i)
     || ofc?.match(/^([A-Za-z]+(?: [A-Za-z]+)?)\s+Post Office$/i);
   // The dept line is "Office of the <designation>" — unless the
   // designation IS an office name already ("Beed Municipal
   // Corporation Office"), in which case prepending "Office of the"
-  // produced the doubled "Office of the Beed Municipal Corporation
+  // produced the doubled "Office of the Example Municipal Corporation
   // Office". An office name stands on its own.
   const deptBase = designation.split(',')[0].trim();
   const dept = /^office of the/i.test(deptBase) || /\boffice$/i.test(deptBase)
@@ -1037,7 +1037,7 @@ export function extractSenderFromBrief(brief: string): BriefSender {
 
 // ── Recipient address extraction from the brief ──
 // The model routinely crams the whole recipient into toD ("Hon Shri
-// Devendra Fadnavis, Chief Minister, Maharashtra") and leaves toA
+// Sample Minister, Chief Minister, Maharashtra") and leaves toA
 // empty — so "Mantralay Mumbai" from the brief vanished entirely
 // (live 2026-11-27 retest). This deterministic fallback recovers the
 // address from the brief's own "to <recipient>" segment: its last
@@ -1500,7 +1500,7 @@ export function protocolPrompt(type: KnownLetterType, lang: AILang, secondLang: 
   // language but whose letterhead stays English is a mixed-language
   // letter, not a letter in that language.
   const langNote =
-    lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय. The letterhead fields MUST be Marathi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English (e.g. "Beed Municipal Corporation" becomes "बीड महानगरपालिका", "Achyut Singh" becomes "अच्युत सिंह"). A letter whose body is Marathi but whose letterhead stays English is a mixed-language letter, not a Marathi letter.' :
+    lang === 'mr' ? 'MANDATORY: Write EVERYTHING in pure, authentic, grammatically flawless formal Marathi (मराठी - Devanagari script). Use standard formal administrative Marathi terminology (प्रति, विषय, संदर्भ, महोदय, आपला नम्र, इत्यादी). Marathi closing is NEVER Hindi भवदीय. The letterhead fields MUST be Marathi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English (e.g. "Example Municipal Corporation" becomes "उदाहरण महानगरपालिका", "Sample Member" becomes "नमुना सदस्य"). A letter whose body is Marathi but whose letterhead stays English is a mixed-language letter, not a Marathi letter.' :
     lang === 'hi' ? 'MANDATORY: Write EVERYTHING in pure, formal Hindi (हिन्दी - Devanagari script). Use formal Rajbhasha Hindi terminology (सेवा में, विषय, संदर्भ, महोदय, भवदीय/भवदीया). The letterhead fields MUST be Hindi too — the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory name (sn) and designation (sd) are transliterated into Devanagari from the brief, never left in English. A letter whose body is Hindi but whose letterhead stays English is a mixed-language letter, not a Hindi letter.' :
     lang === 'bi' ? `BILINGUAL: Write the body in bilingual format — every English paragraph followed immediately by its ${secondLang === 'mr' ? 'Marathi (मराठी)' : 'Hindi (हिन्दी)'} equivalent, in the same order. Salutation and closing stay in English.` :
     lang === 'en' ? 'Write in formal English.' :

@@ -32,9 +32,9 @@ import { PenMascot } from '../mascot';
 import { fmtDate, relTime } from '../format';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
-Ramesh Patil,male,9876543210,ramesh@example.com,Gangamasla,50000,2025-06-15,1990-12-12
-Sunita Deshmukh,female,9876543211,sunita@example.com,Majalgaon,25000,2026-01-10,1995-03-04
-Amit Jadhav,male,9876543212,amit@example.com,Gangamasla,120000,2024-11-01,1988-07-21`;
+Ramesh Patil,male,9000000001,ramesh@example.com,Example Village,50000,2025-06-15,1990-12-12
+Sunita Deshmukh,female,9000000002,sunita@example.com,Sample Town,25000,2026-01-10,1995-03-04
+Amit Jadhav,male,9000000003,amit@example.com,Example Village,120000,2024-11-01,1988-07-21`;
 
 const COLUMN_TYPES: DbColumn['type'][] = ['text', 'number', 'date', 'email', 'phone'];
 const PAGE_SIZE = 25;
@@ -668,7 +668,7 @@ export default function DatabasesPage() {
                 rows={6}
                 value={sqlText}
                 onChange={(e) => setSqlText(e.target.value)}
-                placeholder={"INSERT INTO customers (name, phone, email, loan_amount) VALUES\n('Ramesh Patil', '9876543210', 'ramesh@example.com', 50000),\n('Sunita Deshmukh', '9876543211', 'sunita@example.com', 25000);"}
+                placeholder={"INSERT INTO customers (name, phone, email, loan_amount) VALUES\n('Ramesh Patil', '9000000001', 'ramesh@example.com', 50000),\n('Sunita Deshmukh', '9000000002', 'sunita@example.com', 25000);"}
               />
             </div>
             <button className={styles.btn} disabled={busy || !sqlText.trim()} onClick={importSql}>

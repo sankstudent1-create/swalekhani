@@ -78,13 +78,13 @@ export default function BonafideGuide() {
 
 To,
 The Principal,
-Shri Shivaji High School, Beed
+Example High School, Example Nagar
 
 Subject: Application for bonafide certificate
 
 Respected Sir/Madam,
 
-I, Aarav Wanve, am a student of Class 10, Division A (Roll No. 23)
+I, Aarav Kumar, am a student of Class 10, Division A (Roll No. 23)
 in your school for the academic year 2026–27.
 
 I request you to kindly issue a bonafide certificate in my favour.
@@ -97,7 +97,7 @@ I will collect the certificate from the school office on
 Thanking you.
 
 Yours obediently,
-Aarav Wanve
+Aarav Kumar
 Class 10, Division A, Roll No. 23
 Mobile: 98XXX XXXXX`}
         </SampleBox>

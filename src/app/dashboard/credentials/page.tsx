@@ -239,7 +239,7 @@ export default function CredentialsPage() {
                 className={styles.input}
                 value={form.from_name}
                 onChange={(e) => setForm({ ...form, from_name: e.target.value })}
-                placeholder="e.g. Gangamasla Branch Office"
+                placeholder="e.g. Example Branch Office"
               />
             </div>
           </div>

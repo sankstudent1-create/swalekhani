@@ -377,7 +377,7 @@ export const PROFESSION_TEMPLATES: Record<string, ProfessionTemplate> = {
       { id: 'ceaNo', label: 'Clinical Est. Reg. No. (CEA)', placeholder: 'e.g. CEA/MH/PUN/2022/000', defaultValue: 'Reg No: CEA/MH/PUN/2022/000' },
       { id: 'doctorsList', label: 'Consulting Physicians', placeholder: 'Dr. N. Patil MBBS MD | Dr. A. Iyer MS', defaultValue: 'Dr. Neha Patil, MBBS, MD (Medicine) [MMC: 0000/00/0000]\nDr. Ananya Iyer, DNB (Pediatrics) [MMC: 0000/00/0000]' },
       { id: 'address', label: 'Clinic Address', placeholder: 'Floor, Complex, Road, City, PIN', defaultValue: 'Shop 10-12, Ground Floor, Sai Plaza, Opp Metro Pillar 44, Kothrud, Pune - 411038' },
-      { id: 'phone', label: 'Appointments & Emergency', placeholder: '+91 20 2544 9900', defaultValue: '+91 20 4000 0000 / +91 98765 43210', type: 'tel' },
+      { id: 'phone', label: 'Appointments & Emergency', placeholder: '+91 20 4000 0000', defaultValue: '+91 20 4000 0000 / +91 98765 43210', type: 'tel' },
       { id: 'timings', label: 'OPD Timings', placeholder: 'Mon-Sat: 9AM - 1PM & 5PM - 9PM', defaultValue: 'Mon-Sat: 09:00 AM - 01:00 PM & 05:30 PM - 09:30 PM (Sunday Closed)' }
     ],
     languages: ['en'],
@@ -516,7 +516,7 @@ export const PROFESSION_TEMPLATES: Record<string, ProfessionTemplate> = {
       { id: 'trustReg', label: 'Trust / Society Reg. No.', placeholder: 'e.g. Trust Reg: E-00000/Pune', defaultValue: 'Regd. Under Bombay Public Trust Act (Reg: E-00000/Pune)' },
       { id: 'darpanId', label: 'NGO DARPAN / 80G / 12A ID', placeholder: 'NITI Aayog DARPAN: MH/2020/000000', defaultValue: 'NITI Aayog DARPAN: MH/2020/000000 | 80G & 12A Approved' },
       { id: 'address', label: 'Registered Office Address', placeholder: 'Office Address, City, PIN', defaultValue: '401, Seva Sadan, Near Shivaji Chowk, Satara Road, Pune - 411037' },
-      { id: 'phone', label: 'Contact Phone / WhatsApp', placeholder: '+91 20 2422 5500', defaultValue: '+91 20 4000 0000 / +91 98765 43210', type: 'tel' },
+      { id: 'phone', label: 'Contact Phone / WhatsApp', placeholder: '+91 20 4000 0000', defaultValue: '+91 20 4000 0000 / +91 98765 43210', type: 'tel' },
       { id: 'email', label: 'Official Trust Email', placeholder: 'contact@samarthya.org', defaultValue: 'trust@samarthyafoundation.org', type: 'email' }
     ],
     languages: ['en'],
@@ -586,7 +586,7 @@ export const PROFESSION_TEMPLATES: Record<string, ProfessionTemplate> = {
       { id: 'pwdClass', label: 'PWD / CPWD / MES Class Reg.', placeholder: 'e.g. PWD Class-I (Super) Reg: PWD/MH/2021/000', defaultValue: 'PWD Maharashtra Class-I Reg. No: PWD/MH/2021/000' },
       { id: 'gstin', label: 'GSTIN Number', placeholder: 'e.g. 27AAAAA0000A1Z5', defaultValue: 'GSTIN: 27AAAAA0000A1Z5' },
       { id: 'address', label: 'Head Office Address', placeholder: 'Industrial Estate, City, PIN', defaultValue: 'Plot No. 18, MIDC Industrial Area, Satpur, Nashik - 422007' },
-      { id: 'phone', label: 'Project Helpline / Phone', placeholder: '+91 253 2355 1100', defaultValue: '+91 253 4000 0000 / +91 98765 43210', type: 'tel' },
+      { id: 'phone', label: 'Project Helpline / Phone', placeholder: '+91 253 4000 0000', defaultValue: '+91 253 4000 0000 / +91 98765 43210', type: 'tel' },
       { id: 'email', label: 'Tenders & Billing Email', placeholder: 'tenders@sahyadriinfra.com', defaultValue: 'projects@sahyadriinfra.com', type: 'email' }
     ],
     languages: ['en'],

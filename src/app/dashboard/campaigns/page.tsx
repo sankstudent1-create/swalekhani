@@ -1208,7 +1208,7 @@ function CampaignBuilder() {
                   <input
                     className={styles.input}
                     value={f.value}
-                    placeholder="Value, e.g. male / Gangamasla / 10000"
+                    placeholder="Value, e.g. male / Example Village / 10000"
                     onChange={(e) =>
                       setFilters((all) => all.map((x, j) => (j === i ? { ...x, value: e.target.value } : x)))
                     }

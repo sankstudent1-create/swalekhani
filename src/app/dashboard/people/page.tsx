@@ -136,7 +136,7 @@ export default function PeoplePage() {
             className={styles.input}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. Ramesh, Gangamasla, 50000"
+            placeholder="e.g. Ramesh, Example Village, 50000"
           />
         </div>
         {databases.length > 0 && (

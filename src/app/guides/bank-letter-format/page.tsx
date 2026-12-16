@@ -80,13 +80,13 @@ export default function BankLetterGuide() {
 
 To,
 The Branch Manager,
-State Bank of India, Gangamasla Branch
+State Bank of India, Example Nagar Branch
 
 Subject: Request for account statement — January to November 2026
 
 Respected Sir/Madam,
 
-I, Sanket Wanve, hold Savings Bank Account No. 12345678901
+I, Ramesh Kumar, hold Savings Bank Account No. 12345678901
 with your branch. I request you to kindly issue my account
 statement for the period 1 January 2026 to 30 November 2026.
 
@@ -98,7 +98,7 @@ Thanking you.
 
 Yours faithfully,
 [Signature]
-Sanket Wanve
+Ramesh Kumar
 Savings A/c No. 12345678901
 Mobile: 98XXX XXXXX`}
         </SampleBox>

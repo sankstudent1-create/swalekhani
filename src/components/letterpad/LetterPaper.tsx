@@ -511,7 +511,7 @@ export default function LetterPaper({
  <div className={styles.hAAddr}>
  {/* No whitespace between the office span and the comma separator:
      a JSX line break here renders as a space, so the address used
-     to print "Gangamasla Branch Post Office , Gangamasla" with a
+     to print "Example Branch Post Office , Example Nagar" with a
      space before the comma (live 2026-11-27). The ' – ' separator
      keeps its own spaces by design, so only the comma join is
      whitespace-sensitive. */}
@@ -742,8 +742,8 @@ export default function LetterPaper({
  <span className={!form.dt?.trim() ? styles.hideIfEmptyPrint : ''}>
  {/* Place beside the date is the station (city) only: the header
      above already prints the full office address, so the meta row
-     showing it again printed "Gangamasla Branch Post Office,
-     Gangamasla – 431131" twice (live 2026-11-27). The full address
+     showing it again printed "Example Branch Post Office,
+     Example Nagar – 400001" twice (live 2026-11-27). The full address
      survives here only when there is no city to show as the place —
      nothing is invented and no letter loses its address. The B/C/D
      meta row below already uses the station for the same reason. */}

@@ -6,7 +6,7 @@ The AI Letterpad Generator is an advanced tool for creating professional busines
 ## Features
 
 ### ✨ AI-Powered Generation
-- Describe what you need: *"Write appreciation letter from President of India to Sanket for flood relief work at Beed"*
+- Describe what you need: *"Write appreciation letter from President of India to Ramesh for flood relief work at Beed"*
 - AI automatically generates complete letter with all details
 
 ### 📋 Professional Templates
@@ -82,7 +82,7 @@ The API will automatically pick up the new environment variable.
 1. Select **Template Type** (A-F)
 2. In "AI Generator" section, describe your letter:
    ```
-   Write appreciation letter from President of India to Sanket
+   Write appreciation letter from President of India to Ramesh
    for his good works at Beed and surrounding area for flood
    affected people. President is praising his actions.
    ```
@@ -136,7 +136,7 @@ Generate a complete letter using AI.
     "phone": "011-30911111",
     "email": "contact@rashtrapatibhavan.gov.in",
     "website": "www.rashtrapatibhavan.gov.in",
-    "recipient_name": "Sanket",
+    "recipient_name": "Ramesh",
     "recipient_designation": "Flood Relief Coordinator",
     "recipient_address": "Beed, Maharashtra",
     "subject": "Appreciation for Flood Relief Work",
@@ -279,7 +279,7 @@ Office Name | City - PIN
 
 **Prompt:**
 ```
-Write appreciation letter from President of India to Sanket
+Write appreciation letter from President of India to Ramesh
 for his good works at Beed and surrounding area for flood
 affected people. President is praising his actions.
 ```

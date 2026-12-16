@@ -65,7 +65,7 @@ const SECTIONS: {
     steps: [
       'Step 1 — Write: pick a starter (Loan reminder, Birthday wishes, Fee reminder, Meeting invitation, Welcome, Thank you), write your own, or describe the letter and tap AI write.',
       'Insert fields with the chips below the letter, e.g. Dear {name}, your amount ₹{loan_amount} was due on {due_date}. Amounts print as ₹50,000 and dates as 15 June 2025 automatically.',
-      'Step 2 — People: choose the database and sender profile. Add conditions to filter, e.g. gender is male, loan_amount greater than 50000, village is Gangamasla.',
+      'Step 2 — People: choose the database and sender profile. Add conditions to filter, e.g. gender is male, loan_amount greater than 50000, village is Example Village.',
       'Tap "AI analyse this data" — AI reads your data and suggests useful filters (defaulters, high amounts, birthdays). You approve; AI never sends anything itself.',
       'Step 3 — Preview each person with Previous/Next to check the merged letter.',
       'Step 4 — Output: Print all, Download PDF (one A4 page per person), Email all, or WhatsApp. Save the campaign to reuse it later.',

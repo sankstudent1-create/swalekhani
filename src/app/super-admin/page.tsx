@@ -1312,7 +1312,7 @@ export default function SuperAdminPage() {
               <>
                 <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
                   <p style={{ margin: 0, color: MUTED, fontSize: 15 }}>
-                    Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'}, Sanket ·{' '}
+                    Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'} ·{' '}
                     {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
                     <span style={{ color: ORANGE, fontWeight: 750 }}>{stats.openTickets.length} approvals waiting</span>
                   </p>
@@ -1853,7 +1853,7 @@ export default function SuperAdminPage() {
                 {pending.length === 0 && (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
                     <PenMascot />
-                    <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear, Sanket</h3>
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear</h3>
                     <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
                   </section>
                 )}

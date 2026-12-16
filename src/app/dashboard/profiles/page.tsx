@@ -340,7 +340,7 @@ export default function ProfilesPage() {
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Sender name</label>
-            <input className={styles.input} value={form.name} onChange={set('name')} placeholder="e.g. Sanket Wanve" />
+            <input className={styles.input} value={form.name} onChange={set('name')} placeholder="e.g. Ramesh Kumar" />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Designation</label>

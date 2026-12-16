@@ -368,7 +368,7 @@ CRITICAL GROUND TRUTH & ANTI-HALLUCINATION RULES:
    - Company / Commercial: Write in crisp executive corporate tone.
 3. BILINGUAL & LANGUAGE ACCURACY:
    - If language is Marathi ('mr'):
-     * ALL fields (e1, e2, e3, dept, ofc, city, sub, sal, body, cls, toD, toA, sn, sd, sh) MUST be in authentic, grammatically flawless formal MARATHI (मराठी). This includes the letterhead: the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory designation (sd) are transliterated into Devanagari from the brief — never left in English (e.g. "Beed Municipal Corporation" becomes "बीड महानगरपालिका", "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"). A Marathi body with an English letterhead is a mixed-language letter, not a Marathi letter. (User-typed signatory fields are ground truth per rule 1 and stay exactly as typed; this rule covers the fields YOU generate.)
+     * ALL fields (e1, e2, e3, dept, ofc, city, sub, sal, body, cls, toD, toA, sn, sd, sh) MUST be in authentic, grammatically flawless formal MARATHI (मराठी). This includes the letterhead: the organisation lines (e1/e2/e3), department (dept), office (ofc), city, and the signatory designation (sd) are transliterated into Devanagari from the brief — never left in English (e.g. "Example Municipal Corporation" becomes "बीड महानगरपालिका", "Member, Environment Committee" becomes "पर्यावरण समिती सदस्य"). A Marathi body with an English letterhead is a mixed-language letter, not a Marathi letter. (User-typed signatory fields are ground truth per rule 1 and stay exactly as typed; this rule covers the fields YOU generate.)
      * Salutation: "महोदय," or "आदरणीय महोदय,".
      * Closing: "आपला नम्र," or "आपली नम्र," (NEVER Hindi "भवदीय").
      * Subject: "विषय: ... - बाबत."
@@ -421,7 +421,7 @@ LANGUAGE OVERRIDE FOR EVERY FIELD BELOW: the labels (e.g. "English heading line"
   "dt": "Date (or empty)",
   "enrolmentNo": "Statutory / enrolment number (or empty)",
   "fno": "File or Reference Number (or empty)",
-  "toD": "Recipient Name & Designation ONLY, one line (e.g. 'Hon Shri Devendra Fadnavis, Chief Minister of Maharashtra') — do NOT put the office address here",
+  "toD": "Recipient Name & Designation ONLY, one line (e.g. 'Hon Shri Sample Minister, Chief Minister of Maharashtra') — do NOT put the office address here",
   "toA": "Recipient Address, ONE PART PER LINE separated by \\n (e.g. 'Mantralaya\\nMumbai, Maharashtra') — never the whole address as one comma-joined line (or empty)",
   "sub": "Clear formal subject line (ALWAYS generate, never empty)",
   "ref": "Reference line if applicable (or empty)",
@@ -598,8 +598,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // brief itself fills it — that is how Entire Letterhead mode
     // keeps its promise without inventing anything, and how a
     // Body-Only generation from a blank form still gets a signature
-    // ("Write letter from Shri Sanket S Wanve, Branch Postmaster,
-    // Gangamasla Branch Post Office 431131 …" used to leave sn/sd
+    // ("Write letter from Shri Ramesh S Kumar, Branch Postmaster,
+    // Example Branch Post Office 400001 …" used to leave sn/sd
     // blank and the paper showed "Your Name"). It is used only as
     // the lowest tier, after a typed value and a model value, so it
     // never overwrites anything the user or the model supplied.
@@ -608,8 +608,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     // Sender-change rule (live 2026-11-27 retest): a new letter
     // from a DIFFERENT sender must not inherit the previous
     // letter's identity header — the Apex test kept "Department of
-    // Posts / Government of India / Gangamasla Branch Post Office /
-    // Gangamasla / 431131 / Shri Sanket S. Wanve" because content
+    // Posts / Government of India / Example Branch Post Office /
+    // Example Nagar / 400001 / Shri Ramesh S. Kumar" because content
     // mode returned the form (gt) for every header field. A value
     // the user typed or a preset set still wins; anything else
     // drops when the brief names a different sender, and the new
@@ -715,7 +715,7 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       // the route hands the old form to the model as ground truth,
       // so for a new sender the model returns the old header as its
       // own value — the Apex letter kept "Department of Posts /
-      // Gangamasla / Shri Sanket S Wanve" through ai, not through
+      // Example Nagar / Shri Ramesh S Kumar" through ai, not through
       // gt, and the round-5 gt guard never saw it. When the sender
       // changed, a model value that is just the old value again, or
       // is not grounded in the new brief at all, is dropped the
@@ -1028,8 +1028,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
     if (!userEdited.has('sd') && looksLikeDateFragment(sdVal)) sdVal = '';
     // Office/e1 dedup (live 2026-11-28): the header printed the
     // organisation twice — the heading and the office in the
-    // address line ("Beed Municipal Corporation" as a heading and
-    // "Beed Municipal Corporation Office" in the address line).
+    // address line ("Example Municipal Corporation" as a heading and
+    // "Example Municipal Corporation Office" in the address line).
     // When the office is just a heading line's name (with an
     // optional trailing "Office"), the heading already names the
     // organisation, so the office line is dropped and the address
@@ -1114,8 +1114,8 @@ ${generationMode === 'full' ? '- ENTIRE LETTERHEAD MODE: Fill header fields (e1,
       }
     }
     // sd is the designation only: the model pads it with the office
-    // name and PIN ("Branch Postmaster, Gangamasla Branch Post
-    // Office, 431131") — every word is in the brief, so the
+    // name and PIN ("Branch Postmaster, Example Branch Post
+    // Office, 400001") — every word is in the brief, so the
     // ungrounded guard above cannot catch it. Cut at the office
     // name, and strip a trailing PIN. A user-typed sd is never
     // touched.

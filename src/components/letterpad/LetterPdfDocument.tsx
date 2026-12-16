@@ -770,7 +770,7 @@ function Header({ state, fonts }: { state: AppState; fonts: { latin: string; dev
   const e3Dup = headerLinesEqual(form.e3, form.e1) || headerLinesEqual(form.e3, form.e2);
   // A dept line that IS the office address adds nothing: the
   // address block already prints it (live 2026-11-27 screenshot:
-  // "Gangamasla Branch Post Office" printed as the dept line AND
+  // "Example Branch Post Office" printed as the dept line AND
   // in the address line). Hidden from the header only, like the
   // other dedupes; the value stays in the form/signature/footer.
   const deptDupCompany = headerDeptRedundant(form.dept, [form.e1, form.e2, form.e3, form.ofc]);

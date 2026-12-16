@@ -175,7 +175,7 @@ export default function ProfilePage() {
           <div className={styles.row}>
             <div className={styles.field}>
               <label className={styles.label}>Full name</label>
-              <input className={styles.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. Sanket Wanve" />
+              <input className={styles.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. Ramesh Kumar" />
             </div>
             <div className={styles.field}>
               <label className={styles.label}>Phone / WhatsApp</label>
@@ -193,7 +193,7 @@ export default function ProfilePage() {
             </div>
             <div className={styles.field}>
               <label className={styles.label}>City / village</label>
-              <input className={styles.input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Gangamasla" />
+              <input className={styles.input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Example Nagar" />
             </div>
           </div>
           <div className={styles.field}>

@@ -19,14 +19,10 @@ function UsageBar({ label, used, limit }: { label: string; used: number; limit: 
           {used.toLocaleString('en-IN')} / {limit.toLocaleString('en-IN')}
         </span>
       </div>
-      <div style={{ height: 9, borderRadius: 99, background: 'var(--cd-surface-2)', overflow: 'hidden' }}>
+      <div className={styles.usageTrack}>
         <div
-          style={{
-            width: `${Math.max(pct, used > 0 ? 3 : 0)}%`,
-            height: '100%',
-            borderRadius: 99,
-            background: pct >= 90 ? '#dc2626' : 'linear-gradient(90deg,#f26a36,#ea7c28)',
-          }}
+          className={`${styles.usageFill} ${pct >= 90 ? styles.usageFillHot : ''}`}
+          style={{ width: `${Math.max(pct, used > 0 ? 3 : 0)}%` }}
         />
       </div>
     </div>
@@ -121,7 +117,12 @@ export default function PlanPage() {
               className={styles.card}
               style={
                 isCurrent
-                  ? { borderColor: 'var(--cd-accent)', boxShadow: '0 14px 36px rgba(242,106,54,.18)' }
+                  ? {
+                      borderColor: 'var(--cd-accent)',
+                      borderWidth: 2,
+                      boxShadow: '0 14px 36px rgba(242,106,54,.18)',
+                      background: 'linear-gradient(180deg, var(--cd-accent-soft, #fff7ed), transparent 55%)',
+                    }
                   : undefined
               }
             >
@@ -129,7 +130,7 @@ export default function PlanPage() {
                 <IconCrown size={24} />
               </div>
               <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
-                {p.name} {isCurrent && <span className={styles.badge}>Current plan</span>}
+                {p.name} {isCurrent && <span className={`${styles.pill} ${styles.pillSuccess}`}>Current plan</span>}
               </h3>
               <p className={styles.muted} style={{ marginTop: 0 }}>{p.tagline}</p>
               <p style={{ fontSize: 13.5, lineHeight: 1.8 }}>

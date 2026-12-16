@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconLifeBuoy, IconCheck, IconPlus } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate, fmtDateTime, statusPill } from '../format';
 
 interface Ticket {
   id: string;
@@ -234,7 +236,12 @@ export default function SupportPage() {
 
       <h2 className={styles.sectionTitle}>My tickets</h2>
       {tickets.length === 0 ? (
-        <p className={styles.muted}>No tickets yet.</p>
+        <div className={`${styles.card} ${styles.emptyState}`}>
+          <PenMascot size={84} />
+          <p style={{ margin: '10px 0 0' }}>
+            No tickets yet — everything is working. Raise one above if you need us.
+          </p>
+        </div>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
           {tickets.map((t) => {
@@ -243,31 +250,20 @@ export default function SupportPage() {
               thread.length > 0 && thread[thread.length - 1].sender_type === 'admin';
             const unread = t.status === 'answered' || lastFromAdmin;
             const open = openTicket === t.id;
-            const stamp = (v: string) =>
-              new Date(v).toLocaleString('en-IN', {
-                day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-              });
+            const stamp = (v: string) => fmtDateTime(v);
             return (
               <div key={t.id} className={styles.card}>
                 <strong>{t.subject}</strong>{' '}
-                <span className={styles.badge}>
+                <span
+                  className={`${styles.pill} ${styles[statusPill(t.status === 'answered' ? 'success' : t.status)]}`}
+                >
                   {t.status === 'answered' ? 'replied' : t.status}
                 </span>{' '}
                 {unread && (
-                  <span
-                    style={{
-                      background: '#dc2626', color: '#fff', borderRadius: 999,
-                      padding: '2px 9px', fontSize: 11.5, fontWeight: 800,
-                    }}
-                  >
-                    team replied
-                  </span>
+                  <span className={`${styles.pill} ${styles.pillDanger}`}>team replied</span>
                 )}{' '}
                 <span className={styles.muted}>
-                  {t.category} ·{' '}
-                  {new Date(t.created_at).toLocaleDateString('en-IN', {
-                    day: 'numeric', month: 'short', year: 'numeric',
-                  })}
+                  {t.category} · {fmtDate(t.created_at)}
                   {thread.length > 0 ? ` · ${thread.length} message${thread.length > 1 ? 's' : ''}` : ''}
                 </span>
                 <p style={{ margin: '8px 0 0', fontSize: 14, lineHeight: 1.6 }}>{t.message}</p>

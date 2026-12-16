@@ -6,7 +6,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { cleanLetterHtml, getDashboardClient, type CommProfile } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconTrash, IconMail, IconUpload, IconEye, IconCheck } from '../icons';
+import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate } from '../format';
 
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
@@ -76,6 +78,7 @@ export default function ProfilesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [search, setSearch] = useState('');
   const [signStrength, setSignStrength] = useState(55);
   const [rawSign, setRawSign] = useState('');
   const logoRef = useRef<HTMLInputElement>(null);
@@ -169,6 +172,14 @@ export default function ProfilesPage() {
     setForm((f) => ({ ...f, signature_url: bw }));
   }
 
+  const shown = profiles.filter((p) => {
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return `${p.organisation} ${p.name} ${p.designation} ${p.email}`
+      .toLowerCase()
+      .includes(q);
+  });
+
   return (
     <>
       <h1 className={styles.h1}>Communication Profiles</h1>
@@ -179,10 +190,29 @@ export default function ProfilesPage() {
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}><IconCheck size={16} /><span>{notice}</span></div>}
 
+      {profiles.length > 0 && (
+        <div className={styles.searchRow} style={{ marginBottom: 16 }}>
+          <div className={styles.field} style={{ flex: '1 1 220px', minWidth: 0, maxWidth: 420, marginBottom: 0 }}>
+            <label className={styles.label}>
+              <IconSearch size={13} /> Search profiles
+            </label>
+            <input
+              className={styles.input}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by organisation, name or email…"
+            />
+          </div>
+          <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'end' }}>
+            {shown.length} of {profiles.length}
+          </span>
+        </div>
+      )}
+
       <div className={styles.grid} style={{ marginBottom: 22 }}>
-        {profiles.map((p) => (
-          <div key={p.id} className={styles.card}>
-            <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+        {shown.map((p) => (
+          <div key={p.id} className={styles.card} style={{ minWidth: 0 }}>
+            <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap' }}>
               {p.logo_url ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={p.logo_url} alt="" style={{ width: 46, height: 46, objectFit: 'contain', borderRadius: 10 }} />
@@ -191,16 +221,21 @@ export default function ProfilesPage() {
                   <IconMail size={22} />
                 </span>
               )}
-              <h3 style={{ margin: 0 }}>
+              <h3 style={{ margin: 0, minWidth: 0, overflowWrap: 'anywhere' }}>
                 {p.organisation || p.name || 'Profile'}{' '}
-                {p.is_default && <span className={styles.badge}>Default</span>}
+                {p.is_default && (
+                  <span className={`${styles.pill} ${styles.pillSuccess}`}>Default</span>
+                )}
               </h3>
             </div>
-            <p className={styles.muted} style={{ margin: '10px 0 4px' }}>
+            <p className={styles.muted} style={{ margin: '10px 0 4px', overflowWrap: 'anywhere' }}>
               {[p.name, p.designation].filter(Boolean).join(' · ')}
             </p>
-            <p className={styles.muted} style={{ margin: '0 0 12px' }}>
+            <p className={styles.muted} style={{ margin: '0 0 6px', overflowWrap: 'anywhere' }}>
               {[p.phone, p.email, p.address].filter(Boolean).join(' · ')}
+            </p>
+            <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 12.5 }}>
+              Created {fmtDate(p.created_at)}
             </p>
             {p.signature_url && (
               // eslint-disable-next-line @next/next/no-img-element
@@ -243,8 +278,19 @@ export default function ProfilesPage() {
         ))}
         {profiles.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <div className={`${styles.iconBadge} ${styles.iconIndigo}`}><IconMail size={24} /></div>
-            <p style={{ margin: 0 }}>No profiles yet — create your first below.</p>
+            <PenMascot size={84} />
+            <p style={{ margin: '12px 0 0' }}>
+              No profiles yet — create your first sender identity in the form below.
+            </p>
+          </div>
+        )}
+        {profiles.length > 0 && shown.length === 0 && (
+          <div className={`${styles.card} ${styles.emptyState}`}>
+            <PenMascot size={72} />
+            <p style={{ margin: '12px 0 16px' }}>No profile matches “{search}”.</p>
+            <button className={styles.btnGhost} onClick={() => setSearch('')}>
+              Clear search
+            </button>
           </div>
         )}
       </div>

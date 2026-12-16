@@ -12,7 +12,9 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconDatabase } from '../icons';
+import { IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate, relTime } from '../format';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
 Ramesh Patil,male,9876543210,ramesh@example.com,Gangamasla,50000,2025-06-15,1990-12-12
@@ -30,6 +32,7 @@ export default function DatabasesPage() {
   const [sqlText, setSqlText] = useState('');
   const [showSql, setShowSql] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [search, setSearch] = useState('');
 
   async function load() {
     const { data, error: err } = await getDashboardClient()
@@ -155,6 +158,10 @@ export default function DatabasesPage() {
     }
   }
 
+  const shown = databases.filter(
+    (db) => !search.trim() || db.name.toLowerCase().includes(search.trim().toLowerCase())
+  );
+
   return (
     <>
       <h1 className={styles.h1}>Manage Databases</h1>
@@ -226,24 +233,53 @@ export default function DatabasesPage() {
         )}
       </div>
 
+      {databases.length > 0 && (
+        <div className={styles.searchRow} style={{ marginBottom: 16 }}>
+          <div className={styles.field} style={{ flex: '1 1 220px', minWidth: 0, marginBottom: 0 }}>
+            <label className={styles.label}>
+              <IconSearch size={13} /> Search databases
+            </label>
+            <input
+              className={styles.input}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by database name…"
+            />
+          </div>
+          <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'end' }}>
+            {shown.length} of {databases.length}
+          </span>
+        </div>
+      )}
+
       <div className={styles.grid} style={{ marginBottom: 22 }}>
-        {databases.map((db) => (
-          <div key={db.id} className={styles.card}>
-            <h3 style={{ margin: '0 0 4px' }}>{db.name}</h3>
-            <p className={styles.muted} style={{ margin: '0 0 12px' }}>
-              {db.row_count} people · {db.columns.length} columns · {db.source.toUpperCase()}
-              <br />
+        {shown.map((db) => (
+          <div key={db.id} className={styles.card} style={{ minWidth: 0 }}>
+            <h3 style={{ margin: '0 0 8px', overflowWrap: 'anywhere' }}>{db.name}</h3>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
+              <span className={`${styles.pill} ${styles.pillInfo}`}>
+                {db.row_count.toLocaleString('en-IN')} people
+              </span>
+              <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.columns.length} columns</span>
+              <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.source.toUpperCase()}</span>
+            </div>
+            <p className={styles.muted} style={{ margin: '0 0 6px', overflowWrap: 'anywhere' }}>
               {db.columns.map((c) => c.label).join(', ')}
             </p>
-            <div className={styles.cardActions}>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setSelected(db)}>
+            <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 12.5 }}>
+              Created {fmtDate(db.created_at)}
+              {db.updated_at ? ` · Updated ${relTime(db.updated_at)}` : ''}
+            </p>
+            <div className={styles.cardActions} style={{ flexWrap: 'wrap' }}>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => setSelected(db)}>
                 <IconEye size={15} /> View
               </button>
-              <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`}>
+              <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }}>
                 <IconRocket size={15} /> Campaign
               </Link>
               <button
                 className={`${styles.btnGhost} ${styles.btnSmall}`}
+                style={{ flex: '1 1 110px' }}
                 onClick={() => {
                   const esc = (v: string) => `"${String(v ?? '').replace(/"/g, '""')}"`;
                   const csv = [
@@ -258,7 +294,7 @@ export default function DatabasesPage() {
               >
                 Export CSV
               </button>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(db.id)}>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => remove(db.id)}>
                 <IconTrash /> {confirmDelete === db.id ? 'Tap again to delete' : 'Delete'}
               </button>
             </div>
@@ -266,16 +302,36 @@ export default function DatabasesPage() {
         ))}
         {databases.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
-            <div className={`${styles.iconBadge} ${styles.iconTeal}`}><IconDatabase size={24} /></div>
-            <p style={{ margin: 0 }}>No databases yet — import a CSV/Excel file or try the sample data.</p>
+            <PenMascot size={84} />
+            <p style={{ margin: '12px 0 16px' }}>
+              No databases yet. Import your people from a CSV or Excel file above — or start
+              with the sample data to see how it works.
+            </p>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+              <button className={styles.btn} disabled={busy} onClick={() => fileRef.current?.click()}>
+                <IconUpload size={16} /> Import CSV / Excel
+              </button>
+              <button className={styles.btnGhost} disabled={busy} onClick={loadSample}>
+                <IconSparkles size={16} /> Try sample data
+              </button>
+            </div>
+          </div>
+        )}
+        {databases.length > 0 && shown.length === 0 && (
+          <div className={`${styles.card} ${styles.emptyState}`}>
+            <PenMascot size={72} />
+            <p style={{ margin: '12px 0 16px' }}>No database matches “{search}”.</p>
+            <button className={styles.btnGhost} onClick={() => setSearch('')}>
+              Clear search
+            </button>
           </div>
         )}
       </div>
 
       {selected && (
         <>
-          <h2 style={{ fontSize: 18 }}>
-            {selected.name} — {selected.row_count} people
+          <h2 style={{ fontSize: 18, overflowWrap: 'anywhere' }}>
+            {selected.name} — {selected.row_count.toLocaleString('en-IN')} people
           </h2>
           <div className={styles.tableWrap}>
             <table className={styles.table}>

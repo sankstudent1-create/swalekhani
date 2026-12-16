@@ -27,6 +27,8 @@ import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
 } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate, statusPill } from '../format';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
   {
@@ -569,8 +571,10 @@ function CampaignBuilder() {
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>
           <button className={styles.chip} onClick={newCampaign}><IconPlus size={14} /> New campaign</button>
           {campaigns.map((c) => (
-            <button key={c.id} className={styles.chip} onClick={() => loadCampaign(c)}>
+            <button key={c.id} className={styles.chip} style={{ maxWidth: '100%', flexWrap: 'wrap', justifyContent: 'center' }} onClick={() => loadCampaign(c)}>
               {c.name} ({c.recipient_count})
+              <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
+              <span className={styles.muted} style={{ fontSize: 11.5 }}>{fmtDate(c.updated_at || c.created_at)}</span>
             </button>
           ))}
         </div>
@@ -583,7 +587,7 @@ function CampaignBuilder() {
             className={`${styles.stepPill} ${step === i + 1 ? styles.stepPillActive : ''} ${step > i + 1 ? styles.stepPillDone : ''}`}
             onClick={() => setStep(i + 1)}
           >
-            <span className={styles.stepPillNum}>{step > i + 1 ? '✓' : i + 1}</span> {label}
+            <span className={styles.stepPillNum}>{step > i + 1 ? <IconCheck size={14} /> : i + 1}</span> {label}
           </button>
         ))}
       </div>
@@ -640,9 +644,10 @@ function CampaignBuilder() {
                     className={styles.btnGhost}
                     style={{ padding: '4px 8px', borderRadius: 999 }}
                     title="Delete template"
+                    aria-label={`Delete template ${t.name}`}
                     onClick={() => deleteTemplate(t.id)}
                   >
-                    ✕
+                    <IconX size={13} />
                   </button>
                 </span>
               ))}
@@ -767,9 +772,12 @@ function CampaignBuilder() {
               ))}
             </select>
             {databases.length === 0 && (
-              <p className={styles.muted}>
-                No databases yet — <Link href="/dashboard/databases">import CSV / Excel first</Link>.
-              </p>
+              <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
+                <PenMascot size={64} />
+                <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+                  No databases yet — <Link href="/dashboard/databases">import CSV / Excel first</Link>.
+                </p>
+              </div>
             )}
           </div>
           <div className={styles.field}>

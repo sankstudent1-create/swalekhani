@@ -607,3 +607,75 @@
 .stepPillDone { color: var(--cd-accent-strong); border-color: #fed7aa; }
 .stepPillDone .stepPillNum { background: #ffedd5; color: var(--cd-accent-strong); }
 .wizardNav { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin: 4px 0 22px; }
+
+/* ── Overhaul 2026-12-16: Super Admin parity ─────────────────── */
+.shell {
+  --cd-muted: #5d6d84;
+  --cd-faint: #8494ab;
+  --cd-success: #15803d; --cd-success-bg: #dcfce7;
+  --cd-warning: #b45309; --cd-warning-bg: #fef3c7;
+  --cd-danger: #b91c1c; --cd-danger-bg: #fee2e2;
+  --cd-info: #1d4ed8; --cd-info-bg: #dbeafe;
+  --font-jakarta: var(--font-sora);
+}
+:global(.dark) .shell {
+  --cd-success-bg: rgba(22,163,74,.16); --cd-warning-bg: rgba(217,119,6,.16);
+  --cd-danger-bg: rgba(220,38,38,.16); --cd-info-bg: rgba(37,99,235,.16);
+}
+@keyframes cdFadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@keyframes cdFloat { 0%,100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-7px) rotate(1.5deg); } }
+@keyframes cdShimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+.pageIn { animation: cdFadeUp .38s ease both; }
+:global(.cd-mascot-float) { animation: cdFloat 3.6s ease-in-out infinite; }
+.card { transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.skeleton {
+  border-radius: 16px; min-height: 92px;
+  background: linear-gradient(100deg, var(--cd-surface-2) 40%, var(--cd-surface) 50%, var(--cd-surface-2) 60%);
+  background-size: 200% 100%; animation: cdShimmer 1.4s linear infinite;
+  border: 1px solid var(--cd-border);
+}
+/* Status pills (shared with format.ts statusPill) */
+.pill {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 3px 10px; border-radius: 999px;
+  font-size: 11.5px; font-weight: 750; letter-spacing: .01em; white-space: nowrap;
+}
+.pillSuccess { background: var(--cd-success-bg); color: var(--cd-success); }
+.pillDanger { background: var(--cd-danger-bg); color: var(--cd-danger); }
+.pillWarning { background: var(--cd-warning-bg); color: var(--cd-warning); }
+.pillInfo { background: var(--cd-info-bg); color: var(--cd-info); }
+.pillNeutral { background: var(--cd-surface-2); color: var(--cd-muted); }
+/* Search row above lists */
+.searchRow { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin: 0 0 16px; }
+.searchRow .searchBox { flex: 1; min-width: 200px; max-width: 420px; position: relative; }
+.searchRow .searchBox svg { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: var(--cd-faint); }
+.searchRow .searchBox input { padding-left: 40px; }
+/* Nav badge (e.g. team replied on support) */
+.navBadge {
+  margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px;
+  border-radius: 999px; background: #dc2626; color: #fff;
+  font-size: 11px; font-weight: 800; display: inline-grid; place-items: center;
+}
+.sideNav a.active .navBadge { background: var(--cd-accent); }
+/* Plan usage bars */
+.usageTrack { height: 9px; border-radius: 999px; background: var(--cd-surface-2); overflow: hidden; }
+.usageFill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--cd-accent-2), var(--cd-accent)); transition: width .7s ease; }
+.usageFillHot { background: linear-gradient(90deg, #d97706, #dc2626); }
+/* Header: never clip */
+.contentTop { flex-wrap: wrap; }
+.searchPill { min-width: 180px; }
+.sideBrand { flex-wrap: wrap; }
+.sideMotto { padding: 0 10px 4px; font-size: 12px; color: var(--cd-muted); font-weight: 600; line-height: 1.45; }
+@media (max-width: 900px) {
+  .sidebar { overflow: visible; }
+  .sideNavWrap { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
+  .sideNavWrap .sideNav { flex-direction: row; overflow: visible; }
+  .sideNav a { flex-shrink: 0; }
+  .navBadge { margin-left: 2px; }
+  .contentTop { gap: 10px; }
+  .searchPill { order: 3; flex-basis: 100%; max-width: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pageIn, :global(.cd-mascot-float), .skeleton { animation: none !important; }
+  .card, .tile, .bigStat, .btn, .usageFill, .weekBar { transition: none !important; }
+}

@@ -7,6 +7,8 @@ import Link from 'next/link';
 import { getDashboardClient, CD_PLANS } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconUser, IconCheck, IconCrown } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate, fmtDateTime, relTime } from '../format';
 
 interface ProfileRow {
   full_name: string;
@@ -124,7 +126,12 @@ export default function ProfilePage() {
           </span>
           <div>
             <strong style={{ fontSize: 18 }}>{form.full_name || 'Your name'}</strong>
-            <p className={styles.muted} style={{ margin: '2px 0' }}>{email}</p>
+            <p className={styles.muted} style={{ margin: '2px 0', overflowWrap: 'anywhere' }}>{email}</p>
+            {form.created_at && (
+              <p className={styles.muted} style={{ margin: '0 0 6px', fontSize: 12.5 }}>
+                Member since {fmtDate(form.created_at)}
+              </p>
+            )}
             <span className={styles.badge}>
               <IconCrown size={12} /> {plan.name} plan
             </span>{' '}
@@ -193,16 +200,16 @@ export default function ProfilePage() {
         <div className={styles.card}>
           <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Recent login activity</h3>
           {logs.length === 0 ? (
-            <p className={styles.muted}>No activity recorded yet.</p>
+            <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+              <PenMascot size={64} />
+              <p style={{ margin: '8px 0 0' }}>No activity recorded yet.</p>
+            </div>
           ) : (
             <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
               {logs.map((l, i) => (
                 <li key={i}>
-                  {l.event} —{' '}
-                  {new Date(l.created_at).toLocaleString('en-IN', {
-                    day: 'numeric', month: 'short', year: 'numeric',
-                    hour: 'numeric', minute: '2-digit',
-                  })}
+                  {l.event} — {fmtDateTime(l.created_at)}{' '}
+                  <span className={styles.muted}>({relTime(l.created_at)})</span>
                 </li>
               ))}
             </ul>

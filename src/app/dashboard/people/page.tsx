@@ -11,7 +11,9 @@ import {
   type DbRow,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconSearch, IconUsers, IconRocket, IconPlus } from '../icons';
+import { IconSearch, IconRocket, IconPlus } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDate, statusPill } from '../format';
 
 interface PersonRef {
   db: PeopleDatabase;
@@ -125,31 +127,47 @@ export default function PeoplePage() {
       </p>
       {error && <div className={styles.error}>{error}</div>}
 
-      <div className={styles.field} style={{ maxWidth: 520 }}>
-        <label className={styles.label}>
-          <IconSearch size={13} /> Search by name, village, phone, email, amount…
-        </label>
-        <input
-          className={styles.input}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="e.g. Ramesh, Gangamasla, 50000"
-        />
+      <div className={styles.searchRow} style={{ marginBottom: 16 }}>
+        <div className={styles.field} style={{ flex: '1 1 240px', minWidth: 0, maxWidth: 520, marginBottom: 0 }}>
+          <label className={styles.label}>
+            <IconSearch size={13} /> Search by name, village, phone, email, amount…
+          </label>
+          <input
+            className={styles.input}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="e.g. Ramesh, Gangamasla, 50000"
+          />
+        </div>
+        {databases.length > 0 && (
+          <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'end' }}>
+            {people.length} shown
+          </span>
+        )}
       </div>
 
       {databases.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
-          <div className={`${styles.iconBadge} ${styles.iconTeal}`}>
-            <IconUsers size={24} />
-          </div>
-          <p style={{ margin: 0 }}>
-            No databases yet — <Link href="/dashboard/databases">import your people first</Link>.
+          <PenMascot size={84} />
+          <p style={{ margin: '12px 0 16px' }}>
+            No databases yet — import your people first, then everyone appears here in one place.
           </p>
+          <Link href="/dashboard/databases" className={styles.btn}>
+            Import your people
+          </Link>
         </div>
       ) : (
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, alignItems: 'start' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', gap: 16, alignItems: 'start' }}>
           <div className={styles.card} style={{ padding: 10 }}>
-            {people.length === 0 && <p className={styles.muted} style={{ padding: 10 }}>No person matches “{query}”.</p>}
+            {people.length === 0 && (
+              <div className={styles.emptyState} style={{ padding: '22px 14px' }}>
+                <PenMascot size={64} />
+                <p style={{ margin: '10px 0 12px' }}>No person matches “{query}”.</p>
+                <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => setQuery('')}>
+                  Clear search
+                </button>
+              </div>
+            )}
             {people.map((p, i) => (
               <button
                 key={`${p.db.id}-${i}`}
@@ -164,9 +182,12 @@ export default function PeoplePage() {
                 <span className={styles.avatar} style={{ width: 38, height: 38 }}>
                   {p.name.charAt(0).toUpperCase()}
                 </span>
-                <span style={{ minWidth: 0 }}>
-                  <strong style={{ display: 'block', fontSize: 14.5 }}>{p.name}</strong>
-                  <span className={styles.muted} style={{ fontSize: 12 }}>
+                <span style={{ minWidth: 0, flex: 1 }}>
+                  <strong style={{ display: 'block', fontSize: 14.5, overflowWrap: 'anywhere' }}>{p.name}</strong>
+                  <span
+                    className={styles.muted}
+                    style={{ fontSize: 12, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
+                  >
                     {p.db.name}
                     {p.key.includes('@') ? ` · ${p.key}` : ''}
                   </span>
@@ -183,14 +204,14 @@ export default function PeoplePage() {
           <div className={styles.card}>
             {!selected ? (
               <div className={styles.emptyState}>
-                <div className={`${styles.iconBadge} ${styles.iconOrange}`}>
-                  <IconUsers size={24} />
-                </div>
-                <p style={{ margin: 0 }}>Select a person to see their full record, notes and letter history.</p>
+                <PenMascot size={84} />
+                <p style={{ margin: '12px 0 0' }}>
+                  Select a person to see their full record, notes and letter history.
+                </p>
               </div>
             ) : (
               <>
-                <h3 style={{ margin: '0 0 2px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
+                <h3 style={{ margin: '0 0 2px', fontSize: 19, overflowWrap: 'anywhere' }}>
                   {selected.name}
                 </h3>
                 <p className={styles.muted} style={{ marginTop: 0 }}>From {selected.db.name}</p>
@@ -215,9 +236,10 @@ export default function PeoplePage() {
                 </Link>
 
                 <h4 style={{ margin: '14px 0 8px' }}>Notes</h4>
-                <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
+                <div style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
                   <input
                     className={styles.input}
+                    style={{ flex: '1 1 180px', minWidth: 0 }}
                     value={noteText}
                     onChange={(e) => setNoteText(e.target.value)}
                     placeholder="e.g. Promised payment on 20th, visited office"
@@ -228,15 +250,18 @@ export default function PeoplePage() {
                   </button>
                 </div>
                 {notes.length === 0 ? (
-                  <p className={styles.muted}>No notes yet for {selected.name}.</p>
+                  <div className={styles.emptyState} style={{ padding: '18px 14px' }}>
+                    <PenMascot size={60} />
+                    <p style={{ margin: '10px 0 0' }}>
+                      No notes yet for {selected.name} — add the first one above.
+                    </p>
+                  </div>
                 ) : (
                   <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8 }}>
                     {notes.map((n) => (
-                      <li key={n.id}>
+                      <li key={n.id} style={{ overflowWrap: 'anywhere' }}>
                         {n.note}{' '}
-                        <span className={styles.muted}>
-                          ({new Date(n.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })})
-                        </span>
+                        <span className={styles.muted}>({fmtDate(n.created_at)})</span>
                       </li>
                     ))}
                   </ul>
@@ -246,11 +271,27 @@ export default function PeoplePage() {
                 {history.length === 0 ? (
                   <p className={styles.muted}>No campaign emails sent to this person yet.</p>
                 ) : (
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8 }}>
+                  <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 13.5, lineHeight: 1.6 }}>
                     {history.map((h, i) => (
-                      <li key={i}>
-                        {h.subject || '(no subject)'} — {h.status},{' '}
-                        {new Date(h.created_at).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                      <li
+                        key={i}
+                        style={{
+                          display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center',
+                          padding: '7px 0', borderBottom: '1px solid var(--cd-border)',
+                        }}
+                      >
+                        <span style={{ flex: '1 1 160px', minWidth: 0, overflowWrap: 'anywhere' }}>
+                          {h.subject || '(no subject)'}
+                        </span>
+                        <span
+                          className={`${styles.pill} ${styles[statusPill(h.status)]}`}
+                          style={{ textTransform: 'capitalize' }}
+                        >
+                          {h.status}
+                        </span>
+                        <span className={styles.muted} style={{ fontSize: 12.5 }}>
+                          {fmtDate(h.created_at)}
+                        </span>
                       </li>
                     ))}
                   </ul>

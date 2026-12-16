@@ -6,7 +6,7 @@ import Link from 'next/link';
 import styles from '../dashboard.module.css';
 import {
   IconRocket, IconDatabase, IconMail, IconKey, IconUsers, IconChart,
-  IconCake, IconUser, IconCrown, IconLifeBuoy, IconPen, IconSend, IconChat,
+  IconCake, IconUser, IconCrown, IconLifeBuoy, IconPen, IconSend, IconChat, IconArrowRight,
 } from '../icons';
 
 const SECTIONS: {
@@ -180,7 +180,7 @@ export default function HelpPage() {
       </p>
 
       <div className={styles.card} style={{ marginBottom: 18 }}>
-        <strong style={{ fontFamily: 'var(--font-jakarta), sans-serif' }}>Jump to:</strong>
+        <strong style={{ fontFamily: 'var(--font-outfit), sans-serif' }}>Jump to:</strong>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12 }}>
           {SECTIONS.map((s) => (
             <a key={s.id} href={`#${s.id}`} className={styles.chip}>
@@ -196,11 +196,11 @@ export default function HelpPage() {
             <span className={`${styles.iconBadge} ${styles.iconOrange}`} style={{ marginBottom: 0 }}>
               <s.Icon size={22} />
             </span>
-            <h2 style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-jakarta), sans-serif', flex: 1, minWidth: 200 }}>
+            <h2 style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-outfit), sans-serif', flex: 1, minWidth: 160 }}>
               {s.title}
             </h2>
             <Link href={s.href} className={`${styles.btnGhost} ${styles.btnSmall}`}>
-              Open
+              Open <IconArrowRight size={13} />
             </Link>
           </div>
           <p className={styles.muted} style={{ margin: '12px 0' }}>{s.intro}</p>
@@ -222,7 +222,12 @@ export default function HelpPage() {
       ))}
 
       <div className={styles.card}>
-        <h2 style={{ marginTop: 0, fontSize: 18, fontFamily: 'var(--font-jakarta), sans-serif' }}>
+        <h2
+          style={{
+            marginTop: 0, fontSize: 18, fontFamily: 'var(--font-outfit), sans-serif',
+            display: 'flex', alignItems: 'center', gap: 8,
+          }}
+        >
           <IconCrown size={18} /> Still need help?
         </h2>
         <p className={styles.muted}>

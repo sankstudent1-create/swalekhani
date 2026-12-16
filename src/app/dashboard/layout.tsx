@@ -8,17 +8,17 @@
 import { useEffect, useState } from 'react';
 import { Sora, Manrope } from 'next/font/google';
 
-const jakarta = Sora({
+const sora = Sora({
   subsets: ['latin'],
   weight: ['500', '600', '700', '800'],
-  variable: '--font-jakarta',
+  variable: '--font-sora',
 });
 const manrope = Manrope({
   subsets: ['latin'],
   weight: ['400', '500', '600', '700', '800'],
   variable: '--font-manrope',
 });
-const fontVars = `${jakarta.variable} ${manrope.variable}`;
+const fontVars = `${sora.variable} ${manrope.variable}`;
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
@@ -30,22 +30,42 @@ import {
   IconSearch,
 } from './icons';
 
-const MENU = [
-  { href: '/dashboard', label: 'Dashboard', Icon: IconHome },
-  { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
-  { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
-  { href: '/dashboard/people', label: 'People', Icon: IconUsers },
-  { href: '/dashboard/analytics', label: 'Analytics', Icon: IconChart },
-  { href: '/dashboard/templates', label: 'My Templates', Icon: IconSparkles },
-];
-const GENERAL = [
-  { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
-  { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
-  { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
-  { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy },
-  { href: '/dashboard/help', label: 'Help — How to', Icon: IconSparkles },
-  { href: '/super-admin', label: 'Super Admin', Icon: IconCrown },
-  { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
+const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
+  {
+    title: 'OVERVIEW',
+    items: [{ href: '/dashboard', label: 'Dashboard', Icon: IconHome }],
+  },
+  {
+    title: 'LETTERS',
+    items: [
+      { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
+      { href: '/dashboard/templates', label: 'My Templates', Icon: IconSparkles },
+      { href: '/tools/letterpad-generator', label: 'Letter Studio', Icon: IconPen },
+    ],
+  },
+  {
+    title: 'PEOPLE',
+    items: [
+      { href: '/dashboard/databases', label: 'Databases', Icon: IconDatabase },
+      { href: '/dashboard/people', label: 'Relationship Manager', Icon: IconUsers },
+      { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
+    ],
+  },
+  {
+    title: 'INSIGHTS',
+    items: [{ href: '/dashboard/analytics', label: 'Analytics', Icon: IconChart }],
+  },
+  {
+    title: 'ACCOUNT',
+    items: [
+      { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
+      { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
+      { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
+      { href: '/dashboard/support', label: 'Data Support', Icon: IconLifeBuoy, badge: 'support' },
+      { href: '/dashboard/help', label: 'Help — How to', Icon: IconSparkles },
+      { href: '/super-admin', label: 'Super Admin', Icon: IconCrown },
+    ],
+  },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
@@ -55,6 +75,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [name, setName] = useState('');
   const [checking, setChecking] = useState(true);
   const [search, setSearch] = useState('');
+  const [supportBadge, setSupportBadge] = useState(0);
   const isLogin = pathname === '/dashboard/login';
 
   useEffect(() => {
@@ -77,6 +98,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           (user.email ? user.email.split('@')[0] : '')
       );
       setChecking(false);
+      supabase
+        .from('cd_support_tickets')
+        .select('id', { count: 'exact', head: true })
+        .eq('status', 'answered')
+        .then(({ count }) => { if (alive) setSupportBadge(count ?? 0); });
       if (!sessionStorage.getItem('cd-login-logged')) {
         sessionStorage.setItem('cd-login-logged', '1');
         await supabase.from('cd_profiles').upsert(
@@ -115,7 +141,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     router.replace('/dashboard/login');
   }
 
-  const navLink = (n: (typeof MENU)[0]) => (
+  const navLink = (n: (typeof NAV_GROUPS)[0]['items'][0]) => (
     <Link
       key={n.href}
       href={n.href}
@@ -126,6 +152,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       }
     >
       <n.Icon size={18} /> {n.label}
+      {n.badge === 'support' && supportBadge > 0 && (
+        <span className={styles.navBadge} title="Team replied — waiting for you">{supportBadge}</span>
+      )}
     </Link>
   );
 
@@ -136,15 +165,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className={styles.sideBrand}>
             <CdLogo size={48} />
           </div>
-          <div className={styles.sideSection}>MENU</div>
-          <nav className={styles.sideNav}>{MENU.map(navLink)}</nav>
-          <div className={styles.sideSection}>GENERAL</div>
-          <nav className={styles.sideNav}>
-            {GENERAL.map(navLink)}
-            <Link href="/tools/letterpad-generator">
-              <IconPen size={18} /> Letter Studio
-            </Link>
-          </nav>
+          <p className={styles.sideMotto}>Write once. Reach everyone.</p>
+          <div className={styles.sideNavWrap}>
+            {NAV_GROUPS.map((g) => (
+              <div key={g.title}>
+                <div className={styles.sideSection}>{g.title}</div>
+                <nav className={styles.sideNav}>{g.items.map(navLink)}</nav>
+              </div>
+            ))}
+          </div>
           <div className={styles.sidePromo}>
             <span
               className={styles.brandMark}
@@ -183,7 +212,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               className={styles.topIconBtn}
               aria-label="Help — how to do everything"
               title="Help — how to do everything"
-              style={{ fontWeight: 800, fontSize: 17, fontFamily: 'var(--font-jakarta), sans-serif' }}
+              style={{ fontWeight: 800, fontSize: 17, fontFamily: 'var(--font-sora), sans-serif' }}
             >
               ?
             </Link>
@@ -198,7 +227,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Sign out
             </button>
           </div>
-          <main className={styles.mainInner}>{children}</main>
+          <main key={pathname} className={`${styles.mainInner} ${styles.pageIn}`}>{children}</main>
         </div>
       </div>
     </div>

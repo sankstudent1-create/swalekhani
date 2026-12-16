@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconChart, IconPrinter, IconSend, IconRocket, IconUsers } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDateTime, statusPill } from '../format';
 
 interface Stats {
   printed: number;
@@ -96,7 +98,14 @@ export default function AnalyticsPage() {
     })();
   }, []);
 
-  if (!stats) return <p className={styles.muted}>Loading analytics…</p>;
+  if (!stats)
+    return (
+      <>
+        <h1 className={styles.h1}>Analytics</h1>
+        <p className={styles.sub}>Your Creative Director usage at a glance.</p>
+        <div className={styles.skeleton} aria-busy="true" aria-label="Loading analytics" />
+      </>
+    );
 
   const bars = [
     { label: 'Letters printed', value: stats.printed },
@@ -167,6 +176,7 @@ export default function AnalyticsPage() {
                   height: '100%',
                   borderRadius: 99,
                   background: 'linear-gradient(90deg,#f26a36,#ea7c28)',
+                  transition: 'width .6s ease',
                 }}
               />
             </div>
@@ -177,16 +187,16 @@ export default function AnalyticsPage() {
       <div className={styles.card} style={{ marginTop: 16 }}>
         <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Recent activity</h3>
         {stats.recent.length === 0 ? (
-          <p className={styles.muted}>No activity yet — create your first campaign.</p>
+          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+            <PenMascot size={64} />
+            <p style={{ margin: '8px 0 0' }}>No activity yet — create your first campaign.</p>
+          </div>
         ) : (
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
             {stats.recent.map((r, i) => (
               <li key={i}>
                 {KIND_LABEL[r.kind] || r.kind}
-                {r.count > 1 ? ` × ${r.count}` : ''} —{' '}
-                {new Date(r.created_at).toLocaleString('en-IN', {
-                  day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-                })}
+                {r.count > 1 ? ` × ${r.count}` : ''} — {fmtDateTime(r.created_at)}
               </li>
             ))}
           </ul>
@@ -194,7 +204,7 @@ export default function AnalyticsPage() {
       </div>
 
       <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>
           Last 7 days
         </h3>
         <div style={{ display: 'flex', gap: 10, alignItems: 'flex-end', height: 110 }}>
@@ -225,11 +235,14 @@ export default function AnalyticsPage() {
       </div>
 
       <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>
           Email log — every send, saved
         </h3>
         {stats.emailLog.length === 0 ? (
-          <p className={styles.muted}>No emails sent yet. Every campaign email will be logged here with time and status.</p>
+          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+            <PenMascot size={64} />
+            <p style={{ margin: '8px 0 0' }}>No emails sent yet. Every campaign email will be logged here with time and status.</p>
+          </div>
         ) : (
           <div className={styles.tableWrap}>
             <table className={styles.table}>
@@ -239,21 +252,12 @@ export default function AnalyticsPage() {
               <tbody>
                 {stats.emailLog.map((log, i) => (
                   <tr key={i}>
-                    <td style={{ whiteSpace: 'nowrap' }}>
-                      {new Date(log.created_at).toLocaleString('en-IN', {
-                        day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit',
-                      })}
-                    </td>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(log.created_at)}</td>
                     <td>{log.recipient_name ? `${log.recipient_name} <${log.recipient_email}>` : log.recipient_email}</td>
                     <td>{log.subject || '—'}</td>
                     <td>
                       <span
-                        className={styles.badge}
-                        style={
-                          log.status === 'sent'
-                            ? { background: '#dcfce7', color: '#166534' }
-                            : { background: '#fee2e2', color: '#991b1b' }
-                        }
+                        className={`${styles.pill} ${styles[statusPill(log.status)]}`}
                         title={log.error || ''}
                       >
                         {log.status === 'sent' ? 'Sent' : 'Failed'}
@@ -271,19 +275,16 @@ export default function AnalyticsPage() {
       </div>
 
       <div className={styles.card} style={{ marginTop: 16 }}>
-        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-jakarta), sans-serif' }}>Login log</h3>
+        <h3 style={{ marginTop: 0, fontFamily: 'var(--font-outfit), sans-serif' }}>Login log</h3>
         {stats.loginLog.length === 0 ? (
-          <p className={styles.muted}>No logins recorded yet.</p>
+          <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
+            <PenMascot size={64} />
+            <p style={{ margin: '8px 0 0' }}>No logins recorded yet.</p>
+          </div>
         ) : (
           <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.9 }}>
             {stats.loginLog.map((log, i) => (
-              <li key={i}>
-                Signed in —{' '}
-                {new Date(log.created_at).toLocaleString('en-IN', {
-                  day: 'numeric', month: 'short', year: 'numeric',
-                  hour: 'numeric', minute: '2-digit',
-                })}
-              </li>
+              <li key={i}>Signed in — {fmtDateTime(log.created_at)}</li>
             ))}
           </ul>
         )}

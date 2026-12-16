@@ -8,10 +8,13 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   getDashboardClient,
+  CD_PLANS,
   type Campaign,
   type CdProfile,
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
+import { PenMascot } from './mascot';
+import { statusPill } from './format';
 import styles from './dashboard.module.css';
 import {
   IconRocket, IconDatabase, IconMail, IconChart, IconCake,
@@ -23,6 +26,23 @@ interface LoginLog {
   created_at: string;
 }
 
+function CountUp({ value }: { value: number }) {
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(value); return; }
+    const start = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - start) / 700);
+      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
+      if (k < 1) raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [value]);
+  return <>{n.toLocaleString('en-IN')}</>;
+}
+
 export default function DashboardHomePage() {
   const [profile, setProfile] = useState<CdProfile | null>(null);
   const [email, setEmail] = useState('');
@@ -32,6 +52,8 @@ export default function DashboardHomePage() {
   const [usage, setUsage] = useState({ letters: 0, campaigns: 0, imports: 0, emails: 0 });
   const [events, setEvents] = useState<{ kind: string; count: number; created_at: string }[]>([]);
   const [welcome, setWelcome] = useState(false);
+  const [pendingReplies, setPendingReplies] = useState(0);
+  const [templateCount, setTemplateCount] = useState(0);
   const [countdown, setCountdown] = useState(10);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
@@ -41,7 +63,7 @@ export default function DashboardHomePage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
       setEmail(auth.user.email ?? '');
-      const [p, l, c, d, u] = await Promise.all([
+      const [p, l, c, d, u, tk, tp] = await Promise.all([
         supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
         supabase
           .from('cd_login_logs')
@@ -55,7 +77,11 @@ export default function DashboardHomePage() {
           .limit(5),
         supabase.from('cd_databases').select('*').order('updated_at', { ascending: false }),
         supabase.from('cd_usage_events').select('kind,count,created_at'),
+        supabase.from('cd_support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'answered'),
+        supabase.from('cd_templates').select('id', { count: 'exact', head: true }),
       ]);
+      setPendingReplies(tk.count ?? 0);
+      setTemplateCount(tp.count ?? 0);
       if (p.data) setProfile(p.data as CdProfile);
       setLogs((l.data as LoginLog[]) ?? []);
       setCampaigns((c.data as Campaign[]) ?? []);
@@ -230,7 +256,7 @@ export default function DashboardHomePage() {
             Letters output
             <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
           </span>
-          <div className={styles.bigStatNum}>{usage.letters.toLocaleString('en-IN')}</div>
+          <div className={styles.bigStatNum}><CountUp value={usage.letters} /></div>
           <span className={styles.bigStatSub}>Printed + downloaded personalised letters</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
             <polyline points={sparkPoints(last14)} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="2" />
@@ -241,7 +267,7 @@ export default function DashboardHomePage() {
             Total people
             <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
           </span>
-          <div className={styles.bigStatNum}>{totalPeople.toLocaleString('en-IN')}</div>
+          <div className={styles.bigStatNum}><CountUp value={totalPeople} /></div>
           <span className={styles.bigStatSub}>Across {databases.length} database{databases.length === 1 ? '' : 's'}</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
             <polyline points={sparkPoints(last14.map((v, i) => v + i))} fill="none" stroke="#f26a36" strokeWidth="2" />
@@ -252,7 +278,7 @@ export default function DashboardHomePage() {
             Campaigns
             <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
           </span>
-          <div className={styles.bigStatNum}>{campaigns.length}</div>
+          <div className={styles.bigStatNum}><CountUp value={campaigns.length} /></div>
           <span className={styles.bigStatSub}>Saved letter campaigns</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
             <polyline points={sparkPoints(last14.map((v) => Math.min(v, 3)))} fill="none" stroke="#ea7c28" strokeWidth="2" />
@@ -263,7 +289,7 @@ export default function DashboardHomePage() {
             Emails sent
             <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
           </span>
-          <div className={styles.bigStatNum}>{usage.emails.toLocaleString('en-IN')}</div>
+          <div className={styles.bigStatNum}><CountUp value={usage.emails} /></div>
           <span className={styles.bigStatSub}>Through your own SMTP</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
             <polyline points={sparkPoints(last14.map((v, i) => (i % 3) + v))} fill="none" stroke="#c2410c" strokeWidth="2" />
@@ -328,9 +354,12 @@ export default function DashboardHomePage() {
             </Link>
           </div>
           {campaigns.length === 0 ? (
-            <p className={styles.muted} style={{ marginTop: 14 }}>
-              No campaigns yet — loan reminders, fee reminders or birthday letters start here.
-            </p>
+            <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
+              <PenMascot size={72} />
+              <p className={styles.muted} style={{ margin: '8px 0 0' }}>
+                No campaigns yet — loan reminders, fee reminders or birthday letters start here.
+              </p>
+            </div>
           ) : (
             campaigns.slice(0, 5).map((c, i) => (
               <Link key={c.id} href={`/dashboard/campaigns?id=${c.id}`} className={styles.recentRow}>
@@ -345,7 +374,7 @@ export default function DashboardHomePage() {
                     {c.name}
                   </strong>
                   <span className={styles.muted} style={{ fontSize: 12 }}>
-                    {c.recipient_count} recipients · {c.status}
+                    {c.recipient_count} recipients · <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
                   </span>
                 </span>
               </Link>
@@ -353,6 +382,78 @@ export default function DashboardHomePage() {
           )}
         </div>
       </div>
+
+
+      {(() => {
+        const plan = CD_PLANS.find((x) => x.id === (profile?.plan ?? 'free')) ?? CD_PLANS[0];
+        const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
+        const emailsMonth = events
+          .filter((e) => e.kind === 'emails_sent' && new Date(e.created_at).getTime() >= monthStart)
+          .reduce((n, e) => n + e.count, 0);
+        const rows = [
+          { label: 'Databases', used: databases.length, limit: plan.databases },
+          { label: 'People', used: totalPeople, limit: plan.people },
+          { label: 'Emails this month', used: emailsMonth, limit: plan.emailsPerMonth },
+        ];
+        const near = rows.some((r) => r.limit > 0 && r.used / r.limit >= 0.8);
+        return (
+          <div className={styles.homeGrid} style={{ gridTemplateColumns: '1.5fr 1fr 1fr' }}>
+            <div className={styles.card}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                <h3 style={{ margin: 0, fontSize: 17 }}>Plan usage · {plan.name}</h3>
+                <Link href="/dashboard/plan" className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ borderRadius: 999 }}>
+                  {near ? 'Upgrade plan' : 'View plan'}
+                </Link>
+              </div>
+              {rows.map((r) => (
+                <div key={r.label} style={{ marginTop: 13 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 650 }}>
+                    <span>{r.label}</span>
+                    <span className={styles.muted}>{r.used.toLocaleString('en-IN')} / {r.limit.toLocaleString('en-IN')}</span>
+                  </div>
+                  <div className={styles.usageTrack} style={{ marginTop: 6 }}>
+                    <div
+                      className={`${styles.usageFill} ${r.limit > 0 && r.used / r.limit >= 0.8 ? styles.usageFillHot : ''}`}
+                      style={{ width: `${r.limit > 0 ? Math.min(100, (r.used / r.limit) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
+              {near && <p className={styles.muted} style={{ margin: '12px 0 0' }}>You are near a plan limit — upgrading keeps campaigns flowing.</p>}
+            </div>
+            <div className={styles.card}>
+              <h3 style={{ margin: '0 0 10px', fontSize: 17 }}>Needs your attention</h3>
+              {pendingReplies > 0 ? (
+                <Link href="/dashboard/support" className={styles.recentRow}>
+                  <span className={styles.recentDot} style={{ background: '#dc2626' }}><IconLifeBuoy size={16} /></span>
+                  <span><strong style={{ display: 'block', fontSize: 14 }}>{pendingReplies} support repl{pendingReplies === 1 ? 'y' : 'ies'}</strong>
+                  <span className={styles.muted} style={{ fontSize: 12 }}>Team answered — waiting for you</span></span>
+                </Link>
+              ) : (
+                <p className={styles.muted} style={{ margin: 0 }}>All clear — no support replies waiting.</p>
+              )}
+              <Link href="/dashboard/templates" className={styles.recentRow}>
+                <span className={styles.recentDot} style={{ background: '#f26a36' }}><IconSparkles size={16} /></span>
+                <span><strong style={{ display: 'block', fontSize: 14 }}>{templateCount} saved template{templateCount === 1 ? '' : 's'}</strong>
+                <span className={styles.muted} style={{ fontSize: 12 }}>Reuse a letter in one click</span></span>
+              </Link>
+              <Link href="/dashboard/analytics" className={styles.recentRow}>
+                <span className={styles.recentDot} style={{ background: '#0f766e' }}><IconChart size={16} /></span>
+                <span><strong style={{ display: 'block', fontSize: 14 }}>Recent activity</strong>
+                <span className={styles.muted} style={{ fontSize: 12 }}>{logs[0] ? `Last login ${new Date(logs[0].created_at).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' })}` : 'See letters, emails and logins'}</span></span>
+              </Link>
+            </div>
+            <div className={styles.card} style={{ textAlign: 'center' }}>
+              <PenMascot size={92} />
+              <h3 style={{ margin: '8px 0 4px', fontSize: 16 }}>Write once. Reach everyone.</h3>
+              <p className={styles.muted} style={{ margin: '0 0 14px' }}>One letter, personalised for every person in your list.</p>
+              <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
+                <IconRocket size={15} /> Start a campaign
+              </Link>
+            </div>
+          </div>
+        );
+      })()}
 
       <h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
       <div className={styles.grid}>

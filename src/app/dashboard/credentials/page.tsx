@@ -7,6 +7,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { dashboardApi, detectSmtp, type SmtpCredential } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconKey, IconSend, IconTrash, IconCheck, IconPlus } from '../icons';
+import { PenMascot } from '../mascot';
+import { fmtDateTime, statusPill } from '../format';
 
 export default function CredentialsPage() {
   const [creds, setCreds] = useState<SmtpCredential[]>([]);
@@ -142,10 +144,8 @@ export default function CredentialsPage() {
 
       {creds.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginBottom: 18 }}>
-          <div className={`${styles.iconBadge} ${styles.iconOrange}`}>
-            <IconKey size={24} />
-          </div>
-          <p style={{ margin: 0 }}>
+          <PenMascot size={84} />
+          <p style={{ margin: '10px 0 0' }}>
             No email credential yet — add your Gmail, Zoho or domain email below,
             send a test, and campaign emailing unlocks.
           </p>
@@ -165,11 +165,10 @@ export default function CredentialsPage() {
                 {c.last_tested_at && (
                   <>
                     {' · '}
-                    {c.last_test_ok ? (
-                      <span style={{ color: '#16a34a', fontWeight: 700 }}>Test passed</span>
-                    ) : (
-                      <span style={{ color: '#dc2626', fontWeight: 700 }}>Last test failed</span>
-                    )}
+                    <span className={`${styles.pill} ${styles[statusPill(c.last_test_ok ? 'success' : 'failed')]}`}>
+                      {c.last_test_ok ? 'Test passed' : 'Last test failed'}
+                    </span>{' '}
+                    {fmtDateTime(c.last_tested_at)}
                   </>
                 )}
               </p>

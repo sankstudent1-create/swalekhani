@@ -1,13 +1,13 @@
 'use client';
 
 /**
- * Super Admin — manage all Swalekhani Creative Director users.
- * Invelo-style design (his reference, 2026-12-14): light grey canvas,
- * dark pill top nav, orange accents, white rounded cards, pastel
- * stat tiles, approvals with Approve/Reject, calendar.
- * Data is real (service-role API, admin-email gated).
+ * Super Admin — manage all Swalekhani Creative Director users + the site.
+ * Sidebar navigation (Overview / People / Site / Work), calm cream theme
+ * matching the Creative Director dashboard, orange accent, SVG icons,
+ * animated cards. Data is real (service-role API, admin-email gated).
+ * Site View + Performance run a live same-origin page check in-browser.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { dashboardApi } from '@/lib/dashboard/client';
 
@@ -18,18 +18,155 @@ interface Data {
   commProfiles: Row[]; authUsers: Row[];
 }
 
-const ORANGE = '#f25c05';
-const INK = '#111827';
-const MUTED = '#6b7280';
-const card: React.CSSProperties = {
-  background: '#fff', borderRadius: 20, padding: 22,
-  boxShadow: '0 1px 3px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.04)',
+const ORANGE = '#f26a36';
+const INK = '#1c2434';
+const MUTED = '#64748b';
+
+type Section = 'overview' | 'users' | 'approvals' | 'site' | 'performance' | 'calendar' | 'activity';
+
+/* ── Site page catalogue (real routes: src/app + sitemap.ts) ─────────── */
+interface SitePage { name: string; path: string }
+interface SiteGroup { title: string; pages: SitePage[] }
+const SITE_GROUPS: SiteGroup[] = [
+  {
+    title: 'Main',
+    pages: [
+      { name: 'Homepage', path: '/' },
+      { name: 'About', path: '/about' },
+      { name: 'Contact', path: '/contact' },
+      { name: 'Settings', path: '/settings' },
+    ],
+  },
+  {
+    title: 'Studio / Tools',
+    pages: [
+      { name: 'Letterpad Studio', path: '/tools/letterpad-generator' },
+      { name: 'Creative Director dashboard', path: '/dashboard' },
+      { name: 'Dashboard login', path: '/dashboard/login' },
+    ],
+  },
+  {
+    title: 'Templates',
+    pages: [
+      { name: 'All templates', path: '/templates' },
+      { name: 'Company letterpad', path: '/templates/company-letterpad' },
+      { name: 'School letterpad', path: '/templates/school-letterpad' },
+      { name: 'Doctor letterpad', path: '/templates/doctor-letterpad' },
+      { name: 'Shop letterpad', path: '/templates/shop-letterpad' },
+      { name: 'Advocate', path: '/templates/advocate' },
+      { name: 'CA / Accountant', path: '/templates/ca-accountant' },
+      { name: 'Real estate dealer', path: '/templates/real-estate-dealer' },
+      { name: 'Coaching classes', path: '/templates/coaching-classes' },
+      { name: 'Clinic', path: '/templates/clinic' },
+      { name: 'Restaurant / Hotel', path: '/templates/restaurant-hotel' },
+      { name: 'NGO / Trust', path: '/templates/ngo-trust' },
+      { name: 'Contractor / Builder', path: '/templates/contractor-builder' },
+      { name: 'Housing society', path: '/templates/housing-society' },
+      { name: 'Freelancer', path: '/templates/freelancer' },
+    ],
+  },
+  {
+    title: 'Formats',
+    pages: [
+      { name: 'All formats', path: '/formats' },
+      { name: 'Office order', path: '/formats/office-order' },
+      { name: 'RTI application', path: '/formats/rti-application' },
+      { name: 'Complaint letter', path: '/formats/complaint-letter' },
+      { name: 'Leave application', path: '/formats/leave-application' },
+    ],
+  },
+  {
+    title: 'Guides',
+    pages: [
+      { name: 'All guides', path: '/guides' },
+      { name: 'Business letter format', path: '/guides/business-letter-format' },
+      { name: 'Salary certificate request', path: '/guides/salary-certificate-request-letter' },
+      { name: 'Experience letter request', path: '/guides/experience-letter-request' },
+      { name: 'Legal notice format', path: '/guides/legal-notice-format' },
+      { name: 'Bank letter format', path: '/guides/bank-letter-format' },
+      { name: 'Bonafide certificate application', path: '/guides/bonafide-certificate-application' },
+    ],
+  },
+  {
+    title: 'Legal / Info',
+    pages: [
+      { name: 'Privacy policy', path: '/privacy' },
+      { name: 'Terms of service', path: '/terms' },
+      { name: 'Cookies policy', path: '/cookies' },
+      { name: 'Disclaimer', path: '/disclaimer' },
+      { name: 'Offline page', path: '/offline' },
+      { name: 'Unsubscribe', path: '/unsubscribe' },
+    ],
+  },
+];
+const ALL_PAGES = SITE_GROUPS.flatMap((g) => g.pages);
+
+interface CheckResult { status: number; ms: number; ok: boolean }
+
+/* ── Icons (inline SVG, stroke, currentColor) ─────────────────────────── */
+function icon(children: React.ReactNode, size = 19) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      {children}
+    </svg>
+  );
+}
+const I = {
+  home: icon(<><path d="M3 10.5 12 3l9 7.5" /><path d="M5 9.5V21h14V9.5" /><path d="M9.5 21v-6h5v6" /></>),
+  users: icon(<><circle cx="9" cy="8" r="3.5" /><path d="M2.5 20c.8-3.2 3.4-5 6.5-5s5.7 1.8 6.5 5" /><path d="M16 5.2a3.5 3.5 0 0 1 0 6" /><path d="M17.5 15.3c2 .6 3.5 2.2 4 4.7" /></>),
+  badge: icon(<><path d="M12 3l2.2 1.8 2.8-.4 1 2.7 2.5 1.4-1.2 2.6 1.2 2.6-2.5 1.4-1 2.7-2.8-.4L12 21l-2.2-1.8-2.8.4-1-2.7L3.5 15.5l1.2-2.6L3.5 10.3 6 8.9l1-2.7 2.8.4z" /><path d="m9 12 2 2 4-4.5" /></>),
+  globe: icon(<><circle cx="12" cy="12" r="9" /><path d="M3 12h18" /><path d="M12 3c2.7 2.6 4 5.7 4 9s-1.3 6.4-4 9c-2.7-2.6-4-5.7-4-9s1.3-6.4 4-9z" /></>),
+  gauge: icon(<><path d="M4 14a8 8 0 1 1 16 0" /><path d="M12 14l4-4" /><path d="M2.5 19h19" /><circle cx="12" cy="14" r="1.4" /></>),
+  calendar: icon(<><rect x="3" y="5" width="18" height="16" rx="3" /><path d="M3 10h18M8 3v4M16 3v4" /><circle cx="8.5" cy="15" r="1" fill="currentColor" /><circle cx="12" cy="15" r="1" fill="currentColor" /><circle cx="15.5" cy="15" r="1" fill="currentColor" /></>),
+  pulse: icon(<path d="M3 12h4l2.5-6 4 12L16 12h5" />),
+  search: icon(<><circle cx="11" cy="11" r="7" /><path d="m20.5 20.5-4.6-4.6" /></>, 17),
+  refresh: icon(<><path d="M20 12a8 8 0 1 1-2.3-5.6" /><path d="M20 3v4h-4" /></>, 16),
+  external: icon(<><path d="M14 4h6v6" /><path d="M20 4 11 13" /><path d="M19 13.5V20a1.5 1.5 0 0 1-1.5 1.5h-12A1.5 1.5 0 0 1 4 20V8a1.5 1.5 0 0 1 1.5-1.5H12" /></>, 15),
+  chevron: icon(<path d="m9 5 7 7-7 7" />, 16),
+  back: icon(<><path d="M19 12H5" /><path d="m11 6-6 6 6 6" /></>, 16),
+  mail: icon(<><rect x="3" y="5" width="18" height="14" rx="3" /><path d="m3.5 7 8.5 6 8.5-6" /></>),
+  chart: icon(<><path d="M4 20V10M10 20V4M16 20v-8M22 20H2" /></>),
+  check: icon(<path d="m4.5 12.5 5 5 10-11" />, 16),
+  x: icon(<path d="M6 6l12 12M18 6 6 18" />, 15),
 };
-const pillBtn = (active: boolean): React.CSSProperties => ({
-  border: 'none', cursor: 'pointer', borderRadius: 999, padding: '8px 16px',
-  fontWeight: 700, fontSize: 13.5,
-  background: active ? ORANGE : 'transparent', color: active ? '#fff' : '#d1d5db',
-});
+
+/* Friendly pen mascot for empty states (inline SVG, gentle float). */
+function PenMascot({ size = 92 }: { size?: number }) {
+  return (
+    <svg className="sa-mascot" width={size} height={size} viewBox="0 0 120 120" fill="none" aria-hidden="true">
+      <ellipse cx="60" cy="106" rx="30" ry="6" fill="#fdeadd" />
+      <path d="M38 84c-6 2-11 8-12 14 7-1 13-4 16-9z" fill="#fdba9b" />
+      <path d="M78 30c6-8 16-12 24-10-1 9-6 17-14 21z" fill="#fdeadd" stroke="#f26a36" strokeWidth="2.5" strokeLinejoin="round" />
+      <path d="M84 26c-14 4-30 20-38 38l-6 18 18-6c18-8 34-24 38-38 2-7-5-14-12-12z" fill="#fff" stroke="#1c2434" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M40 82l18-6-9-9z" fill="#f26a36" />
+      <circle cx="66" cy="50" r="3.2" fill="#1c2434" />
+      <circle cx="78" cy="42" r="3.2" fill="#1c2434" />
+      <path d="M64 60c3 3 8 3 11 0" stroke="#1c2434" strokeWidth="2.6" strokeLinecap="round" />
+      <circle cx="58" cy="57" r="4" fill="#fdba9b" opacity=".8" />
+      <circle cx="84" cy="50" r="4" fill="#fdba9b" opacity=".8" />
+      <path d="M30 98c8-4 16 3 24 0s16 3 24 0 14 2 18 0" stroke="#f26a36" strokeWidth="3" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+/* Animated count-up number (instant if user prefers reduced motion). */
+function CountUp({ value }: { value: number }) {
+  const [shown, setShown] = useState(0);
+  const raf = useRef(0);
+  useEffect(() => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
+    const start = performance.now();
+    const tick = (t: number) => {
+      const p = Math.min(1, (t - start) / 750);
+      setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
+      if (p < 1) raf.current = requestAnimationFrame(tick);
+    };
+    raf.current = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf.current);
+  }, [value]);
+  return <>{shown.toLocaleString('en-IN')}</>;
+}
 
 function fmtDate(v: unknown) {
   if (!v) return '—';
@@ -40,23 +177,161 @@ function fmtTime(v: unknown) {
   return new Date(String(v)).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
 }
 
+const SECTION_META: Record<Section, { title: string; desc: string }> = {
+  overview: { title: 'Overview', desc: 'Your whole platform at a glance — users, letters, health.' },
+  users: { title: 'Users', desc: 'Every Creative Director account. Search, filter by plan, change any plan.' },
+  approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
+  site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
+  performance: { title: 'Performance', desc: 'Page speed and uptime from the live check, plus product numbers.' },
+  calendar: { title: 'Calendar', desc: 'Emails, campaigns and tickets across all users, this month.' },
+  activity: { title: 'Activity', desc: 'Latest emails, logins and campaigns across the platform.' },
+};
+
+const STYLES = `
+.sa-root{min-height:100dvh;color:${INK};font-family:system-ui,-apple-system,"Segoe UI",sans-serif;
+  background:radial-gradient(900px 420px at 88% -10%,rgba(242,106,54,.10),transparent 60%),
+  radial-gradient(700px 380px at -10% 0%,rgba(234,124,40,.07),transparent 55%),#faf8f3}
+.sa-shell{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100dvh}
+.sa-side{position:sticky;top:0;height:100dvh;display:flex;flex-direction:column;gap:4px;
+  padding:22px 16px 18px;border-right:1px solid #e9e1d2;background:rgba(255,255,255,.72);backdrop-filter:blur(8px)}
+.sa-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 18px}
+.sa-brand img{border-radius:14px;border:2px solid #fdba9b;box-shadow:0 6px 16px rgba(242,106,54,.25)}
+.sa-brand b{display:block;font-family:var(--font-outfit),system-ui,sans-serif;font-size:18px;letter-spacing:-.01em;line-height:1.15}
+.sa-brand span{font-size:10.5px;font-weight:800;letter-spacing:.18em;color:${ORANGE}}
+.sa-group{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:#94a3b8;padding:16px 12px 6px}
+.sa-nav{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:none;background:none;cursor:pointer;
+  padding:10.5px 12px;border-radius:13px;font-size:14.5px;font-weight:650;color:#475569;
+  transition:background .18s ease,color .18s ease,transform .18s ease;font-family:inherit}
+.sa-nav:hover{background:#f6f1e7;color:${INK};transform:translateX(2px)}
+.sa-nav.on{background:linear-gradient(135deg,#f26a36,#ea7c28);color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.32)}
+.sa-nav .sa-badge{margin-left:auto;background:#dc2626;color:#fff;border-radius:999px;min-width:22px;height:22px;
+  display:grid;place-items:center;font-size:12px;font-weight:800;padding:0 6px}
+.sa-nav.on .sa-badge{background:#fff;color:#c2410c}
+.sa-side-foot{margin-top:auto;display:grid;gap:4px;padding-top:16px;border-top:1px solid #e9e1d2}
+.sa-side-foot a{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:12px;color:#475569;
+  font-size:13.5px;font-weight:650;text-decoration:none;transition:background .18s ease,color .18s ease}
+.sa-side-foot a:hover{background:#f6f1e7;color:${INK}}
+.sa-main{padding:30px 34px 70px;min-width:0}
+.sa-inner{max-width:1120px;margin:0 auto}
+.sa-head{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:22px}
+.sa-head h1{margin:0;font-family:var(--font-outfit),system-ui,sans-serif;font-size:32px;letter-spacing:-.02em}
+.sa-head p{margin:5px 0 0;color:${MUTED};font-size:14.5px;max-width:620px}
+.sa-head-tools{display:flex;align-items:center;gap:12px}
+.sa-updated{color:#94a3b8;font-size:12.5px;font-weight:600}
+.sa-btn{display:inline-flex;align-items:center;gap:8px;border:none;cursor:pointer;border-radius:999px;
+  padding:11px 19px;font-weight:800;font-size:13.5px;font-family:inherit;
+  transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.sa-btn:active{transform:scale(.97)}
+.sa-btn-primary{background:linear-gradient(135deg,#f26a36,#ea7c28);color:#fff;box-shadow:0 8px 20px rgba(242,106,54,.3)}
+.sa-btn-primary:hover{transform:translateY(-1px);box-shadow:0 12px 26px rgba(242,106,54,.38)}
+.sa-btn-ghost{background:#fff;color:${INK};border:1px solid #e9e1d2}
+.sa-btn-ghost:hover{border-color:#fdba9b;color:#9a3412}
+.sa-btn:disabled{opacity:.55;cursor:wait;transform:none}
+.sa-spin{animation:sa-spin .8s linear infinite}
+@keyframes sa-spin{to{transform:rotate(360deg)}}
+.sa-section{animation:sa-in .38s cubic-bezier(.22,.9,.3,1) both}
+@keyframes sa-in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.sa-card{background:#fff;border:1px solid #efe7d8;border-radius:20px;padding:22px;
+  box-shadow:0 6px 24px rgba(30,41,59,.05);transition:transform .2s ease,box-shadow .2s ease}
+.sa-lift:hover{transform:translateY(-3px);box-shadow:0 16px 38px rgba(30,41,59,.11)}
+.sa-grid{display:grid;gap:16px}
+.sa-notice{padding:14px 18px;margin-bottom:16px;font-weight:650;border-radius:16px;animation:sa-in .3s ease both}
+.sa-bar-track{background:#f6f1e7;border-radius:999px;height:9px;overflow:hidden}
+.sa-bar-fill{display:block;height:100%;border-radius:999px;animation:sa-grow .9s cubic-bezier(.22,.9,.3,1) both}
+@keyframes sa-grow{from{width:0}}
+.sa-chip{border:1px solid #e9e1d2;background:#fff;color:#475569;border-radius:999px;padding:8px 16px;
+  font-weight:750;font-size:13px;cursor:pointer;font-family:inherit;transition:all .15s ease}
+.sa-chip:hover{border-color:#fdba9b;color:#9a3412}
+.sa-chip.on{background:#fdeadd;border-color:#fdba9b;color:#9a3412}
+.sa-search{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid #e9e1d2;border-radius:14px;
+  padding:0 15px;max-width:440px;flex:1;min-width:230px;color:#94a3b8;transition:border-color .15s ease,box-shadow .15s ease}
+.sa-search:focus-within{border-color:#fdba9b;box-shadow:0 0 0 4px rgba(242,106,54,.12);color:${ORANGE}}
+.sa-search input{border:none;outline:none;background:none;padding:13px 0;font-size:15px;width:100%;color:${INK};font-family:inherit}
+.sa-table{width:100%;border-collapse:collapse;font-size:14px;min-width:840px}
+.sa-table th{text-align:left;color:${MUTED};font-size:11.5px;letter-spacing:.07em;padding:12px 14px}
+.sa-table td{padding:13px 14px;border-top:1px solid #f6f1e7}
+.sa-table tbody tr{transition:background .15s ease}
+.sa-table tbody tr:hover{background:#fffaf4}
+.sa-select{padding:8px 10px;border-radius:10px;border:1px solid #e9e1d2;font-weight:650;font-family:inherit;background:#fff;cursor:pointer}
+.sa-plan{display:inline-block;border-radius:999px;padding:4px 11px;font-weight:800;font-size:12.5px;text-transform:capitalize}
+.sa-page-row{display:flex;align-items:center;gap:13px;padding:11px 14px;border-radius:14px;transition:background .15s ease}
+.sa-page-row:hover{background:#fffaf4}
+.sa-dot{width:10px;height:10px;border-radius:50%;flex:none;background:#e2e8f0;transition:background .3s ease}
+.sa-dot.ok{background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.16)}
+.sa-dot.bad{background:#dc2626;box-shadow:0 0 0 4px rgba(220,38,38,.14)}
+.sa-dot.checking{background:${ORANGE};animation:sa-pulse 1s ease-in-out infinite}
+@keyframes sa-pulse{50%{opacity:.35}}
+.sa-open{display:inline-flex;align-items:center;gap:5px;color:#9a3412;font-weight:800;font-size:13px;text-decoration:none;
+  padding:7px 12px;border-radius:999px;background:#fdeadd;transition:background .15s ease,transform .15s ease}
+.sa-open:hover{background:#fdba9b;transform:translateY(-1px)}
+.sa-progress{height:10px;background:#f6f1e7;border-radius:999px;overflow:hidden}
+.sa-progress>span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,#f26a36,#ea7c28);
+  transition:width .35s ease}
+.sa-mascot{animation:sa-float 3.2s ease-in-out infinite}
+@keyframes sa-float{0%,100%{transform:translateY(0) rotate(-1.5deg)}50%{transform:translateY(-8px) rotate(1.5deg)}}
+.sa-empty{text-align:center;padding:38px 22px}
+.sa-cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
+.sa-cal-day{min-height:78px;border-radius:14px;padding:8px;min-width:0;background:#fbf9f4;border:1px solid #f6f1e7}
+.sa-cal-chip{border-radius:7px;padding:2px 7px;font-size:11px;margin-top:5px;font-weight:700;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-quick{display:flex;align-items:center;gap:14px;text-align:left;width:100%;cursor:pointer;font-family:inherit}
+.sa-quick .sa-quick-ic{width:46px;height:46px;flex:none;border-radius:15px;display:grid;place-items:center;color:#fff}
+.sa-quick .sa-quick-go{margin-left:auto;color:#cbd5e1;transition:transform .18s ease,color .18s ease}
+.sa-quick:hover .sa-quick-go{transform:translateX(4px);color:${ORANGE}}
+@media (max-width:900px){
+  .sa-shell{grid-template-columns:1fr}
+  .sa-side{position:sticky;top:0;height:auto;z-index:40;padding:12px 14px 10px;border-right:none;border-bottom:1px solid #e9e1d2}
+  .sa-brand{padding:0 4px 10px}
+  .sa-brand img{width:34px;height:34px}
+  .sa-group{display:none}
+  .sa-navrow{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px;scrollbar-width:none}
+  .sa-navrow::-webkit-scrollbar{display:none}
+  .sa-nav{width:auto;flex:none;padding:9px 14px}
+  .sa-nav:hover{transform:none}
+  .sa-side-foot{display:flex;margin-top:8px;padding-top:10px}
+  .sa-side-foot a{padding:7px 10px}
+  .sa-main{padding:22px 16px 56px}
+  .sa-head h1{font-size:26px}
+  .sa-cal-day{min-height:60px;padding:6px}
+  .sa-cal-chip{font-size:10px;padding:1px 5px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sa-section,.sa-notice,.sa-bar-fill,.sa-mascot,.sa-spin,.sa-dot.checking{animation:none!important}
+  .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go{transition:none!important}
+}
+`;
+
 export default function SuperAdminPage() {
   const [data, setData] = useState<Data | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
-  const [tab, setTab] = useState<'overview' | 'users' | 'approvals' | 'calendar' | 'activity'>('overview');
+  const [section, setSection] = useState<Section>('overview');
   const [search, setSearch] = useState('');
+  const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business'>('all');
   const [busy, setBusy] = useState('');
+  const [refreshing, setRefreshing] = useState(false);
+  const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [checks, setChecks] = useState<Record<string, CheckResult>>({});
+  const [checking, setChecking] = useState(false);
+  const [checkedCount, setCheckedCount] = useState(0);
+  const [checkedAt, setCheckedAt] = useState<Date | null>(null);
 
-  async function load() {
+  const load = useCallback(async () => {
     try {
       const d = await dashboardApi<Data>('/api/super-admin');
       setData(d);
+      setLastUpdated(new Date());
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not load admin data.');
     }
+  }, []);
+  useEffect(() => { load(); }, [load]);
+
+  async function refresh() {
+    setRefreshing(true);
+    await load();
+    setRefreshing(false);
   }
-  useEffect(() => { load(); }, []);
 
   async function act(body: Record<string, unknown>, key: string) {
     setBusy(key); setNotice(''); setError('');
@@ -69,6 +344,40 @@ export default function SuperAdminPage() {
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Action failed.');
     } finally { setBusy(''); }
+  }
+
+  /* Live site check: fetch every page same-origin, 6 at a time. */
+  async function runSiteCheck() {
+    if (checking) return;
+    setChecking(true);
+    setChecks({});
+    setCheckedCount(0);
+    const queue = [...ALL_PAGES];
+    let done = 0;
+    async function worker() {
+      for (;;) {
+        const page = queue.shift();
+        if (!page) return;
+        const started = performance.now();
+        let result: CheckResult;
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 15000);
+          const res = await fetch(page.path, { method: 'GET', cache: 'no-store', signal: ctrl.signal });
+          clearTimeout(timer);
+          await res.text().catch(() => '');
+          result = { status: res.status, ms: Math.round(performance.now() - started), ok: res.ok };
+        } catch {
+          result = { status: 0, ms: Math.round(performance.now() - started), ok: false };
+        }
+        done += 1;
+        setCheckedCount(done);
+        setChecks((prev) => ({ ...prev, [page.path]: result }));
+      }
+    }
+    await Promise.all(Array.from({ length: 6 }, worker));
+    setCheckedAt(new Date());
+    setChecking(false);
   }
 
   const users = useMemo(() => {
@@ -126,16 +435,17 @@ export default function SuperAdminPage() {
 
   if (error && !data) {
     return (
-      <main style={{ minHeight: '100vh', background: '#f3f4f6', padding: 32, fontFamily: 'system-ui, sans-serif' }}>
-        <div style={{ ...card, maxWidth: 560, margin: '60px auto', textAlign: 'center' }}>
+      <main className="sa-root" style={{ padding: 32 }}>
+        <style>{STYLES}</style>
+        <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={64} height={64} style={{ borderRadius: 18 }} />
-          <h1 style={{ fontSize: 22 }}>Super Admin</h1>
+          <img src="/dashboard-logo.png" alt="Swalekhani" width={64} height={64} style={{ borderRadius: 18, border: '2px solid #fdba9b' }} />
+          <h1 style={{ fontSize: 22, fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
             Sign in to the dashboard with your admin account first, then open this page again.
           </p>
-          <Link href="/dashboard/login" style={{ display: 'inline-block', background: ORANGE, color: '#fff', padding: '12px 22px', borderRadius: 999, fontWeight: 700, textDecoration: 'none' }}>
+          <Link href="/dashboard/login" className="sa-btn sa-btn-primary" style={{ textDecoration: 'none' }}>
             Go to dashboard login
           </Link>
         </div>
@@ -144,19 +454,26 @@ export default function SuperAdminPage() {
   }
   if (!data || !stats) {
     return (
-      <main style={{ minHeight: '100vh', background: '#f3f4f6', padding: 32, fontFamily: 'system-ui, sans-serif', color: MUTED }}>
-        Loading Super Admin…
+      <main className="sa-root" style={{ padding: 32, color: MUTED }}>
+        <style>{STYLES}</style>
+        <div style={{ display: 'grid', placeItems: 'center', minHeight: '60vh', textAlign: 'center' }}>
+          <div>
+            <PenMascot />
+            <p style={{ fontWeight: 700 }}>Loading Super Admin…</p>
+          </div>
+        </div>
       </main>
     );
   }
 
+  const today = new Date();
   const maxMonth = Math.max(1, ...stats.months.map((m) => Math.max(m.emails, m.campaigns)));
   const points = (key: 'emails' | 'campaigns') =>
     stats.months.map((m, i) => `${(i / 11) * 100},${36 - (m[key] / maxMonth) * 32}`).join(' ');
   const shownUsers = users.filter(
-    (u) => !search || `${u.email} ${u.name} ${u.organisation} ${u.plan}`.toLowerCase().includes(search.toLowerCase())
+    (u) => (planFilter === 'all' || u.plan === planFilter) &&
+      (!search || `${u.email} ${u.name} ${u.organisation} ${u.plan}`.toLowerCase().includes(search.toLowerCase()))
   );
-  const today = new Date();
   const calDays = Array.from({ length: 35 }, (_, i) => {
     const d = new Date(today.getFullYear(), today.getMonth(), i - today.getDay() + 1);
     const same = (v: unknown) => new Date(String(v)).toDateString() === d.toDateString();
@@ -168,336 +485,656 @@ export default function SuperAdminPage() {
     };
   });
 
+  const checkList = ALL_PAGES
+    .map((p) => ({ ...p, result: checks[p.path] }))
+    .filter((p) => p.result);
+  const pagesUp = checkList.filter((p) => p.result.ok).length;
+  const avgMs = checkList.length
+    ? Math.round(checkList.reduce((a, p) => a + p.result.ms, 0) / checkList.length)
+    : 0;
+  const slowest = [...checkList].sort((a, b) => b.result.ms - a.result.ms).slice(0, 5);
+  const planCounts = (['free', 'pro', 'business'] as const).map((plan) => ({
+    plan, count: users.filter((u) => u.plan === plan).length,
+  }));
+
+  const navItem = (key: Section, label: string, ic: React.ReactNode, badge?: number) => (
+    <button key={key} className={`sa-nav${section === key ? ' on' : ''}`} onClick={() => setSection(key)}>
+      {ic}<span>{label}</span>
+      {badge ? <span className="sa-badge">{badge}</span> : null}
+    </button>
+  );
+
+  const checkButton = (
+    <button className="sa-btn sa-btn-primary" onClick={runSiteCheck} disabled={checking}>
+      <span className={checking ? 'sa-spin' : ''} style={{ display: 'inline-flex' }}>{I.refresh}</span>
+      {checking ? `Checking ${checkedCount} of ${ALL_PAGES.length}…` : 'Check all pages'}
+    </button>
+  );
+
   return (
-    <main style={{ minHeight: '100vh', background: '#f3f4f6', fontFamily: 'system-ui, -apple-system, sans-serif', color: INK, padding: '18px 18px 60px' }}>
-      <div style={{ maxWidth: 1180, margin: '0 auto' }}>
-        {/* Top bar — Invelo style */}
-        <header style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 26 }}>
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}>
+    <main className="sa-root">
+      <style>{STYLES}</style>
+      <div className="sa-shell">
+        {/* ── Sidebar ─────────────────────────────────────────────── */}
+        <aside className="sa-side">
+          <div className="sa-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/dashboard-logo.png" alt="Swalekhani" width={40} height={40} style={{ borderRadius: 12, border: '2px solid #fdba74' }} />
-            <strong style={{ fontSize: 19 }}>Swalekhani</strong>
-            <span style={{ background: '#fff', borderRadius: 10, padding: '4px 10px', fontWeight: 800, fontSize: 13 }}>
-              {users.length} <span style={{ color: '#22c55e' }}>●</span>
-            </span>
-          </span>
-          <nav style={{ background: '#0b1220', borderRadius: 999, padding: 5, display: 'flex', gap: 2, margin: '0 auto', flexWrap: 'wrap' }}>
-            {(
-              [
-                ['overview', 'Overview'], ['users', 'Users'],
-                ['approvals', `Approvals${stats.openTickets.length ? ` (${stats.openTickets.length})` : ''}`],
-                ['calendar', 'Calendar'], ['activity', 'Activity'],
-              ] as const
-            ).map(([key, label]) => (
-              <button key={key} style={pillBtn(tab === key)} onClick={() => setTab(key)}>{label}</button>
-            ))}
+            <img src="/dashboard-logo.png" alt="Swalekhani" width={44} height={44} />
+            <div>
+              <b>Swalekhani</b>
+              <span>SUPER ADMIN</span>
+            </div>
+          </div>
+          <nav className="sa-navrow" aria-label="Super Admin sections">
+            {navItem('overview', 'Overview', I.home)}
+            <div className="sa-group">PEOPLE</div>
+            {navItem('users', 'Users', I.users)}
+            {navItem('approvals', 'Approvals', I.badge, stats.openTickets.length)}
+            <div className="sa-group">SITE</div>
+            {navItem('site', 'Site View', I.globe)}
+            {navItem('performance', 'Performance', I.gauge)}
+            <div className="sa-group">WORK</div>
+            {navItem('calendar', 'Calendar', I.calendar)}
+            {navItem('activity', 'Activity', I.pulse)}
           </nav>
-          <Link href="/dashboard" style={{ background: '#fff', borderRadius: 12, padding: '10px 14px', fontWeight: 700, fontSize: 13.5, color: INK, textDecoration: 'none' }}>
-            My Dashboard
-          </Link>
-          <span style={{ width: 40, height: 40, borderRadius: '50%', background: ORANGE, color: '#fff', display: 'grid', placeItems: 'center', fontWeight: 800 }}>S</span>
-        </header>
+          <div className="sa-side-foot">
+            <Link href="/dashboard">{I.back} Back to dashboard</Link>
+            <a href="/" target="_blank" rel="noreferrer">{I.external} View site</a>
+          </div>
+        </aside>
 
-        {notice && <div style={{ ...card, padding: '14px 18px', marginBottom: 16, color: '#166534', fontWeight: 650 }}>{notice}</div>}
-        {error && <div style={{ ...card, padding: '14px 18px', marginBottom: 16, color: '#b91c1c', fontWeight: 650 }}>{error}</div>}
-
-        {tab === 'overview' && (
-          <>
-            <div style={{ display: 'flex', alignItems: 'end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}>
+        {/* ── Main column ─────────────────────────────────────────── */}
+        <div className="sa-main">
+          <div className="sa-inner">
+            <header className="sa-head">
               <div>
-                <h1 style={{ margin: '0 0 4px', fontSize: 30, letterSpacing: '-0.02em' }}>Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'}, Sanket</h1>
-                <p style={{ margin: 0, color: MUTED }}>
-                  {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-                  <span style={{ color: ORANGE, fontWeight: 700 }}>{stats.openTickets.length} approvals waiting</span> ·{' '}
-                  {stats.sent} emails delivered in all
-                </p>
+                <h1>{SECTION_META[section].title}</h1>
+                <p>{SECTION_META[section].desc}</p>
               </div>
-              <button onClick={() => setTab('approvals')} style={{ background: ORANGE, color: '#fff', border: 'none', borderRadius: 999, padding: '13px 22px', fontWeight: 800, cursor: 'pointer' }}>
-                Review approvals
-              </button>
-            </div>
+              <div className="sa-head-tools">
+                {lastUpdated && (
+                  <span className="sa-updated">
+                    Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
+                  </span>
+                )}
+                <button className="sa-btn sa-btn-ghost" onClick={refresh} disabled={refreshing}>
+                  <span className={refreshing ? 'sa-spin' : ''} style={{ display: 'inline-flex' }}>{I.refresh}</span>
+                  Refresh
+                </button>
+              </div>
+            </header>
 
-            <section style={{ ...card, marginTop: 20 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-                <div>
-                  <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
-                  <div style={{ fontSize: 38, fontWeight: 850, letterSpacing: '-0.03em' }}>{(stats.sent + stats.letters).toLocaleString('en-IN')}</div>
-                  <div style={{ color: MUTED, fontSize: 13.5 }}>
-                    <span style={{ background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% delivered</span>{' '}
-                    {stats.failed} failed · {data.campaigns.length} campaigns created
-                  </div>
-                </div>
-                <span style={{ background: ORANGE, color: '#fff', borderRadius: 999, padding: '7px 14px', fontWeight: 750, fontSize: 13, height: 'fit-content' }}>12 months</span>
-              </div>
-              <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ width: '100%', height: 190, marginTop: 14 }}>
-                <polyline points={`0,40 ${points('emails')} 100,40`} fill="rgba(242,92,5,.10)" stroke="none" />
-                <polyline points={points('emails')} fill="none" stroke={ORANGE} strokeWidth="0.7" />
-                <polyline points={points('campaigns')} fill="none" stroke="#1e40af" strokeWidth="0.55" strokeDasharray="1.6 1.2" />
-              </svg>
-              <div style={{ display: 'flex', justifyContent: 'space-between', color: MUTED, fontSize: 12 }}>
-                {stats.months.map((m, i) => <span key={i}>{m.label}</span>)}
-              </div>
-              <div style={{ marginTop: 10, fontSize: 13, color: MUTED }}>
-                <span style={{ color: ORANGE, fontWeight: 900 }}>—</span> Emails sent&nbsp;&nbsp;
-                <span style={{ color: '#1e40af', fontWeight: 900 }}>- -</span> Campaigns
-              </div>
-            </section>
+            {notice && <div className="sa-notice" style={{ background: '#dcfce7', color: '#166534' }}>{notice}</div>}
+            {error && <div className="sa-notice" style={{ background: '#fee2e2', color: '#991b1b' }}>{error}</div>}
 
-            <section style={{ ...card, marginTop: 18, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 24 }}>
-              <div>
-                <h3 style={{ margin: '0 0 2px' }}>Platform health</h3>
-                <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Email delivery across all users</p>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
-                  <svg width="104" height="104" viewBox="0 0 104 104">
-                    <circle cx="52" cy="52" r="44" fill="none" stroke="#f3f4f6" strokeWidth="11" />
-                    <circle cx="52" cy="52" r="44" fill="none" stroke={ORANGE} strokeWidth="11" strokeLinecap="round"
-                      strokeDasharray={`${(stats.health / 100) * 276} 276`} transform="rotate(-90 52 52)" />
-                    <text x="52" y="50" textAnchor="middle" fontSize="26" fontWeight="850" fill={INK}>{stats.health}</text>
-                    <text x="52" y="68" textAnchor="middle" fontSize="11" fill={MUTED}>of 100</text>
-                  </svg>
-                  <div style={{ fontSize: 14, lineHeight: 2 }}>
-                    Delivered <strong>{stats.sent}</strong><br />
-                    Failed <strong>{stats.failed}</strong><br />
-                    Open tickets <strong>{stats.openTickets.length}</strong>
-                  </div>
-                </div>
-              </div>
-              <div>
-                <h3 style={{ margin: '0 0 14px' }}>Next up</h3>
-                {stats.openTickets.slice(0, 3).map((t) => (
-                  <button key={String(t.id)} onClick={() => setTab('approvals')}
-                    style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid #f3f4f6', background: 'none', cursor: 'pointer', alignItems: 'center' }}>
-                    <span style={{ width: 38, height: 38, borderRadius: '50%', background: '#ffedd5', display: 'grid', placeItems: 'center' }}>!</span>
-                    <span style={{ flex: 1 }}>
-                      <strong style={{ display: 'block', fontSize: 14.5 }}>{String(t.subject)}</strong>
-                      <span style={{ color: MUTED, fontSize: 13 }}>{String(t.category)} · {fmtTime(t.created_at)}</span>
-                    </span>
-                    <span>→</span>
+            <div key={section} className="sa-section">
+            {section === 'overview' && (
+              <>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
+                  <p style={{ margin: 0, color: MUTED, fontSize: 15 }}>
+                    Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'}, Sanket ·{' '}
+                    {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
+                    <span style={{ color: ORANGE, fontWeight: 750 }}>{stats.openTickets.length} approvals waiting</span>
+                  </p>
+                  <button className="sa-btn sa-btn-primary" onClick={() => setSection('approvals')}>
+                    Review approvals {I.chevron}
                   </button>
-                ))}
-                {stats.openTickets.length === 0 && <p style={{ color: MUTED }}>All clear. No approvals waiting.</p>}
-              </div>
-            </section>
-
-            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16, marginTop: 18 }}>
-              {[
-                ['#ffedd5', 'Total users', users.length, `${users.filter((u) => u.plan !== 'free').length} on paid plans`, 'users'],
-                ['#dbeafe', 'People in databases', data.databases.reduce((a, d) => a + Number(d.row_count || 0), 0), `${data.databases.length} databases uploaded`, 'users'],
-                ['#fef3c7', 'Campaigns', data.campaigns.length, `${data.templates.length} saved templates`, 'activity'],
-                ['#ccfbf1', 'Waiting for your OK', stats.openTickets.length, 'Support + plan requests', 'approvals'],
-              ].map(([bg, label, value, sub, go]) => (
-                <div key={String(label)} style={{ ...card, background: String(bg) }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 13.5, fontWeight: 650 }}>{label}</span>
-                    <button onClick={() => setTab(go as typeof tab)} style={{ background: 'rgba(255,255,255,.75)', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 750, cursor: 'pointer', fontSize: 12.5 }}>Open →</button>
-                  </div>
-                  <div style={{ fontSize: 30, fontWeight: 850, margin: '14px 0 2px' }}>{Number(value).toLocaleString('en-IN')}</div>
-                  <div style={{ color: '#4b5563', fontSize: 13 }}>{sub}</div>
                 </div>
-              ))}
-            </section>
 
-            <section style={{ ...card, marginTop: 18 }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                <div>
-                  <h3 style={{ margin: 0 }}>Top organisations</h3>
-                  <p style={{ margin: '2px 0 0', color: MUTED, fontSize: 13.5 }}>By letters sent</p>
-                </div>
-                <button onClick={() => setTab('users')} style={{ background: 'none', border: 'none', color: ORANGE, fontWeight: 800, cursor: 'pointer' }}>All users</button>
-              </div>
-              <div style={{ marginTop: 16, display: 'grid', gap: 13 }}>
-                {users.slice(0, 6).map((u, i) => {
-                  const max = Math.max(1, users[0]?.emails || 1);
-                  const colours = ['#b45309', '#0369a1', '#9a3412', '#0f766e', '#15803d', '#a16207'];
-                  return (
-                    <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(130px,220px) 1fr 60px', gap: 14, alignItems: 'center' }}>
-                      <span style={{ fontSize: 14, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                        {u.organisation || u.name || u.email}
-                      </span>
-                      <span style={{ background: '#f3f4f6', borderRadius: 999, height: 9, overflow: 'hidden' }}>
-                        <span style={{ display: 'block', height: '100%', width: `${Math.max(4, (u.emails / max) * 100)}%`, background: colours[i % colours.length], borderRadius: 999 }} />
-                      </span>
-                      <strong style={{ textAlign: 'right' }}>{u.emails}</strong>
-                    </div>
-                  );
-                })}
-                {users.length === 0 && <p style={{ color: MUTED }}>No users yet.</p>}
-              </div>
-            </section>
-          </>
-        )}
-
-        {tab === 'users' && (
-          <>
-            <h1 style={{ margin: '0 0 4px', fontSize: 30 }}>Users</h1>
-            <p style={{ margin: '0 0 18px', color: MUTED }}>Every Creative Director account. Change any plan here.</p>
-            <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search name, organisation, email, plan…"
-              style={{ width: '100%', maxWidth: 440, padding: '13px 16px', borderRadius: 14, border: '1px solid #e5e7eb', fontSize: 15, marginBottom: 16 }} />
-            <section style={{ ...card, padding: 8, overflowX: 'auto' }}>
-              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 14, minWidth: 860 }}>
-                <thead>
-                  <tr style={{ textAlign: 'left', color: MUTED, fontSize: 12, letterSpacing: '0.06em' }}>
-                    {['USER', 'PLAN', 'CAMPAIGNS', 'PEOPLE', 'EMAILS', 'JOINED', 'LAST LOGIN', 'CHANGE PLAN'].map((h) => (
-                      <th key={h} style={{ padding: '12px 14px' }}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {shownUsers.map((u) => (
-                    <tr key={u.id} style={{ borderTop: '1px solid #f3f4f6' }}>
-                      <td style={{ padding: '13px 14px' }}>
-                        <strong style={{ display: 'block' }}>{u.organisation || u.name || '—'}</strong>
-                        <span style={{ color: MUTED, fontSize: 13 }}>{u.email}</span>
-                      </td>
-                      <td style={{ padding: '13px 14px' }}>
-                        <span style={{ background: u.plan === 'free' ? '#f3f4f6' : '#ffedd5', color: u.plan === 'free' ? MUTED : '#9a3412', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>{u.plan}</span>
-                      </td>
-                      <td style={{ padding: '13px 14px' }}>{u.campaigns}</td>
-                      <td style={{ padding: '13px 14px' }}>{u.people.toLocaleString('en-IN')}</td>
-                      <td style={{ padding: '13px 14px' }}>{u.emails}</td>
-                      <td style={{ padding: '13px 14px' }}>{fmtDate(u.created)}</td>
-                      <td style={{ padding: '13px 14px' }}>{fmtDate(u.lastLogin)}</td>
-                      <td style={{ padding: '13px 14px' }}>
-                        <select value={u.plan} disabled={busy === u.id}
-                          onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}
-                          style={{ padding: '8px 10px', borderRadius: 10, border: '1px solid #e5e7eb', fontWeight: 650 }}>
-                          <option value="free">Free</option>
-                          <option value="pro">Pro</option>
-                          <option value="business">Business</option>
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {shownUsers.length === 0 && <p style={{ color: MUTED, padding: 18 }}>No users match.</p>}
-            </section>
-          </>
-        )}
-
-        {tab === 'approvals' && (
-          <>
-            <h1 style={{ margin: '0 0 4px', fontSize: 30 }}>Approvals</h1>
-            <p style={{ margin: '0 0 18px', color: MUTED }}>Plan upgrades and support requests waiting for your sign-off. Approving an upgrade changes the plan automatically.</p>
-            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', gap: 16, marginBottom: 18 }}>
-              {[
-                ['Waiting on you', stats.openTickets.length, 'open requests'],
-                ['Total tickets', data.tickets.length, 'all time'],
-                ['Oldest waiting', stats.openTickets.length ? fmtTime(stats.openTickets[stats.openTickets.length - 1].created_at) : '—', stats.openTickets.length ? String(stats.openTickets[stats.openTickets.length - 1].subject) : 'all clear'],
-              ].map(([label, value, sub]) => (
-                <div key={String(label)} style={card}>
-                  <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>{label}</div>
-                  <div style={{ fontSize: 27, fontWeight: 850, margin: '8px 0 2px' }}>{value}</div>
-                  <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div>
-                </div>
-              ))}
-            </section>
-            <section style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16 }}>
-              {data.tickets.map((t) => {
-                const user = users.find((u) => u.id === t.user_id);
-                const open = t.status === 'open';
-                return (
-                  <article key={String(t.id)} style={card}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                      <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>{String(t.category)}</span>
-                      <span style={{ color: MUTED, fontSize: 12.5 }}>{fmtTime(t.created_at)}</span>
-                    </div>
-                    <h3 style={{ margin: '14px 0 8px', fontSize: 17 }}>{String(t.subject)}</h3>
-                    <p style={{ background: '#f9fafb', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55 }}>{String(t.message)}</p>
-                    <p style={{ fontSize: 13.5, color: MUTED }}>
-                      <strong style={{ color: INK }}>{user?.organisation || user?.name || 'User'}</strong> · {user?.email || ''} · plan {user?.plan || 'free'}
-                    </p>
-                    {open ? (
-                      <div style={{ display: 'flex', gap: 10 }}>
-                        <button disabled={busy === String(t.id)} onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, String(t.id))}
-                          style={{ flex: 1, padding: 12, borderRadius: 999, border: '1px solid #e5e7eb', background: '#fff', fontWeight: 750, cursor: 'pointer' }}>✕ Reject</button>
-                        <button disabled={busy === String(t.id)} onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, String(t.id))}
-                          style={{ flex: 1.4, padding: 12, borderRadius: 999, border: 'none', background: ORANGE, color: '#fff', fontWeight: 800, cursor: 'pointer' }}>✓ Approve</button>
+                <section className="sa-card" style={{ marginTop: 20 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
+                    <div>
+                      <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
+                      <div style={{ fontSize: 40, fontWeight: 850, letterSpacing: '-0.03em', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <CountUp value={stats.sent + stats.letters} />
                       </div>
-                    ) : (
-                      <span style={{ background: t.status === 'approved' ? '#dcfce7' : '#fee2e2', color: t.status === 'approved' ? '#166534' : '#991b1b', borderRadius: 999, padding: '5px 12px', fontWeight: 800, fontSize: 13, textTransform: 'capitalize' }}>{String(t.status)}</span>
+                      <div style={{ color: MUTED, fontSize: 13.5 }}>
+                        <span style={{ background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% delivered</span>{' '}
+                        {stats.failed} failed · {data.campaigns.length} campaigns created
+                      </div>
+                    </div>
+                    <span style={{ background: '#fdeadd', color: '#9a3412', borderRadius: 999, padding: '7px 14px', fontWeight: 750, fontSize: 13, height: 'fit-content' }}>12 months</span>
+                  </div>
+                  <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ width: '100%', height: 190, marginTop: 14 }}>
+                    <polyline points={`0,40 ${points('emails')} 100,40`} fill="rgba(242,106,54,.10)" stroke="none" />
+                    <polyline points={points('emails')} fill="none" stroke={ORANGE} strokeWidth="0.7" />
+                    <polyline points={points('campaigns')} fill="none" stroke="#1e40af" strokeWidth="0.55" strokeDasharray="1.6 1.2" />
+                  </svg>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', color: MUTED, fontSize: 12 }}>
+                    {stats.months.map((m, i) => <span key={i}>{m.label}</span>)}
+                  </div>
+                  <div style={{ marginTop: 10, fontSize: 13, color: MUTED }}>
+                    <span style={{ color: ORANGE, fontWeight: 900 }}>—</span> Emails sent&nbsp;&nbsp;
+                    <span style={{ color: '#1e40af', fontWeight: 900 }}>- -</span> Campaigns
+                  </div>
+                </section>
+
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', marginTop: 16 }}>
+                  {([
+                    ['#ffedd5', 'Total users', users.length, `${users.filter((u) => u.plan !== 'free').length} on paid plans`, 'users'],
+                    ['#dbeafe', 'People in databases', data.databases.reduce((a, d) => a + Number(d.row_count || 0), 0), `${data.databases.length} databases uploaded`, 'users'],
+                    ['#fef3c7', 'Campaigns', data.campaigns.length, `${data.templates.length} saved templates`, 'activity'],
+                    ['#ccfbf1', 'Waiting for your OK', stats.openTickets.length, 'Support + plan requests', 'approvals'],
+                  ] as const).map(([bg, label, value, sub, go]) => (
+                    <div key={label} className="sa-card sa-lift" style={{ background: bg, border: 'none' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                        <span style={{ fontSize: 13.5, fontWeight: 650 }}>{label}</span>
+                        <button onClick={() => setSection(go)} style={{ background: 'rgba(255,255,255,.75)', border: 'none', borderRadius: 999, padding: '6px 12px', fontWeight: 750, cursor: 'pointer', fontSize: 12.5, fontFamily: 'inherit' }}>Open →</button>
+                      </div>
+                      <div style={{ fontSize: 32, fontWeight: 850, margin: '14px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <CountUp value={value} />
+                      </div>
+                      <div style={{ color: '#4b5563', fontSize: 13 }}>{sub}</div>
+                    </div>
+                  ))}
+                </section>
+
+                <section className="sa-card" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 24 }}>
+                  <div>
+                    <h3 style={{ margin: '0 0 2px' }}>Platform health</h3>
+                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Email delivery across all users</p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+                      <svg width="104" height="104" viewBox="0 0 104 104">
+                        <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
+                        <circle cx="52" cy="52" r="44" fill="none" stroke={ORANGE} strokeWidth="11" strokeLinecap="round"
+                          strokeDasharray={`${(stats.health / 100) * 276} 276`} transform="rotate(-90 52 52)"
+                          style={{ transition: 'stroke-dasharray 1s ease' }} />
+                        <text x="52" y="50" textAnchor="middle" fontSize="26" fontWeight="850" fill={INK}>{stats.health}</text>
+                        <text x="52" y="68" textAnchor="middle" fontSize="11" fill={MUTED}>of 100</text>
+                      </svg>
+                      <div style={{ fontSize: 14, lineHeight: 2 }}>
+                        Delivered <strong>{stats.sent}</strong><br />
+                        Failed <strong>{stats.failed}</strong><br />
+                        Open tickets <strong>{stats.openTickets.length}</strong>
+                      </div>
+                    </div>
+                  </div>
+                  <div>
+                    <h3 style={{ margin: '0 0 14px' }}>Next up</h3>
+                    {stats.openTickets.slice(0, 3).map((t) => (
+                      <button key={String(t.id)} onClick={() => setSection('approvals')}
+                        style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
+                        <span style={{ width: 38, height: 38, borderRadius: '50%', background: '#fdeadd', color: '#9a3412', display: 'grid', placeItems: 'center', fontWeight: 850 }}>!</span>
+                        <span style={{ flex: 1 }}>
+                          <strong style={{ display: 'block', fontSize: 14.5 }}>{String(t.subject)}</strong>
+                          <span style={{ color: MUTED, fontSize: 13 }}>{String(t.category)} · {fmtTime(t.created_at)}</span>
+                        </span>
+                        <span style={{ color: ORANGE }}>{I.chevron}</span>
+                      </button>
+                    ))}
+                    {stats.openTickets.length === 0 && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                        <PenMascot size={64} />
+                        <p style={{ color: MUTED, margin: 0 }}>All clear. No approvals waiting.</p>
+                      </div>
                     )}
-                  </article>
-                );
-              })}
-              {data.tickets.length === 0 && <div style={card}><p style={{ color: MUTED, margin: 0 }}>No tickets yet. Plan upgrade and support requests will appear here.</p></div>}
-            </section>
-          </>
-        )}
-
-        {tab === 'calendar' && (
-          <>
-            <h1 style={{ margin: '0 0 4px', fontSize: 30 }}>Calendar</h1>
-            <p style={{ margin: '0 0 18px', color: MUTED }}>Emails, campaigns and tickets across all users, this month.</p>
-            <section style={{ ...card, overflowX: 'auto' }}>
-              <h3 style={{ marginTop: 0 }}>{today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}</h3>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,minmax(96px,1fr))', gap: 8, minWidth: 720 }}>
-                {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                  <div key={d} style={{ color: MUTED, fontSize: 12.5, fontWeight: 750 }}>{d}</div>
-                ))}
-                {calDays.map(({ d, emails, campaigns, tickets }, i) => (
-                  <div key={i} style={{
-                    minHeight: 86, borderRadius: 14, padding: 9,
-                    background: d.toDateString() === today.toDateString() ? '#fff7ed' : '#f9fafb',
-                    border: d.toDateString() === today.toDateString() ? `1.5px solid ${ORANGE}` : '1px solid #f3f4f6',
-                    opacity: d.getMonth() === today.getMonth() ? 1 : 0.45,
-                  }}>
-                    <strong style={{ fontSize: 13 }}>{d.getDate()}</strong>
-                    {emails > 0 && <div style={{ background: '#ffedd5', borderRadius: 7, padding: '2px 7px', fontSize: 11.5, marginTop: 6, fontWeight: 700 }}>{emails} emails</div>}
-                    {campaigns > 0 && <div style={{ background: '#dbeafe', borderRadius: 7, padding: '2px 7px', fontSize: 11.5, marginTop: 5, fontWeight: 700 }}>{campaigns} campaigns</div>}
-                    {tickets > 0 && <div style={{ background: '#fee2e2', borderRadius: 7, padding: '2px 7px', fontSize: 11.5, marginTop: 5, fontWeight: 700 }}>{tickets} tickets</div>}
                   </div>
+                </section>
+
+                <h3 style={{ margin: '26px 0 12px', fontFamily: 'var(--font-outfit), system-ui, sans-serif', fontSize: 18 }}>Quick actions</h3>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))' }}>
+                  {([
+                    ['users', I.users, '#f26a36', 'Manage users', 'Search accounts, change plans'],
+                    ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
+                    ['site', I.globe, '#0369a1', 'View the site', `${ALL_PAGES.length} pages, open or check live`],
+                    ['performance', I.gauge, '#b45309', 'Site performance', 'Speed, uptime, slowest pages'],
+                    ['calendar', I.calendar, '#15803d', 'Calendar', 'This month across all users'],
+                    ['activity', I.pulse, '#9a3412', 'Recent activity', 'Emails, logins, campaigns'],
+                  ] as const).map(([go, ic, colour, title, sub]) => (
+                    <button key={go} className="sa-card sa-lift sa-quick" onClick={() => setSection(go)}>
+                      <span className="sa-quick-ic" style={{ background: `linear-gradient(135deg, ${colour}, ${colour}cc)` }}>{ic}</span>
+                      <span>
+                        <strong style={{ display: 'block', fontSize: 15 }}>{title}</strong>
+                        <span style={{ color: MUTED, fontSize: 13 }}>{sub}</span>
+                      </span>
+                      <span className="sa-quick-go">{I.chevron}</span>
+                    </button>
+                  ))}
+                </section>
+
+                <section className="sa-card" style={{ marginTop: 16 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                    <div>
+                      <h3 style={{ margin: 0 }}>Top organisations</h3>
+                      <p style={{ margin: '2px 0 0', color: MUTED, fontSize: 13.5 }}>By letters sent</p>
+                    </div>
+                    <button onClick={() => setSection('users')} style={{ background: 'none', border: 'none', color: ORANGE, fontWeight: 800, cursor: 'pointer', fontFamily: 'inherit' }}>All users</button>
+                  </div>
+                  <div style={{ marginTop: 16, display: 'grid', gap: 13 }}>
+                    {users.slice(0, 6).map((u, i) => {
+                      const max = Math.max(1, users[0]?.emails || 1);
+                      const colours = ['#b45309', '#0369a1', '#9a3412', '#0f766e', '#15803d', '#a16207'];
+                      return (
+                        <div key={u.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,220px) 1fr 60px', gap: 14, alignItems: 'center' }}>
+                          <span style={{ fontSize: 14, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {u.organisation || u.name || u.email}
+                          </span>
+                          <span className="sa-bar-track">
+                            <span className="sa-bar-fill" style={{ width: `${Math.max(4, (u.emails / max) * 100)}%`, background: colours[i % colours.length] }} />
+                          </span>
+                          <strong style={{ textAlign: 'right' }}>{u.emails}</strong>
+                        </div>
+                      );
+                    })}
+                    {users.length === 0 && <p style={{ color: MUTED }}>No users yet.</p>}
+                  </div>
+                </section>
+              </>
+            )}
+
+            {section === 'users' && (
+              <>
+                <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
+                  <label className="sa-search">
+                    {I.search}
+                    <input value={search} onChange={(e) => setSearch(e.target.value)}
+                      placeholder="Search name, organisation, email…" aria-label="Search users" />
+                  </label>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    {(['all', 'free', 'pro', 'business'] as const).map((p) => (
+                      <button key={p} className={`sa-chip${planFilter === p ? ' on' : ''}`}
+                        onClick={() => setPlanFilter(p)} style={{ textTransform: 'capitalize' }}>
+                        {p === 'all' ? `All (${users.length})` : `${p} (${users.filter((u) => u.plan === p).length})`}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <section className="sa-card" style={{ padding: 8, overflowX: 'auto' }}>
+                  <table className="sa-table">
+                    <thead>
+                      <tr>
+                        {['USER', 'PLAN', 'CAMPAIGNS', 'PEOPLE', 'EMAILS', 'JOINED', 'LAST LOGIN', 'CHANGE PLAN'].map((h) => (
+                          <th key={h}>{h}</th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {shownUsers.map((u) => (
+                        <tr key={u.id}>
+                          <td>
+                            <strong style={{ display: 'block' }}>{u.organisation || u.name || '—'}</strong>
+                            <span style={{ color: MUTED, fontSize: 13 }}>{u.email}</span>
+                          </td>
+                          <td>
+                            <span className="sa-plan" style={{
+                              background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
+                              color: u.plan === 'free' ? MUTED : '#9a3412',
+                            }}>{u.plan}</span>
+                          </td>
+                          <td>{u.campaigns}</td>
+                          <td>{u.people.toLocaleString('en-IN')}</td>
+                          <td>{u.emails}</td>
+                          <td>{fmtDate(u.created)}</td>
+                          <td>{fmtDate(u.lastLogin)}</td>
+                          <td>
+                            <select className="sa-select" value={u.plan} disabled={busy === u.id}
+                              aria-label={`Change plan for ${u.email}`}
+                              onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
+                              <option value="free">Free</option>
+                              <option value="pro">Pro</option>
+                              <option value="business">Business</option>
+                            </select>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {shownUsers.length === 0 && (
+                    <div className="sa-empty">
+                      <PenMascot size={76} />
+                      <p style={{ color: MUTED, margin: '10px 0 0' }}>No users match this search.</p>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+
+            {section === 'approvals' && (
+              <>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', marginBottom: 16 }}>
+                  {([
+                    ['Waiting on you', stats.openTickets.length, 'open requests'],
+                    ['Total tickets', data.tickets.length, 'all time'],
+                  ] as const).map(([label, value, sub]) => (
+                    <div key={label} className="sa-card sa-lift">
+                      <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>{label}</div>
+                      <div style={{ fontSize: 30, fontWeight: 850, margin: '8px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                        <CountUp value={value} />
+                      </div>
+                      <div style={{ color: MUTED, fontSize: 13 }}>{sub}</div>
+                    </div>
+                  ))}
+                  <div className="sa-card sa-lift">
+                    <div style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>Oldest waiting</div>
+                    <div style={{ fontSize: 19, fontWeight: 800, margin: '12px 0 2px' }}>
+                      {stats.openTickets.length ? fmtTime(stats.openTickets[stats.openTickets.length - 1].created_at) : '—'}
+                    </div>
+                    <div style={{ color: MUTED, fontSize: 13 }}>
+                      {stats.openTickets.length ? String(stats.openTickets[stats.openTickets.length - 1].subject) : 'all clear'}
+                    </div>
+                  </div>
+                </section>
+                {stats.openTickets.length === 0 && (
+                  <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
+                    <PenMascot />
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>All clear, Sanket</h3>
+                    <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
+                  </section>
+                )}
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+                  {data.tickets.map((t) => {
+                    const user = users.find((u) => u.id === t.user_id);
+                    const open = t.status === 'open';
+                    return (
+                      <article key={String(t.id)} className="sa-card sa-lift">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                          <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>{String(t.category)}</span>
+                          <span style={{ color: MUTED, fontSize: 12.5 }}>{fmtTime(t.created_at)}</span>
+                        </div>
+                        <h3 style={{ margin: '14px 0 8px', fontSize: 17 }}>{String(t.subject)}</h3>
+                        <p style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55 }}>{String(t.message)}</p>
+                        <p style={{ fontSize: 13.5, color: MUTED }}>
+                          <strong style={{ color: INK }}>{user?.organisation || user?.name || 'User'}</strong> · {user?.email || ''} · plan {user?.plan || 'free'}
+                        </p>
+                        {open ? (
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
+                              disabled={busy === String(t.id)}
+                              onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, String(t.id))}>
+                              {I.x} Reject
+                            </button>
+                            <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
+                              disabled={busy === String(t.id)}
+                              onClick={() => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, String(t.id))}>
+                              {I.check} Approve
+                            </button>
+                          </div>
+                        ) : (
+                          <span style={{ background: t.status === 'approved' ? '#dcfce7' : '#fee2e2', color: t.status === 'approved' ? '#166534' : '#991b1b', borderRadius: 999, padding: '5px 12px', fontWeight: 800, fontSize: 13, textTransform: 'capitalize' }}>{String(t.status)}</span>
+                        )}
+                      </article>
+                    );
+                  })}
+                  {data.tickets.length === 0 && (
+                    <div className="sa-card sa-empty">
+                      <PenMascot size={76} />
+                      <p style={{ color: MUTED, margin: '10px 0 0' }}>No tickets yet. Plan upgrade and support requests will appear here.</p>
+                    </div>
+                  )}
+                </section>
+              </>
+            )}
+
+            {section === 'site' && (
+              <>
+                <section className="sa-card" style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 18, flexWrap: 'wrap' }}>
+                  <div style={{ flex: 1, minWidth: 240 }}>
+                    <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                      {ALL_PAGES.length} pages on the site
+                    </h3>
+                    <p style={{ margin: 0, color: MUTED, fontSize: 13.5 }}>
+                      {checking
+                        ? `Checking every page live from your browser — ${checkedCount} of ${ALL_PAGES.length} done.`
+                        : checkedAt
+                          ? `${pagesUp} of ${ALL_PAGES.length} pages up · average ${avgMs} ms · checked ${checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`
+                          : 'Open any page in a new tab, or run one live check of every page.'}
+                    </p>
+                    {(checking || checkedAt) && (
+                      <div className="sa-progress" style={{ marginTop: 12 }}>
+                        <span style={{ width: `${(checkedCount / ALL_PAGES.length) * 100}%` }} />
+                      </div>
+                    )}
+                  </div>
+                  {checkButton}
+                </section>
+
+                {SITE_GROUPS.map((group) => (
+                  <section key={group.title} className="sa-card" style={{ marginBottom: 14, padding: '16px 10px 10px' }}>
+                    <h3 style={{ margin: '0 14px 8px', fontSize: 13, letterSpacing: '0.1em', color: MUTED, fontWeight: 800 }}>
+                      {group.title.toUpperCase()} · {group.pages.length}
+                    </h3>
+                    {group.pages.map((page) => {
+                      const r = checks[page.path];
+                      return (
+                        <div key={page.path} className="sa-page-row">
+                          <span className={`sa-dot${r ? (r.ok ? ' ok' : ' bad') : checking ? ' checking' : ''}`} />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', fontSize: 14.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{page.name}</strong>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>{page.path}</span>
+                          </span>
+                          {r && (
+                            <span style={{ fontSize: 13, fontWeight: 750, color: r.ok ? '#166534' : '#991b1b', whiteSpace: 'nowrap' }}>
+                              {r.status === 0 ? 'No response' : r.status} · {r.ms} ms
+                            </span>
+                          )}
+                          <a className="sa-open" href={page.path} target="_blank" rel="noreferrer">
+                            Open {I.external}
+                          </a>
+                        </div>
+                      );
+                    })}
+                  </section>
                 ))}
+              </>
+            )}
+
+            {section === 'performance' && (
+              <>
+                {checkList.length === 0 && !checking ? (
+                  <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
+                    <PenMascot />
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>No site check yet</h3>
+                    <p style={{ color: MUTED, margin: '0 0 18px' }}>
+                      Run one live check and this page fills with page speed, uptime and the slowest pages.
+                    </p>
+                    {checkButton}
+                  </section>
+                ) : (
+                  <>
+                    <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
+                      <div className="sa-card sa-lift" style={{ background: pagesUp === checkList.length ? '#dcfce7' : '#fef3c7', border: 'none' }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Pages up</div>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                          <CountUp value={pagesUp} /> <span style={{ fontSize: 18, color: MUTED }}>/ {ALL_PAGES.length}</span>
+                        </div>
+                        <div style={{ color: '#4b5563', fontSize: 13 }}>
+                          {checking ? `Checking… ${checkedCount} done` : checkedAt ? `Checked ${checkedAt.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : ''}
+                        </div>
+                      </div>
+                      <div className="sa-card sa-lift" style={{ background: '#dbeafe', border: 'none' }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Average response</div>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                          <CountUp value={avgMs} /> <span style={{ fontSize: 18, color: MUTED }}>ms</span>
+                        </div>
+                        <div style={{ color: '#4b5563', fontSize: 13 }}>Across {checkList.length} pages checked</div>
+                      </div>
+                      <div className="sa-card sa-lift" style={{ background: '#ffedd5', border: 'none' }}>
+                        <div style={{ fontSize: 13.5, fontWeight: 650 }}>Fastest page</div>
+                        <div style={{ fontSize: 34, fontWeight: 850, margin: '10px 0 2px', fontFamily: 'var(--font-outfit), system-ui, sans-serif' }}>
+                          {checkList.length ? Math.min(...checkList.map((p) => p.result.ms)) : 0} <span style={{ fontSize: 18, color: MUTED }}>ms</span>
+                        </div>
+                        <div style={{ color: '#4b5563', fontSize: 13 }}>
+                          {checkList.length ? [...checkList].sort((a, b) => a.result.ms - b.result.ms)[0].path : '—'}
+                        </div>
+                      </div>
+                      <div className="sa-card sa-lift" style={{ display: 'grid', placeItems: 'center' }}>
+                        {checkButton}
+                      </div>
+                    </section>
+
+                    <section className="sa-card" style={{ marginBottom: 16 }}>
+                      <h3 style={{ margin: '0 0 4px' }}>Slowest pages</h3>
+                      <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Where a visitor waits longest — fix these first.</p>
+                      <div style={{ display: 'grid', gap: 13 }}>
+                        {slowest.map((p) => (
+                          <div key={p.path} style={{ display: 'grid', gridTemplateColumns: 'minmax(120px,240px) 1fr 90px', gap: 14, alignItems: 'center' }}>
+                            <span style={{ fontSize: 14, fontWeight: 650, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                              {p.name} <span style={{ color: MUTED, fontWeight: 500, fontSize: 12.5 }}>{p.path}</span>
+                            </span>
+                            <span className="sa-bar-track">
+                              <span className="sa-bar-fill" style={{
+                                width: `${Math.max(4, (p.result.ms / Math.max(1, slowest[0]?.result.ms || 1)) * 100)}%`,
+                                background: p.result.ok ? 'linear-gradient(90deg,#f26a36,#ea7c28)' : '#dc2626',
+                              }} />
+                            </span>
+                            <strong style={{ textAlign: 'right', color: p.result.ok ? INK : '#991b1b' }}>
+                              {p.result.status === 0 ? 'down' : `${p.result.ms} ms`}
+                            </strong>
+                          </div>
+                        ))}
+                        {slowest.length === 0 && <p style={{ color: MUTED }}>Checking…</p>}
+                      </div>
+                    </section>
+                  </>
+                )}
+
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+                  <div className="sa-card">
+                    <h3 style={{ margin: '0 0 4px' }}>Email delivery</h3>
+                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>Sent vs failed, all users</p>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+                      <svg width="104" height="104" viewBox="0 0 104 104">
+                        <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
+                        <circle cx="52" cy="52" r="44" fill="none" stroke={ORANGE} strokeWidth="11" strokeLinecap="round"
+                          strokeDasharray={`${(stats.health / 100) * 276} 276`} transform="rotate(-90 52 52)"
+                          style={{ transition: 'stroke-dasharray 1s ease' }} />
+                        <text x="52" y="50" textAnchor="middle" fontSize="24" fontWeight="850" fill={INK}>{stats.health}%</text>
+                        <text x="52" y="68" textAnchor="middle" fontSize="11" fill={MUTED}>delivered</text>
+                      </svg>
+                      <div style={{ fontSize: 14, lineHeight: 2 }}>
+                        Sent <strong>{stats.sent}</strong><br />
+                        Failed <strong>{stats.failed}</strong><br />
+                        Letters in all <strong>{(stats.sent + stats.letters).toLocaleString('en-IN')}</strong>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="sa-card">
+                    <h3 style={{ margin: '0 0 4px' }}>Users by plan</h3>
+                    <p style={{ margin: '0 0 16px', color: MUTED, fontSize: 13.5 }}>{users.length} accounts in all</p>
+                    <div style={{ display: 'grid', gap: 14 }}>
+                      {planCounts.map(({ plan, count }, i) => (
+                        <div key={plan}>
+                          <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6 }}>
+                            <span style={{ fontWeight: 700, textTransform: 'capitalize' }}>{plan}</span>
+                            <strong>{count}</strong>
+                          </div>
+                          <span className="sa-bar-track" style={{ display: 'block' }}>
+                            <span className="sa-bar-fill" style={{
+                              width: `${users.length ? Math.max(3, (count / users.length) * 100) : 0}%`,
+                              background: ['#94a3b8', '#f26a36', '#0f766e'][i],
+                            }} />
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="sa-card" style={{ gridColumn: '1 / -1' }}>
+                    <h3 style={{ margin: '0 0 4px' }}>Campaigns per month</h3>
+                    <p style={{ margin: '0 0 18px', color: MUTED, fontSize: 13.5 }}>Last 12 months, all users</p>
+                    <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, height: 130 }}>
+                      {stats.months.map((m, i) => {
+                        const max = Math.max(1, ...stats.months.map((x) => x.campaigns));
+                        return (
+                          <div key={i} style={{ flex: 1, display: 'grid', gap: 6, justifyItems: 'center', minWidth: 0 }}>
+                            <strong style={{ fontSize: 12 }}>{m.campaigns || ''}</strong>
+                            <span className="sa-bar-fill" style={{
+                              width: '100%', maxWidth: 44, borderRadius: '8px 8px 3px 3px',
+                              height: Math.max(4, (m.campaigns / max) * 88),
+                              background: 'linear-gradient(180deg,#f26a36,#ea7c28)',
+                              animationName: 'sa-in',
+                            }} />
+                            <span style={{ color: MUTED, fontSize: 11.5 }}>{m.label}</span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {section === 'calendar' && (
+              <section className="sa-card">
+                <h3 style={{ margin: '0 0 16px', fontFamily: 'var(--font-outfit), system-ui, sans-serif', fontSize: 19 }}>
+                  {today.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' })}
+                </h3>
+                <div className="sa-cal">
+                  {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
+                    <div key={d} style={{ color: MUTED, fontSize: 12.5, fontWeight: 750, paddingLeft: 2 }}>{d}</div>
+                  ))}
+                  {calDays.map(({ d, emails, campaigns, tickets }, i) => (
+                    <div key={i} className="sa-cal-day" style={{
+                      background: d.toDateString() === today.toDateString() ? '#fff7ed' : undefined,
+                      border: d.toDateString() === today.toDateString() ? `1.5px solid ${ORANGE}` : undefined,
+                      opacity: d.getMonth() === today.getMonth() ? 1 : 0.45,
+                    }}>
+                      <strong style={{ fontSize: 13 }}>{d.getDate()}</strong>
+                      {emails > 0 && <div className="sa-cal-chip" style={{ background: '#fdeadd', color: '#9a3412' }}>{emails} emails</div>}
+                      {campaigns > 0 && <div className="sa-cal-chip" style={{ background: '#dbeafe', color: '#1e40af' }}>{campaigns} campaigns</div>}
+                      {tickets > 0 && <div className="sa-cal-chip" style={{ background: '#fee2e2', color: '#991b1b' }}>{tickets} tickets</div>}
+                    </div>
+                  ))}
+                </div>
+                <div style={{ display: 'flex', gap: 18, marginTop: 16, fontSize: 13, color: MUTED, flexWrap: 'wrap' }}>
+                  <span><span className="sa-dot ok" style={{ display: 'inline-block', background: '#f26a36', boxShadow: 'none', marginRight: 6 }} />Emails</span>
+                  <span><span className="sa-dot ok" style={{ display: 'inline-block', background: '#3b82f6', boxShadow: 'none', marginRight: 6 }} />Campaigns</span>
+                  <span><span className="sa-dot bad" style={{ display: 'inline-block', boxShadow: 'none', marginRight: 6 }} />Tickets</span>
+                </div>
+              </section>
+            )}
+
+            {section === 'activity' && (
+              <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))' }}>
+                <section className="sa-card">
+                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.mail}</span> Recent emails
+                  </h3>
+                  {data.emails.slice(0, 10).map((e) => (
+                    <div key={String(e.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
+                      <strong>{String(e.to_name || e.to_email)}</strong>
+                      <div style={{ color: MUTED, fontSize: 13 }}>{String(e.subject)} · {fmtTime(e.created_at)}</div>
+                      <span style={{ background: e.status === 'sent' ? '#dcfce7' : '#fee2e2', color: e.status === 'sent' ? '#166534' : '#991b1b', borderRadius: 999, padding: '2px 9px', fontWeight: 800, fontSize: 12 }}>{String(e.status)}</span>
+                    </div>
+                  ))}
+                  {data.emails.length === 0 && <p style={{ color: MUTED }}>No emails yet.</p>}
+                </section>
+                <section className="sa-card">
+                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.users}</span> Recent logins
+                  </h3>
+                  {data.logins.slice(0, 10).map((l) => {
+                    const user = users.find((u) => u.id === l.user_id);
+                    return (
+                      <div key={String(l.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
+                        <strong>{user?.organisation || user?.email || 'User'}</strong>
+                        <div style={{ color: MUTED, fontSize: 13 }}>{fmtTime(l.created_at)}</div>
+                      </div>
+                    );
+                  })}
+                  {data.logins.length === 0 && <p style={{ color: MUTED }}>No logins recorded.</p>}
+                </section>
+                <section className="sa-card">
+                  <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 9 }}>
+                    <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.chart}</span> Recent campaigns
+                  </h3>
+                  {data.campaigns.slice(0, 10).map((c) => {
+                    const user = users.find((u) => u.id === c.user_id);
+                    return (
+                      <div key={String(c.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f6f1e7', fontSize: 14 }}>
+                        <strong>{String(c.name)}</strong>
+                        <div style={{ color: MUTED, fontSize: 13 }}>{user?.organisation || user?.email || ''} · {fmtTime(c.updated_at)}</div>
+                      </div>
+                    );
+                  })}
+                  {data.campaigns.length === 0 && <p style={{ color: MUTED }}>No campaigns yet.</p>}
+                </section>
               </div>
-            </section>
-          </>
-        )}
-
-        {tab === 'activity' && (
-          <>
-            <h1 style={{ margin: '0 0 4px', fontSize: 30 }}>Activity</h1>
-            <p style={{ margin: '0 0 18px', color: MUTED }}>Latest emails, logins and campaigns across the platform.</p>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16 }}>
-              <section style={card}>
-                <h3 style={{ marginTop: 0 }}>Recent emails</h3>
-                {data.emails.slice(0, 10).map((e) => (
-                  <div key={String(e.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f3f4f6', fontSize: 14 }}>
-                    <strong>{String(e.to_name || e.to_email)}</strong>
-                    <div style={{ color: MUTED, fontSize: 13 }}>{String(e.subject)} · {fmtTime(e.created_at)}</div>
-                    <span style={{ background: e.status === 'sent' ? '#dcfce7' : '#fee2e2', color: e.status === 'sent' ? '#166534' : '#991b1b', borderRadius: 999, padding: '2px 9px', fontWeight: 800, fontSize: 12 }}>{String(e.status)}</span>
-                  </div>
-                ))}
-                {data.emails.length === 0 && <p style={{ color: MUTED }}>No emails yet.</p>}
-              </section>
-              <section style={card}>
-                <h3 style={{ marginTop: 0 }}>Recent logins</h3>
-                {data.logins.slice(0, 10).map((l) => {
-                  const user = users.find((u) => u.id === l.user_id);
-                  return (
-                    <div key={String(l.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f3f4f6', fontSize: 14 }}>
-                      <strong>{user?.organisation || user?.email || 'User'}</strong>
-                      <div style={{ color: MUTED, fontSize: 13 }}>{fmtTime(l.created_at)}</div>
-                    </div>
-                  );
-                })}
-                {data.logins.length === 0 && <p style={{ color: MUTED }}>No logins recorded.</p>}
-              </section>
-              <section style={card}>
-                <h3 style={{ marginTop: 0 }}>Recent campaigns</h3>
-                {data.campaigns.slice(0, 10).map((c) => {
-                  const user = users.find((u) => u.id === c.user_id);
-                  return (
-                    <div key={String(c.id)} style={{ padding: '11px 0', borderBottom: '1px solid #f3f4f6', fontSize: 14 }}>
-                      <strong>{String(c.name)}</strong>
-                      <div style={{ color: MUTED, fontSize: 13 }}>{user?.organisation || user?.email || ''} · {fmtTime(c.updated_at)}</div>
-                    </div>
-                  );
-                })}
-                {data.campaigns.length === 0 && <p style={{ color: MUTED }}>No campaigns yet.</p>}
-              </section>
+            )}
             </div>
-          </>
-        )}
+          </div>
+        </div>
       </div>
     </main>
   );

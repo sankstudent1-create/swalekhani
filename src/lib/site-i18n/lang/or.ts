@@ -9,6 +9,8 @@ export const OR: SiteStrings = {
     navFormats: "ଫର୍ମାଟ୍",
     navAbout: "ଆମ ବିଷୟରେ",
     navContact: "ଯୋଗାଯୋଗ",
+    navLogin: "ଲଗଇନ୍",
+    navDashboard: "ଡ୍ୟାସବୋର୍ଡ",
     footerTagline: "AI ଲେଟରପ୍ୟାଡ୍ ଷ୍ଟୁଡିଓ",
     footerRights: "ସମସ୍ତ ଅଧିକାର ସଂରକ୍ଷିତ।",
     footerMadeWith: "ଭାରତରେ ଯତ୍ନର ସହ ନିର୍ମିତ",

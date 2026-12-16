@@ -9,6 +9,8 @@ export const MR: SiteStrings = {
     navFormats: "फॉरमॅट",
     navAbout: "आमच्याबद्दल",
     navContact: "संपर्क",
+    navLogin: "लॉगिन",
+    navDashboard: "डॅशबोर्ड",
     footerTagline: "एआय लेटरपॅड स्टुडिओ",
     footerRights: "सर्व हक्क राखीव।",
     footerMadeWith: "भारतात काळजीपूर्वक बनवलेले",

@@ -10,6 +10,8 @@ export const AS: SiteStrings = {
     navFormats: "ফৰ্মেট",
     navAbout: "আমাৰ বিষয়ে",
     navContact: "যোগাযোগ",
+    navLogin: "লগইন",
+    navDashboard: "ডেশ্বব'ৰ্ড",
     footerTagline: "AI লেটাৰপেড ষ্টুডিঅ'",
     footerRights: "সকলো অধিকাৰ সংৰক্ষিত।",
     footerMadeWith: "ভাৰতত যত্নৰে নিৰ্মিত",

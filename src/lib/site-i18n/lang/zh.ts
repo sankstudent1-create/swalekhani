@@ -9,6 +9,8 @@ export const ZH: SiteStrings = {
     navFormats: "格式",
     navAbout: "关于我们",
     navContact: "联系我们",
+    navLogin: "登录",
+    navDashboard: "控制台",
     footerTagline: "AI 信纸工作室",
     footerRights: "版权所有。",
     footerMadeWith: "用心制作于印度",

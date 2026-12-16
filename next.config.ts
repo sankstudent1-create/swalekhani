@@ -87,6 +87,8 @@ const nextConfig: NextConfig = {
       // Conventional legal URLs — send to the short canonical pages
       [
         { source: '/privacy-policy', destination: '/privacy', permanent: true },
+        // Short login URL people can type/share — Creative Director sign-in
+        { source: '/login', destination: '/dashboard/login', permanent: false },
         { source: '/terms-of-use', destination: '/terms', permanent: true },
         { source: '/cookie-policy', destination: '/cookies', permanent: true },
         // Legacy tools index — retired; the gallery lives at /templates

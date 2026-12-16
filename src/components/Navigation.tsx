@@ -4,7 +4,7 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Menu, X } from "lucide-react";
+import { Menu, X, LogIn, LayoutDashboard } from "lucide-react";
 import ThemeToggle from "./ThemeToggle";
 import SiteLangSwitch from "./SiteLangSwitch";
 import { useSiteLang } from "@/lib/site-i18n/context";
@@ -16,6 +16,16 @@ export default function Navigation() {
  // translations dictionary, so the header itself changes
  // language with the switch.
  const { t } = useSiteLang();
+ // Creative Director entry: label flips Login -> Dashboard when a
+ // Supabase session token exists in this browser. localStorage
+ // probe only — no supabase-js import in the site chrome bundle,
+ // no network call. Runs after mount, so SSR/hydration match.
+ const [signedIn, setSignedIn] = useState(false);
+ useEffect(() => {
+ try {
+ setSignedIn(Object.keys(localStorage).some((k) => /^sb-.*-auth-token$/.test(k)));
+ } catch { /* storage unavailable — keep Login label */ }
+ }, [pathname]);
 
  // Audit U10: Escape closes the mobile menu.
  useEffect(() => {
@@ -76,6 +86,16 @@ export default function Navigation() {
      switch never touches a generated letter. */}
  <SiteLangSwitch />
  <ThemeToggle />
+ {/* Creative Director entry — the one visible login path.
+     Orange filled pill, far right on desktop; label becomes
+     Dashboard when a session exists in this browser. */}
+ <Link
+ href={signedIn ? "/dashboard" : "/dashboard/login"}
+ className="hidden md:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-orange text-white text-sm font-semibold shadow-[0_8px_20px_-8px_rgba(234,124,40,0.8)] hover:brightness-105 hover:-translate-y-px transition-all"
+ >
+ {signedIn ? <LayoutDashboard className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
+ {signedIn ? t.chrome.navDashboard : t.chrome.navLogin}
+ </Link>
  {/* Mobile Menu Toggle */}
  <div className="md:hidden">
  <button
@@ -128,6 +148,14 @@ export default function Navigation() {
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/about" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
  {t.chrome.navAbout}
+ </Link>
+ <Link
+ href={signedIn ? "/dashboard" : "/dashboard/login"}
+ onClick={() => setIsOpen(false)}
+ className="p-4 rounded-2xl text-xl font-semibold bg-brand-orange text-white flex items-center gap-2.5 shadow-[0_10px_24px_-10px_rgba(234,124,40,0.9)]"
+ >
+ {signedIn ? <LayoutDashboard className="w-5 h-5" /> : <LogIn className="w-5 h-5" />}
+ {signedIn ? t.chrome.navDashboard : t.chrome.navLogin}
  </Link>
  </nav>
  </div>

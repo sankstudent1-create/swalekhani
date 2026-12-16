@@ -9,6 +9,8 @@ export const HI: SiteStrings = {
     navFormats: "फ़ॉर्मैट",
     navAbout: "हमारे बारे में",
     navContact: "संपर्क",
+    navLogin: "लॉगिन",
+    navDashboard: "डैशबोर्ड",
     footerTagline: "एआई लेटरपैड स्टूडियो",
     footerRights: "सर्वाधिकार सुरक्षित।",
     footerMadeWith: "भारत में स्नेहपूर्वक निर्मित",

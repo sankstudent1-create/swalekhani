@@ -9,6 +9,8 @@ export const PA: SiteStrings = {
     navFormats: "ਫਾਰਮੈਟ",
     navAbout: "ਸਾਡੇ ਬਾਰੇ",
     navContact: "ਸੰਪਰਕ",
+    navLogin: "ਲੌਗਇਨ",
+    navDashboard: "ਡੈਸ਼ਬੋਰਡ",
     footerTagline: "AI ਲੈਟਰਪੈਡ ਸਟੂਡੀਓ",
     footerRights: "ਸਾਰੇ ਅਧਿਕਾਰ ਰਾਖਵੇਂ ਹਨ।",
     footerMadeWith: "ਭਾਰਤ ਵਿੱਚ ਪਿਆਰ ਨਾਲ ਬਣਾਇਆ ਗਿਆ",

@@ -9,6 +9,8 @@ export const IT: SiteStrings = {
     navFormats: "Formati",
     navAbout: "Chi siamo",
     navContact: "Contatti",
+    navLogin: "Accedi",
+    navDashboard: "Dashboard",
     footerTagline: "Studio di carta intestata AI",
     footerRights: "Tutti i diritti riservati.",
     footerMadeWith: "Realizzato con cura in India",

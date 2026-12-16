@@ -9,6 +9,8 @@ export const DE: SiteStrings = {
     navFormats: "Formate",
     navAbout: "Über uns",
     navContact: "Kontakt",
+    navLogin: "Anmelden",
+    navDashboard: "Dashboard",
     footerTagline: "KI-Briefpapier-Studio",
     footerRights: "Alle Rechte vorbehalten.",
     footerMadeWith: "Mit Sorgfalt in Indien gemacht",

@@ -9,6 +9,8 @@ export const KO: SiteStrings = {
     navFormats: "서식",
     navAbout: "소개",
     navContact: "문의",
+    navLogin: "로그인",
+    navDashboard: "대시보드",
     footerTagline: "AI 레터패드 스튜디오",
     footerRights: "모든 권리 보유.",
     footerMadeWith: "인도에서 정성껏 만들었습니다",

@@ -9,6 +9,8 @@ export const BN: SiteStrings = {
     navFormats: "ফরম্যাট",
     navAbout: "আমাদের সম্পর্কে",
     navContact: "যোগাযোগ",
+    navLogin: "লগইন",
+    navDashboard: "ড্যাশবোর্ড",
     footerTagline: "এআই লেটারপ্যাড স্টুডিও",
     footerRights: "সর্বস্বত্ব সংরক্ষিত।",
     footerMadeWith: "ভারতে যত্নে তৈরি",

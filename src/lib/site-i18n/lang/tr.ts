@@ -9,6 +9,8 @@ export const TR: SiteStrings = {
     navFormats: "Formatlar",
     navAbout: "Hakkında",
     navContact: "İletişim",
+    navLogin: "Giriş yap",
+    navDashboard: "Panel",
     footerTagline: "YZ antetli kâğıt stüdyosu",
     footerRights: "Tüm hakları saklıdır.",
     footerMadeWith: "Hindistan'da özenle hazırlandı",

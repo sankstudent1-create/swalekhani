@@ -9,6 +9,8 @@ export const JA: SiteStrings = {
     navFormats: "フォーマット",
     navAbout: "私たちについて",
     navContact: "お問い合わせ",
+    navLogin: "ログイン",
+    navDashboard: "ダッシュボード",
     footerTagline: "AIレターパッドスタジオ",
     footerRights: "全著作権所有。",
     footerMadeWith: "インドで心を込めて作られました",

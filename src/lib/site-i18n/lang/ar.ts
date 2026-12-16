@@ -9,6 +9,8 @@ export const AR: SiteStrings = {
     navFormats: "النماذج",
     navAbout: "من نحن",
     navContact: "اتصل بنا",
+    navLogin: "تسجيل الدخول",
+    navDashboard: "لوحة التحكم",
     footerTagline: "استوديو ورق الرسائل بالذكاء الاصطناعي",
     footerRights: "جميع الحقوق محفوظة.",
     footerMadeWith: "صُنع بعناية في الهند",

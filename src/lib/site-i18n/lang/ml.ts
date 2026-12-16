@@ -9,6 +9,8 @@ export const ML: SiteStrings = {
     navFormats: "ഫോർമാറ്റുകൾ",
     navAbout: "ഞങ്ങളെക്കുറിച്ച്",
     navContact: "ബന്ധപ്പെടുക",
+    navLogin: "ലോഗിൻ",
+    navDashboard: "ഡാഷ്‌ബോർഡ്",
     footerTagline: "AI ലെറ്റർപാഡ് സ്റ്റുഡിയോ",
     footerRights: "എല്ലാ അവകാശങ്ങളും സംരക്ഷിതമാണ്.",
     footerMadeWith: "ഇന്ത്യയിൽ സ്നേഹത്തോടെ നിർമ്മിച്ചത്",

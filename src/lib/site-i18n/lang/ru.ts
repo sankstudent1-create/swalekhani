@@ -9,6 +9,8 @@ export const RU: SiteStrings = {
     navFormats: "Форматы",
     navAbout: "О нас",
     navContact: "Контакты",
+    navLogin: "Войти",
+    navDashboard: "Панель",
     footerTagline: "Студия фирменных бланков с ИИ",
     footerRights: "Все права защищены.",
     footerMadeWith: "Сделано с заботой в Индии",

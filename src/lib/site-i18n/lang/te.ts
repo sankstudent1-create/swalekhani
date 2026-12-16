@@ -9,6 +9,8 @@ export const TE: SiteStrings = {
     navFormats: "ఫార్మాట్లు",
     navAbout: "మా గురించి",
     navContact: "సంప్రదించండి",
+    navLogin: "లాగిన్",
+    navDashboard: "డాష్‌బోర్డ్",
     footerTagline: "AI లెటర్‌ప్యాడ్ స్టూడియో",
     footerRights: "అన్ని హక్కులు రక్షించబడ్డాయి.",
     footerMadeWith: "భారతదేశంలో శ్రద్ధతో రూపొందించబడింది",

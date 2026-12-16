@@ -11,6 +11,8 @@ export const EN: SiteStrings = {
     navFormats: "Formats",
     navAbout: "About",
     navContact: "Contact",
+    navLogin: "Login",
+    navDashboard: "Dashboard",
     footerTagline: "AI letterpad studio",
     footerRights: "All rights reserved.",
     footerMadeWith: "Made with care in India",

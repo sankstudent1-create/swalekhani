@@ -9,6 +9,8 @@ export const ES: SiteStrings = {
     navFormats: "Formatos",
     navAbout: "Acerca de",
     navContact: "Contacto",
+    navLogin: "Iniciar sesión",
+    navDashboard: "Panel",
     footerTagline: "Estudio de papel membretado con IA",
     footerRights: "Todos los derechos reservados.",
     footerMadeWith: "Hecho con cariño en la India",

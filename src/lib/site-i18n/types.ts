@@ -29,6 +29,8 @@ export interface SiteChromeStrings {
   navFormats: string;
   navAbout: string;
   navContact: string;
+  navLogin: string;
+  navDashboard: string;
   footerTagline: string;
   footerRights: string;
   footerMadeWith: string;

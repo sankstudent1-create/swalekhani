@@ -9,6 +9,8 @@ export const KN: SiteStrings = {
     navFormats: "ಫಾರ್ಮ್ಯಾಟ್‌ಗಳು",
     navAbout: "ನಮ್ಮ ಬಗ್ಗೆ",
     navContact: "ಸಂಪರ್ಕಿಸಿ",
+    navLogin: "ಲಾಗಿನ್",
+    navDashboard: "ಡ್ಯಾಶ್‌ಬೋರ್ಡ್",
     footerTagline: "AI ಲೆಟರ್‌ಪ್ಯಾಡ್ ಸ್ಟುಡಿಯೋ",
     footerRights: "ಎಲ್ಲಾ ಹಕ್ಕುಗಳನ್ನು ಕಾಯ್ದಿರಿಸಲಾಗಿದೆ.",
     footerMadeWith: "ಭಾರತದಲ್ಲಿ ಕಾಳಜಿಯಿಂದ ತಯಾರಿಸಲ್ಪಟ್ಟಿದೆ",

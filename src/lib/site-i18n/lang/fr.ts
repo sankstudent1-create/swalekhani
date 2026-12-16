@@ -9,6 +9,8 @@ export const FR: SiteStrings = {
     navFormats: "Formats",
     navAbout: "À propos",
     navContact: "Contact",
+    navLogin: "Se connecter",
+    navDashboard: "Tableau de bord",
     footerTagline: "Studio de papier à en-tête IA",
     footerRights: "Tous droits réservés.",
     footerMadeWith: "Fait avec soin en Inde",

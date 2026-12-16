@@ -9,6 +9,8 @@ export const GU: SiteStrings = {
     navFormats: "ફોર્મેટ્સ",
     navAbout: "અમારા વિશે",
     navContact: "સંપર્ક",
+    navLogin: "લૉગિન",
+    navDashboard: "ડેશબોર્ડ",
     footerTagline: "AI લેટરપેડ સ્ટુડિયો",
     footerRights: "બધા અધિકારો સુરક્ષિત છે.",
     footerMadeWith: "ભારતમાં કાળજી સાથે બનાવેલ",

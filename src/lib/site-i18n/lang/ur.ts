@@ -11,6 +11,8 @@ export const UR: SiteStrings = {
     navFormats: "فارمیٹس",
     navAbout: "ہمارے بارے میں",
     navContact: "رابطہ کریں",
+    navLogin: "لاگ ان",
+    navDashboard: "ڈیش بورڈ",
     footerTagline: "AI لیٹر پیڈ اسٹوڈیو",
     footerRights: "جملہ حقوق محفوظ ہیں۔",
     footerMadeWith: "بھارت میں محبت سے بنایا گیا",

@@ -9,6 +9,8 @@ export const NL: SiteStrings = {
     navFormats: "Formaten",
     navAbout: "Over ons",
     navContact: "Contact",
+    navLogin: "Inloggen",
+    navDashboard: "Dashboard",
     footerTagline: "AI-briefpapierstudio",
     footerRights: "Alle rechten voorbehouden.",
     footerMadeWith: "Met zorg gemaakt in India",

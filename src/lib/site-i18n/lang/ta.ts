@@ -9,6 +9,8 @@ export const TA: SiteStrings = {
     navFormats: "வடிவங்கள்",
     navAbout: "எங்களைப் பற்றி",
     navContact: "தொடர்பு",
+    navLogin: "உள்நுழை",
+    navDashboard: "டாஷ்போர்டு",
     footerTagline: "AI லெட்டர்பேட் ஸ்டுடியோ",
     footerRights: "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.",
     footerMadeWith: "இந்தியாவில் அக்கறையுடன் உருவாக்கப்பட்டது",

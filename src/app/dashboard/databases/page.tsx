@@ -32,9 +32,9 @@ import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
-Ramesh Patil,male,9000000001,ramesh@example.com,Example Village,50000,2025-06-15,1990-12-12
-Sunita Deshmukh,female,9000000002,sunita@example.com,Sample Town,25000,2026-01-10,1995-03-04
-Amit Jadhav,male,9000000003,amit@example.com,Example Village,120000,2024-11-01,1988-07-21`;
+John Smith,male,9000000001,john.smith@example.com,Example Village,50000,2025-06-15,1990-12-12
+Jane Doe,female,9000000002,jane.doe@example.com,Sample Town,25000,2026-01-10,1995-03-04
+Alex Brown,male,9000000003,alex.brown@example.com,Example Village,120000,2024-11-01,1988-07-21`;
 
 const COLUMN_TYPES: DbColumn['type'][] = ['text', 'number', 'date', 'email', 'phone'];
 const PAGE_SIZE = 25;
@@ -264,7 +264,7 @@ export default function DatabasesPage() {
       const { header, rows } = parseSqlInserts(sqlText);
       if (!rows.length)
         throw new Error(
-          'No INSERT rows found. Paste SQL like: INSERT INTO customers (name, phone, email) VALUES (\'Ramesh\', \'98765\', \'r@example.com\');'
+          'No INSERT rows found. Paste SQL like: INSERT INTO customers (name, phone, email) VALUES (\'John Smith\', \'9000000001\', \'john.smith@example.com\');'
         );
       await saveDatabase(name.trim() || 'SQL import', 'sql', header, rows);
       setSqlText('');
@@ -668,7 +668,7 @@ export default function DatabasesPage() {
                 rows={6}
                 value={sqlText}
                 onChange={(e) => setSqlText(e.target.value)}
-                placeholder={"INSERT INTO customers (name, phone, email, loan_amount) VALUES\n('Ramesh Patil', '9000000001', 'ramesh@example.com', 50000),\n('Sunita Deshmukh', '9000000002', 'sunita@example.com', 25000);"}
+                placeholder={"INSERT INTO customers (name, phone, email, loan_amount) VALUES\n('John Smith', '9000000001', 'john.smith@example.com', 50000),\n('Jane Doe', '9000000002', 'jane.doe@example.com', 25000);"}
               />
             </div>
             <button className={styles.btn} disabled={busy || !sqlText.trim()} onClick={importSql}>

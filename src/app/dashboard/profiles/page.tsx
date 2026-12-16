@@ -336,11 +336,11 @@ export default function ProfilesPage() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Organisation</label>
-            <input className={styles.input} value={form.organisation} onChange={set('organisation')} placeholder="e.g. Swinfosystems LLP" />
+            <input className={styles.input} value={form.organisation} onChange={set('organisation')} placeholder="e.g. Example Company" />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Sender name</label>
-            <input className={styles.input} value={form.name} onChange={set('name')} placeholder="e.g. Ramesh Kumar" />
+            <input className={styles.input} value={form.name} onChange={set('name')} placeholder="e.g. John Smith" />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Designation</label>

@@ -115,7 +115,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
       )}
       <div className={styles.showcase}>
         <div className={styles.miniLetter}>
-          <h5>Dear <span className={styles.merge}>Ramesh Patil</span>,</h5>
+          <h5>Dear <span className={styles.merge}>John Smith</span>,</h5>
           <p>
             Your loan repayment of <span className={styles.merge}>₹50,000</span> was due on{' '}
             <span className={styles.merge}>15 June 2025</span>. Please clear the outstanding

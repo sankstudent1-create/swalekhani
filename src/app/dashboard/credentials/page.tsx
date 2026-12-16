@@ -230,7 +230,7 @@ export default function CredentialsPage() {
                 required
                 value={form.from_email}
                 onChange={(e) => onEmail(e.target.value)}
-                placeholder="you@gmail.com or hq@yourcompany.in"
+                placeholder="john.smith@example.com"
               />
             </div>
             <div className={styles.field}>
@@ -239,7 +239,7 @@ export default function CredentialsPage() {
                 className={styles.input}
                 value={form.from_name}
                 onChange={(e) => setForm({ ...form, from_name: e.target.value })}
-                placeholder="e.g. Example Branch Office"
+                placeholder="e.g. Example Company Office"
               />
             </div>
           </div>

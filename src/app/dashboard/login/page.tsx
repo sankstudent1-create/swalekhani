@@ -254,6 +254,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
         <IconPen size={16} /> Continue to free Letter Studio
       </a>
 
+      {!(pendingEmail && mode === 'signup') && (
       <p style={{ textAlign: 'center', fontSize: 13.5, margin: '20px 0 0', color: 'var(--cd-muted)' }}>
         {mode === 'login' ? (
           <>
@@ -267,6 +268,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           </>
         )}
       </p>
+      )}
       <p style={{ textAlign: 'center', fontSize: 12.5, margin: '12px 0 0', color: 'var(--cd-muted)' }}>
         By continuing you agree to our <Link href="/terms">Terms</Link> and <Link href="/privacy">Privacy Policy</Link>.
       </p>

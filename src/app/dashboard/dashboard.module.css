@@ -1245,3 +1245,6 @@
 }
 .convoOverlay { z-index: 130; }
 .convoPopup { padding-bottom: env(safe-area-inset-bottom); }
+
+.orb { z-index: 0; pointer-events: none; }
+.showStats { position: relative; z-index: 2; }

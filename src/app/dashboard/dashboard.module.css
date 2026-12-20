@@ -854,3 +854,209 @@
   .modalOverlay, .sendPill, .pulseDot { animation: none !important; }
   .progressFill, .barFill, .helpItem summary svg, .groupHead svg, .campaignRow { transition: none !important; }
 }
+
+/* ── Small-screen adaptation (2026-12-20) ────────────────────────
+   Phones/tablets: sidebar becomes a slide-in drawer behind a sticky
+   top bar, grids go fluid (never wider than the screen), inputs are
+   16px so iOS does not zoom on focus, tap targets are ≥44px, and
+   sticky bars respect the phone safe areas. Desktop is unchanged. */
+.shell { overflow-x: clip; -webkit-tap-highlight-color: transparent; }
+.shell button, .shell a, .shell input, .shell select, .shell textarea, .shell summary {
+  touch-action: manipulation;
+}
+.shell img { max-width: 100%; }
+.mobileBar, .navBackdrop, .drawerClose, .drawerSignOut { display: none; }
+.grid { grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr)); }
+.statRow { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.row > * { min-width: min(180px, 100%); }
+.tableWrap, .sheetWrap {
+  max-width: 100%;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-x: contain;
+}
+.sheetRowNum { position: sticky; left: 0; z-index: 1; }
+.searchRow .searchBox { min-width: min(200px, 100%); }
+
+@media (max-width: 1080px) {
+  .homeGrid > :last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 900px) {
+  /* Sticky phone top bar */
+  .mobileBar {
+    position: sticky; top: 0; z-index: 60;
+    display: flex; align-items: center; gap: 10px;
+    padding: calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right))
+             8px calc(12px + env(safe-area-inset-left));
+    background: color-mix(in srgb, var(--cd-surface) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-bottom: 1px solid var(--cd-border);
+  }
+  .menuBtn {
+    width: 44px; height: 44px; flex-shrink: 0;
+    display: grid; place-items: center;
+    background: var(--cd-surface); color: var(--cd-text);
+    border: 1px solid var(--cd-border); border-radius: 13px; cursor: pointer;
+  }
+  .menuBtn:active { background: var(--cd-surface-2); }
+  .mobileBrand {
+    display: flex; align-items: center; gap: 9px; min-width: 0;
+    font-family: var(--font-sora), var(--font-jakarta), sans-serif;
+    font-weight: 750; font-size: 16.5px; color: var(--cd-text); text-decoration: none;
+    line-height: 1.15;
+  }
+  .mobileBrand small {
+    display: block; font-size: 8.5px; font-weight: 800;
+    letter-spacing: 0.15em; color: var(--cd-faint);
+  }
+  .mobileBar .avatar { width: 40px; height: 40px; text-decoration: none; }
+
+  /* Drawer navigation (replaces the old sideways nav strip) */
+  .navBackdrop {
+    display: block; position: fixed; inset: 0; z-index: 70;
+    background: rgba(41, 25, 10, 0.45); backdrop-filter: blur(3px);
+    border: none; cursor: pointer; animation: cdFadeUp .2s ease both;
+  }
+  .sidebar {
+    position: fixed; top: 0; left: 0; z-index: 80;
+    width: min(304px, 87vw); height: 100dvh; min-height: 0;
+    border-radius: 0 26px 26px 0; border-left: none;
+    padding: calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    overflow-y: auto; overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    transform: translateX(-105%); visibility: hidden;
+    transition: transform .28s cubic-bezier(.22,.9,.3,1), visibility 0s linear .28s;
+    box-shadow: var(--cd-shadow-lg);
+  }
+  .sidebarOpen {
+    transform: none; visibility: visible;
+    transition: transform .28s cubic-bezier(.22,.9,.3,1);
+  }
+  .drawerClose {
+    display: grid; place-items: center; margin-left: auto;
+    width: 42px; height: 42px; flex-shrink: 0;
+    background: var(--cd-surface-2); color: var(--cd-muted);
+    border: 1px solid var(--cd-border); border-radius: 50%; cursor: pointer;
+  }
+  .sideBrand { padding-bottom: 6px; }
+  .sideSection { display: block; }
+  .sideNavWrap { display: block; overflow: visible; }
+  /* specificity must beat the old strip rule (.sideNavWrap .sideNav row) */
+  .sideNavWrap .sideNav { flex-direction: column; overflow: visible; }
+  .sideNav a { white-space: normal; padding: 12px; min-height: 46px; box-sizing: border-box; }
+  .sideNav a.active::before { display: block; left: -16px; }
+  .navBadge { margin-left: auto; }
+  .sidePromo { display: block; margin-top: 18px; }
+  .drawerSignOut {
+    display: flex; align-items: center; gap: 9px; width: 100%;
+    margin-top: 14px; padding: 13px 12px; min-height: 48px;
+    background: none; border: 1px solid var(--cd-border); border-radius: 14px;
+    color: var(--cd-text); font-family: inherit; font-size: 14px; font-weight: 700;
+    cursor: pointer; text-align: left; overflow-wrap: anywhere;
+  }
+
+  /* Content column: search gets its own full row, duplicates hide */
+  .appShell { padding: 12px calc(12px + env(safe-area-inset-right)) 0 calc(12px + env(safe-area-inset-left)); }
+  .contentTop { gap: 10px; }
+  .contentTop .topIconBtn, .contentTop .topUser, .contentTop .signOutBtn { display: none; }
+  .searchPill { order: 0; flex-basis: 100%; max-width: none; min-width: 0; padding: 4px 16px; }
+  .searchPill input { font-size: 16px; padding: 9px 0; }
+  .mainInner { padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+
+  /* Type + cards */
+  .h1 { font-size: 27px; overflow-wrap: anywhere; }
+  .sub { font-size: 14.5px; }
+  .sectionTitle { font-size: 18px; margin: 26px 0 12px; }
+  .card { padding: 18px; border-radius: 18px; overflow-wrap: anywhere; }
+  .welcome { padding: 20px 18px; border-radius: 20px; }
+  .closeX { width: 40px; height: 40px; }
+
+  /* Forms: 16px stops iOS focus-zoom; targets ≥44px */
+  .input, .select, .textarea, .floatField input,
+  .sheetCell, .sheetHeadInput { font-size: 16px; }
+  .btn, .btnGhost { min-height: 46px; }
+  .btnSmall { min-height: 42px; }
+  .chip, .categoryChip { min-height: 42px; }
+  .topIconBtn { width: 44px; height: 44px; }
+  .cardActions { flex-wrap: wrap; }
+  .cardActions > * { flex: 1 1 42%; white-space: normal; }
+  .searchRow .searchBox { max-width: none; flex-basis: 100%; }
+  .searchRow > .btn, .searchRow > .btnGhost { flex: 1 1 auto; }
+
+  /* Campaign wizard: stepper scrolls sideways, never stacks tall */
+  .stepper {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain;
+    padding-bottom: 4px; margin-bottom: 14px;
+  }
+  .stepper::-webkit-scrollbar { display: none; }
+  .stepPill { flex-shrink: 0; min-height: 44px; }
+  .wizardNav .btn, .wizardNav .btnGhost { flex: 1 1 40%; }
+  .outputBar { bottom: calc(10px + env(safe-area-inset-bottom)); padding: 12px; }
+  .outputBar .btn, .outputBar .btnGhost { flex: 1 1 30%; }
+
+  /* Lists, chat, help */
+  .groupHead { min-height: 44px; }
+  .campaignRow { padding: 12px; }
+  .chatScroll { padding: 12px; max-height: 55dvh; }
+  .chatRow { max-width: 95%; }
+  .helpItem summary { min-height: 46px; }
+  .donutWrap { justify-content: center; }
+  .weekBars { gap: 8px; height: 132px; }
+  .weekDay { font-size: 11px; }
+
+  /* Sheets + tables */
+  .sheetCell { min-width: 118px; padding: 11px 12px; }
+  .table th, .table td { padding: 10px; }
+
+  /* Modal becomes a bottom sheet; send pill clears the home bar */
+  .modalOverlay { padding: 0; place-items: end stretch; }
+  .modalCard {
+    max-width: none; max-height: calc(100dvh - 28px);
+    border-radius: 24px 24px 0 0; border-bottom: none;
+    padding: 22px 18px calc(20px + env(safe-area-inset-bottom));
+  }
+  .sendPill { right: 12px; bottom: calc(12px + env(safe-area-inset-bottom)); min-height: 46px; }
+
+  /* Login / auth */
+  .loginShell { padding: 14px calc(12px + env(safe-area-inset-right)) calc(18px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left)); }
+  .loginPanel { border-radius: 24px; }
+  .loginArt { padding: 26px 22px 54px; }
+  .loginArt h1 { font-size: 26px; }
+  .loginFormSide { padding: 28px 20px 32px; }
+  .loginFormSide h2 { font-size: 26px; }
+  .showStats, .loginStats { flex-wrap: wrap; gap: 16px 22px; }
+  .showcase { max-width: 100%; }
+  .emailPreview { padding: 16px; }
+  .emailHead { flex-wrap: wrap; }
+}
+
+@media (max-width: 640px) {
+  .appShell { padding-top: 10px; }
+  .h1 { font-size: 25px; }
+  .statGrid { gap: 10px; }
+  .bigStatLabel { font-size: 12.5px; }
+  .bigStatSub { font-size: 11.5px; }
+  .homeGrid { gap: 12px; }
+  .grid { gap: 12px; }
+  .statRow { gap: 10px; }
+  .statCard { padding: 16px; gap: 12px; }
+  .statCard .iconBadge { width: 42px; height: 42px; border-radius: 13px; }
+  .stat { font-size: 25px; }
+  .loginWrap { padding: 18px 12px 48px; }
+  .loginCard { padding: 24px 20px; }
+}
+
+@media (max-width: 400px) {
+  .bigStat { padding: 14px 13px 9px; }
+  .bigStatNum { font-size: 26px; }
+  .spark { width: calc(100% + 26px); margin: 8px -13px -9px; }
+  .h1 { font-size: 23px; }
+  .card { padding: 16px 14px; }
+  .btn, .btnGhost { padding-left: 14px; padding-right: 14px; }
+  .letterPreview { padding: 20px 14px 18px; font-size: 13px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar, .navBackdrop { transition: none !important; animation: none !important; }
+}

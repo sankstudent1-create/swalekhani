@@ -259,14 +259,14 @@ export default function LocationMap({ places }: { places: MapPlace[] }) {
         </div>
       )}
       <div style={{
-        display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))',
+        display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))',
         gap: 18, alignItems: 'start',
       }}>
         <div style={{ position: 'relative' }}>
           <div ref={containerRef} className="sa-leaflet" role="application"
             aria-label="Map of login locations in India"
             style={{
-              height: 460, width: '100%', borderRadius: 18, overflow: 'hidden',
+              height: 'min(460px, 72dvh)', width: '100%', borderRadius: 18, overflow: 'hidden',
               border: '1px solid #e9e1d2', background: '#fdf3e7', zIndex: 0,
             }} />
           {!mapReady && (

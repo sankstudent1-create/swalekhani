@@ -196,7 +196,7 @@ export default function HelpPage() {
             <span className={`${styles.iconBadge} ${styles.iconOrange}`} style={{ marginBottom: 0 }}>
               <s.Icon size={22} />
             </span>
-            <h2 style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-outfit), sans-serif', flex: 1, minWidth: 160 }}>
+            <h2 style={{ margin: 0, fontSize: 19, fontFamily: 'var(--font-outfit), sans-serif', flex: 1, minWidth: 'min(160px, 100%)' }}>
               {s.title}
             </h2>
             <Link href={s.href} className={`${styles.btnGhost} ${styles.btnSmall}`}>

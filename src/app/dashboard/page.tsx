@@ -215,7 +215,7 @@ export default function DashboardHomePage() {
       )}
 
       <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
-        <div style={{ flex: 1, minWidth: 240 }}>
+        <div style={{ flex: 1, minWidth: 'min(240px, 100%)' }}>
           <h1 className={styles.h1}>
             {greeting}, {name.split(' ')[0]}!
           </h1>
@@ -394,7 +394,7 @@ export default function DashboardHomePage() {
         ];
         const near = rows.some((r) => r.limit > 0 && r.used / r.limit >= 0.8);
         return (
-          <div className={styles.homeGrid} style={{ gridTemplateColumns: '1.5fr 1fr 1fr' }}>
+          <div className={styles.homeGrid}>
             <div className={styles.card}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <h3 style={{ margin: 0, fontSize: 17 }}>Plan usage · {plan.name}</h3>

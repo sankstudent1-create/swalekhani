@@ -18,7 +18,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
   ssr: false,
   loading: () => (
     <div style={{
-      height: 460, display: 'grid', placeItems: 'center', borderRadius: 18,
+      height: 'min(460px, 72dvh)', display: 'grid', placeItems: 'center', borderRadius: 18,
       border: '1px solid #e9e1d2', background: '#fdf3e7', color: '#5d6d84',
       fontSize: 13.5, fontWeight: 650,
     }}>
@@ -210,6 +210,7 @@ const I = {
   inbox: icon(<><path d="M3.5 13.5 5.6 5h12.8l2.1 8.5V19a1.5 1.5 0 0 1-1.5 1.5H5A1.5 1.5 0 0 1 3.5 19z" /><path d="M3.5 13.5H9l1.2 2h3.6l1.2-2h5.5" /></>, 18),
   crown: icon(<><path d="M3.5 8 8 11.5 12 5l4 6.5L20.5 8 19 17.5H5z" /><path d="M5.5 20.5h13" /></>, 18),
   smartphone: icon(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>, 16),
+  menu: icon(<path d="M4 7h16M4 12h16M4 17h10" />, 20),
 };
 
 /* Official Swalekhani logo for empty/loading states — centred. */
@@ -522,7 +523,7 @@ const STYLES = `
 .sa-textarea:focus{outline:none;border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px rgba(242,106,54,.12)}
 .sa-config{display:flex;gap:10px;align-items:flex-start;border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.55}
 .sa-config svg{flex:none;margin-top:1px}
-.sa-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.sa-kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:12px}
 .sa-kv>div{background:var(--sa-soft);border:1px solid var(--sa-border-soft);border-radius:14px;padding:12px 14px}
 .sa-kv span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--sa-muted);text-transform:uppercase}
 .sa-kv strong{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
@@ -631,6 +632,105 @@ const STYLES = `
   .sa-card,.sa-nav,.sa-btn,.sa-open,.sa-quick .sa-quick-go,.sa-tab,.sa-kv>div,.sa-stat-open{transition:none!important}
   .sa-lift:hover,.sa-kv>div:hover{transform:none!important}
 }
+
+/* ── Small-screen adaptation (2026-12-20) ──────────────────────────
+   Phones/tablets: sidebar becomes a slide-in drawer behind a sticky
+   top bar, grids/tables scroll inside their cards (never the page),
+   inputs are 16px so iOS does not zoom, tap targets ≥44px, sticky
+   bars respect safe areas. Desktop is unchanged. */
+.sa-root{overflow-x:clip;-webkit-tap-highlight-color:transparent}
+.sa-root button,.sa-root a,.sa-root input,.sa-root select,.sa-root textarea{touch-action:manipulation}
+.sa-root img{max-width:100%}
+.sa-mobilebar,.sa-nav-backdrop,.sa-drawer-close{display:none}
+.sa-bar-row-compact{grid-template-columns:minmax(110px,200px) 1fr 44px}
+.sa-search{min-width:min(230px,100%)}
+.sa-gsearch{min-width:min(220px,100%)}
+.sa-table-wrap{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain;max-width:100%}
+.sa-thread,.sa-gresults,.sa-drawer{-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+@media (max-width:900px){
+  .sa-mobilebar{position:sticky;top:0;z-index:60;display:flex;align-items:center;gap:10px;
+    padding:calc(8px + env(safe-area-inset-top)) calc(12px + env(safe-area-inset-right)) 8px calc(12px + env(safe-area-inset-left));
+    background:rgba(255,255,255,.92);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--sa-border)}
+  .sa-mobilebar img{border-radius:50%;border:2px solid var(--sa-accent-ring);background:#fffaf2;flex:none}
+  .sa-menu-btn{width:44px;height:44px;flex:none;display:grid;place-items:center;cursor:pointer;
+    background:var(--sa-surface);color:var(--sa-text);border:1px solid var(--sa-border);border-radius:13px}
+  .sa-menu-btn:active{background:#f6f1e7}
+  .sa-mobilebar-title{min-width:0;line-height:1.15}
+  .sa-mobilebar-title b{display:block;font-size:16px;font-family:var(--font-sora),var(--font-manrope),sans-serif}
+  .sa-mobilebar-title span{display:block;font-size:8.5px;font-weight:800;letter-spacing:.16em;color:var(--sa-accent)}
+  .sa-mobilebar-section{margin-left:auto;flex:none;font-size:12px;font-weight:800;color:var(--sa-accent-ink);
+    background:var(--sa-accent-soft);border:1px solid var(--sa-accent-ring);border-radius:999px;padding:6px 11px}
+  .sa-nav-backdrop{display:block;position:fixed;inset:0;z-index:70;border:none;cursor:pointer;
+    background:rgba(28,36,52,.45);backdrop-filter:blur(3px);animation:sa-fade .2s ease both}
+  .sa-side{position:fixed;top:0;left:0;z-index:80;width:min(304px,87vw);height:100dvh;
+    overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;
+    padding:calc(16px + env(safe-area-inset-top)) 16px calc(16px + env(safe-area-inset-bottom));
+    background:var(--sa-bg);border-right:1px solid var(--sa-border);border-bottom:none;
+    border-radius:0 26px 26px 0;box-shadow:24px 0 60px rgba(28,36,52,.22);
+    transform:translateX(-105%);visibility:hidden;
+    transition:transform .28s cubic-bezier(.22,.9,.3,1),visibility 0s linear .28s}
+  .sa-side.open{transform:none;visibility:visible;transition:transform .28s cubic-bezier(.22,.9,.3,1)}
+  .sa-brand{padding:2px 4px 14px}
+  .sa-brand img{width:42px;height:42px}
+  .sa-drawer-close{display:grid;place-items:center;margin-left:auto;width:42px;height:42px;flex:none;
+    background:var(--sa-surface);color:var(--sa-muted);border:1px solid var(--sa-border);
+    border-radius:50%;cursor:pointer}
+  .sa-group{display:block}
+  .sa-navrow{display:block;overflow:visible;padding:0}
+  .sa-nav{width:100%;padding:12px;min-height:46px}
+  .sa-nav:hover{transform:none}
+  .sa-side-foot{display:grid;margin-top:auto;padding-top:14px}
+  .sa-side-foot a{padding:12px;min-height:46px;box-sizing:border-box}
+  .sa-main{padding:20px calc(14px + env(safe-area-inset-right)) calc(48px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left))}
+  .sa-head h1{font-size:25px}
+  .sa-head-tools{width:100%}
+  .sa-gsearch{flex:1 1 100%;max-width:none}
+  .sa-search{max-width:none}
+  .sa-search input,.sa-input,.sa-textarea,.sa-select,.sa-reply textarea{font-size:16px}
+  .sa-btn{min-height:46px;justify-content:center}
+  .sa-chip{min-height:42px}
+  .sa-icon-btn{width:40px;height:40px}
+  .sa-open{min-height:38px}
+  .sa-card{overflow-wrap:anywhere}
+  .sa-bulkbar{top:calc(70px + env(safe-area-inset-top))}
+  .sa-drawer{width:min(560px,100vw);padding:20px calc(16px + env(safe-area-inset-right)) calc(40px + env(safe-area-inset-bottom)) calc(16px + env(safe-area-inset-left))}
+  .sa-modal{padding:0;place-items:end stretch}
+  .sa-modal-card{width:100%;max-height:calc(100dvh - 28px);overflow-y:auto;
+    border-radius:24px 24px 0 0;padding:24px 20px calc(20px + env(safe-area-inset-bottom))}
+  .sa-alert{flex-wrap:wrap}
+  .sa-alert-actions{margin-left:0}
+  .sa-thread{max-height:55dvh}
+  .sa-bubble{max-width:92%}
+  .sa-reply{flex-wrap:wrap}
+  .sa-reply .sa-btn{flex:1 1 auto}
+}
+@media (max-width:640px){
+  .sa-main{padding-top:16px}
+  .sa-head h1{font-size:23px}
+  .sa-card{padding:17px 15px;border-radius:18px}
+  .sa-stat-value{font-size:27px}
+  .sa-grid{gap:12px}
+  .sa-cal,.sa-cal2{gap:4px}
+  .sa-cal-day,.sa-cal2-day{min-height:56px;padding:5px;border-radius:11px}
+  .sa-table th,.sa-table td{padding:11px 10px}
+  .sa-bar-row-compact{grid-template-columns:1fr 44px;grid-template-rows:auto auto}
+  .sa-bar-row-compact .sa-bar-name{grid-column:1/-1}
+  .sa-log-meta{justify-items:start;text-align:left}
+  .sa-log-row{flex-wrap:wrap}
+  .sa-card-head{flex-wrap:wrap}
+  .sa-card-head .sa-head-action{margin-left:0}
+  .sa-head-tools .sa-btn{flex:1 1 auto}
+  .sa-updated{flex-basis:100%}
+}
+@media (max-width:359px){
+  .sa-mobilebar-section{display:none}
+  .sa-stat-ic{width:40px;height:40px}
+  .sa-btn{padding-left:15px;padding-right:15px}
+}
+@media (prefers-reduced-motion:reduce){
+  .sa-side,.sa-nav-backdrop{transition:none!important;animation:none!important}
+}
 `;
 
 export default function SuperAdminPage() {
@@ -677,6 +777,25 @@ export default function SuperAdminPage() {
   const [replyDraft, setReplyDraft] = useState('');
   const [alertsExpanded, setAlertsExpanded] = useState(false);
   const [showDismissed, setShowDismissed] = useState(false);
+  // Small screens: sidebar becomes a slide-in drawer (see STYLES ≤900px).
+  const [navOpen, setNavOpen] = useState(false);
+
+  // Switching section starts at the top (the old nav strip left the
+  // page scrolled halfway down the previous section on phones).
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }, [section]);
+  useEffect(() => {
+    if (!navOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [navOpen]);
 
   const load = useCallback(async () => {
     try {
@@ -1221,7 +1340,9 @@ export default function SuperAdminPage() {
   }));
 
   const navItem = (key: Section, label: string, ic: React.ReactNode, badge?: number) => (
-    <button key={key} className={`sa-nav${section === key ? ' on' : ''}`} onClick={() => setSection(key)}>
+    <button key={key} className={`sa-nav${section === key ? ' on' : ''}`}
+      aria-current={section === key ? 'page' : undefined}
+      onClick={() => { setSection(key); setNavOpen(false); }}>
       {ic}<span>{label}</span>
       {badge ? <span className="sa-badge">{badge}</span> : null}
     </button>
@@ -1238,8 +1359,26 @@ export default function SuperAdminPage() {
     <main className="sa-root">
       <style>{STYLES}</style>
       <div className="sa-shell">
+        {/* Small-screen top bar; the sidebar below is its drawer. */}
+        <header className="sa-mobilebar">
+          <button type="button" className="sa-menu-btn" onClick={() => setNavOpen(true)}
+            aria-label="Open Super Admin menu" aria-expanded={navOpen}>
+            {I.menu}
+          </button>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/dashboard-logo.png" alt="" width={36} height={36} />
+          <div className="sa-mobilebar-title">
+            <b>Swalekhani</b>
+            <span>SUPER ADMIN</span>
+          </div>
+          <span className="sa-mobilebar-section">{SECTION_META[section].title}</span>
+        </header>
+        {navOpen && (
+          <button type="button" className="sa-nav-backdrop" aria-label="Close Super Admin menu"
+            onClick={() => setNavOpen(false)} />
+        )}
         {/* ── Sidebar ─────────────────────────────────────────────── */}
-        <aside className="sa-side">
+        <aside className={`sa-side${navOpen ? ' open' : ''}`} aria-label="Super Admin navigation">
           <div className="sa-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/dashboard-logo.png" alt="Swalekhani" width={44} height={44} />
@@ -1249,6 +1388,10 @@ export default function SuperAdminPage() {
                 {I.shieldStar} SUPER ADMIN
               </span>
             </div>
+            <button type="button" className="sa-drawer-close" onClick={() => setNavOpen(false)}
+              aria-label="Close Super Admin menu">
+              {I.x}
+            </button>
           </div>
           <nav className="sa-navrow" aria-label="Super Admin sections">
             {navItem('overview', 'Overview', I.home)}
@@ -1424,7 +1567,7 @@ export default function SuperAdminPage() {
                   </div>
                 </section>
 
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(240px,1fr))', marginTop: 16 }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(240px,100%),1fr))', marginTop: 16 }}>
                   <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total users"
                     value={<CountUp value={users.length} />}
                     sub={`${users.filter((u) => u.plan !== 'free').length} on paid plans`}
@@ -1443,7 +1586,7 @@ export default function SuperAdminPage() {
                     onOpen={() => setSection('approvals')} />
                 </section>
 
-                <section className="sa-card" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(260px,1fr))', gap: 24 }}>
+                <section className="sa-card" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(260px,100%),1fr))', gap: 24 }}>
                   <div>
                     <CardHead ic={I.pulse} bg={C.accentSoft} color={C.accentInk}
                       title="Platform health" desc="Email delivery across all users" />
@@ -1487,7 +1630,7 @@ export default function SuperAdminPage() {
                 </section>
 
                 <h3 style={{ margin: '26px 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>Quick actions</h3>
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))' }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(250px,100%),1fr))' }}>
                   {([
                     ['users', I.users, '#f26a36', 'Manage users', 'Search accounts, change plans'],
                     ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
@@ -1548,7 +1691,7 @@ export default function SuperAdminPage() {
                   </div>
                 </section>
 
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', marginTop: 16 }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))', marginTop: 16 }}>
                   <div className="sa-card">
                     <CardHead ic={I.megaphone} bg={C.infoBg} color={C.infoInk}
                       title="Site audience" desc="Linked from the public site, same database"
@@ -1627,7 +1770,7 @@ export default function SuperAdminPage() {
 
             {section === 'users' && (
               <>
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', marginBottom: 16 }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(210px,100%),1fr))', marginBottom: 16 }}>
                   <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total accounts"
                     value={<CountUp value={users.length} />}
                     sub={`${users.filter((u) => u.plan === 'free').length} free · ${users.filter((u) => u.plan !== 'free').length} paid`} />
@@ -1847,7 +1990,7 @@ export default function SuperAdminPage() {
               };
               return (
               <>
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', marginBottom: 16 }}>
                   <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you"
                     value={<CountUp value={pending.length} />}
                     sub={pending.filter((t) => ageDays(t) > 2).length
@@ -1896,7 +2039,7 @@ export default function SuperAdminPage() {
                   </section>
                 )}
 
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(330px,1fr))' }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))' }}>
                   {pending.map((t) => {
                     const user = users.find((u) => u.id === t.user_id);
                     const want = requestedPlan(t);
@@ -1960,7 +2103,7 @@ export default function SuperAdminPage() {
                         )}
 
                         {user && (
-                          <div className="sa-kv" style={{ marginTop: 13, gridTemplateColumns: 'repeat(4,1fr)' }}>
+                          <div className="sa-kv" style={{ marginTop: 13, gridTemplateColumns: 'repeat(auto-fit,minmax(min(120px,100%),1fr))' }}>
                             <div><span>Sent</span><strong>{user.sent}</strong></div>
                             <div><span>Campaigns</span><strong>{user.campaigns}</strong></div>
                             <div><span>People</span><strong>{user.people.toLocaleString('en-IN')}</strong></div>
@@ -2141,7 +2284,7 @@ export default function SuperAdminPage() {
                   </section>
                 ) : (
                   <>
-                    <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', marginBottom: 16 }}>
+                    <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', marginBottom: 16 }}>
                       <StatCard ic={I.checkCircle}
                         bg={pagesUp === checkList.length ? C.successBg : C.warningBg}
                         color={pagesUp === checkList.length ? C.successInk : C.warningInk}
@@ -2187,7 +2330,7 @@ export default function SuperAdminPage() {
                   </>
                 )}
 
-                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+                <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))' }}>
                   <div className="sa-card">
                     <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
                       title="Email delivery" desc="Sent vs failed, all users" />
@@ -2319,7 +2462,7 @@ export default function SuperAdminPage() {
 
                   {audienceTab === 'newsletter' && (
                     <>
-                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
                         <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total subscribers"
                           value={<CountUp value={subs.length} />} sub="Everyone who ever signed up" />
                         <StatCard ic={I.checkCircle} bg={C.successBg} color={C.successInk} label="Subscribed"
@@ -2466,7 +2609,7 @@ export default function SuperAdminPage() {
 
                   {audienceTab === 'push' && (
                     <>
-                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))' }}>
+                      <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
                         <StatCard ic={I.bell} bg="#ffedd5" color={C.accentInk} label="Push subscriptions"
                           value={<CountUp value={push.length} />}
                           sub="Browsers that allowed notifications" />
@@ -2698,7 +2841,7 @@ export default function SuperAdminPage() {
                   </div>
                 </section>
 
-                <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', marginTop: 16 }}>
+                <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', marginTop: 16 }}>
                   <section className="sa-card">
                     <CardHead ic={I.calendar} bg={C.accentSoft} color={C.accentInk}
                       title={sel.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}
@@ -2836,7 +2979,7 @@ export default function SuperAdminPage() {
                   {rows.length === 0 && <p style={{ color: MUTED, fontSize: 13.5, margin: 0 }}>No data captured yet.</p>}
                   <div style={{ display: 'grid', gap: 11 }}>
                     {rows.slice(0, 8).map((r) => (
-                      <div key={r.label} className="sa-bar-row" style={{ gridTemplateColumns: 'minmax(110px,200px) 1fr 44px' }}>
+                      <div key={r.label} className="sa-bar-row sa-bar-row-compact">
                         <span className="sa-bar-name" style={{ fontSize: 13.5 }}>{r.label}</span>
                         <span className="sa-bar-track">
                           <span className="sa-bar-fill" style={{
@@ -3025,7 +3168,7 @@ export default function SuperAdminPage() {
                               </div>
                             ))}
                           </section>
-                          <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))' }}>
+                          <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))' }}>
                             {barList('Locations', ipAnalysis.locations, '#0369a1', I.pin, C.infoBg)}
                             {barList('Devices', ipAnalysis.devices, '#f26a36', I.smartphone, '#ffedd5')}
                             {barList('Browsers', ipAnalysis.browsers, '#0f766e', I.globe, C.tealBg)}
@@ -3281,7 +3424,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
         </div>
 
         {sectionTitle('Edit profile', undefined, I.pencil)}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(200px,1fr))', gap: 12 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 12 }}>
           {([
             ['full_name', 'Full name'], ['organisation', 'Organisation'],
             ['phone', 'Phone'], ['role_title', 'Role / title'], ['city', 'City'],
@@ -3327,7 +3470,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
               </button>
             </div>
             {editingProfile === String(c.id) && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(170px,1fr))', gap: 10, padding: '10px 4px 14px' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(170px,100%),1fr))', gap: 10, padding: '10px 4px 14px' }}>
                 {([
                   ['name', 'Name'], ['organisation', 'Organisation'],
                   ['email', 'Email'], ['phone', 'Phone'],

@@ -440,11 +440,11 @@ function BirthdaysInner() {
         )}
         {period === 'custom' && (
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-            <div className={styles.field} style={{ minWidth: 200 }}>
+            <div className={styles.field} style={{ minWidth: 'min(200px, 100%)' }}>
               <label className={styles.label}>From</label>
               <input type="date" className={styles.input} value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
             </div>
-            <div className={styles.field} style={{ minWidth: 200 }}>
+            <div className={styles.field} style={{ minWidth: 'min(200px, 100%)' }}>
               <label className={styles.label}>To</label>
               <input type="date" className={styles.input} value={toDate} onChange={(e) => setToDate(e.target.value)} />
             </div>
@@ -556,7 +556,7 @@ function BirthdaysInner() {
           <p className={styles.muted} style={{ margin: '0 0 16px' }}>
             Edit before sending or printing. Merge fields like {'{name}'}, {'{age}'} and {'{birthday_date}'} fill per person.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(220px, 100%), 1fr))', gap: 14 }}>
             <div className={styles.field}>
               <label className={styles.label}>Language</label>
               <select className={styles.select} value={lang} onChange={(e) => pickLang(e.target.value as BirthdayLang)}>

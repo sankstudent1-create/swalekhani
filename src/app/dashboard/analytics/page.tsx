@@ -284,7 +284,7 @@ export default function AnalyticsPage() {
 
       {!nothingYet && (
         <>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', gap: 16, marginTop: 16 }}>
             <div className={styles.card}>
               <h3 style={{ marginTop: 0 }}>
                 <IconSend size={17} /> Emails — last 14 days
@@ -379,7 +379,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', gap: 16, marginTop: 16 }}>
             <div className={styles.card}>
               <h3 style={{ marginTop: 0 }}>
                 <IconRocket size={17} /> Emails per campaign
@@ -441,7 +441,7 @@ export default function AnalyticsPage() {
             </div>
           </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(300px,1fr))', gap: 16, marginTop: 16 }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', gap: 16, marginTop: 16 }}>
             <div className={styles.card}>
               <h3 style={{ marginTop: 0 }}>
                 <IconDatabase size={17} /> Top databases

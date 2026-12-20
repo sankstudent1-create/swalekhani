@@ -26,6 +26,8 @@ import "./globals.css";
 export const viewport: Viewport = {
  width: "device-width",
  initialScale: 1,
+ // Lets dashboard sticky bars/modals pad for the phone safe areas.
+ viewportFit: "cover",
  themeColor: "#faf8f3",
  colorScheme: "light dark",
 };

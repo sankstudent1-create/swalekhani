@@ -312,7 +312,7 @@ export default function SupportPage() {
               >
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start', flexWrap: 'wrap' }}>
                   {unread && <span className={styles.unreadDot} style={{ marginTop: 7 }} aria-label="Team replied" />}
-                  <div style={{ flex: 1, minWidth: 200 }}>
+                  <div style={{ flex: 1, minWidth: 'min(200px, 100%)' }}>
                     <strong style={{ fontSize: 15.5, overflowWrap: 'anywhere' }}>{t.subject}</strong>
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
                       <span

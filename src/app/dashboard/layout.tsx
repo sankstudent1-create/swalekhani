@@ -5,7 +5,7 @@
  * calm left sidebar with menu sections + promo card, top search pill
  * and user chip. Auth pages render bare.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Sora, Manrope } from 'next/font/google';
 
 const sora = Sora({
@@ -23,11 +23,11 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
-import { CdLogo } from './logo';
+import { CdLogo, CdLogoMark } from './logo';
 import {
   IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
-  IconHelp, IconShieldStar, IconSearch, IconCake,
+  IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -77,6 +77,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [checking, setChecking] = useState(true);
   const [search, setSearch] = useState('');
   const [supportBadge, setSupportBadge] = useState(0);
+  // Small screens: sidebar becomes a slide-in drawer (see CSS ≤900px).
+  const [navOpen, setNavOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement | null>(null);
   const isLogin = [
     '/dashboard/login',
     '/dashboard/signup',
@@ -131,6 +134,29 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [isLogin, router]);
 
+  // Drawer: close on navigation (state adjusted during render, per
+  // React docs), lock body scroll while open, Esc closes, and the
+  // current page's link is scrolled into view when it opens.
+  const [navPath, setNavPath] = useState(pathname);
+  if (navPath !== pathname) {
+    setNavPath(pathname);
+    setNavOpen(false);
+  }
+  useEffect(() => {
+    if (!navOpen) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setNavOpen(false); };
+    window.addEventListener('keydown', onKey);
+    sidebarRef.current
+      ?.querySelector(`.${styles.active}`)
+      ?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [navOpen]);
+
   if (isLogin) return <div className={`${styles.shell} ${fontVars}`}>{children}</div>;
   if (checking)
     return (
@@ -167,10 +193,54 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={`${styles.shell} ${fontVars}`}>
+      {/* Small-screen top bar: menu button + brand + account. The sidebar
+          below becomes a slide-in drawer at the same breakpoint. */}
+      <header className={styles.mobileBar}>
+        <button
+          type="button"
+          className={styles.menuBtn}
+          onClick={() => setNavOpen(true)}
+          aria-label="Open dashboard menu"
+          aria-expanded={navOpen}
+        >
+          <IconMenu size={21} />
+        </button>
+        <Link href="/dashboard" className={styles.mobileBrand} aria-label="Swalekhani dashboard home">
+          <CdLogoMark size={36} />
+          <span>
+            Swalekhani
+            <small>CREATIVE DIRECTOR</small>
+          </span>
+        </Link>
+        <div className={styles.spacer} />
+        <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile">
+          {(name || email || '?').charAt(0).toUpperCase()}
+        </Link>
+      </header>
+      {navOpen && (
+        <button
+          type="button"
+          className={styles.navBackdrop}
+          aria-label="Close dashboard menu"
+          onClick={() => setNavOpen(false)}
+        />
+      )}
       <div className={styles.appShell}>
-        <aside className={styles.sidebar}>
+        <aside
+          ref={sidebarRef}
+          className={`${styles.sidebar}${navOpen ? ` ${styles.sidebarOpen}` : ''}`}
+          aria-label="Dashboard navigation"
+        >
           <div className={styles.sideBrand}>
             <CdLogo size={48} />
+            <button
+              type="button"
+              className={styles.drawerClose}
+              onClick={() => setNavOpen(false)}
+              aria-label="Close dashboard menu"
+            >
+              <IconX size={18} />
+            </button>
           </div>
           <p className={styles.sideMotto}>Write once. Reach everyone.</p>
           <div className={styles.sideNavWrap}>
@@ -192,6 +262,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <p>Write once. Reach everyone. Letters that get answers, in 25 languages.</p>
             <Link href="/tools/letterpad-generator">Open studio</Link>
           </div>
+          <button type="button" className={styles.drawerSignOut} onClick={signOut}>
+            <IconLogOut size={17} /> Sign out{name || email ? ` · ${name || email}` : ''}
+          </button>
         </aside>
 
         <div className={styles.contentCol}>
@@ -206,6 +279,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <IconSearch size={17} />
               <input
+                type="search"
+                enterKeyHint="search"
+                autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Search people & databases"
@@ -229,7 +305,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <span className={styles.avatar}>{(name || email || '?').charAt(0).toUpperCase()}</span>
               <span className={styles.userEmail}>{name || email}</span>
             </div>
-            <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={signOut}>
+            <button className={`${styles.btnGhost} ${styles.btnSmall} ${styles.signOutBtn}`} onClick={signOut}>
               Sign out
             </button>
           </div>

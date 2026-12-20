@@ -596,7 +596,7 @@ export default function ProfilesPage() {
                   {img && (
                     <>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
-                      <img src={img} alt={kind} style={{ height: 44, maxWidth: 260, objectFit: 'contain' }} />
+                      <img src={img} alt={kind} style={{ height: 44, maxWidth: 'min(260px, 100%)', objectFit: 'contain' }} />
                       <button
                         type="button"
                         className={styles.btnGhost}
@@ -701,7 +701,7 @@ export default function ProfilesPage() {
                   contentEditable
                   suppressContentEditableWarning
                   onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
-                  style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 220 }}
+                  style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
                   title="Click to edit header line"
                 >
                   {form.header_text || 'Click to write header line'}
@@ -742,7 +742,7 @@ export default function ProfilesPage() {
                 contentEditable
                 suppressContentEditableWarning
                 onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
-                style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 220 }}
+                style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
                 title="Click to edit header line"
               >
                 {form.header_text || 'Click to write header line'}

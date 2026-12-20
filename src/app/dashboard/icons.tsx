@@ -372,3 +372,18 @@ export const IconPencil = ({ size = 18, className }: P) =>
       <path d="M14.5 6.5l3 3" />
     </>
   ));
+
+export const IconMenu = ({ size = 20, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M4 7h16M4 12h16M4 17h10" />
+    </>
+  ));
+
+export const IconLogOut = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M14 4h4a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-4" />
+      <path d="M4 12h11M11 7l5 5-5 5" />
+    </>
+  ));

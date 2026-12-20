@@ -29,6 +29,17 @@ export interface CdProfile {
   photo_url: string;
   plan: string;
   created_at: string;
+  // Phase 4 (migration may not be run yet — all optional/tolerant)
+  letter_credits?: number | null;
+  billing_type?: string | null; // prepaid | postpaid | contract
+  custom_databases?: number | null;
+  custom_people_per_db?: number | null;
+  custom_letters_per_month?: number | null;
+  letter_rate_paise?: number | null;
+  plan_started_at?: string | null;
+  plan_expires_at?: string | null;
+  payment_due_date?: string | null;
+  plan_note?: string | null;
 }
 
 export interface CommProfile {
@@ -430,67 +441,204 @@ export async function dashboardApi<T>(path: string, init?: RequestInit): Promise
   return json;
 }
 
-/** User plans (Phase 3). Pricing is not finalised — limits are shown
- *  for guidance and upgrade requests go to Data Support until a
- *  payment gateway is connected. */
+/** User plans (Phase 4 letter-credit model, 2026-12-20).
+ *  Printed letters are the product: 1 credit = 1 letter generated
+ *  for print/PDF per recipient. Email + WhatsApp are Pro features
+ *  (locked on Free). Existing users over a new limit keep their
+ *  data — only creating new databases/people/letters is blocked. */
 export interface CdPlan {
   id: string;
   name: string;
   tagline: string;
+  priceInr: number; // per month; 0 = free
   databases: number;
-  people: number;
-  emailsPerMonth: number;
+  people: number; // total across databases
+  peoplePerDb: number;
+  lettersPerMonth: number; // included letter credits (Free: 25 trial total)
+  extraLetterPaise: number; // price per extra letter
+  senderProfiles: number; // 0 = unlimited
+  teamUsers: number;
+  emailWhatsapp: boolean;
+  emailsPerMonth: number; // legacy compat (server email cap); 0 = locked
   features: string[];
 }
 
 export const CD_PLANS: CdPlan[] = [
   {
     id: 'free',
-    name: 'Free',
-    tagline: 'For trying the Creative Director workspace',
-    databases: 3,
-    people: 500,
-    emailsPerMonth: 200,
+    name: 'Free Trial',
+    tagline: 'Try the full letter studio with your first database',
+    priceInr: 0,
+    databases: 1,
+    people: 50,
+    peoplePerDb: 50,
+    lettersPerMonth: 25,
+    extraLetterPaise: 50,
+    senderProfiles: 1,
+    teamUsers: 0,
+    emailWhatsapp: false,
+    emailsPerMonth: 0,
     features: [
-      'Letter studio in 25 languages',
-      'Campaigns with merge fields + filters',
-      'CSV / Excel / SQL import',
+      '1 database · 50 people',
+      '25 printed letters free',
+      '1 sender profile (one department)',
+      'Letter studio in 25 languages + AI writing',
       'Print + PDF bulk letters',
-      'Email via your own SMTP',
-      'AI letter writing + data analysis',
+      'Email + WhatsApp locked — upgrade to unlock',
     ],
   },
   {
     id: 'pro',
     name: 'Pro',
-    tagline: 'For banks, schools and growing businesses',
-    databases: 25,
-    people: 10000,
+    tagline: 'For credit societies, schools and growing businesses',
+    priceInr: 499,
+    databases: 5,
+    people: 25000,
+    peoplePerDb: 5000,
+    lettersPerMonth: 1000,
+    extraLetterPaise: 50,
+    senderProfiles: 3,
+    teamUsers: 5,
+    emailWhatsapp: true,
     emailsPerMonth: 5000,
     features: [
-      'Everything in Free, at working volume',
-      '25 databases · 10,000 people',
-      '5,000 emails / month',
-      'Birthday letters + Relationship Manager',
-      'Analytics + email delivery log',
+      '5 databases · 5,000 people each',
+      '1,000 printed letters / month included',
+      'Extra letters 50 paise each · ₹199 pack = 500 letters',
+      '3 sender profiles (Loan / KYC / Customer)',
+      '5 team users with department roles',
+      'Email + WhatsApp unlocked',
+      'Birthday letters, Relationship Manager, Analytics',
     ],
   },
   {
     id: 'business',
     name: 'Business',
-    tagline: 'For organisations with many branches',
-    databases: 200,
-    people: 100000,
+    tagline: 'For organisations with many branches and departments',
+    priceInr: 1499,
+    databases: 25,
+    people: 125000,
+    peoplePerDb: 5000,
+    lettersPerMonth: 5000,
+    extraLetterPaise: 35,
+    senderProfiles: 0, // unlimited
+    teamUsers: 25,
+    emailWhatsapp: true,
     emailsPerMonth: 50000,
     features: [
-      'Everything in Pro, at organisation volume',
-      '200 databases · 100,000 people',
-      '50,000 emails / month',
-      'Sender profile for every branch',
+      '25 databases · 5,000 people each',
+      '5,000 printed letters / month included',
+      'Extra letters 35 paise each',
+      'Unlimited sender profiles — every branch/department',
+      '25 team users with department roles',
+      'Email + WhatsApp unlocked',
       'Direct support from the SWInfoSystems team',
     ],
   },
 ];
+
+export function planById(id: string | null | undefined): CdPlan {
+  return CD_PLANS.find((p) => p.id === id) ?? CD_PLANS[0];
+}
+
+/** Effective limits for an account: custom-plan overrides (set by
+ *  Super Admin after a custom/postpaid/contract request) win over
+ *  the standard plan. Tolerant when phase-4 columns do not exist. */
+export function effectiveLimits(profile: Partial<CdProfile> | null | undefined) {
+  const plan = planById(profile?.plan);
+  const databases = profile?.custom_databases ?? plan.databases;
+  const peoplePerDb = profile?.custom_people_per_db ?? plan.peoplePerDb;
+  return {
+    plan,
+    databases,
+    peoplePerDb,
+    people: profile?.custom_people_per_db || profile?.custom_databases
+      ? databases * peoplePerDb
+      : plan.people,
+    lettersPerMonth: profile?.custom_letters_per_month ?? plan.lettersPerMonth,
+    senderProfiles: plan.senderProfiles,
+    teamUsers: plan.teamUsers,
+    emailWhatsapp: plan.emailWhatsapp,
+    billingType: profile?.billing_type || 'prepaid',
+  };
+}
+
+export interface UsageEventLike {
+  kind: string;
+  count?: number | null;
+  created_at?: string | null;
+}
+
+export interface LetterBalance {
+  plan: CdPlan;
+  included: number; // monthly included (Free: 25 trial total)
+  topUp: number; // letter_credits pack balance
+  used: number; // this month (paid) / all-time trial (Free)
+  balance: number; // included + topUp - used, never below 0
+  postpaid: boolean; // postpaid/contract: letters billed, never blocked
+  billingType: string;
+}
+
+/** Letter balance from usage events + profile.letter_credits.
+ *  Tolerant: missing profile/credits/events all count as zero. */
+export function letterBalance(
+  profile: Partial<CdProfile> | null | undefined,
+  usageEvents: UsageEventLike[] | null | undefined,
+  now: Date = new Date()
+): LetterBalance {
+  const limits = effectiveLimits(profile);
+  const plan = limits.plan;
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  const used = (usageEvents ?? [])
+    .filter((e) => e.kind === 'letters_printed' || e.kind === 'letters_downloaded')
+    .filter((e) => {
+      if (plan.id === 'free' && !profile?.custom_letters_per_month) return true; // trial total
+      const t = e.created_at ? new Date(e.created_at).getTime() : NaN;
+      return Number.isNaN(t) || t >= monthStart;
+    })
+    .reduce((n, e) => n + (Number(e.count) || 0), 0);
+  const included = limits.lettersPerMonth;
+  const topUp = Math.max(0, Number(profile?.letter_credits) || 0);
+  const billingType = limits.billingType;
+  return {
+    plan,
+    included,
+    topUp,
+    used,
+    balance: Math.max(0, included + topUp - used),
+    postpaid: billingType === 'postpaid' || billingType === 'contract',
+    billingType,
+  };
+}
+
+/** Load the signed-in account's letter balance. Returns null when
+ *  it cannot be determined (offline / pre-migration) so callers
+ *  never block work on a failed balance check. */
+export async function fetchLetterBalance(): Promise<{
+  profile: CdProfile | null;
+  balance: LetterBalance;
+} | null> {
+  try {
+    const supabase = getDashboardClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return null;
+    const [profileRes, usageRes] = await Promise.all([
+      supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
+      supabase
+        .from('cd_usage_events')
+        .select('kind,count,created_at')
+        .in('kind', ['letters_printed', 'letters_downloaded'])
+        .order('created_at', { ascending: false })
+        .limit(2000),
+    ]);
+    if (profileRes.error) return null;
+    const profile = (profileRes.data as CdProfile | null) ?? null;
+    const events = usageRes.error ? [] : ((usageRes.data as UsageEventLike[]) ?? []);
+    return { profile, balance: letterBalance(profile, events) };
+  } catch {
+    return null;
+  }
+}
 
 /** Parse SQL INSERT dump text into header + rows (Phase 3 SQL import).
  *  Handles: INSERT INTO t (a,b) VALUES (1,'x'),(2,'y'); multiple

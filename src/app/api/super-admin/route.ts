@@ -201,6 +201,23 @@ export async function GET(req: Request) {
     // Batch 2: ticket conversation + alert dismissals. Readiness is
     // reported so the panel can show a clear "run migration" state
     // instead of silently pretending the feature works.
+    // Phase 4: change requests, team members, letter ledger, audit log.
+    // Optional — [] until supabase/dashboard-phase4-schema.sql runs.
+    const [changeRequests, teamMembers, letterLedger, auditLog] = await Promise.all([
+      optionalRows(() =>
+        db.from('cd_change_requests').select('*').order('created_at', { ascending: false }).limit(300)
+      ),
+      optionalRows(() =>
+        db.from('cd_team_members').select('*').order('invited_at', { ascending: false }).limit(500)
+      ),
+      optionalRows(() =>
+        db.from('cd_letter_ledger').select('*').order('created_at', { ascending: false }).limit(500)
+      ),
+      optionalRows(() =>
+        db.from('cd_audit_log').select('*').order('created_at', { ascending: false }).limit(500)
+      ),
+    ]);
+
     const [ticketMessagesRes, alertDismissalsRes] = await Promise.all([
       db.from('cd_ticket_messages').select('*')
         .order('created_at', { ascending: true }).limit(2000),
@@ -227,6 +244,10 @@ export async function GET(req: Request) {
       ticketMessagesReady: !ticketMessagesRes.error,
       alertDismissals: alertDismissalsRes.error ? [] : alertDismissalsRes.data ?? [],
       alertDismissalsReady: !alertDismissalsRes.error,
+      changeRequests,
+      teamMembers,
+      letterLedger,
+      auditLog,
     });
   } catch (err) {
     return adminError(err);
@@ -368,11 +389,24 @@ export async function POST(req: Request) {
       reason?: string;
       mode?: string;
       count?: number;
+      requestId?: string;
+      decision?: string;
+      note?: string;
+      letters?: number;
+      amountPaise?: number;
+      billingType?: string;
+      customDatabases?: number;
+      customPeoplePerDb?: number;
+      customLettersPerMonth?: number;
+      letterRatePaise?: number;
+      planExpiresAt?: string;
+      paymentDueDate?: string;
+      planNote?: string;
     };
     const db = getSupabaseServer();
 
     if (body.action === 'set-plan' && body.userId && body.plan) {
-      if (!['free', 'pro', 'business'].includes(body.plan)) throw new Error('Invalid plan');
+      if (!['free', 'pro', 'business', 'custom'].includes(body.plan)) throw new Error('Invalid plan');
       const { data: updated, error } = await db
         .from('cd_profiles')
         .update({ plan: body.plan, updated_at: new Date().toISOString() })
@@ -382,6 +416,123 @@ export async function POST(req: Request) {
       if (!updated?.length) throw new Error('User profile not found — plan was NOT changed.');
       await audit(db, admin.userId, req, `set-plan user=${body.userId} plan=${body.plan}`);
       return Response.json({ ok: true, message: `Plan changed to ${body.plan}.` });
+    }
+
+    /* ── Phase 4: change requests, letter credits, custom plans ──── */
+
+    if (body.action === 'review-change-request' && body.requestId) {
+      const decision = body.decision === 'rejected' ? 'rejected' : 'approved';
+      const note = String(body.note || body.reason || '').slice(0, 500);
+      const { data: cr, error: crErr } = await db
+        .from('cd_change_requests').select('*').eq('id', body.requestId).maybeSingle();
+      if (crErr) {
+        throw new Error('Change requests are not set up yet — run supabase/dashboard-phase4-schema.sql once in Supabase. Nothing was changed.');
+      }
+      if (!cr) throw new Error('Change request not found.');
+      if (String(cr.status) !== 'pending') throw new Error('This change request was already reviewed.');
+
+      let applied = '';
+      if (decision === 'approved') {
+        const field = String(cr.field || '');
+        const value = String(cr.new_value ?? '').slice(0, 2000);
+        const commFields = ['name', 'organisation', 'designation', 'email', 'phone',
+          'address', 'header_text', 'footer_text', 'signature_name', 'department'];
+        const accountFields = ['full_name', 'organisation', 'phone', 'role_title', 'city'];
+        const databaseFields = ['name', 'department'];
+        let table = ''; let targetId = ''; let allowed: string[] = [];
+        if (cr.target_type === 'comm_profile') {
+          table = 'cd_communication_profiles'; targetId = String(cr.target_id || ''); allowed = commFields;
+        } else if (cr.target_type === 'account') {
+          table = 'cd_profiles'; targetId = String(cr.owner_id || ''); allowed = accountFields;
+        } else if (cr.target_type === 'database') {
+          table = 'cd_databases'; targetId = String(cr.target_id || ''); allowed = databaseFields;
+        }
+        if (!table || !targetId || !allowed.includes(field)) {
+          throw new Error(`Cannot apply this change automatically (${String(cr.target_type)}.${field}). Apply it manually, then reject this request with a note.`);
+        }
+        const { data: updated, error: upErr } = await db
+          .from(table).update({ [field]: value }).eq('id', targetId).select('id');
+        if (upErr) throw upErr;
+        if (!updated?.length) throw new Error('Target record not found — change was NOT applied.');
+        applied = ` ${field} updated.`;
+      }
+      const { error: markErr } = await db.from('cd_change_requests').update({
+        status: decision,
+        reviewed_by: admin.email,
+        review_note: note,
+        reviewed_at: new Date().toISOString(),
+      }).eq('id', body.requestId);
+      if (markErr) throw markErr;
+      await audit(db, admin.userId, req, `review-change-request id=${body.requestId} decision=${decision}`);
+      return Response.json({
+        ok: true,
+        message: decision === 'approved'
+          ? `Change request approved.${applied}`
+          : 'Change request rejected. Nothing was changed.',
+      });
+    }
+
+    if (body.action === 'grant-letters' && body.userId) {
+      const letters = Math.trunc(Number(body.letters) || 0);
+      if (!letters || Math.abs(letters) > 1000000) throw new Error('Give a letter count between -1,000,000 and 1,000,000 (not zero).');
+      const { data: profile, error: readErr } = await db
+        .from('cd_profiles').select('letter_credits').eq('id', body.userId).maybeSingle();
+      if (readErr) {
+        throw new Error('Letter credits are not set up yet — run supabase/dashboard-phase4-schema.sql once in Supabase. Nothing was granted.');
+      }
+      if (!profile) throw new Error('User profile not found — no letters granted.');
+      const balance = Math.max(0, Number(profile.letter_credits || 0) + letters);
+      const { data: updated, error: upErr } = await db
+        .from('cd_profiles').update({ letter_credits: balance }).eq('id', body.userId).select('id');
+      if (upErr) throw upErr;
+      if (!updated?.length) throw new Error('User profile not found — no letters granted.');
+      // Ledger row is best-effort (table may not exist pre-migration).
+      await db.from('cd_letter_ledger').insert({
+        owner_id: body.userId,
+        kind: letters > 0 ? 'grant' : 'adjustment',
+        letters,
+        amount_paise: Math.max(0, Math.trunc(Number(body.amountPaise) || 0)),
+        note: String(body.note || '').slice(0, 300),
+        created_by: admin.email,
+      }).then(() => undefined, () => undefined);
+      await audit(db, admin.userId, req, `grant-letters user=${body.userId} letters=${letters} balance=${balance}`);
+      return Response.json({
+        ok: true,
+        message: `${letters > 0 ? 'Granted' : 'Adjusted'} ${Math.abs(letters).toLocaleString('en-IN')} letters. Top-up balance now ${balance.toLocaleString('en-IN')}.`,
+      });
+    }
+
+    if (body.action === 'set-custom-plan' && body.userId) {
+      const billing = ['prepaid', 'postpaid', 'contract'].includes(String(body.billingType))
+        ? String(body.billingType) : 'prepaid';
+      const intOrNull = (v: unknown, max: number) => {
+        const n = Math.trunc(Number(v));
+        return Number.isFinite(n) && n > 0 ? Math.min(n, max) : null;
+      };
+      const fields: Record<string, unknown> = {
+        plan: 'custom',
+        billing_type: billing,
+        custom_databases: intOrNull(body.customDatabases, 10000),
+        custom_people_per_db: intOrNull(body.customPeoplePerDb, 1000000),
+        custom_letters_per_month: intOrNull(body.customLettersPerMonth, 1000000),
+        letter_rate_paise: intOrNull(body.letterRatePaise, 100000),
+        plan_expires_at: body.planExpiresAt ? String(body.planExpiresAt).slice(0, 40) : null,
+        payment_due_date: body.paymentDueDate ? String(body.paymentDueDate).slice(0, 10) : null,
+        plan_note: String(body.planNote || '').slice(0, 500) || null,
+        plan_started_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      };
+      const { data: updated, error } = await db
+        .from('cd_profiles').update(fields).eq('id', body.userId).select('id');
+      if (error) {
+        throw new Error('Custom plan fields are not set up yet — run supabase/dashboard-phase4-schema.sql once in Supabase. Plan was NOT changed.');
+      }
+      if (!updated?.length) throw new Error('User profile not found — plan was NOT changed.');
+      await audit(db, admin.userId, req, `set-custom-plan user=${body.userId} billing=${billing}`);
+      return Response.json({
+        ok: true,
+        message: `Custom ${billing} plan saved. Their custom limits apply now.`,
+      });
     }
 
     if (body.action === 'ticket-status' && body.ticketId && body.status) {

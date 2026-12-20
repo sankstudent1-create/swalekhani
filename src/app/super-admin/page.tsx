@@ -37,6 +37,8 @@ interface Data {
   commProfiles: Row[]; authUsers: Row[];
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
   ticketMessages?: Row[]; ticketMessagesReady?: boolean;
+  changeRequests?: Row[]; teamMembers?: Row[];
+  letterLedger?: Row[]; auditLog?: Row[];
   alertDismissals?: Row[]; alertDismissalsReady?: boolean;
   audienceConfig?: {
     smtpConfigured: boolean; smtpMissing: string[]; smtpFrom: string;
@@ -870,7 +872,8 @@ export default function SuperAdminPage() {
       if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
     } catch {}
   }, []);
-  const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'support'>('all');
+  const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'custom' | 'changes' | 'support'>('all');
+  const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [approvalQuery, setApprovalQuery] = useState('');
   const [search, setSearch] = useState('');
   const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business'>('all');
@@ -1072,6 +1075,45 @@ export default function SuperAdminPage() {
         }
         return next;
       }
+      if (action === 'review-change-request') {
+        return {
+          ...prev,
+          changeRequests: (prev.changeRequests ?? []).map((r) =>
+            String(r.id) === String(body.requestId)
+              ? { ...r, status: String(body.decision || 'approved'), review_note: String(body.note || ''), reviewed_at: nowIso }
+              : r
+          ),
+        };
+      }
+      if (action === 'grant-letters') {
+        return {
+          ...prev,
+          profiles: prev.profiles.map((pr) =>
+            pr.id === body.userId
+              ? { ...pr, letter_credits: Math.max(0, Number(pr.letter_credits || 0) + Number(body.letters || 0)) }
+              : pr
+          ),
+        };
+      }
+      if (action === 'set-custom-plan') {
+        return {
+          ...prev,
+          profiles: prev.profiles.map((pr) =>
+            pr.id === body.userId
+              ? {
+                  ...pr, plan: 'custom', billing_type: String(body.billingType || 'prepaid'),
+                  custom_databases: Number(body.customDatabases || 0) || null,
+                  custom_people_per_db: Number(body.customPeoplePerDb || 0) || null,
+                  custom_letters_per_month: Number(body.customLettersPerMonth || 0) || null,
+                  letter_rate_paise: Number(body.letterRatePaise || 0) || null,
+                  plan_expires_at: body.planExpiresAt ? String(body.planExpiresAt) : null,
+                  payment_due_date: body.paymentDueDate ? String(body.paymentDueDate) : null,
+                  plan_note: String(body.planNote || ''),
+                }
+              : pr
+          ),
+        };
+      }
       if (action === 'newsletter-delete') {
         return { ...prev, newsletter: prev.newsletter.filter((n) => String(n.email) !== String(body.email)) };
       }
@@ -1188,6 +1230,16 @@ export default function SuperAdminPage() {
         senderOrgs: orgs.map((o) => String(o.organisation || o.name || '')).filter(Boolean),
         plan: String(profile.plan || 'free'),
         photo: String(profile.photo_url || ''),
+        letterCredits: Number(profile.letter_credits || 0),
+        billingType: String(profile.billing_type || 'prepaid'),
+        customDatabases: Number(profile.custom_databases || 0),
+        customPeoplePerDb: Number(profile.custom_people_per_db || 0),
+        customLettersPerMonth: Number(profile.custom_letters_per_month || 0),
+        letterRatePaise: Number(profile.letter_rate_paise || 0),
+        planExpiresAt: profile.plan_expires_at ?? null,
+        paymentDueDate: profile.payment_due_date ?? null,
+        planNote: String(profile.plan_note || ''),
+        teamCount: (data.teamMembers ?? []).filter((m) => m.owner_id === u.id).length,
         created: u.created_at,
         lastLogin: u.last_sign_in_at,
         provider: String(u.provider || 'email'),
@@ -1527,6 +1579,236 @@ export default function SuperAdminPage() {
     };
   }, [data, users]);
 
+
+  /* ── Phase 4: AI Audit (rule-based findings) + Revenue ─────────────
+     Plain-English findings from loaded data; admin reviews manually.
+     Labelled AI Audit per spec; rules are transparent, nothing faked. */
+  const phase4 = useMemo(() => {
+    if (!data) return null;
+    const now = Date.now();
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    const prevStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).getTime();
+    const day = 86400000;
+    const isLetter = (u: Row) => /letters_(printed|downloaded)|letter|pdf|print/i.test(String(u.event_type));
+    const lettersFor = (uid: string, from: number, to = Infinity) => data.usage
+      .filter((u) => u.user_id === uid && isLetter(u))
+      .filter((u) => { const t = new Date(String(u.created_at)).getTime(); return t >= from && t < to; })
+      .reduce((a, u) => a + Number(u.count || 1), 0);
+    const included: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
+    type Finding = {
+      key: string; severity: 'high' | 'medium' | 'low'; title: string;
+      detail: string; action: string; userId?: string;
+    };
+    const findings: Finding[] = [];
+
+    for (const u of users) {
+      const used = lettersFor(u.id, monthStart);
+      const prev = lettersFor(u.id, prevStart, monthStart);
+      const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
+      if (cap > 0 && used > cap + u.letterCredits) {
+        findings.push({
+          key: `letters-over:${u.id}`, severity: 'high', userId: u.id,
+          title: `${u.email} printed beyond plan letters`,
+          detail: `${used.toLocaleString('en-IN')} letters this month vs ${cap.toLocaleString('en-IN')} included + ${u.letterCredits.toLocaleString('en-IN')} top-up on ${u.plan} plan.`,
+          action: 'Check usage, then grant/sell a letter pack or move them to a bigger plan.',
+        });
+      } else if (used >= 50 && prev > 0 && used >= prev * 3) {
+        findings.push({
+          key: `letters-spike:${u.id}`, severity: 'medium', userId: u.id,
+          title: `Letter usage spike: ${u.email}`,
+          detail: `${used.toLocaleString('en-IN')} letters this month vs ${prev.toLocaleString('en-IN')} last month (3x+).`,
+          action: 'Normal in notice season — verify it matches their work, watch credit balance.',
+        });
+      }
+      if (u.plan === 'free' && (u.databases > 1 || u.people > 50)) {
+        findings.push({
+          key: `free-over:${u.id}`, severity: 'medium', userId: u.id,
+          title: `Free user over trial limits: ${u.email}`,
+          detail: `${u.databases} database(s), ${u.people.toLocaleString('en-IN')} people — Free trial is 1 database / 50 people.`,
+          action: 'Upgrade candidate. Data stays safe; new additions should block until upgrade.',
+        });
+      }
+      const last = u.lastLogin ? new Date(String(u.lastLogin)).getTime() : 0;
+      if (u.plan !== 'free' && (!last || now - last > 30 * day) && used === 0) {
+        findings.push({
+          key: `dormant-paid:${u.id}`, severity: 'medium', userId: u.id,
+          title: `Paid user dormant: ${u.email}`,
+          detail: `${u.plan} plan, no login in 30+ days and no letters this month. Churn risk.`,
+          action: 'Call/WhatsApp them — check if staff changed or work stopped.',
+        });
+      }
+      if ((u.billingType === 'postpaid' || u.billingType === 'contract') && u.paymentDueDate) {
+        const due = new Date(String(u.paymentDueDate)).getTime();
+        if (!Number.isNaN(due) && due < now) {
+          findings.push({
+            key: `due-overdue:${u.id}`, severity: 'high', userId: u.id,
+            title: `Payment overdue: ${u.email}`,
+            detail: `${u.billingType} plan payment was due ${fmtDate(u.paymentDueDate)}.`,
+            action: 'Send bill/reminder. If unpaid long, pause to Free limits (data stays safe).',
+          });
+        }
+      }
+      if (u.planExpiresAt) {
+        const exp = new Date(String(u.planExpiresAt)).getTime();
+        if (!Number.isNaN(exp) && exp < now && u.plan !== 'free') {
+          findings.push({
+            key: `plan-expired:${u.id}`, severity: 'high', userId: u.id,
+            title: `Plan expired but still active: ${u.email}`,
+            detail: `${u.plan} plan expired ${fmtDate(u.planExpiresAt)}.`,
+            action: 'Renew, or move account back to Free limits.',
+          });
+        }
+      }
+      const ips = new Set(data.logins
+        .filter((l) => l.user_id === u.id && l.ip_address && now - new Date(String(l.created_at)).getTime() < 30 * day)
+        .map((l) => String(l.ip_address)));
+      if (ips.size >= 5) {
+        findings.push({
+          key: `ip-variety:${u.id}`, severity: 'medium', userId: u.id,
+          title: `Many login locations: ${u.email}`,
+          detail: `${ips.size} different IPs in 30 days. Could be team sharing one login.`,
+          action: 'Suggest team logins (department heads) instead of password sharing.',
+        });
+      }
+    }
+
+    // Repeated profile edits from audit log (30 days)
+    const editsByOwner = new Map<string, number>();
+    for (const a of data.auditLog ?? []) {
+      if (now - new Date(String(a.created_at)).getTime() > 30 * day) continue;
+      if (!/profile|comm|letterhead|address/i.test(`${String(a.action)} ${String(a.target_type)}`)) continue;
+      const k = String(a.owner_id);
+      editsByOwner.set(k, (editsByOwner.get(k) || 0) + 1);
+    }
+    for (const [ownerId, n] of editsByOwner) {
+      if (n >= 5) {
+        const u = users.find((x) => x.id === ownerId);
+        findings.push({
+          key: `profile-edits:${ownerId}`, severity: 'medium', userId: ownerId,
+          title: `Repeated profile edits: ${u?.email || 'unknown account'}`,
+          detail: `${n} sender-profile/address edits in 30 days. Locked profiles should need change requests.`,
+          action: 'Review audit log; check departments are not overwriting each other.',
+        });
+      }
+    }
+    // Outward-number gaps/duplicates if the data carries them
+    const outward = new Map<string, number[]>();
+    for (const c of data.campaigns) {
+      const raw = c.outward_no ?? c.outward_number ?? c.outward_next;
+      const n = Number(raw);
+      if (!raw || Number.isNaN(n)) continue;
+      const k = `${String(c.user_id)}:${String(c.comm_profile_id || '')}`;
+      outward.set(k, [...(outward.get(k) || []), n]);
+    }
+    for (const [k, nums] of outward) {
+      const sorted = [...nums].sort((a, b) => a - b);
+      const dupes = sorted.filter((n, i) => i > 0 && n === sorted[i - 1]).length;
+      const gaps = sorted.length > 1 ? (sorted[sorted.length - 1] - sorted[0] + 1) - new Set(sorted).size : 0;
+      if (dupes > 0 || gaps > 0) {
+        const uid = k.split(':')[0];
+        const u = users.find((x) => x.id === uid);
+        findings.push({
+          key: `outward:${k}`, severity: dupes ? 'high' : 'low', userId: uid,
+          title: `Outward number ${dupes ? 'duplicates' : 'gaps'}: ${u?.email || 'unknown account'}`,
+          detail: `${dupes} duplicate(s), ${gaps} gap(s) in outward sequence.`,
+          action: 'Check campaign register; duplicates can cause office-record mismatch.',
+        });
+      }
+    }
+    const rank = { high: 0, medium: 1, low: 2 } as const;
+    findings.sort((a, b) => rank[a.severity] - rank[b.severity]);
+
+    // Revenue estimate (manual approval model — estimate, not receipts)
+    const counts = {
+      free: users.filter((u) => u.plan === 'free').length,
+      pro: users.filter((u) => u.plan === 'pro').length,
+      business: users.filter((u) => u.plan === 'business').length,
+      custom: users.filter((u) => u.plan === 'custom').length,
+    };
+    const customMrr = users.filter((u) => u.plan === 'custom').reduce((a, u) => {
+      const letters = u.customLettersPerMonth || lettersFor(u.id, monthStart);
+      return a + (u.letterRatePaise / 100) * letters;
+    }, 0);
+    const mrr = counts.pro * 499 + counts.business * 1499 + customMrr;
+    const lettersMonth = users.reduce((a, u) => a + lettersFor(u.id, monthStart), 0);
+    const dues = users
+      .filter((u) => u.billingType === 'postpaid' || u.billingType === 'contract')
+      .map((u) => ({
+        user: u,
+        letters: lettersFor(u.id, monthStart),
+        amount: (u.letterRatePaise / 100) * lettersFor(u.id, monthStart),
+        overdue: Boolean(u.paymentDueDate && new Date(String(u.paymentDueDate)).getTime() < now),
+      }));
+    const active = users.filter((u) => {
+      const last = u.lastLogin ? new Date(String(u.lastLogin)).getTime() : 0;
+      return (last && now - last < 30 * day) || lettersFor(u.id, now - 30 * day) > 0;
+    }).length;
+    return {
+      findings, counts, mrr, customMrr, lettersMonth, dues,
+      active, dormant: users.length - active,
+      pendingChanges: (data.changeRequests ?? []).filter((r) => String(r.status) === 'pending').length,
+    };
+  }, [data, users]);
+
+  function printPhase4Report() {
+    if (!phase4) return;
+    const esc = (v: unknown) => String(v ?? '')
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const win = window.open('', '_blank');
+    if (!win) {
+      showToast('Report popup was blocked — allow popups for this site, then try again.', true);
+      return;
+    }
+    const findingRows = phase4.findings.length
+      ? phase4.findings.map((f) => `<tr><td><span class="pill ${f.severity}">${f.severity}</span></td><td><strong>${esc(f.title)}</strong><br>${esc(f.detail)}<br><em>${esc(f.action)}</em></td></tr>`).join('')
+      : '<tr><td colspan="2">No findings. Everything looks calm.</td></tr>';
+    const dueRows = phase4.dues.length
+      ? phase4.dues.map((d) => `<tr><td>${esc(d.user.email)}</td><td>${esc(d.user.billingType)}</td><td>${d.letters.toLocaleString('en-IN')}</td><td>${inr(d.amount)}</td><td>${d.user.paymentDueDate ? esc(fmtDate(d.user.paymentDueDate)) : '—'}${d.overdue ? ' <strong style="color:#991b1b">OVERDUE</strong>' : ''}</td></tr>`).join('')
+      : '<tr><td colspan="5">No postpaid / contract customers yet.</td></tr>';
+    win.document.write(`<!doctype html><html><head><title>Swalekhani Super Admin Report</title>
+<style>
+body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:36px;line-height:1.55}
+.head{display:flex;align-items:center;gap:14px;border-bottom:3px solid #f26a36;padding-bottom:16px;margin-bottom:22px}
+.head img{width:56px;height:56px;object-fit:contain;border-radius:50%}
+h1{margin:0;font-size:24px} .sub{color:#5d6d84;font-size:13px}
+h2{font-size:17px;margin:26px 0 10px}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{border:1px solid #e9e1d2;padding:9px 11px;text-align:left;vertical-align:top}
+th{background:#fdf3e7}
+.kpis{display:flex;gap:12px;flex-wrap:wrap}
+.kpi{border:1px solid #e9e1d2;border-radius:14px;padding:14px 18px;min-width:150px}
+.kpi b{font-size:22px;display:block}.kpi span{color:#5d6d84;font-size:12.5px}
+.pill{border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:800;text-transform:capitalize}
+.pill.high{background:#fee2e2;color:#991b1b}.pill.medium{background:#fef3c7;color:#92400e}.pill.low{background:#dbeafe;color:#1e40af}
+.foot{margin-top:30px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
+@media print{body{margin:18px}}
+</style></head><body>
+<div class="head"><img src="${window.location.origin}/dashboard-logo.png" alt="">
+<div><h1>Swalekhani — Revenue &amp; AI Audit Report</h1>
+<div class="sub">Super Admin · ${esc(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))} · Swinfosystems LLP</div></div></div>
+<div class="kpis">
+<div class="kpi"><b>${inr(phase4.mrr)}</b><span>Estimated MRR</span></div>
+<div class="kpi"><b>${phase4.lettersMonth.toLocaleString('en-IN')}</b><span>Letters printed this month</span></div>
+<div class="kpi"><b>${phase4.active} / ${users.length}</b><span>Active users (30 days)</span></div>
+<div class="kpi"><b>${phase4.findings.length}</b><span>AI Audit findings</span></div>
+</div>
+<h2>Plans</h2>
+<table><tr><th>Plan</th><th>Users</th><th>Monthly value</th></tr>
+<tr><td>Free Trial</td><td>${phase4.counts.free}</td><td>₹0</td></tr>
+<tr><td>Pro (₹499)</td><td>${phase4.counts.pro}</td><td>${inr(phase4.counts.pro * 499)}</td></tr>
+<tr><td>Business (₹1,499)</td><td>${phase4.counts.business}</td><td>${inr(phase4.counts.business * 1499)}</td></tr>
+<tr><td>Custom / postpaid / contract</td><td>${phase4.counts.custom}</td><td>${inr(phase4.customMrr)}</td></tr></table>
+<h2>Postpaid / contract dues (this month, estimate)</h2>
+<table><tr><th>Customer</th><th>Billing</th><th>Letters</th><th>Amount</th><th>Due date</th></tr>${dueRows}</table>
+<h2>AI Audit findings</h2>
+<table><tr><th>Severity</th><th>Finding &amp; suggested action</th></tr>${findingRows}</table>
+<p class="foot">Revenue is an estimate from plan prices and letter rates — confirm against actual payments received. Generated from Super Admin live data.</p>
+<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script>
+</body></html>`);
+    win.document.close();
+  }
+
   if (error && !data) {
     const notAdmin = error.includes('is not an admin account');
     const unconfirmed = error.includes('is not confirmed yet');
@@ -1669,7 +1951,7 @@ export default function SuperAdminPage() {
             {navItem('overview', 'Overview', I.home)}
             <div className="sa-group">PEOPLE</div>
             {navItem('users', 'Users', I.users)}
-            {navItem('approvals', 'Approvals', I.badge, stats.openTickets.length)}
+            {navItem('approvals', 'Approvals', I.badge, stats.openTickets.length + (phase4?.pendingChanges ?? 0))}
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
@@ -1907,6 +2189,94 @@ export default function SuperAdminPage() {
                     )}
                   </div>
                 </section>
+
+
+                {phase4 && (
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginTop: 16 }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.chart} bg={C.successBg} color={C.successInk}
+                        title="Revenue"
+                        desc="Estimate from plan prices + letter rates — confirm against payments received."
+                        action={(
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }} onClick={printPhase4Report}>
+                            {I.download} PDF report
+                          </button>
+                        )} />
+                      <div className="sa-kv" style={{ marginTop: 14 }}>
+                        <div><span>Estimated MRR</span><strong>₹{Math.round(phase4.mrr).toLocaleString('en-IN')}</strong></div>
+                        <div><span>Letters this month</span><strong>{phase4.lettersMonth.toLocaleString('en-IN')}</strong></div>
+                        <div><span>Free / Pro / Business / Custom</span>
+                          <strong>{phase4.counts.free} / {phase4.counts.pro} / {phase4.counts.business} / {phase4.counts.custom}</strong></div>
+                        <div><span>Active vs dormant (30d)</span><strong>{phase4.active} active · {phase4.dormant} dormant</strong></div>
+                      </div>
+                      {phase4.dues.length > 0 ? (
+                        <div style={{ marginTop: 12 }}>
+                          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.08em', color: MUTED }}>POSTPAID / CONTRACT DUES</div>
+                          {phase4.dues.map((d) => (
+                            <button key={d.user.id} onClick={() => setDrawerUserId(d.user.id)}
+                              style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '10px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
+                              <span style={{ flex: 1, minWidth: 0 }}>
+                                <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 13.5 }}>{d.user.email}</strong>
+                                <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                  {d.user.billingType} · {d.letters.toLocaleString('en-IN')} letters
+                                  {d.user.paymentDueDate ? ` · due ${fmtDate(d.user.paymentDueDate)}` : ''}
+                                </span>
+                              </span>
+                              <strong>₹{Math.round(d.amount).toLocaleString('en-IN')}</strong>
+                              {d.overdue && <span className="sa-pill bad">overdue</span>}
+                            </button>
+                          ))}
+                        </div>
+                      ) : (
+                        <p style={{ color: MUTED, fontSize: 13.5, margin: '12px 0 0' }}>
+                          No postpaid / contract customers yet. Set one from a user drawer → Custom plan.
+                        </p>
+                      )}
+                    </div>
+                    <div className="sa-card">
+                      <CardHead ic={I.shieldStar} bg={C.warningBg} color={C.warningInk}
+                        title={`AI Audit · ${phase4.findings.length} finding${phase4.findings.length === 1 ? '' : 's'}`}
+                        desc="Usage spikes, limit abuse, overdue dues, dormant paid users, login variety. Review manually."
+                        action={phase4.pendingChanges > 0 ? (
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                            onClick={() => { setSection('approvals'); setApprovalFilter('changes'); }}>
+                            {phase4.pendingChanges} change request{phase4.pendingChanges === 1 ? '' : 's'}
+                          </button>
+                        ) : undefined} />
+                      {phase4.findings.length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: '6px 0 0' }}>
+                          No findings. Usage, dues and logins all look normal.
+                        </p>
+                      ) : (
+                        <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>
+                          {phase4.findings.slice(0, 8).map((f) => (
+                            <div key={f.key} style={{ border: `1px solid ${C.borderSoft}`, borderRadius: 14, padding: '12px 14px', background: C.surfaceSoft }}>
+                              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span className={`sa-pill ${f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'}`}>
+                                  {f.severity}
+                                </span>
+                                <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{f.title}</strong>
+                              </div>
+                              <p style={{ margin: '7px 0 4px', fontSize: 13.5, color: '#374151', lineHeight: 1.55 }}>{f.detail}</p>
+                              <p style={{ margin: 0, fontSize: 13, color: MUTED }}>{f.action}</p>
+                              {f.userId && (
+                                <button className="sa-btn sa-btn-ghost" style={{ marginTop: 9, padding: '7px 14px', fontSize: 12.5 }}
+                                  onClick={() => setDrawerUserId(f.userId!)}>
+                                  {I.eye} Review user
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                          {phase4.findings.length > 8 && (
+                            <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
+                              +{phase4.findings.length - 8} more in the PDF report.
+                            </p>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+                )}
 
                 <h3 style={{ margin: '26px 0 12px', fontFamily: FONT_HEAD, fontSize: 18 }}>Quick actions</h3>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(250px,100%),1fr))' }}>
@@ -2150,15 +2520,25 @@ export default function SuperAdminPage() {
                 .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
                   new Date(String(a.updated_at || a.created_at)).getTime());
               const requestedPlan = (t: Row) => parsePlanRequest(t)?.planId ?? null;
+              const isCustomTicket = (t: Row) =>
+                /custom|postpaid|contract/i.test(String(t.category || '')) ||
+                /^custom plan/i.test(String(t.subject || ''));
               const categoryLabel = (t: Row) => {
                 const info = parsePlanRequest(t);
                 if (info) return `Plan upgrade${info.months ? ` · ${info.months} mo` : ''}`;
+                if (isCustomTicket(t)) return 'Custom plan';
                 return String(t.category).replace(/-/g, ' ');
               };
+              const pendingChanges = (data.changeRequests ?? [])
+                .filter((r) => String(r.status) === 'pending')
+                .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
               const visiblePending = pending.filter((t) => {
                 const isPlan = Boolean(parsePlanRequest(t));
+                const isCustom = isCustomTicket(t);
                 if (approvalFilter === 'plan' && !isPlan) return false;
-                if (approvalFilter === 'support' && isPlan) return false;
+                if (approvalFilter === 'custom' && !isCustom) return false;
+                if (approvalFilter === 'changes') return false;
+                if (approvalFilter === 'support' && (isPlan || isCustom)) return false;
                 const q = approvalQuery.trim().toLowerCase();
                 if (!q) return true;
                 const user = users.find((u) => u.id === t.user_id);
@@ -2327,9 +2707,11 @@ export default function SuperAdminPage() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
                   {(
                     [
-                      ['all', `All waiting (${pending.length})`],
+                      ['all', `All waiting (${pending.length + pendingChanges.length})`],
                       ['plan', `Plan upgrades (${pending.filter((t) => parsePlanRequest(t)).length})`],
-                      ['support', `Support (${pending.filter((t) => !parsePlanRequest(t)).length})`],
+                      ['custom', `Custom plans (${pending.filter((t) => isCustomTicket(t)).length})`],
+                      ['changes', `Change requests (${pendingChanges.length})`],
+                      ['support', `Support (${pending.filter((t) => !parsePlanRequest(t) && !isCustomTicket(t)).length})`],
                     ] as const
                   ).map(([value, label]) => (
                     <button
@@ -2383,6 +2765,87 @@ export default function SuperAdminPage() {
                     <BrandLogo />
                     <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear</h3>
                     <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
+                  </section>
+                )}
+
+                {(approvalFilter === 'all' || approvalFilter === 'changes') && pendingChanges.length > 0 && (
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginBottom: 16 }}>
+                    {pendingChanges.map((r) => {
+                      const owner = users.find((u) => u.id === r.owner_id);
+                      const rid = String(r.id);
+                      const q = approvalQuery.trim().toLowerCase();
+                      if (q && !`${r.field} ${r.old_value} ${r.new_value} ${r.reason} ${owner?.email ?? ''} ${r.requested_by_email}`
+                        .toLowerCase().includes(q)) return null;
+                      return (
+                        <article key={rid} className="sa-card sa-lift">
+                          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <span style={{ background: '#fef3c7', color: '#92400e', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5 }}>
+                              Change request · {String(r.target_type).replace(/_/g, ' ')}
+                            </span>
+                            <span className="sa-pill wait">{I.clock} {relTime(r.created_at)}</span>
+                          </div>
+                          <h3 style={{ margin: '14px 0 8px', fontSize: 17, overflowWrap: 'anywhere' }}>
+                            {String(r.field).replace(/_/g, ' ')}
+                          </h3>
+                          <button onClick={() => owner && setDrawerUserId(owner.id)}
+                            style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, alignItems: 'center', background: C.surfaceSoft, border: `1px solid ${C.borderSoft}`, borderRadius: 14, padding: '11px 13px', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
+                            <Avatar photo={owner?.photo} label={owner?.name || owner?.email || 'U'} size={42} round={13} />
+                            <span style={{ flex: 1, minWidth: 0 }}>
+                              <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
+                                {owner?.email || 'Unknown account'}
+                              </strong>
+                              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                Requested by {String(r.requested_by_email || owner?.email || 'account user')} · {owner?.plan || 'free'} plan
+                              </span>
+                            </span>
+                            <span style={{ color: '#c3ccd9' }}>{I.chevron}</span>
+                          </button>
+                          <div style={{ display: 'grid', gap: 8, margin: '13px 0', fontSize: 14 }}>
+                            <div style={{ background: '#fbf9f4', borderRadius: 12, padding: '10px 13px' }}>
+                              <span style={{ color: MUTED, fontSize: 12, fontWeight: 800 }}>CURRENT</span>
+                              <div style={{ overflowWrap: 'anywhere' }}>{String(r.old_value || '—')}</div>
+                            </div>
+                            <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: '10px 13px' }}>
+                              <span style={{ color: C.accentInk, fontSize: 12, fontWeight: 800 }}>REQUESTED</span>
+                              <div style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{String(r.new_value || '—')}</div>
+                            </div>
+                            {Boolean(r.reason) && (
+                              <p style={{ margin: 0, color: '#374151' }}>Reason: {String(r.reason)}</p>
+                            )}
+                          </div>
+                          <input className="sa-input" style={{ width: '100%', minHeight: 44, marginBottom: 10 }}
+                            placeholder="Review note / reason (optional, shown in record)"
+                            aria-label="Review note"
+                            value={changeNotes[rid] || ''}
+                            onChange={(e) => setChangeNotes({ ...changeNotes, [rid]: e.target.value })} />
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
+                              disabled={busy === `cr-${rid}`}
+                              onClick={() => askConfirm('Reject this change?',
+                                'Nothing will be changed. The request is marked rejected with your note.',
+                                'Reject change', true,
+                                () => act({ action: 'review-change-request', requestId: rid, decision: 'rejected', note: changeNotes[rid] || '' }, `cr-${rid}`))}>
+                              {I.x} Reject
+                            </button>
+                            <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
+                              disabled={busy === `cr-${rid}`}
+                              onClick={() => askConfirm('Approve this change?',
+                                `The ${String(r.field).replace(/_/g, ' ')} will change to “${String(r.new_value || '')}” immediately.`,
+                                'Approve change', false,
+                                () => act({ action: 'review-change-request', requestId: rid, decision: 'approved', note: changeNotes[rid] || '' }, `cr-${rid}`))}>
+                              {I.check} Approve change
+                            </button>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </section>
+                )}
+                {approvalFilter === 'changes' && pendingChanges.length === 0 && (
+                  <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
+                    <BrandLogo />
+                    <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>No change requests</h3>
+                    <p style={{ color: MUTED, margin: 0 }}>Locked-profile change requests from users and department heads will land here for your review.</p>
                   </section>
                 )}
 
@@ -2472,26 +2935,34 @@ export default function SuperAdminPage() {
                           }}>
                           {I.chat} {`Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
                         </button>
-                        {want ? (
-                          <div style={{ display: 'flex', gap: 10 }}>
+                        {want || isCustomTicket(t) ? (
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
                               disabled={busy === id}
-                              onClick={() => askConfirm('Reject this upgrade?',
+                              onClick={() => askConfirm(isCustomTicket(t) ? 'Reject this custom plan?' : 'Reject this upgrade?',
                                 `${user?.email || 'This user'} stays on ${user?.plan || 'free'}. They will see a rejection message in their support thread.`,
-                                'Reject upgrade', true,
+                                isCustomTicket(t) ? 'Reject custom plan' : 'Reject upgrade', true,
                                 () => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, id))}>
                               {I.x} Reject
                             </button>
                             <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
                               disabled={busy === id}
-                              onClick={() => askConfirm('Approve this upgrade?',
-                                user
-                                  ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately, and told in their support thread.`
-                                  : `This user will be upgraded to ${want} immediately.`,
-                                'Approve upgrade', false,
+                              onClick={() => askConfirm(isCustomTicket(t) ? 'Approve this custom plan?' : 'Approve this upgrade?',
+                                isCustomTicket(t)
+                                  ? 'Ticket is approved and the user is told in their thread. Then set their custom limits from the user drawer (button below) so the plan actually applies.'
+                                  : user
+                                    ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately, and told in their support thread.`
+                                    : `This user will be upgraded to ${want} immediately.`,
+                                isCustomTicket(t) ? 'Approve custom plan' : 'Approve upgrade', false,
                                 () => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, id))}>
-                              {I.check} Approve {want}
+                              {I.check} Approve {want || 'custom'}
                             </button>
+                            {isCustomTicket(t) && user && (
+                              <button className="sa-btn sa-btn-ghost" style={{ flexBasis: '100%', justifyContent: 'center' }}
+                                onClick={() => setDrawerUserId(user.id)}>
+                                {I.pencil} Set custom limits for {user.email}
+                              </button>
+                            )}
                           </div>
                         ) : (
                           <div style={{ display: 'flex', gap: 10 }}>
@@ -3672,6 +4143,10 @@ interface DrawerUser {
   profile: { full_name: string; organisation: string; phone: string; role_title: string; city: string };
   campaigns: number; databases: number; people: number; emails: number;
   sent: number; failed: number; templates: number; tickets: number; logins: number;
+  letterCredits: number; billingType: string;
+  customDatabases: number; customPeoplePerDb: number; customLettersPerMonth: number;
+  letterRatePaise: number; planExpiresAt: unknown; paymentDueDate: unknown;
+  planNote: string; teamCount: number;
 }
 
 function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }: {
@@ -3685,6 +4160,17 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
   onClose: () => void;
 }) {
   const [form, setForm] = useState(u.profile);
+  const [grantCustom, setGrantCustom] = useState('');
+  const [customForm, setCustomForm] = useState({
+    billingType: u.billingType || 'prepaid',
+    customDatabases: u.customDatabases ? String(u.customDatabases) : '',
+    customPeoplePerDb: u.customPeoplePerDb ? String(u.customPeoplePerDb) : '',
+    customLettersPerMonth: u.customLettersPerMonth ? String(u.customLettersPerMonth) : '',
+    letterRatePaise: u.letterRatePaise ? String(u.letterRatePaise) : '',
+    planExpiresAt: u.planExpiresAt ? String(u.planExpiresAt).slice(0, 10) : '',
+    paymentDueDate: u.paymentDueDate ? String(u.paymentDueDate).slice(0, 10) : '',
+    planNote: u.planNote || '',
+  });
   const [editingProfile, setEditingProfile] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ name: '', organisation: '', email: '', phone: '' });
 
@@ -3783,6 +4269,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
               <option value="free">Free</option>
               <option value="pro">Pro</option>
               <option value="business">Business</option>
+              <option value="custom">Custom</option>
             </select>
           </label>
           {u.suspended ? (
@@ -3804,6 +4291,98 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
             </button>
           )}
         </div>
+
+        {sectionTitle('Letter credits', undefined, I.send)}
+        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
+          Top-up balance: <strong style={{ color: INK }}>{u.letterCredits.toLocaleString('en-IN')} letters</strong>
+          {u.plan === 'custom' && u.customLettersPerMonth
+            ? <> · custom plan includes {u.customLettersPerMonth.toLocaleString('en-IN')}/month at {u.letterRatePaise}p/letter</>
+            : null}
+          {u.teamCount ? <> · {u.teamCount} team member{u.teamCount === 1 ? '' : 's'}</> : null}
+        </p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {[500, 1000].map((n) => (
+            <button key={n} className="sa-btn sa-btn-ghost" disabled={busy === `grant-${u.id}`}
+              onClick={() => askConfirm(`Grant ${n.toLocaleString('en-IN')} letters?`,
+                `${u.email} gets +${n.toLocaleString('en-IN')} top-up letters (entry pack ₹199 = 500). Recorded in the letter ledger.`,
+                `Grant ${n.toLocaleString('en-IN')}`, false,
+                () => act({ action: 'grant-letters', userId: u.id, letters: n, amountPaise: n === 500 ? 19900 : 0, note: `Pack granted by Super Admin (${n} letters)` }, `grant-${u.id}`))}>
+              {I.send} +{n.toLocaleString('en-IN')} letters
+            </button>
+          ))}
+          <input className="sa-input" type="number" inputMode="numeric" min={1}
+            style={{ width: 140, minHeight: 44 }} placeholder="Custom count"
+            aria-label="Custom letter count"
+            value={grantCustom} onChange={(e) => setGrantCustom(e.target.value)} />
+          <button className="sa-btn sa-btn-primary" disabled={busy === `grant-${u.id}` || !(Number(grantCustom) > 0)}
+            onClick={async () => {
+              const n = Math.trunc(Number(grantCustom));
+              setGrantCustom('');
+              await act({ action: 'grant-letters', userId: u.id, letters: n, note: 'Custom grant by Super Admin' }, `grant-${u.id}`);
+            }}>
+            Grant
+          </button>
+        </div>
+
+        {sectionTitle('Custom plan', undefined, I.crown)}
+        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
+          For postpaid / contract customers: set their own limits and per-letter rate.
+          Saving switches this account to the Custom plan.
+          {u.planExpiresAt ? <> Current expiry {fmtDate(u.planExpiresAt)}.</> : null}
+          {u.paymentDueDate ? <> Payment due {fmtDate(u.paymentDueDate)}.</> : null}
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(180px,100%),1fr))', gap: 12 }}>
+          <label className="sa-field">Billing type
+            <select className="sa-select" value={customForm.billingType}
+              onChange={(e) => setCustomForm({ ...customForm, billingType: e.target.value })}>
+              <option value="prepaid">Prepaid</option>
+              <option value="postpaid">Postpaid (monthly bill)</option>
+              <option value="contract">Contract (agreement + invoice)</option>
+            </select>
+          </label>
+          {([
+            ['customDatabases', 'Databases'],
+            ['customPeoplePerDb', 'People per database'],
+            ['customLettersPerMonth', 'Letters / month'],
+            ['letterRatePaise', 'Rate (paise / letter)'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="sa-field">{label}
+              <input className="sa-input" type="number" inputMode="numeric" min={0}
+                value={customForm[key]}
+                onChange={(e) => setCustomForm({ ...customForm, [key]: e.target.value })} />
+            </label>
+          ))}
+          <label className="sa-field">Plan expiry
+            <input className="sa-input" type="date" value={customForm.planExpiresAt}
+              onChange={(e) => setCustomForm({ ...customForm, planExpiresAt: e.target.value })} />
+          </label>
+          <label className="sa-field">Payment due date
+            <input className="sa-input" type="date" value={customForm.paymentDueDate}
+              onChange={(e) => setCustomForm({ ...customForm, paymentDueDate: e.target.value })} />
+          </label>
+          <label className="sa-field">Plan note
+            <input className="sa-input" value={customForm.planNote}
+              placeholder="e.g. 12-month contract, invoice monthly"
+              onChange={(e) => setCustomForm({ ...customForm, planNote: e.target.value })} />
+          </label>
+        </div>
+        <button className="sa-btn sa-btn-primary" style={{ marginTop: 14 }} disabled={busy === `custom-${u.id}`}
+          onClick={() => askConfirm('Save custom plan?',
+            `${u.email} moves to a Custom ${customForm.billingType} plan with these limits. Their data stays untouched.`,
+            'Save custom plan', false,
+            () => act({
+              action: 'set-custom-plan', userId: u.id,
+              billingType: customForm.billingType,
+              customDatabases: Number(customForm.customDatabases) || 0,
+              customPeoplePerDb: Number(customForm.customPeoplePerDb) || 0,
+              customLettersPerMonth: Number(customForm.customLettersPerMonth) || 0,
+              letterRatePaise: Number(customForm.letterRatePaise) || 0,
+              planExpiresAt: customForm.planExpiresAt,
+              paymentDueDate: customForm.paymentDueDate,
+              planNote: customForm.planNote,
+            }, `custom-${u.id}`))}>
+          {I.check} Save custom plan
+        </button>
 
         {sectionTitle('Edit profile', undefined, I.pencil)}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 12 }}>

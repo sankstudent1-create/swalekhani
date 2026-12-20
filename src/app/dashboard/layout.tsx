@@ -29,6 +29,7 @@ import {
   IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
   IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut, IconPlus,
+  IconLandmark,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -60,6 +61,8 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
   {
     title: 'ACCOUNT',
     items: [
+      { href: '/dashboard/team', label: 'User Management', Icon: IconUsers },
+      { href: '/dashboard/setup', label: 'Setup', Icon: IconLandmark },
       { href: '/dashboard/credentials', label: 'Credentials', Icon: IconKey },
       { href: '/dashboard/plan', label: 'User Plan', Icon: IconCrown },
       { href: '/dashboard/profile', label: 'My Profile', Icon: IconUser },
@@ -69,6 +72,46 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
     ],
   },
 ];
+
+/**
+ * Team-member scoping (Phase 4): when the signed-in user is an
+ * active member of someone else's workspace, nav shows only the
+ * allotted tabs and the effective owner id is stored in
+ * localStorage 'cd-effective-owner' (+ full context in
+ * 'cd-member-context') for pages to scope their queries. Full
+ * per-page data scoping lands with the Phase 4 migration; the
+ * owner is never affected. Tolerant when cd_team_members does not
+ * exist yet — the query simply errors and the user is the owner.
+ */
+interface MemberContext {
+  ownerId: string;
+  ownerName: string;
+  role: string;
+  departments: string[];
+  permissions: Record<string, boolean>;
+}
+
+const MEMBER_ROLE_LABELS: Record<string, string> = {
+  department_head: 'Department Head',
+  staff: 'Staff',
+  viewer: 'Viewer',
+};
+
+/** Nav href -> permission key a member needs. Missing = owner-only. */
+const MEMBER_NAV_PERMISSION: Record<string, string | null> = {
+  '/dashboard': null, // home always visible
+  '/dashboard/campaigns': 'campaigns',
+  '/dashboard/templates': 'campaigns',
+  '/tools/letterpad-generator': 'campaigns',
+  '/dashboard/databases': 'databases',
+  '/dashboard/people': 'people',
+  '/dashboard/birthdays': 'people',
+  '/dashboard/profiles': 'profiles',
+  '/dashboard/analytics': 'analytics',
+  '/dashboard/support': 'support',
+  '/dashboard/help': null,
+  '/dashboard/profile': null,
+};
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
@@ -80,6 +123,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const [supportBadge, setSupportBadge] = useState(0);
   // Small screens: sidebar becomes a slide-in drawer (see CSS ≤900px).
   const [navOpen, setNavOpen] = useState(false);
+  const [member, setMember] = useState<MemberContext | null>(null);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const isLogin = [
@@ -115,6 +159,58 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         .select('id', { count: 'exact', head: true })
         .eq('status', 'answered')
         .then(({ count }) => { if (alive) setSupportBadge(count ?? 0); });
+      // Team-member check (Phase 4): tolerant if the table is not
+      // there yet. Invited members are activated on first login.
+      (async () => {
+        try {
+          const { data: rows, error } = await supabase
+            .from('cd_team_members')
+            .select('owner_id, role, departments, permissions, status')
+            .or(`user_id.eq.${user.id},email.ilike.${user.email ?? ''}`)
+            .neq('status', 'suspended')
+            .limit(5);
+          if (!alive || error) {
+            try { localStorage.setItem('cd-effective-owner', user.id); } catch {}
+            return;
+          }
+          const mine = (rows ?? []).find((r) => r.owner_id !== user.id);
+          if (!mine) {
+            try {
+              localStorage.setItem('cd-effective-owner', user.id);
+              localStorage.removeItem('cd-member-context');
+            } catch {}
+            return;
+          }
+          if (mine.status === 'invited') {
+            await dashboardApi('/api/team', {
+              method: 'POST',
+              body: JSON.stringify({ action: 'activate' }),
+            }).catch(() => {});
+          }
+          let ownerName = 'your organisation';
+          const { data: ownerProfile } = await supabase
+            .from('cd_profiles')
+            .select('full_name')
+            .eq('id', mine.owner_id)
+            .maybeSingle();
+          if (ownerProfile?.full_name) ownerName = String(ownerProfile.full_name);
+          if (!alive) return;
+          const ctx: MemberContext = {
+            ownerId: String(mine.owner_id),
+            ownerName,
+            role: String(mine.role || 'staff'),
+            departments: Array.isArray(mine.departments) ? mine.departments.map(String) : [],
+            permissions: (mine.permissions ?? {}) as Record<string, boolean>,
+          };
+          setMember(ctx);
+          try {
+            localStorage.setItem('cd-effective-owner', ctx.ownerId);
+            localStorage.setItem('cd-member-context', JSON.stringify(ctx));
+          } catch {}
+        } catch {
+          try { localStorage.setItem('cd-effective-owner', user.id); } catch {}
+        }
+      })();
       if (!sessionStorage.getItem('cd-login-logged')) {
         sessionStorage.setItem('cd-login-logged', '1');
         await supabase.from('cd_profiles').upsert(
@@ -172,6 +268,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     };
   }, [navOpen]);
 
+  // Members landing on an owner-only / not-allotted page (typed URL,
+  // old bookmark) go back to their dashboard home.
+  useEffect(() => {
+    if (!member || isLogin) return;
+    const key = MEMBER_NAV_PERMISSION[pathname];
+    const allowed =
+      pathname === '/dashboard' ||
+      (pathname in MEMBER_NAV_PERMISSION && (key === null || member.permissions[key] === true));
+    if (!allowed && pathname.startsWith('/dashboard')) router.replace('/dashboard');
+  }, [member, pathname, isLogin, router]);
+
   if (isLogin) return <div className={`${styles.shell} ${fontVars}`}>{children}</div>;
   if (checking)
     return (
@@ -191,9 +298,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   async function signOut() {
     sessionStorage.removeItem('cd-login-logged');
     sessionStorage.removeItem('cd-welcome-shown');
+    try { localStorage.removeItem('cd-effective-owner'); localStorage.removeItem('cd-member-context'); } catch {}
     await getDashboardClient().auth.signOut();
     router.replace('/dashboard/login');
   }
+
+  const memberCan = (href: string) => {
+    if (!member) return true;
+    if (!(href in MEMBER_NAV_PERMISSION)) return false; // plan/team/setup/credentials/super-admin: owner-only
+    const key = MEMBER_NAV_PERMISSION[href];
+    return key === null || member.permissions[key] === true;
+  };
+  const visibleGroups = NAV_GROUPS.map((g) => ({
+    ...g,
+    items: g.items.filter((n) => memberCan(n.href)),
+  })).filter((g) => g.items.length > 0);
 
   const navLink = (n: (typeof NAV_GROUPS)[0]['items'][0]) => (
     <Link
@@ -265,7 +384,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </div>
           <p className={styles.sideMotto}>Write once. Reach everyone.</p>
           <div className={styles.sideNavWrap}>
-            {NAV_GROUPS.map((g) => (
+            {visibleGroups.map((g) => (
               <div key={g.title}>
                 <div className={styles.sideSection}>{g.title}</div>
                 <nav className={styles.sideNav}>{g.items.map(navLink)}</nav>
@@ -331,6 +450,22 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Sign out
             </button>
           </div>
+          {member && (
+            <div
+              role="status"
+              style={{
+                margin: '14px 18px 0', padding: '11px 16px', borderRadius: 14,
+                background: '#fff7ed', border: '1.5px solid #fed7aa', color: '#9a3412',
+                fontSize: 13.5, fontWeight: 700, lineHeight: 1.5,
+              }}
+            >
+              Working in {member.ownerName} workspace ·{' '}
+              {MEMBER_ROLE_LABELS[member.role] ?? member.role}
+              {member.departments.length
+                ? ` · ${member.departments.join(', ')}`
+                : ' · All departments'}
+            </div>
+          )}
           <main key={pathname} className={`${styles.mainInner} ${styles.pageIn}`}>{children}</main>
         </div>
       </div>
@@ -342,26 +477,32 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <IconHome size={21} />
           <span>Home</span>
         </Link>
-        <Link
-          href="/dashboard/databases"
-          className={pathname.startsWith('/dashboard/databases') ? styles.bottomActive : ''}
-        >
-          <IconDatabase size={21} />
-          <span>Data</span>
-        </Link>
-        <Link href="/dashboard/campaigns" className={styles.bottomCreate} aria-label="Create campaign">
-          <span className={styles.bottomCreateBtn}>
-            <IconPlus size={24} />
-          </span>
-          <span>Create</span>
-        </Link>
-        <Link
-          href="/dashboard/people"
-          className={pathname.startsWith('/dashboard/people') ? styles.bottomActive : ''}
-        >
-          <IconUsers size={21} />
-          <span>People</span>
-        </Link>
+        {memberCan('/dashboard/databases') && (
+          <Link
+            href="/dashboard/databases"
+            className={pathname.startsWith('/dashboard/databases') ? styles.bottomActive : ''}
+          >
+            <IconDatabase size={21} />
+            <span>Data</span>
+          </Link>
+        )}
+        {memberCan('/dashboard/campaigns') && (
+          <Link href="/dashboard/campaigns" className={styles.bottomCreate} aria-label="Create campaign">
+            <span className={styles.bottomCreateBtn}>
+              <IconPlus size={24} />
+            </span>
+            <span>Create</span>
+          </Link>
+        )}
+        {memberCan('/dashboard/people') && (
+          <Link
+            href="/dashboard/people"
+            className={pathname.startsWith('/dashboard/people') ? styles.bottomActive : ''}
+          >
+            <IconUsers size={21} />
+            <span>People</span>
+          </Link>
+        )}
         <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
           <span className={styles.bottomIconWrap}>
             <IconMenu size={21} />

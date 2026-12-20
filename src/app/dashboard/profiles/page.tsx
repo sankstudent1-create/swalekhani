@@ -23,7 +23,37 @@ const EMPTY = {
   footer_mode: 'manual', footer_image_url: '', footer_html: '',
   header_layout: 'stacked',
   closing_style: 'letter', closing_text: '',
+  department: 'General',
 };
+
+const DEPARTMENTS = ['Loan', 'KYC', 'Customer Management', 'Recovery', 'General'];
+type ProfileRow = CommProfile & { department?: string };
+const deptOf = (p: { department?: string }) => (p.department || 'General').trim() || 'General';
+/** Sender-profile limit by plan (Phase 4). Custom = unlimited. */
+const profileLimitFor = (plan: string) =>
+  plan === 'pro' ? 3 : plan === 'business' || plan === 'custom' ? Infinity : 1;
+
+/** Department picker: preset departments + custom name. */
+function DepartmentSelect({ value, onChange, disabled }: {
+  value: string; onChange: (v: string) => void; disabled?: boolean;
+}) {
+  const custom = !DEPARTMENTS.includes(value);
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <select className={styles.select} style={{ flex: '1 1 170px', width: 'auto' }}
+        value={custom ? '__custom' : value} disabled={disabled} aria-label="Department"
+        onChange={(e) => onChange(e.target.value === '__custom' ? '' : e.target.value)}>
+        {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+        <option value="__custom">Custom department…</option>
+      </select>
+      {custom && (
+        <input className={styles.input} style={{ flex: '1 1 170px', width: 'auto' }}
+          value={value} disabled={disabled} placeholder="Department name, e.g. Deposits"
+          aria-label="Custom department name" onChange={(e) => onChange(e.target.value)} />
+      )}
+    </div>
+  );
+}
 
 /** Which header/footer mode to show when editing a saved profile.
  *  A valid saved mode always wins (the user chose it); only when the
@@ -91,7 +121,15 @@ function signatureToBlackWhite(dataUrl: string, strength: number): Promise<strin
 }
 
 export default function ProfilesPage() {
-  const [profiles, setProfiles] = useState<CommProfile[]>([]);
+  const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+  const [planId, setPlanId] = useState('free');
+  const [deptFilter, setDeptFilter] = useState('All');
+  const [lockedIds, setLockedIds] = useState<Set<string>>(new Set());
+  const [changeReq, setChangeReq] = useState<null | {
+    field: string; oldValue: string; newValue: string; reason: string;
+  }>(null);
+  const [changeBusy, setChangeBusy] = useState(false);
+  const deptNoteShown = useRef(false);
   const [form, setForm] = useState({ ...EMPTY });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -110,12 +148,90 @@ export default function ProfilesPage() {
   const footerHtmlRef = useRef<HTMLInputElement>(null);
 
   async function load() {
-    const { data, error: err } = await getDashboardClient()
+    const supabase = getDashboardClient();
+    const { data, error: err } = await supabase
       .from('cd_communication_profiles')
       .select('*')
       .order('created_at', { ascending: false });
     if (err) setError(err.message);
-    else setProfiles((data as CommProfile[]) ?? []);
+    else setProfiles((data as ProfileRow[]) ?? []);
+    // Plan (sender-profile limit) + which profiles are locked because
+    // letters were already sent with them. Both best-effort.
+    try {
+      const { data: auth } = await supabase.auth.getUser();
+      if (auth.user) {
+        const { data: me } = await supabase.from('cd_profiles')
+          .select('plan').eq('id', auth.user.id).maybeSingle();
+        if (me?.plan) setPlanId(String(me.plan));
+      }
+      const { data: used } = await supabase.from('cd_campaigns')
+        .select('comm_profile_id').not('comm_profile_id', 'is', null).limit(1000);
+      if (used) setLockedIds(new Set(used.map((c) => String(c.comm_profile_id))));
+    } catch { /* limits/lock simply stay at defaults */ }
+  }
+
+  /** Best-effort audit trail — never blocks or breaks the action. */
+  async function audit(action: string, targetId: string, detail: Record<string, unknown>) {
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      await supabase.from('cd_audit_log').insert({
+        owner_id: auth.user.id, actor_id: auth.user.id,
+        actor_email: auth.user.email ?? '', action,
+        target_type: 'comm_profile', target_id: targetId, detail,
+      });
+    } catch { /* audit table may not exist yet */ }
+  }
+
+  const profileLimit = profileLimitFor(planId);
+  const atProfileLimit = profiles.length >= profileLimit;
+  const locked = Boolean(editingId && lockedIds.has(editingId));
+  const original = editingId ? profiles.find((p) => p.id === editingId) : undefined;
+
+  function limitToast() {
+    toast(
+      `Your ${planId === 'pro' ? 'Pro' : 'Free'} plan allows ${profileLimit} sender ` +
+      `profile${profileLimit === 1 ? '' : 's'} and you already have ${profiles.length}. ` +
+      'Upgrade your plan to add another department profile. Existing profiles stay usable.',
+      true
+    );
+  }
+
+  /** Locked-field change -> review queue (cd_change_requests), with a
+   *  support-ticket fallback until the Phase 4 migration runs. */
+  async function submitChangeRequest() {
+    if (!changeReq || !editingId) return;
+    if (!changeReq.newValue.trim()) { toast('Write the new value you want.', true); return; }
+    setChangeBusy(true);
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please log in again.');
+      const { error: err } = await supabase.from('cd_change_requests').insert({
+        owner_id: auth.user.id, requested_by: auth.user.id,
+        requested_by_email: auth.user.email ?? '',
+        target_type: 'comm_profile', target_id: editingId,
+        field: changeReq.field, old_value: changeReq.oldValue,
+        new_value: changeReq.newValue.trim(), reason: changeReq.reason.trim(),
+      });
+      if (err) {
+        const { error: ticketErr } = await supabase.from('cd_support_tickets').insert({
+          user_id: auth.user.id, category: 'change-request',
+          subject: `Change request: ${changeReq.field} (${original?.organisation || original?.name || 'sender profile'})`,
+          message:
+            `Field: ${changeReq.field}\nCurrent: ${changeReq.oldValue || '(empty)'}\n` +
+            `Requested: ${changeReq.newValue.trim()}\nReason: ${changeReq.reason.trim() || '(not given)'}\n` +
+            `Profile ID: ${editingId}`,
+        });
+        if (ticketErr) throw ticketErr;
+      }
+      audit('profile.change_request', editingId, { field: changeReq.field });
+      toast('Change request sent for review. The locked field stays as-is until it is approved.');
+      setChangeReq(null);
+    } catch (err) {
+      toast(humanError(err, 'Could not send the change request.'), true);
+    } finally { setChangeBusy(false); }
   }
   useEffect(() => { load(); }, []);
 
@@ -131,6 +247,7 @@ export default function ProfilesPage() {
       toast('That email address does not look complete. Check it and try again.', true);
       return;
     }
+    if (!editingId && atProfileLimit) { limitToast(); return; }
     setBusy(true); setError(''); setNotice('');
     try {
       const supabase = getDashboardClient();
@@ -143,8 +260,9 @@ export default function ProfilesPage() {
       }
       // Sanitize pasted header/footer HTML at save time too (render
       // paths sanitize again, so older rows are covered either way).
-      const payload = {
+      const payload: Record<string, unknown> = {
         ...form,
+        department: form.department.trim() || 'General',
         name: form.name.trim(),
         organisation: form.organisation.trim(),
         email: form.email.trim(),
@@ -153,6 +271,25 @@ export default function ProfilesPage() {
         user_id: auth.user.id,
         updated_at: new Date().toISOString(),
       };
+      // Locked profile (letters already sent): core identity can
+      // never change through this form, even if the UI is bypassed.
+      // Phone, email and signatory name stay editable.
+      if (locked && original) {
+        Object.assign(payload, {
+          organisation: original.organisation, address: original.address,
+          designation: original.designation,
+          header_mode: detectMode(original.header_mode, original.header_html, original.header_image_url),
+          header_text: original.header_text ?? '', header_html: original.header_html ?? '',
+          header_image_url: original.header_image_url ?? '',
+          header_layout: original.header_layout ?? 'stacked',
+          footer_mode: detectMode(original.footer_mode, original.footer_html, original.footer_image_url),
+          footer_text: original.footer_text ?? '', footer_html: original.footer_html ?? '',
+          footer_image_url: original.footer_image_url ?? '',
+          logo_url: original.logo_url ?? '',
+          logo_position: original.logo_position ?? 'center',
+          logo_size: original.logo_size ?? 'medium',
+        });
+      }
       const write = (body: Record<string, unknown>) =>
         editingId
           ? supabase.from('cd_communication_profiles').update(body)
@@ -160,21 +297,39 @@ export default function ProfilesPage() {
           : supabase.from('cd_communication_profiles').insert(body).select('id');
       let { data: written, error: err } = await write(payload);
       let closingNote = '';
-      if (err && isMissingColumnError(err)) {
-        // Batch-B migration not run yet: save everything else and say
-        // plainly that the closing choice could not be stored.
+      // Tolerant save: drop only the columns the database does not
+      // have yet (closing = batch B, department = phase 4) and retry.
+      for (let attempt = 0; err && isMissingColumnError(err) && attempt < 3; attempt++) {
+        const msg = String((err as { message?: string }).message ?? '');
         const rest: Record<string, unknown> = { ...payload };
-        delete rest.closing_style;
-        delete rest.closing_text;
-        ({ data: written, error: err } = await write(rest));
-        closingNote =
-          ' Note: the closing style was not saved — it needs the one-time database update (dashboard-batch-b-schema.sql). Letters keep the Yours faithfully closing until then.';
+        let droppedDept = false;
+        for (const col of ['department', 'closing_style', 'closing_text']) {
+          if (msg.includes(col) && col in rest) {
+            delete rest[col];
+            if (col === 'department') droppedDept = true;
+            else closingNote =
+              ' Note: the closing style was not saved — it needs the one-time database update (dashboard-batch-b-schema.sql). Letters keep the Yours faithfully closing until then.';
+          }
+        }
+        if (Object.keys(rest).length === Object.keys(payload).length) break;
+        Object.assign(payload, rest);
+        for (const col of ['department', 'closing_style', 'closing_text'])
+          if (!(col in rest)) delete payload[col];
+        ({ data: written, error: err } = await write(payload));
+        if (!err && droppedDept && !deptNoteShown.current) {
+          deptNoteShown.current = true;
+          toast('Profile saved. Department tagging needs the one-time database update (dashboard-phase4-schema.sql) — it will start saving after that.');
+        }
       }
       if (err) throw err;
       // No affected row = nothing was saved (deleted elsewhere or
       // not owned) — never claim success for that.
       if (!written?.length)
         throw new Error('This profile could not be saved — it may have been deleted. Refresh and try again.');
+      audit(editingId ? 'profile.update' : 'profile.create', String(written[0].id), {
+        name: payload.name, organisation: payload.organisation,
+        department: form.department.trim() || 'General', locked,
+      });
       const msg = (editingId ? 'Profile updated.' : 'Profile saved. Use it in any campaign.') + closingNote;
       setNotice(msg);
       toast(editingId ? 'Profile updated.' : 'Profile saved.');
@@ -187,7 +342,8 @@ export default function ProfilesPage() {
     } finally { setBusy(false); }
   }
 
-  async function duplicateProfile(p: CommProfile) {
+  async function duplicateProfile(p: ProfileRow) {
+    if (atProfileLimit) { limitToast(); return; }
     setDupBusy(p.id);
     setError('');
     try {
@@ -220,6 +376,7 @@ export default function ProfilesPage() {
         footer_image_url: p.footer_image_url ?? '',
         footer_html: cleanLetterHtml(p.footer_html || ''),
         header_layout: p.header_layout ?? 'stacked',
+        department: deptOf(p),
         closing_style: p.closing_style ?? 'letter',
         closing_text: p.closing_text ?? '',
         is_default: false,
@@ -227,15 +384,18 @@ export default function ProfilesPage() {
       };
       let { data: inserted, error: err } = await supabase
         .from('cd_communication_profiles').insert(payload).select('id,name').single();
-      if (err && isMissingColumnError(err)) {
-        const rest = { ...payload };
-        delete rest.closing_style;
-        delete rest.closing_text;
+      for (let attempt = 0; err && isMissingColumnError(err) && attempt < 3; attempt++) {
+        const msg = String((err as { message?: string }).message ?? '');
+        let dropped = false;
+        for (const col of ['department', 'closing_style', 'closing_text'])
+          if (msg.includes(col) && col in payload) { delete payload[col]; dropped = true; }
+        if (!dropped) break;
         ({ data: inserted, error: err } = await supabase
-          .from('cd_communication_profiles').insert(rest).select('id,name').single());
+          .from('cd_communication_profiles').insert(payload).select('id,name').single());
       }
       if (err) throw err;
       if (!inserted) throw new Error('Duplicate was not created. Please try again.');
+      audit('profile.duplicate', String(inserted.id), { from: p.id, department: deptOf(p) });
       await load();
       toast(`Duplicated as “${inserted.name}”. It is not the default — edit it to make changes.`);
     } catch (err) {
@@ -250,9 +410,15 @@ export default function ProfilesPage() {
   async function remove(id: string) {
     if (confirmDelete !== id) { setConfirmDelete(id); return; }
     setConfirmDelete('');
+    const victim = profiles.find((p) => p.id === id);
     const { error: err } = await getDashboardClient()
       .from('cd_communication_profiles').delete().eq('id', id);
-    if (err) setError(err.message); else load();
+    if (err) { setError(err.message); toast(humanError(err, 'Could not delete this profile.'), true); }
+    else {
+      audit('profile.delete', id, { name: victim?.name, organisation: victim?.organisation, department: victim ? deptOf(victim) : '' });
+      toast('Profile deleted.');
+      load();
+    }
   }
 
   const set = (k: keyof typeof EMPTY) =>
@@ -297,10 +463,12 @@ export default function ProfilesPage() {
     setForm((f) => ({ ...f, signature_url: bw }));
   }
 
+  const departmentsPresent = Array.from(new Set(profiles.map(deptOf)));
   const shown = profiles.filter((p) => {
+    if (deptFilter !== 'All' && deptOf(p) !== deptFilter) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
-    return `${p.organisation} ${p.name} ${p.designation} ${p.email}`
+    return `${p.organisation} ${p.name} ${p.designation} ${p.email} ${deptOf(p)}`
       .toLowerCase()
       .includes(q);
   });
@@ -334,6 +502,21 @@ export default function ProfilesPage() {
         </div>
       )}
 
+      {profiles.length > 0 && (
+        <div className={styles.filterChips} role="group" aria-label="Filter by department">
+          {['All', ...departmentsPresent].map((d) => (
+            <button key={d} type="button"
+              className={`${styles.filterChip} ${deptFilter === d ? styles.filterChipOn : ''}`}
+              aria-pressed={deptFilter === d} onClick={() => setDeptFilter(d)}>
+              {d === 'All' ? 'All departments' : d}
+            </button>
+          ))}
+          <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'center' }}>
+            {profiles.length} of {profileLimit === Infinity ? 'unlimited' : profileLimit} profiles ({planId})
+          </span>
+        </div>
+      )}
+
       <div className={styles.grid} style={{ marginBottom: 22 }}>
         {shown.map((p) => (
           <div key={p.id} className={styles.card} style={{ minWidth: 0 }}>
@@ -350,6 +533,10 @@ export default function ProfilesPage() {
                 {p.organisation || p.name || 'Profile'}{' '}
                 {p.is_default && (
                   <span className={`${styles.pill} ${styles.pillSuccess}`}>Default</span>
+                )}{' '}
+                <span className={`${styles.pill} ${styles.pillInfo}`}>{deptOf(p)}</span>{' '}
+                {lockedIds.has(p.id) && (
+                  <span className={`${styles.pill} ${styles.pillWarning}`}>Locked — in use</span>
                 )}{' '}
                 <span className={`${styles.pill} ${styles.pillNeutral}`}>
                   {p.closing_style === 'notice'
@@ -397,6 +584,7 @@ export default function ProfilesPage() {
                     header_layout: p.header_layout ?? 'stacked',
                     closing_style: p.closing_style ?? 'letter',
                     closing_text: p.closing_text ?? '',
+                    department: deptOf(p),
                   });
                   setRawSign('');
                   window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' });
@@ -443,10 +631,48 @@ export default function ProfilesPage() {
         <h2 style={{ marginTop: 0, fontSize: 18, fontFamily: 'var(--font-jakarta), sans-serif' }}>
           {editingId ? 'Edit profile' : 'New communication profile'}
         </h2>
+        {locked && (
+          <div style={{
+            background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+            padding: '12px 15px', marginBottom: 16, fontSize: 13.5, lineHeight: 1.6, color: '#92400e',
+            display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center',
+          }}>
+            <span style={{ flex: '1 1 240px' }}>
+              <strong>This profile is locked</strong> because letters were already sent with it.
+              Organisation, address, designation and header/footer cannot change directly —
+              phone, email and signatory name can. For a locked change, send a request for review.
+            </span>
+            <button type="button" className={styles.btnGhost}
+              onClick={() => setChangeReq({
+                field: 'organisation', oldValue: original?.organisation ?? '',
+                newValue: '', reason: '',
+              })}>
+              Request change
+            </button>
+          </div>
+        )}
+        {!editingId && atProfileLimit && (
+          <div className={styles.notice} style={{ marginBottom: 16 }}>
+            <span>
+              Your {planId} plan allows {profileLimit} sender profile{profileLimit === 1 ? '' : 's'} —{' '}
+              <a href="/dashboard/plan">upgrade</a> to add another department profile.
+              Existing profiles stay fully usable.
+            </span>
+          </div>
+        )}
+        <div className={styles.field}>
+          <label className={styles.label}>Department</label>
+          <DepartmentSelect value={form.department}
+            onChange={(v) => setForm((f) => ({ ...f, department: v }))} />
+          <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+            Tag this sender profile to a department (Loan, KYC…). You as owner can use every
+            department; department users only see their allotted ones.
+          </p>
+        </div>
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Organisation</label>
-            <input className={styles.input} value={form.organisation} onChange={set('organisation')} placeholder="e.g. Example Company" />
+            <input className={styles.input} value={form.organisation} onChange={set('organisation')} placeholder="e.g. Example Company" disabled={locked} />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Sender name</label>
@@ -454,7 +680,7 @@ export default function ProfilesPage() {
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Designation</label>
-            <input className={styles.input} value={form.designation} onChange={set('designation')} placeholder="e.g. Chief Executive Officer" />
+            <input className={styles.input} value={form.designation} onChange={set('designation')} placeholder="e.g. Chief Executive Officer" disabled={locked} />
           </div>
         </div>
         <div className={styles.row}>
@@ -468,7 +694,7 @@ export default function ProfilesPage() {
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Address</label>
-            <input className={styles.input} value={form.address} onChange={set('address')} />
+            <input className={styles.input} value={form.address} onChange={set('address')} disabled={locked} />
           </div>
         </div>
 
@@ -478,14 +704,14 @@ export default function ProfilesPage() {
             <input ref={logoRef} type="file" accept="image/*" style={{ display: 'none' }}
               onChange={(e) => e.target.files?.[0] && onLogo(e.target.files[0])} />
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-              <button type="button" className={styles.btnGhost} onClick={() => logoRef.current?.click()}>
+              <button type="button" className={styles.btnGhost} disabled={locked} onClick={() => logoRef.current?.click()}>
                 <IconUpload size={15} /> {form.logo_url ? 'Change logo' : 'Add logo'}
               </button>
               {form.logo_url && (
                 <>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img src={form.logo_url} alt="Logo" style={{ height: 44, objectFit: 'contain' }} />
-                  <button type="button" className={styles.btnGhost}
+                  <button type="button" className={styles.btnGhost} disabled={locked}
                     onClick={() => setForm((f) => ({ ...f, logo_url: '' }))}>Remove</button>
                 </>
               )}
@@ -499,7 +725,7 @@ export default function ProfilesPage() {
                   type="button"
                   className={form.logo_position === pos ? styles.btn : styles.btnGhost}
                   style={{ borderRadius: 999, textTransform: 'capitalize' }}
-                  onClick={() => setForm((f) => ({ ...f, logo_position: pos }))}
+                  disabled={locked} onClick={() => setForm((f) => ({ ...f, logo_position: pos }))}
                 >
                   {pos === 'center' ? 'Centre' : pos}
                 </button>
@@ -511,7 +737,7 @@ export default function ProfilesPage() {
                   type="button"
                   className={form.logo_size === size ? styles.btn : styles.btnGhost}
                   style={{ borderRadius: 999, textTransform: 'capitalize' }}
-                  onClick={() => setForm((f) => ({ ...f, logo_size: size }))}
+                  disabled={locked} onClick={() => setForm((f) => ({ ...f, logo_size: size }))}
                 >
                   {size}
                 </button>
@@ -672,6 +898,7 @@ export default function ProfilesPage() {
                     type="button"
                     role="radio"
                     aria-checked={mode === m}
+                    disabled={locked}
                     onClick={() => setMode(m)}
                     style={{
                       textAlign: 'left', cursor: 'pointer', font: 'inherit',
@@ -697,6 +924,7 @@ export default function ProfilesPage() {
                   </label>
                   <input
                     className={styles.input}
+                    disabled={locked}
                     value={kind === 'header' ? form.header_text : form.footer_text}
                     onChange={(e) =>
                       setForm((f) => ({
@@ -722,6 +950,7 @@ export default function ProfilesPage() {
                   <label className={styles.label}>Arrangement</label>
                   <select
                     className={styles.select}
+                    disabled={locked}
                     value={form.header_layout}
                     onChange={(e) => setForm((f) => ({ ...f, header_layout: e.target.value }))}
                   >
@@ -753,6 +982,7 @@ export default function ProfilesPage() {
                   <button
                     type="button"
                     className={styles.btnGhost}
+                    disabled={locked}
                     onClick={() => (kind === 'header' ? headerImgRef : footerImgRef).current?.click()}
                   >
                     <IconUpload size={15} /> {img ? `Change ${kind} image` : `Upload ${kind} image`}
@@ -764,6 +994,7 @@ export default function ProfilesPage() {
                       <button
                         type="button"
                         className={styles.btnGhost}
+                        disabled={locked}
                         onClick={() =>
                           setForm((f) => ({ ...f, [kind === 'header' ? 'header_image_url' : 'footer_image_url']: '' }))
                         }
@@ -783,6 +1014,7 @@ export default function ProfilesPage() {
                   <textarea
                     className={styles.textarea}
                     rows={5}
+                    disabled={locked}
                     value={html}
                     onChange={(e) =>
                       setForm((f) => ({ ...f, [kind === 'header' ? 'header_html' : 'footer_html']: e.target.value }))
@@ -803,6 +1035,7 @@ export default function ProfilesPage() {
                     type="button"
                     className={styles.btnGhost}
                     style={{ marginTop: 8 }}
+                    disabled={locked}
                     onClick={() => (kind === 'header' ? headerHtmlRef : footerHtmlRef).current?.click()}
                   >
                     <IconUpload size={15} /> Upload .html file
@@ -879,7 +1112,7 @@ export default function ProfilesPage() {
                   {form.organisation || 'Your Organisation'}
                 </div>
                 <div
-                  contentEditable
+                  contentEditable={!locked}
                   suppressContentEditableWarning
                   onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, header_text: v === 'Click to write header line' ? '' : v })); }}
                   style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
@@ -920,7 +1153,7 @@ export default function ProfilesPage() {
                 {form.organisation || 'Your Organisation'}
               </div>
               <div
-                contentEditable
+                contentEditable={!locked}
                 suppressContentEditableWarning
                 onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, header_text: v === 'Click to write header line' ? '' : v })); }}
                 style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
@@ -1000,7 +1233,7 @@ export default function ProfilesPage() {
             )
           ) : (
           <div
-            contentEditable
+            contentEditable={!locked}
             suppressContentEditableWarning
             onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, footer_text: v === 'Click to write footer line' ? '' : v })); }}
             style={{ marginTop: 44, paddingTop: 8, borderTop: '1px solid #e7e5e4', textAlign: 'center', color: '#78716c', fontSize: 11, outline: '1px dashed #fdba74', borderRadius: 6 }}
@@ -1028,6 +1261,69 @@ export default function ProfilesPage() {
           </label>
         </div>
       </form>
+
+      {changeReq && (
+        <div className={styles.modalOverlay} role="dialog" aria-modal="true"
+          aria-label="Request a locked-field change"
+          onClick={() => !changeBusy && setChangeReq(null)}>
+          <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}
+            style={{ width: 'min(520px, 100%)' }}>
+            <h3 style={{ marginTop: 0 }}>Request change — locked profile</h3>
+            <p className={styles.muted}>
+              This goes to the review queue. Nothing changes until it is approved.
+            </p>
+            <div className={styles.field}>
+              <label className={styles.label}>Field</label>
+              <select className={styles.select} value={changeReq.field}
+                onChange={(e) => {
+                  const field = e.target.value;
+                  const olds: Record<string, string> = {
+                    organisation: original?.organisation ?? '',
+                    address: original?.address ?? '',
+                    designation: original?.designation ?? '',
+                    header: original?.header_text || original?.header_mode || '',
+                    footer: original?.footer_text || original?.footer_mode || '',
+                    other: '',
+                  };
+                  setChangeReq({ ...changeReq, field, oldValue: olds[field] ?? '' });
+                }}>
+                <option value="organisation">Organisation</option>
+                <option value="address">Address</option>
+                <option value="designation">Designation</option>
+                <option value="header">Header</option>
+                <option value="footer">Footer</option>
+                <option value="other">Other</option>
+              </select>
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label}>Current value</label>
+              <input className={styles.input} value={changeReq.oldValue} disabled />
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label}>New value wanted *</label>
+              <textarea className={styles.textarea} rows={2} value={changeReq.newValue}
+                onChange={(e) => setChangeReq({ ...changeReq, newValue: e.target.value })}
+                placeholder="Write exactly what it should become" />
+            </div>
+            <div className={styles.field}>
+              <label className={styles.label}>Reason</label>
+              <textarea className={styles.textarea} rows={2} value={changeReq.reason}
+                onChange={(e) => setChangeReq({ ...changeReq, reason: e.target.value })}
+                placeholder="Why is this change needed?" />
+            </div>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+              <button type="button" className={styles.btn} disabled={changeBusy}
+                onClick={submitChangeRequest}>
+                {changeBusy ? 'Sending…' : 'Send for review'}
+              </button>
+              <button type="button" className={styles.btnGhost} disabled={changeBusy}
+                onClick={() => setChangeReq(null)}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </>
   );
 }

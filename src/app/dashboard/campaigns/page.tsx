@@ -12,7 +12,9 @@ import {
   cleanLetterHtml,
   dashboardApi,
   getDashboardClient,
+  fetchLetterBalance,
   logUsage,
+  type LetterBalance,
   mergeFields,
   suggestFilters,
   type Campaign,
@@ -150,6 +152,8 @@ function CampaignBuilder() {
     running: false, stop: false, doneChunks: new Set(),
   });
   const [showWhatsApp, setShowWhatsApp] = useState(false);
+  // Letter credits (Phase 4): null = unknown (never blocks work).
+  const [letterBal, setLetterBal] = useState<LetterBalance | null>(null);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
     { label: string; reason: string; filter: CampaignFilter }[]
@@ -164,6 +168,7 @@ function CampaignBuilder() {
         supabase.from('cd_databases').select('*').order('created_at', { ascending: false }),
         supabase.from('cd_templates').select('*').order('updated_at', { ascending: false }),
       ]);
+      fetchLetterBalance().then((r) => { if (r) setLetterBal(r.balance); }).catch(() => {});
       const cs = (c.data as Campaign[]) ?? [];
       const ps = (p.data as CommProfile[]) ?? [];
       setCampaigns(cs);
@@ -590,6 +595,26 @@ function CampaignBuilder() {
     );
   }
 
+  const emailWhatsappLocked = letterBal !== null && !letterBal.plan.emailWhatsapp;
+
+  function upgradePopup(title: string, body: string) {
+    toast(title, true);
+    setConfirmReq({
+      title,
+      body,
+      confirmLabel: 'See plans & letter packs',
+      onConfirm: () => { window.location.href = '/dashboard/plan'; },
+    });
+  }
+
+  function lockedFeature(feature: string) {
+    upgradePopup(
+      `${feature} is locked on the Free Trial`,
+      `${feature} unlocks on the Pro plan (₹499/month, 1,000 printed letters included). ` +
+        'Your letters and data stay safe — upgrade when you are ready.'
+    );
+  }
+
   async function output(mode: 'print' | 'download') {
     if (!db || recipients.length === 0) {
       setError('Choose a database and make sure at least one person matches your filters.');
@@ -599,6 +624,18 @@ function CampaignBuilder() {
     if (!body.trim()) {
       setError('Write the letter first.');
       toast('Write the letter first', true);
+      return;
+    }
+    // Letter credits: 1 credit per recipient letter. Postpaid/
+    // contract accounts are billed, never blocked. Unknown balance
+    // (offline/pre-migration) never blocks either.
+    if (letterBal && !letterBal.postpaid && recipients.length > letterBal.balance) {
+      upgradePopup(
+        'Not enough letter balance',
+        `This ${mode === 'print' ? 'print' : 'PDF'} needs ${recipients.length.toLocaleString('en-IN')} letters, ` +
+          `but your balance is ${letterBal.balance.toLocaleString('en-IN')}. ` +
+          'Add the ₹199 pack (500 letters) or upgrade your plan — nothing was printed and your data is safe.'
+      );
       return;
     }
     setBusy(mode);
@@ -619,6 +656,7 @@ function CampaignBuilder() {
         a.download = `${(name || 'campaign').replace(/[^\w-]+/g, '-')}-letters.pdf`;
         a.click();
         await logUsage('letters_downloaded', recipients.length);
+        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
         setNotice(`Downloaded ${recipients.length} personalised letters in one PDF.`);
         toast(`PDF downloaded — ${recipients.length} letters`);
       } else {
@@ -631,6 +669,7 @@ function CampaignBuilder() {
           return;
         }
         await logUsage('letters_printed', recipients.length);
+        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
         setNotice(
           `Opened ${recipients.length} letters as a PDF — press Print there for one-click printing of all.`
         );
@@ -670,6 +709,7 @@ function CampaignBuilder() {
    *  double-clicks and retries, and "Retry failed" only re-sends
    *  letters that actually failed. */
   async function openEmailPopup() {
+    if (emailWhatsappLocked) { lockedFeature('Email sending'); return; }
     if (!db || !emailColumn || emailable.length === 0) {
       setError('No selected person has a valid email address. Check the email column in your database.');
       toast('No valid email addresses in the selected people', true);
@@ -872,6 +912,18 @@ function CampaignBuilder() {
         Write once with merge fields like <code>{'{name}'}</code>, attach your data, filter people,
         then print, download or email every personalised letter in one click.
       </p>
+      {letterBal && (
+        <p style={{ margin: '0 0 14px' }}>
+          <Link
+            href="/dashboard/plan"
+            className={`${styles.pill} ${!letterBal.postpaid && letterBal.balance <= Math.max(10, letterBal.included * 0.1) ? styles.pillDanger : styles.pillSuccess}`}
+            style={{ textDecoration: 'none', fontSize: 13.5, padding: '7px 14px' }}
+          >
+            {letterBal.plan.name} · {letterBal.balance.toLocaleString('en-IN')} letters left
+            {letterBal.postpaid ? ' · postpaid billing' : ''}
+          </Link>
+        </p>
+      )}
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}>{notice}</div>}
 
@@ -1891,10 +1943,12 @@ function CampaignBuilder() {
             {recipients.length} letter{recipients.length === 1 ? '' : 's'} ready
           </strong>
           <div className={styles.spacer} />
-          <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5, fontWeight: 600 }}>
-            <input type="checkbox" checked={attachPdf} onChange={(e) => setAttachPdf(e.target.checked)} />
-            Attach PDF in email
-          </label>
+          {!emailWhatsappLocked && (
+            <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5, fontWeight: 600 }}>
+              <input type="checkbox" checked={attachPdf} onChange={(e) => setAttachPdf(e.target.checked)} />
+              Attach PDF in email
+            </label>
+          )}
           <button className={styles.btn} disabled={!!busy} onClick={() => output('print')}>
             {busy === 'print' ? 'Preparing…' : <><IconPrinter size={16} /> Print all ({recipients.length})</>}
           </button>
@@ -1902,10 +1956,17 @@ function CampaignBuilder() {
             {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
           <button className={styles.btn} disabled={!!busy} onClick={openEmailPopup}>
-            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length})</>}
+            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</>}
           </button>
-          <button className={styles.btnGhost} disabled={!!busy} onClick={() => setShowWhatsApp((v) => !v)}>
-            <IconChat size={16} /> WhatsApp ({whatsappable.length})
+          <button
+            className={styles.btnGhost}
+            disabled={!!busy}
+            onClick={() => {
+              if (emailWhatsappLocked) { lockedFeature('WhatsApp sending'); return; }
+              setShowWhatsApp((v) => !v);
+            }}
+          >
+            <IconChat size={16} /> WhatsApp ({whatsappable.length}){emailWhatsappLocked ? ' · Pro' : ''}
           </button>
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}

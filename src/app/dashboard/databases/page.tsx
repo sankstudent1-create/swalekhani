@@ -40,9 +40,34 @@ Alex Brown,male,9000000003,alex.brown@example.com,Example Village,120000,2024-11
 const COLUMN_TYPES: DbColumn['type'][] = ['text', 'number', 'date', 'email', 'phone'];
 const PAGE_SIZE = 25;
 
+const DEPARTMENTS = ['Loan', 'KYC', 'Customer Management', 'Recovery', 'General'];
+type DbRow2 = PeopleDatabase & { department?: string };
+const deptOf = (d: { department?: string }) => (d.department || 'General').trim() || 'General';
+
+/** Department picker: preset departments + custom name. */
+function DepartmentSelect({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  const custom = !DEPARTMENTS.includes(value);
+  return (
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+      <select className={styles.select} style={{ flex: '1 1 170px', width: 'auto' }}
+        value={custom ? '__custom' : value} aria-label="Department"
+        onChange={(e) => onChange(e.target.value === '__custom' ? '' : e.target.value)}>
+        {DEPARTMENTS.map((d) => <option key={d} value={d}>{d}</option>)}
+        <option value="__custom">Custom department…</option>
+      </select>
+      {custom && (
+        <input className={styles.input} style={{ flex: '1 1 170px', width: 'auto' }}
+          value={value} placeholder="Department name, e.g. Deposits"
+          aria-label="Custom department name" onChange={(e) => onChange(e.target.value)} />
+      )}
+    </div>
+  );
+}
+
 interface EditorDraft {
   id: string;
   name: string;
+  department: string;
   columns: DbColumn[];
   rows: DbRow[];
   source: string;
@@ -50,7 +75,10 @@ interface EditorDraft {
 }
 
 export default function DatabasesPage() {
-  const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
+  const [databases, setDatabases] = useState<DbRow2[]>([]);
+  const [newDept, setNewDept] = useState('General');
+  const [deptFilter, setDeptFilter] = useState('All');
+  const deptNoteShown = useRef(false);
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -100,7 +128,7 @@ export default function DatabasesPage() {
       .select('*')
       .order('created_at', { ascending: false });
     if (err) setError(err.message);
-    else setDatabases((data as PeopleDatabase[]) ?? []);
+    else setDatabases((data as DbRow2[]) ?? []);
     const { data: auth } = await supabase.auth.getUser();
     if (auth.user) {
       const { data: profile } = await supabase
@@ -115,6 +143,51 @@ export default function DatabasesPage() {
     load();
   }, []);
 
+  /** Best-effort audit trail — never blocks or breaks the action. */
+  async function audit(action: string, targetId: string, detail: Record<string, unknown>) {
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return;
+      await supabase.from('cd_audit_log').insert({
+        owner_id: auth.user.id, actor_id: auth.user.id,
+        actor_email: auth.user.email ?? '', action,
+        target_type: 'database', target_id: targetId, detail,
+      });
+    } catch { /* audit table may not exist yet */ }
+  }
+
+  function deptMigrationNote() {
+    if (deptNoteShown.current) return;
+    deptNoteShown.current = true;
+    toast('Saved. Department tagging needs the one-time database update (dashboard-phase4-schema.sql) — it will start saving after that.');
+  }
+
+  /** Insert a database row, dropping columns the DB does not have
+   *  yet (department = phase 4, source_url = batch B) and retrying. */
+  async function insertDatabase(base: Record<string, unknown>) {
+    const supabase = getDashboardClient();
+    const body: Record<string, unknown> = { ...base };
+    let droppedDept = false;
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const res = await supabase.from('cd_databases').insert(body).select('*').single();
+      if (!res.error) {
+        if (droppedDept) deptMigrationNote();
+        return res.data as DbRow2;
+      }
+      if (!isMissingColumnError(res.error)) throw res.error;
+      const msg = String((res.error as { message?: string }).message ?? '');
+      let dropped = false;
+      for (const col of ['department', 'source_url', 'source_synced_at'])
+        if (msg.includes(col) && col in body) {
+          delete body[col]; dropped = true;
+          if (col === 'department') droppedDept = true;
+        }
+      if (!dropped) throw res.error;
+    }
+    throw new Error('Could not save this database.');
+  }
+
   function checkDatabaseLimit(additionalPeople = 0): string | null {
     if (databases.length >= plan.databases)
       return `Your ${plan.name} plan allows ${plan.databases} databases and you already have ${databases.length}. Delete one or upgrade your plan to add more.`;
@@ -123,7 +196,7 @@ export default function DatabasesPage() {
     return null;
   }
 
-  function openEditor(db: PeopleDatabase) {
+  function openEditor(db: DbRow2) {
     if (dirty && draft && draft.id !== db.id) {
       setError('You have unsaved changes in the editor below. Save or discard them first, then open another database.');
       return;
@@ -131,6 +204,7 @@ export default function DatabasesPage() {
     setDraft({
       id: db.id,
       name: db.name,
+      department: deptOf(db),
       columns: db.columns.map((c) => ({ ...c })),
       rows: db.rows.map((r) => ({ ...r })),
       source: db.source,
@@ -158,33 +232,27 @@ export default function DatabasesPage() {
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) throw new Error('Please log in again.');
-    const base = {
+    const base: Record<string, unknown> = {
       user_id: auth.user.id,
       name: dbName || 'Imported database',
       source,
       columns,
       rows,
       row_count: rows.length,
+      department: newDept.trim() || 'General',
     };
-    let inserted: PeopleDatabase | null = null;
-    let syncNote = '';
     if (sourceUrl) {
-      const res = await supabase
-        .from('cd_databases')
-        .insert({ ...base, source_url: sourceUrl, source_synced_at: new Date().toISOString() })
-        .select('*')
-        .single();
-      if (res.error && isMissingColumnError(res.error)) {
-        syncNote =
-          ' Note: re-sync needs the one-time database update (dashboard-batch-b-schema.sql) — until then, paste the sheet link again to refresh.';
-      } else if (res.error) throw res.error;
-      else inserted = res.data as PeopleDatabase;
+      base.source_url = sourceUrl;
+      base.source_synced_at = new Date().toISOString();
     }
-    if (!inserted) {
-      const res = await supabase.from('cd_databases').insert(base).select('*').single();
-      if (res.error) throw res.error;
-      inserted = res.data as PeopleDatabase;
-    }
+    const inserted = await insertDatabase(base);
+    const syncNote = sourceUrl && !inserted.source_url
+      ? ' Note: re-sync needs the one-time database update (dashboard-batch-b-schema.sql) — until then, paste the sheet link again to refresh.'
+      : '';
+    audit('database.create', inserted.id, {
+      name: inserted.name, source, people: rows.length,
+      department: newDept.trim() || 'General',
+    });
     await logUsage('database_imported');
     setNotice(
       `Imported ${rows.length} people with ${columns.length} columns (${columns
@@ -248,9 +316,15 @@ export default function DatabasesPage() {
       return;
     }
     setConfirmDelete('');
+    const victim = databases.find((d) => d.id === id);
     const { error: err } = await getDashboardClient().from('cd_databases').delete().eq('id', id);
-    if (err) setError(err.message);
+    if (err) { setError(err.message); toast(humanError(err, 'Could not delete this database.'), true); }
     else {
+      audit('database.delete', id, {
+        name: victim?.name, people: victim?.row_count,
+        department: victim ? deptOf(victim) : '',
+      });
+      toast('Database deleted.');
       if (draft?.id === id) {
         setDraft(null);
         setDirty(false);
@@ -259,7 +333,7 @@ export default function DatabasesPage() {
     }
   }
 
-  async function duplicateDatabase(db: PeopleDatabase) {
+  async function duplicateDatabase(db: DbRow2) {
     const rows = db.rows ?? [];
     const limitError = checkDatabaseLimit(rows.length);
     if (limitError) {
@@ -275,20 +349,16 @@ export default function DatabasesPage() {
       if (!auth.user) throw new Error('Please log in again.');
       // Copy the data, not the sheet link: a duplicate must never be
       // overwritten by re-syncing the original's Google Sheet.
-      const { data: inserted, error: err } = await supabase
-        .from('cd_databases')
-        .insert({
-          user_id: auth.user.id,
-          name: `${db.name} (copy)`,
-          source: db.source,
-          columns: db.columns.map((c) => ({ ...c })),
-          rows: rows.map((r) => ({ ...r })),
-          row_count: rows.length,
-        })
-        .select('id,name')
-        .single();
-      if (err) throw err;
-      if (!inserted) throw new Error('Duplicate was not created. Please try again.');
+      const inserted = await insertDatabase({
+        user_id: auth.user.id,
+        name: `${db.name} (copy)`,
+        source: db.source,
+        columns: db.columns.map((c) => ({ ...c })),
+        rows: rows.map((r) => ({ ...r })),
+        row_count: rows.length,
+        department: deptOf(db),
+      });
+      audit('database.duplicate', inserted.id, { from: db.id, department: deptOf(db) });
       await load();
       toast(`Duplicated as “${inserted.name}” — ${rows.length.toLocaleString('en-IN')} people copied.`);
     } catch (err) {
@@ -310,6 +380,7 @@ export default function DatabasesPage() {
           setDraft({
             id: original.id,
             name: original.name,
+            department: deptOf(original),
             columns: original.columns.map((c) => ({ ...c })),
             rows: original.rows.map((r) => ({ ...r })),
             source: original.source,
@@ -372,24 +443,23 @@ export default function DatabasesPage() {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
-      const { data: inserted, error: err } = await supabase
-        .from('cd_databases')
-        .insert({
-          user_id: auth.user.id,
-          name: manualName.trim(),
-          source: 'manual',
-          columns,
-          rows: [],
-          row_count: 0,
-        })
-        .select('*')
-        .single();
-      if (err) throw err;
+      const inserted = await insertDatabase({
+        user_id: auth.user.id,
+        name: manualName.trim(),
+        source: 'manual',
+        columns,
+        rows: [],
+        row_count: 0,
+        department: newDept.trim() || 'General',
+      });
+      audit('database.create', inserted.id, {
+        name: inserted.name, source: 'manual', department: newDept.trim() || 'General',
+      });
       setNotice(`Database “${manualName.trim()}” created. Add people in the editor below, then Save.`);
       setManualName('');
       setShowManual(false);
       await load();
-      openEditor(inserted as PeopleDatabase);
+      openEditor(inserted);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create database.');
     } finally {
@@ -428,7 +498,7 @@ export default function DatabasesPage() {
     }
   }
 
-  async function resync(db: PeopleDatabase) {
+  async function resync(db: DbRow2) {
     if (!db.source_url) return;
     if (confirmResync !== db.id) {
       setConfirmResync(db.id);
@@ -468,6 +538,7 @@ export default function DatabasesPage() {
           .eq('id', db.id));
       }
       if (err) throw err;
+      audit('database.resync', db.id, { name: db.name, people: rows.length, department: deptOf(db) });
       setNotice(`Re-synced “${db.name}”: now ${rows.length} people, ${columns.length} columns.`);
       if (draft?.id === db.id) setDirty(false);
       await load();
@@ -520,17 +591,27 @@ export default function DatabasesPage() {
           `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total. Remove some rows or upgrade your plan.`
         );
       const columns = draft.columns.map((c) => ({ ...c, label: c.label.trim() }));
-      const { error: err } = await getDashboardClient()
-        .from('cd_databases')
-        .update({
-          name: draft.name.trim(),
-          columns,
-          rows: draft.rows,
-          row_count: draft.rows.length,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', draft.id);
+      const updateBody: Record<string, unknown> = {
+        name: draft.name.trim(),
+        columns,
+        rows: draft.rows,
+        row_count: draft.rows.length,
+        department: draft.department.trim() || 'General',
+        updated_at: new Date().toISOString(),
+      };
+      let { error: err } = await getDashboardClient()
+        .from('cd_databases').update(updateBody).eq('id', draft.id);
+      if (err && isMissingColumnError(err)) {
+        delete updateBody.department;
+        ({ error: err } = await getDashboardClient()
+          .from('cd_databases').update(updateBody).eq('id', draft.id));
+        if (!err) deptMigrationNote();
+      }
       if (err) throw err;
+      audit('database.update', draft.id, {
+        name: draft.name.trim(), people: draft.rows.length,
+        department: draft.department.trim() || 'General',
+      });
       setDraft({ ...draft, name: draft.name.trim(), columns });
       setDirty(false);
       setNotice(`Saved “${draft.name.trim()}” — ${draft.rows.length} people, ${columns.length} columns.`);
@@ -542,8 +623,12 @@ export default function DatabasesPage() {
     }
   }
 
+  const departmentsPresent = Array.from(new Set(databases.map(deptOf)));
   const shown = databases.filter(
-    (db) => !search.trim() || db.name.toLowerCase().includes(search.trim().toLowerCase())
+    (db) =>
+      (deptFilter === 'All' || deptOf(db) === deptFilter) &&
+      (!search.trim() ||
+        `${db.name} ${deptOf(db)}`.toLowerCase().includes(search.trim().toLowerCase()))
   );
 
   return (
@@ -586,6 +671,14 @@ export default function DatabasesPage() {
 
       <div className={styles.card} style={{ marginBottom: 22 }}>
         <h2 style={{ marginTop: 0, fontSize: 18 }}>Add a database</h2>
+        <div className={styles.field}>
+          <label className={styles.label}>Department for the new database</label>
+          <DepartmentSelect value={newDept} onChange={setNewDept} />
+          <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+            Tag it to a department (Loan, KYC…). You as owner can use every department;
+            department users only see their allotted ones. You can change it later in the editor.
+          </p>
+        </div>
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Database name (optional)</label>
@@ -782,6 +875,18 @@ export default function DatabasesPage() {
         </div>
       )}
 
+      {databases.length > 0 && (
+        <div className={styles.filterChips} role="group" aria-label="Filter by department">
+          {['All', ...departmentsPresent].map((d) => (
+            <button key={d} type="button"
+              className={`${styles.filterChip} ${deptFilter === d ? styles.filterChipOn : ''}`}
+              aria-pressed={deptFilter === d} onClick={() => setDeptFilter(d)}>
+              {d === 'All' ? 'All departments' : d}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className={styles.grid} style={{ marginBottom: 22 }}>
         {shown.map((db) => (
           <div
@@ -796,6 +901,7 @@ export default function DatabasesPage() {
               </span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.columns.length} columns</span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.source.toUpperCase()}</span>
+              <span className={`${styles.pill} ${styles.pillInfo}`}>{deptOf(db)}</span>
               {db.source_url && (
                 <span className={`${styles.pill} ${styles.pillSuccess}`}>
                   <IconLink size={11} /> linked sheet
@@ -901,9 +1007,12 @@ export default function DatabasesPage() {
         {databases.length > 0 && shown.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
             <BrandLogo size={72} />
-            <p style={{ margin: '12px 0 16px' }}>No database matches “{search}”.</p>
-            <button className={styles.btnGhost} onClick={() => setSearch('')}>
-              Clear search
+            <p style={{ margin: '12px 0 16px' }}>
+              No database matches{search ? ` “${search}”` : ''}
+              {deptFilter !== 'All' ? ` in ${deptFilter}` : ''}.
+            </p>
+            <button className={styles.btnGhost} onClick={() => { setSearch(''); setDeptFilter('All'); }}>
+              Clear search + department
             </button>
           </div>
         )}
@@ -921,6 +1030,11 @@ export default function DatabasesPage() {
                 value={draft.name}
                 onChange={(e) => editDraft({ ...draft, name: e.target.value })}
               />
+            </div>
+            <div className={styles.field} style={{ flex: '1 1 220px', marginBottom: 0 }}>
+              <label className={styles.label}>Department</label>
+              <DepartmentSelect value={draft.department}
+                onChange={(v) => editDraft({ ...draft, department: v })} />
             </div>
             <span className={`${styles.pill} ${dirty ? styles.pillWarning : styles.pillSuccess}`} style={{ marginBottom: 12 }}>
               {dirty ? 'Unsaved changes' : 'All changes saved'}

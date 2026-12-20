@@ -731,6 +731,28 @@ const STYLES = `
 @media (prefers-reduced-motion:reduce){
   .sa-side,.sa-nav-backdrop{transition:none!important;animation:none!important}
 }
+/* iPhone 12 mini / compact phones (375px): fluid type, compact bar,
+   truncation guards, no iOS text auto-inflation. */
+.sa-root{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+.sa-mobilebar-title{flex:1 1 auto;overflow:hidden}
+.sa-mobilebar-title b,.sa-mobilebar-title span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:900px){
+  .sa-head h1{font-size:clamp(22px,6vw,25px);line-height:1.18}
+  .sa-head p{font-size:clamp(13.5px,3.8vw,14.5px)}
+  .sa-stat-value{font-size:clamp(24px,7vw,27px)}
+}
+@media (max-width:430px){
+  .sa-mobilebar{gap:8px;padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+  .sa-menu-btn{width:42px;height:42px;border-radius:12px}
+  .sa-mobilebar img{width:34px;height:34px}
+  .sa-mobilebar-title b{font-size:15px}
+  .sa-mobilebar-section{font-size:11.5px;padding:5px 10px}
+  .sa-main{padding-left:calc(10px + env(safe-area-inset-left));padding-right:calc(10px + env(safe-area-inset-right))}
+  .sa-card{padding:16px 14px}
+  .sa-btn{min-height:44px;padding:10px 16px}
+  .sa-search{padding:0 13px}
+  .sa-search input{padding:11px 0}
+}
 `;
 
 export default function SuperAdminPage() {

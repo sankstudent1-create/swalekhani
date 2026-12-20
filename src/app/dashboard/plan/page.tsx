@@ -247,7 +247,8 @@ export default function PlanPage() {
         </div>
       </div>
 
-      <div className={styles.grid}>
+      <p className={styles.planSwipeHint}>← Swipe to compare plans →</p>
+      <div className={styles.planSwipe}>
         {CD_PLANS.map((p) => {
           const isCurrent = p.id === current.id;
           const isUpgrade = (PLAN_RANK[p.id] ?? 0) > (PLAN_RANK[current.id] ?? 0);

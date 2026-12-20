@@ -142,6 +142,9 @@ function CampaignBuilder() {
   const [visibleCampaignCount, setVisibleCampaignCount] = useState(5);
   // Campaign accordion: one campaign expanded at a time.
   const [expandedCampaignId, setExpandedCampaignId] = useState<string | null>(null);
+  // Saved campaigns stay collapsed behind a picker — the wizard is
+  // the job, the list is only opened when the user asks for it.
+  const [showCampaignList, setShowCampaignList] = useState(false);
   const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
   const emailRunRef = useRef<{ running: boolean; stop: boolean; doneChunks: Set<number> }>({
     running: false, stop: false, doneChunks: new Set(),
@@ -304,8 +307,13 @@ function CampaignBuilder() {
       updated_at: new Date().toISOString(),
     };
     if (campaignId) {
-      const { error: err } = await supabase.from('cd_campaigns').update(payload).eq('id', campaignId);
+      const { data: updated, error: err } = await supabase
+        .from('cd_campaigns')
+        .update(payload)
+        .eq('id', campaignId)
+        .select('id');
       if (err) throw err;
+      if (!updated?.length) throw new Error('Campaign not found — it may have been deleted.');
       return campaignId;
     }
     const { data, error: err } = await supabase
@@ -325,13 +333,15 @@ function CampaignBuilder() {
     try {
       await save();
       setNotice('Campaign saved.');
+      toast('Campaign saved');
       const { data } = await getDashboardClient()
         .from('cd_campaigns')
         .select('*')
         .order('updated_at', { ascending: false });
       setCampaigns((data as Campaign[]) ?? []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      setError(humanError(err, 'Could not save the campaign.'));
+      toast(humanError(err, 'Could not save the campaign.'), true);
     } finally {
       setBusy('');
     }
@@ -340,6 +350,7 @@ function CampaignBuilder() {
   async function aiWrite() {
     if (!aiPrompt.trim()) {
       setError('Tell the AI what letter to write, e.g. “loan reminder for defaulters, polite but firm”.');
+      toast('Describe the letter for AI first', true);
       return;
     }
     setBusy('ai');
@@ -407,8 +418,10 @@ function CampaignBuilder() {
       const hasName = db?.columns.some((c) => c.key === 'name');
       setBody([hasName ? 'Dear {name},' : 'Dear Sir/Madam,', cleaned].filter(Boolean).join('\n\n'));
       setNotice('AI letter ready — check the merge fields, then preview.');
+      toast('AI letter ready');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'AI generation failed.');
+      setError(humanError(err, 'AI generation failed. Please try again.'));
+      toast(humanError(err, 'AI generation failed.'), true);
     } finally {
       setBusy('');
     }
@@ -418,6 +431,7 @@ function CampaignBuilder() {
     const tplName = templateName.trim() || name.trim() || 'My template';
     if (!subject.trim() && !body.trim()) {
       setError('Write the letter first, then save it as a template.');
+      toast('Write the letter first, then save it as a template', true);
       return;
     }
     setBusy('template');
@@ -579,10 +593,12 @@ function CampaignBuilder() {
   async function output(mode: 'print' | 'download') {
     if (!db || recipients.length === 0) {
       setError('Choose a database and make sure at least one person matches your filters.');
+      toast('Choose a database with matching people first', true);
       return;
     }
     if (!body.trim()) {
       setError('Write the letter first.');
+      toast('Write the letter first', true);
       return;
     }
     setBusy(mode);
@@ -604,16 +620,26 @@ function CampaignBuilder() {
         a.click();
         await logUsage('letters_downloaded', recipients.length);
         setNotice(`Downloaded ${recipients.length} personalised letters in one PDF.`);
+        toast(`PDF downloaded — ${recipients.length} letters`);
       } else {
-        window.open(url, '_blank');
+        const win = window.open(url, '_blank');
+        if (!win) {
+          setError(
+            'Your browser blocked the print popup. Allow popups for this site, then tap Print again — or use Download PDF.'
+          );
+          toast('Print popup blocked — allow popups or download the PDF', true);
+          return;
+        }
         await logUsage('letters_printed', recipients.length);
         setNotice(
           `Opened ${recipients.length} letters as a PDF — press Print there for one-click printing of all.`
         );
+        toast(`Print PDF opened — ${recipients.length} letters`);
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the PDF.');
+      setError(humanError(err, 'Could not create the PDF.'));
+      toast(humanError(err, 'Could not create the PDF.'), true);
     } finally {
       setBusy('');
     }
@@ -646,10 +672,12 @@ function CampaignBuilder() {
   async function openEmailPopup() {
     if (!db || !emailColumn || emailable.length === 0) {
       setError('No selected person has a valid email address. Check the email column in your database.');
+      toast('No valid email addresses in the selected people', true);
       return;
     }
     if (!body.trim()) {
       setError('Write the letter first.');
+      toast('Write the letter first', true);
       return;
     }
     setError('');
@@ -769,7 +797,8 @@ function CampaignBuilder() {
         }
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Email sending failed.');
+      setError(humanError(err, 'Email sending failed.'));
+      toast(humanError(err, 'Email sending failed.'), true);
       stopped = true;
     } finally {
       emailRunRef.current.running = false;
@@ -783,11 +812,18 @@ function CampaignBuilder() {
             }
           : j
       );
-      if (sent > 0)
+      if (sent > 0) {
         setNotice(
           `Emailed ${sent} personalised letter${sent === 1 ? '' : 's'}` +
             (failed ? ` — ${failed} failed (see the popup / Analytics email log).` : '. All delivered to SMTP.')
         );
+        toast(
+          failed ? `Emailed ${sent} letters — ${failed} failed` : `Emailed ${sent} letters successfully`,
+          failed > 0
+        );
+      } else if (failed > 0) {
+        toast(`Email failed for ${failed} letter${failed === 1 ? '' : 's'} — see the popup`, true);
+      }
     }
   }
 
@@ -818,9 +854,11 @@ function CampaignBuilder() {
       setAiSuggestions(result.suggestions);
       if (!result.insights.length && !result.suggestions.length) {
         setNotice('AI found no strong patterns in this data yet.');
+        toast('AI analysis done — no strong patterns yet');
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'AI analysis failed.');
+      setError(humanError(err, 'AI analysis failed.'));
+      toast(humanError(err, 'AI analysis failed.'), true);
     } finally {
       setBusy('');
     }
@@ -878,9 +916,46 @@ function CampaignBuilder() {
           setOpenGroups(current);
         };
         return (
-          <div className={styles.card} style={{ marginBottom: 18, padding: '16px 18px' }}>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginBottom: 12 }}>
-              <strong style={{ fontSize: 15 }}>My campaigns ({campaigns.length})</strong>
+          <div className={styles.card} style={{ marginBottom: 18, padding: '14px 16px' }}>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+              <select
+                className={styles.select}
+                style={{ flex: '1 1 220px', minHeight: 48 }}
+                value={campaignId ?? ''}
+                aria-label="Choose an older campaign"
+                onChange={(e) => {
+                  const chosen = campaigns.find((c) => c.id === e.target.value);
+                  if (chosen) {
+                    loadCampaign(chosen);
+                    setExpandedCampaignId(chosen.id);
+                    toast(`Campaign “${chosen.name}” opened`);
+                  }
+                }}
+              >
+                <option value="">Choose an older campaign…</option>
+                {campaigns.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name} · {c.status} · {fmtDate(c.updated_at || c.created_at)}
+                  </option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className={styles.btnGhost}
+                style={{ minHeight: 48 }}
+                aria-expanded={showCampaignList}
+                onClick={() => setShowCampaignList((v) => !v)}
+              >
+                My campaigns ({campaigns.length}) {showCampaignList ? '▴' : '▾'}
+              </button>
+              <button type="button" className={styles.btn} style={{ minHeight: 48 }} onClick={() => { newCampaign(); toast('New campaign started'); }}>
+                <IconPlus size={15} /> New campaign
+              </button>
+            </div>
+            {showCampaignList && (
+            <>
+            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', margin: '14px 0 12px' }}>
+              <strong style={{ fontSize: 15 }}>All my campaigns</strong>
               <div className={styles.spacer} />
               <div style={{ position: 'relative', flex: '1 1 200px', maxWidth: 320 }}>
                 <input
@@ -1065,6 +1140,8 @@ function CampaignBuilder() {
                 )}
               </div>
             )}
+            </>
+            )}
           </div>
         );
       })()}
@@ -1116,74 +1193,6 @@ function CampaignBuilder() {
               <s.Icon size={15} /> {s.label}
             </button>
           ))}
-        </div>
-        {templates.length > 0 && (
-          <div style={{ marginBottom: 14 }}>
-            <div className={styles.muted} style={{ fontWeight: 650, marginBottom: 8 }}>
-              My templates library
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              {templates.map((t) => (
-                <span key={t.id} style={{ display: 'inline-flex', gap: 2, alignItems: 'center' }}>
-                  <button
-                    className={styles.chip}
-                    title={`${t.category} · ${t.lang.toUpperCase()}`}
-                    onClick={() => {
-                      setSubject(t.subject);
-                      setBody(t.body);
-                      if (t.lang === 'hi' || t.lang === 'mr' || t.lang === 'en') setLetterLang(t.lang);
-                      setEditingTemplateId(t.id);
-                      setTemplateName(t.name);
-                      setTemplateCategory(t.category || 'General');
-                      setNotice(`Template “${t.name}” loaded. Saving updates this template.`);
-                    }}
-                  >
-                    {t.name} · {t.category}
-                  </button>
-                  <button
-                    className={styles.btnGhost}
-                    style={{ padding: '4px 8px', borderRadius: 999 }}
-                    title="Delete template"
-                    aria-label={`Delete template ${t.name}`}
-                    onClick={() => deleteTemplate(t)}
-                  >
-                    <IconX size={13} />
-                  </button>
-                </span>
-              ))}
-            </div>
-          </div>
-        )}
-        <div className={styles.row} style={{ alignItems: 'end', marginBottom: 14 }}>
-          <div className={styles.field} style={{ marginBottom: 0 }}>
-            <label className={styles.label}>{editingTemplateId ? 'Editing saved template' : 'Save this letter as template'}</label>
-            <input
-              className={styles.input}
-              value={templateName}
-              onChange={(e) => setTemplateName(e.target.value)}
-              placeholder="Template name, e.g. Loan reminder — final"
-            />
-          </div>
-          <div className={styles.field} style={{ marginBottom: 0, maxWidth: 190 }}>
-            <label className={styles.label}>Category</label>
-            <select
-              className={styles.select}
-              value={templateCategory}
-              onChange={(e) => setTemplateCategory(e.target.value)}
-            >
-              {[...new Set(['General', 'Loan & Bank', 'Birthday', 'Fees', 'Invitation', 'Welcome', 'Thank You', 'Notice', templateCategory])].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
-          </div>
-          <button className={styles.btnGhost} onClick={() => saveTemplate()} disabled={busy === 'template'}>
-            {busy === 'template' ? 'Saving…' : editingTemplateId ? <><IconPencil size={14} /> Update template</> : 'Save template'}
-          </button>
-          {editingTemplateId && (
-            <button className={styles.btnGhost} onClick={() => saveTemplate(true)} disabled={busy === 'template'}>
-              Save as new copy
-            </button>
-          )}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
           <span className={styles.muted} style={{ fontWeight: 650 }}>Letter language:</span>
@@ -1246,6 +1255,93 @@ function CampaignBuilder() {
             ))}
           </div>
         )}
+        <details
+          style={{
+            marginTop: 16, border: '1px solid var(--cd-border)', borderRadius: 16,
+            padding: '4px 16px 14px', background: 'var(--cd-surface-2)',
+          }}
+        >
+          <summary
+            style={{
+              cursor: 'pointer', fontWeight: 750, fontSize: 14.5,
+              minHeight: 48, display: 'flex', alignItems: 'center',
+            }}
+          >
+            Save / reuse this letter{templates.length ? ` · ${templates.length} saved template${templates.length === 1 ? '' : 's'}` : ''}
+          </summary>
+          <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 13 }}>
+            Save this letter as a template to reuse it, or load one of your saved templates.
+          </p>
+        {templates.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <div className={styles.muted} style={{ fontWeight: 650, marginBottom: 8 }}>
+              My templates library
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {templates.map((t) => (
+                <span key={t.id} style={{ display: 'inline-flex', gap: 2, alignItems: 'center' }}>
+                  <button
+                    className={styles.chip}
+                    title={`${t.category} · ${t.lang.toUpperCase()}`}
+                    onClick={() => {
+                      setSubject(t.subject);
+                      setBody(t.body);
+                      if (t.lang === 'hi' || t.lang === 'mr' || t.lang === 'en') setLetterLang(t.lang);
+                      setEditingTemplateId(t.id);
+                      setTemplateName(t.name);
+                      setTemplateCategory(t.category || 'General');
+                      setNotice(`Template “${t.name}” loaded. Saving updates this template.`);
+                      toast(`Template “${t.name}” loaded`);
+                    }}
+                  >
+                    {t.name} · {t.category}
+                  </button>
+                  <button
+                    className={styles.btnGhost}
+                    style={{ padding: '4px 8px', borderRadius: 999 }}
+                    title="Delete template"
+                    aria-label={`Delete template ${t.name}`}
+                    onClick={() => deleteTemplate(t)}
+                  >
+                    <IconX size={13} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className={styles.row} style={{ alignItems: 'end', marginBottom: 14 }}>
+          <div className={styles.field} style={{ marginBottom: 0 }}>
+            <label className={styles.label}>{editingTemplateId ? 'Editing saved template' : 'Save this letter as template'}</label>
+            <input
+              className={styles.input}
+              value={templateName}
+              onChange={(e) => setTemplateName(e.target.value)}
+              placeholder="Template name, e.g. Loan reminder — final"
+            />
+          </div>
+          <div className={styles.field} style={{ marginBottom: 0, maxWidth: 190 }}>
+            <label className={styles.label}>Category</label>
+            <select
+              className={styles.select}
+              value={templateCategory}
+              onChange={(e) => setTemplateCategory(e.target.value)}
+            >
+              {[...new Set(['General', 'Loan & Bank', 'Birthday', 'Fees', 'Invitation', 'Welcome', 'Thank You', 'Notice', templateCategory])].map((c) => (
+                <option key={c}>{c}</option>
+              ))}
+            </select>
+          </div>
+          <button className={styles.btnGhost} onClick={() => saveTemplate()} disabled={busy === 'template'}>
+            {busy === 'template' ? 'Saving…' : editingTemplateId ? <><IconPencil size={14} /> Update template</> : 'Save template'}
+          </button>
+          {editingTemplateId && (
+            <button className={styles.btnGhost} onClick={() => saveTemplate(true)} disabled={busy === 'template'}>
+              Save as new copy
+            </button>
+          )}
+        </div>
+        </details>
       </div>
 
       <div className={styles.wizardNav}>
@@ -1306,9 +1402,22 @@ function CampaignBuilder() {
 
         {db && (
           <>
-            <h3 style={{ fontSize: 15, margin: '10px 0 8px' }}>
-              Conditions — {recipients.length} of {db.row_count} people selected
-            </h3>
+            <details
+              open={filters.length > 0}
+              style={{
+                marginTop: 10, border: '1px solid var(--cd-border)', borderRadius: 16,
+                padding: '4px 16px 14px', background: 'var(--cd-surface-2)',
+              }}
+            >
+              <summary
+                style={{
+                  cursor: 'pointer', fontWeight: 750, fontSize: 14.5,
+                  minHeight: 48, display: 'flex', alignItems: 'center',
+                }}
+              >
+                Filters &amp; conditions — {recipients.length} of {db.row_count} people selected
+                {filters.length ? ` · ${filters.length} filter${filters.length === 1 ? '' : 's'} on` : ' · tap to narrow the list'}
+              </summary>
             {suggestions.length > 0 && (
               <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 12 }}>
                 <span className={styles.muted} style={{ alignSelf: 'center', display: 'inline-flex', gap: 5, alignItems: 'center' }}><IconSparkles size={14} /> Smart suggestions:</span>
@@ -1415,12 +1524,14 @@ function CampaignBuilder() {
             ))}
             <button
               className={`${styles.btnGhost} ${styles.btnSmall}`}
+              style={{ minHeight: 44 }}
               onClick={() =>
                 setFilters((f) => [...f, { column: db.columns[0]?.key ?? '', op: 'eq', value: '' }])
               }
             >
               <IconPlus size={14} /> Add condition
             </button>
+            </details>
           </>
         )}
       </div>
@@ -1821,6 +1932,9 @@ function CampaignBuilder() {
                       if (!body.trim()) {
                         e.preventDefault();
                         setError('Write the letter first.');
+                        toast('Write the letter first', true);
+                      } else {
+                        toast('Opening WhatsApp with the letter ready');
                       }
                     }}
                   >
@@ -1997,6 +2111,7 @@ function CampaignBuilder() {
                         onClick={() => {
                           emailRunRef.current.stop = true;
                           setNotice('Sending will stop after the current batch of 10 finishes.');
+                          toast('Sending will stop after this batch');
                         }}
                       >
                         Stop after this batch

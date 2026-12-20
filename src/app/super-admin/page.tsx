@@ -230,6 +230,36 @@ function BrandLogo({ size = 92 }: { size?: number }) {
 }
 
 /* Animated count-up number (instant if user prefers reduced motion). */
+/** Profile photo when the user has one, initial letter otherwise. */
+function Avatar({ photo, label, size = 36, round = 11 }: {
+  photo?: string; label: string; size?: number; round?: number;
+}) {
+  const [broken, setBroken] = useState(false);
+  const initial = (label.trim()[0] || 'U').toUpperCase();
+  if (photo && !broken) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={photo}
+        alt=""
+        width={size}
+        height={size}
+        onError={() => setBroken(true)}
+        style={{
+          width: size, height: size, flex: 'none', borderRadius: round,
+          objectFit: 'cover', display: 'block', background: '#fdeadd',
+          border: '1px solid var(--sa-border-soft, #f3ecdd)',
+        }}
+      />
+    );
+  }
+  return (
+    <span className="sa-avatar" style={{ width: size, height: size, borderRadius: round }} aria-hidden="true">
+      {initial}
+    </span>
+  );
+}
+
 function CountUp({ value }: { value: number }) {
   const [shown, setShown] = useState(0);
   const raf = useRef(0);
@@ -532,6 +562,7 @@ const STYLES = `
 .sa-icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--sa-border);background:var(--sa-surface);cursor:pointer;color:var(--sa-muted);transition:all .15s ease;flex:none}
 .sa-icon-btn:hover{color:var(--sa-danger);border-color:#fecaca;background:#fff5f5}
 .sa-icon-btn.safe:hover{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring);background:var(--sa-accent-soft)}
+.sa-counts{display:block;font-size:11px;color:var(--sa-muted);margin-top:4px;line-height:1.35}
 .sa-cal2{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
 .sa-cal2-day{min-height:86px;border-radius:14px;padding:8px;min-width:0;background:var(--sa-soft);border:1px solid var(--sa-border-soft);cursor:pointer;text-align:left;font-family:inherit;color:var(--sa-text);transition:transform .15s ease,border-color .15s ease}
 .sa-cal2-day:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring)}
@@ -754,6 +785,61 @@ const STYLES = `
   .sa-search{padding:0 13px}
   .sa-search input{padding:11px 0}
 }
+
+/* ── Overhaul: toasts, conversation popup, user cards, calendar ── */
+.sa-inner{max-width:1400px}
+.sa-toasts{position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(18px + env(safe-area-inset-bottom));z-index:200;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  width:min(460px,calc(100vw - 24px));pointer-events:none}
+.sa-toast{pointer-events:auto;width:100%;padding:13px 16px;border-radius:16px;
+  background:#1c2434;color:#fff;font-size:14px;font-weight:650;line-height:1.45;
+  box-shadow:0 16px 40px rgba(15,23,42,.32);display:flex;gap:10px;align-items:flex-start;
+  animation:sa-in .25s ease both}
+.sa-toast.err{background:#7f1d1d}
+.sa-toast svg{flex:none;margin-top:1px}
+.sa-convo-overlay{position:fixed;inset:0;z-index:120;background:rgba(28,36,52,.48);
+  backdrop-filter:blur(3px);display:grid;place-items:center;padding:20px;animation:sa-fade .2s ease both}
+.sa-convo{background:var(--sa-bg);border-radius:24px;width:min(680px,100%);
+  max-height:min(88dvh,900px);display:flex;flex-direction:column;overflow:hidden;
+  box-shadow:0 34px 90px rgba(15,23,42,.4);animation:sa-in .28s cubic-bezier(.22,.9,.3,1) both}
+.sa-convo-head{display:flex;gap:12px;align-items:flex-start;padding:18px 20px 14px;
+  border-bottom:1px solid var(--sa-border-soft);background:var(--sa-surface)}
+.sa-convo-body{overflow-y:auto;padding:16px 20px;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.sa-convo-foot{padding:14px 20px calc(14px + env(safe-area-inset-bottom));
+  border-top:1px solid var(--sa-border-soft);background:var(--sa-surface)}
+@media (max-width:640px){
+  .sa-convo-overlay{padding:0;place-items:end stretch}
+  .sa-convo{width:100%;max-height:94dvh;border-radius:24px 24px 0 0}
+  .sa-convo-head{padding:16px 16px 12px}
+  .sa-convo-body{padding:14px 14px}
+  .sa-convo-foot{padding:12px 14px calc(12px + env(safe-area-inset-bottom))}
+}
+.sa-user-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(340px,100%),1fr));gap:14px}
+.sa-user-card{background:var(--sa-surface);border:1px solid var(--sa-border-soft);border-radius:20px;
+  padding:18px;display:flex;flex-direction:column;gap:13px;cursor:pointer;text-align:left;
+  font-family:inherit;color:var(--sa-text);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.sa-user-card:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring);box-shadow:0 14px 34px rgba(28,36,52,.09)}
+.sa-user-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.sa-user-stats div{background:var(--sa-soft);border-radius:12px;padding:8px 6px;text-align:center}
+.sa-user-stats b{display:block;font-size:15px;line-height:1.25}
+.sa-user-stats span{font-size:10.5px;font-weight:750;letter-spacing:.05em;color:var(--sa-muted);text-transform:uppercase}
+.sa-user-actions{display:flex;gap:8px;flex-wrap:wrap}
+.sa-user-actions .sa-btn{padding:9px 14px;min-height:42px;text-decoration:none}
+.sa-aud-grid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:16px;align-items:start}
+@media (max-width:1020px){.sa-aud-grid{grid-template-columns:minmax(0,1fr)}}
+.sa-sub-row{display:flex;gap:12px;align-items:center;padding:12px 4px;border-top:1px solid var(--sa-border-soft);flex-wrap:wrap}
+.sa-sub-row:first-of-type{border-top:none}
+@media (max-width:640px){
+  .sa-cal2{gap:3px}
+  .sa-cal2-day{min-height:52px;padding:4px 3px;border-radius:10px;text-align:center}
+  .sa-cal2-day strong{font-size:12.5px!important}
+  .sa-cal2-day .sa-dots{justify-content:center}
+  .sa-cal-nav{min-height:46px;padding:10px 16px}
+}
+@media (min-width:901px){
+  .sa-cal2-day{min-height:104px}
+}
 `;
 
 export default function SuperAdminPage() {
@@ -761,7 +847,13 @@ export default function SuperAdminPage() {
   const [error, setError] = useState('');
   // undefined = still checking, null = no session on this browser.
   const [signedInEmail, setSignedInEmail] = useState<string | null | undefined>(undefined);
-  const [notice, setNotice] = useState('');
+  const [toasts, setToasts] = useState<{ id: number; text: string; error?: boolean }[]>([]);
+  const toastSeq = useRef(0);
+  const showToast = useCallback((text: string, error = false) => {
+    const id = ++toastSeq.current;
+    setToasts((prev) => [...prev.slice(-2), { id, text, error }]);
+    setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 4500);
+  }, []);
   const [section, setSectionState] = useState<Section>('overview');
   const setSection = useCallback((next: Section) => {
     setSectionState(next);
@@ -836,14 +928,27 @@ export default function SuperAdminPage() {
       window.removeEventListener('keydown', onKey);
     };
   }, [navOpen]);
+  useEffect(() => {
+    if (!openThreadId) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpenThreadId(null); };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [openThreadId]);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (silent = false): Promise<boolean> => {
     try {
       const d = await dashboardApi<Data>('/api/super-admin');
       setData(d);
       setError('');
       setLastUpdated(new Date());
+      return true;
     } catch (e) {
+      if (silent) return false; // keep showing current data; caller retries/toasts
       setError(e instanceof Error ? e.message : 'Could not load admin data.');
       // Show who this browser is actually signed in as, so a wrong
       // account / stale session is obvious instead of guesswork.
@@ -853,27 +958,151 @@ export default function SuperAdminPage() {
       } catch {
         setSignedInEmail(null);
       }
+      return false;
     }
   }, []);
   useEffect(() => { load(); }, [load]);
 
   async function refresh() {
     setRefreshing(true);
-    await load();
+    const ok = await load(Boolean(data));
     setRefreshing(false);
+    if (data) showToast(ok ? 'Panel refreshed.' : 'Refresh failed — showing last loaded data.', !ok);
+  }
+  const silentReload = useCallback(() => {
+    // Background refresh after an action: never blocks, never wipes
+    // data, retries once quietly before telling the admin.
+    void (async () => {
+      if (await load(true)) return;
+      await new Promise((r) => setTimeout(r, 1600));
+      if (!(await load(true))) showToast('Saved, but refresh failed — showing last loaded data.', true);
+    })();
+  }, [load, showToast]);
+
+  /** Optimistic local update so close/reject/reply feel instant;
+   *  the server call runs after, background reload reconciles. */
+  function applyOptimistic(body: Record<string, unknown>) {
+    setData((prev) => {
+      if (!prev) return prev;
+      const nowIso = new Date().toISOString();
+      const action = String(body.action || '');
+      if (action === 'ticket-status' || action === 'bulk-ticket-status') {
+        const ids = new Set(
+          action === 'ticket-status' ? [String(body.ticketId)] : (body.ticketIds as unknown[]).map(String)
+        );
+        const status = String(body.status);
+        const tickets = prev.tickets.map((t) =>
+          ids.has(String(t.id)) ? { ...t, status, updated_at: nowIso } : t
+        );
+        let profiles = prev.profiles;
+        if (status === 'approved') {
+          for (const t of prev.tickets.filter((x) => ids.has(String(x.id)))) {
+            const req = parsePlanRequest(t);
+            if (req) {
+              profiles = profiles.map((pr) =>
+                pr.id === t.user_id ? { ...pr, plan: req.planId } : pr
+              );
+            }
+          }
+        }
+        return { ...prev, tickets, profiles };
+      }
+      if (action === 'ticket-reply') {
+        const ticket = prev.tickets.find((t) => String(t.id) === String(body.ticketId));
+        const msg: Row = {
+          id: `temp-${Date.now()}`, ticket_id: body.ticketId,
+          user_id: ticket?.user_id ?? '', sender_type: 'admin',
+          sender_email: '', body: String(body.text || ''), created_at: nowIso,
+        };
+        return {
+          ...prev,
+          ticketMessages: [...(prev.ticketMessages ?? []), msg],
+          tickets: prev.tickets.map((t) =>
+            String(t.id) === String(body.ticketId)
+              ? {
+                  ...t, admin_reply: String(body.text || ''), updated_at: nowIso,
+                  status: ['open', 'answered'].includes(String(t.status)) ? 'answered' : t.status,
+                }
+              : t
+          ),
+        };
+      }
+      if (action === 'set-plan') {
+        return {
+          ...prev,
+          profiles: prev.profiles.map((pr) =>
+            pr.id === body.userId ? { ...pr, plan: String(body.plan) } : pr
+          ),
+        };
+      }
+      if (action === 'suspend-user' || action === 'reactivate-user') {
+        return {
+          ...prev,
+          authUsers: prev.authUsers.map((u) =>
+            u.id === body.userId
+              ? { ...u, banned_until: action === 'suspend-user' ? new Date(Date.now() + 86400000 * 365).toISOString() : null }
+              : u
+          ),
+        };
+      }
+      if (action === 'update-profile' && body.fields) {
+        return {
+          ...prev,
+          profiles: prev.profiles.map((pr) =>
+            pr.id === body.userId ? { ...pr, ...(body.fields as Row) } : pr
+          ),
+        };
+      }
+      if (action === 'delete-row') {
+        const map: Record<string, keyof Data> = {
+          cd_databases: 'databases', cd_campaigns: 'campaigns',
+          cd_support_tickets: 'tickets', cd_templates: 'templates',
+          cd_communication_profiles: 'commProfiles',
+        };
+        const field = map[String(body.table)];
+        if (!field) return prev;
+        const next = {
+          ...prev,
+          [field]: (prev[field] as Row[]).filter((r) => String(r.id) !== String(body.id)),
+        } as Data;
+        if (field === 'tickets') {
+          next.ticketMessages = (prev.ticketMessages ?? []).filter(
+            (m) => String(m.ticket_id) !== String(body.id)
+          );
+        }
+        return next;
+      }
+      if (action === 'newsletter-delete') {
+        return { ...prev, newsletter: prev.newsletter.filter((n) => String(n.email) !== String(body.email)) };
+      }
+      if (action === 'push-delete') {
+        return {
+          ...prev,
+          pushSubscriptions: prev.pushSubscriptions.filter((x) => String(x.id) !== String(body.id)),
+        };
+      }
+      return prev;
+    });
   }
 
   async function act(body: Record<string, unknown>, key: string) {
-    setBusy(key); setNotice(''); setError('');
+    setBusy(key);
+    const snapshot = data;
+    applyOptimistic(body);
     try {
       const r = await dashboardApi<{ message: string; ok?: boolean }>('/api/super-admin', {
         method: 'POST', body: JSON.stringify(body),
       });
-      if (r.ok === false) setError(r.message);
-      else setNotice(r.message);
-      await load();
+      if (r.ok === false) {
+        setData(snapshot);
+        showToast(r.message, true);
+      } else {
+        showToast(r.message);
+        silentReload();
+      }
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Action failed.');
+      setData(snapshot);
+      showToast(e instanceof Error ? e.message : 'Action failed. Nothing was changed.', true);
     } finally { setBusy(''); }
   }
 
@@ -958,6 +1187,7 @@ export default function SuperAdminPage() {
         organisation: String(profile.organisation || ''),
         senderOrgs: orgs.map((o) => String(o.organisation || o.name || '')).filter(Boolean),
         plan: String(profile.plan || 'free'),
+        photo: String(profile.photo_url || ''),
         created: u.created_at,
         lastLogin: u.last_sign_in_at,
         provider: String(u.provider || 'email'),
@@ -980,7 +1210,9 @@ export default function SuperAdminPage() {
         tickets: data.tickets.filter((t) => t.user_id === u.id).length,
         logins: data.logins.filter((l) => l.user_id === u.id && l.event === 'login').length,
       };
-    }).sort((a, b) => b.sent - a.sent || b.campaigns - a.campaigns);
+    }).sort((a, b) =>
+      new Date(String(b.lastLogin || 0)).getTime() - new Date(String(a.lastLogin || 0)).getTime() ||
+      b.sent - a.sent || b.campaigns - a.campaigns);
   }, [data]);
 
   const stats = useMemo(() => {
@@ -1483,7 +1715,7 @@ export default function SuperAdminPage() {
                         {none && <p style={{ margin: 8, color: MUTED, fontSize: 13.5 }}>Nothing matches “{globalQuery}”.</p>}
                         {uHits.map((u) => (
                           <button key={u.id} onClick={() => { setGlobalQuery(''); setSection('users'); setDrawerUserId(u.id); }}>
-                            <span style={{ color: ORANGE }}>{I.users}</span>
+                            <Avatar photo={u.photo} label={u.name || u.email} size={34} round={11} />
                             <span><strong>{u.email}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>{u.name || u.organisation || 'User'} · {u.plan} plan</span></span>
                           </button>
@@ -1525,8 +1757,15 @@ export default function SuperAdminPage() {
               </div>
             </header>
 
-            {notice && <div className="sa-notice" style={{ background: C.successBg, color: C.successInk }}>{notice}</div>}
-            {error && <div className="sa-notice" style={{ background: C.dangerBg, color: C.dangerInk }}>{error}</div>}
+            {error && data && (
+              <div className="sa-notice" style={{ background: C.dangerBg, color: C.dangerInk }}>
+                {error}{' '}
+                <button type="button" className="sa-btn sa-btn-ghost" style={{ padding: '6px 12px' }}
+                  onClick={() => { setError(''); refresh(); }}>
+                  Retry
+                </button>
+              </div>
+            )}
 
             <div key={section} className="sa-section">
             {section === 'overview' && (
@@ -1842,63 +2081,61 @@ export default function SuperAdminPage() {
                     </button>
                   </div>
                 </div>
-                <section className="sa-card" style={{ padding: 8 }}>
-                  <div className="sa-table-wrap" style={{ maxHeight: 640 }}>
-                  <table className="sa-table">
-                    <thead>
-                      <tr>
-                        {['ACCOUNT', 'PLAN', 'SENT', 'CAMPAIGNS', 'PEOPLE', 'LOGINS', 'JOINED', 'LAST LOGIN', ''].map((h) => (
-                          <th key={h}>{h}</th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {shownUsers.map((u) => (
-                        <tr key={u.id} onClick={() => setDrawerUserId(u.id)} style={{ cursor: 'pointer' }}>
-                          <td>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                              <span className="sa-avatar">{(u.email[0] || 'U').toUpperCase()}</span>
-                              <span style={{ minWidth: 0 }}>
-                                <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{u.email}</strong>
-                                <span style={{ color: MUTED, fontSize: 13 }}>
-                                  {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name set'}
-                                  {u.suspended && <> · <span className="sa-pill bad">suspended</span></>}
-                                </span>
-                              </span>
+                {shownUsers.length === 0 ? (
+                  <section className="sa-card sa-empty">
+                    <BrandLogo size={76} />
+                    <p style={{ color: MUTED, margin: '10px 0 0' }}>No users match this search.</p>
+                  </section>
+                ) : (
+                  <div className="sa-user-grid">
+                    {shownUsers.map((u) => (
+                      <article key={u.id} className="sa-user-card" onClick={() => setDrawerUserId(u.id)}
+                        aria-label={`Open ${u.email}`}>
+                        <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
+                          <Avatar photo={u.photo} label={u.name || u.email} size={48} round={15} />
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 15 }}>
+                              {u.name || u.email}
+                            </strong>
+                            <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}>
+                              {u.name ? u.email : 'No name set'}
+                              {u.organisation ? ` · ${u.organisation}` : ''}
                             </span>
-                          </td>
-                          <td>
-                            <span className="sa-plan" style={{
-                              background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
-                              color: u.plan === 'free' ? MUTED : '#9a3412',
-                            }}>{u.plan}</span>
-                          </td>
-                          <td><strong>{u.sent}</strong>{u.failed ? <span style={{ color: C.dangerInk }}> · {u.failed} failed</span> : null}</td>
-                          <td>{u.campaigns}</td>
-                          <td>{u.people.toLocaleString('en-IN')}</td>
-                          <td>{u.logins}</td>
-                          <td>{fmtDate(u.created)}</td>
-                          <td>{fmtDate(u.lastLogin)}</td>
-                          <td>
-                            <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
-                              onClick={(e) => { e.stopPropagation(); setDrawerUserId(u.id); }}>
-                              {I.eye} View
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                          </div>
+                          <span className="sa-plan" style={{
+                            background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
+                            color: u.plan === 'free' ? MUTED : '#9a3412', flex: 'none',
+                          }}>{u.plan}</span>
+                        </div>
+                        {u.suspended && <span className="sa-pill bad" style={{ alignSelf: 'flex-start' }}>suspended — cannot sign in</span>}
+                        <div className="sa-user-stats">
+                          <div><b>{u.sent}</b><span>Sent</span></div>
+                          <div><b>{u.campaigns}</b><span>Campaigns</span></div>
+                          <div><b>{u.people.toLocaleString('en-IN')}</b><span>People</span></div>
+                          <div><b>{u.databases}</b><span>Databases</span></div>
+                        </div>
+                        <p style={{ color: MUTED, fontSize: 12.5, margin: 0 }}>
+                          Joined {fmtDate(u.created)} · Last login {fmtDate(u.lastLogin)}
+                          {u.failed ? <> · <span style={{ color: C.dangerInk }}>{u.failed} failed emails</span></> : null}
+                        </p>
+                        <div className="sa-user-actions" onClick={(e) => e.stopPropagation()}>
+                          <button className="sa-btn sa-btn-primary" onClick={() => setDrawerUserId(u.id)}>
+                            {I.eye} Open
+                          </button>
+                          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`}>{I.mail} Email</a>
+                          {u.profile.phone && (
+                            <a className="sa-btn sa-btn-ghost" target="_blank" rel="noreferrer"
+                              href={`https://wa.me/${(() => { const d = u.profile.phone.replace(/\D/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}>
+                              {I.chat} WhatsApp
+                            </a>
+                          )}
+                        </div>
+                      </article>
+                    ))}
                   </div>
-                  {shownUsers.length === 0 && (
-                    <div className="sa-empty">
-                      <BrandLogo size={76} />
-                      <p style={{ color: MUTED, margin: '10px 0 0' }}>No users match this search.</p>
-                    </div>
-                  )}
-                </section>
+                )}
                 <p style={{ color: MUTED, fontSize: 13, marginTop: 12 }}>
-                  Click any account to see everything about it — profiles, databases, campaigns,
+                  Sorted by recent activity. Click any account to see everything about it — profiles, databases, campaigns,
                   tickets, templates, login history — and to edit, suspend or delete its data.
                 </p>
               </>
@@ -1957,88 +2194,115 @@ export default function SuperAdminPage() {
                 const msgs = threadFor(t);
                 return msgs.length ? String(msgs[msgs.length - 1].sender_type) : '';
               };
-              const renderThread = (t: Row, userEmail: string) => {
+              const renderConversationPopup = () => {
+                const t = data.tickets.find((x) => String(x.id) === openThreadId);
+                if (!t) return null;
+                const user = users.find((u) => u.id === t.user_id);
+                const userEmail = user?.email || '';
                 const msgs = threadFor(t);
                 const ready = data.ticketMessagesReady !== false;
+                const close = () => { setOpenThreadId(null); setReplyDraft(''); };
                 return (
-                  <div style={{ marginTop: 13, display: 'grid', gap: 10 }}>
-                    <div className="sa-thread-head">
-                      <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
-                      <span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>
-                        Conversation with {userEmail || 'the client'}
-                      </span>
-                      <span className="sa-pill neutral">{msgs.length + 1} message{msgs.length ? 's' : ''}</span>
-                      {lastSender(t) === 'user' && msgs.length > 0 && (
-                        <span className="sa-unread">client replied last</span>
-                      )}
-                    </div>
-                    <div className="sa-thread">
-                      <div className="sa-bubble-row">
-                        <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
-                        <div className="sa-bubble user">
-                          {String(t.message)}
-                          <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · {relTime(t.created_at)} · first message</small>
+                  <div className="sa-convo-overlay" onClick={close} role="presentation">
+                    <div className="sa-convo" role="dialog" aria-modal="true"
+                      aria-label={`Conversation with ${userEmail || 'client'}`}
+                      onClick={(e) => e.stopPropagation()}>
+                      <div className="sa-convo-head">
+                        <Avatar photo={user?.photo} label={user?.name || userEmail || 'C'} size={46} round={14} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 16 }}>
+                            {user?.name || userEmail || 'Client'}
+                          </strong>
+                          <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}>
+                            {userEmail} · {String(t.subject)}
+                          </span>
+                          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
+                            <span className="sa-pill neutral">{msgs.length + 1} message{msgs.length ? 's' : ''}</span>
+                            <span className={`sa-pill ${t.status === 'answered' ? 'info' : t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'wait'}`}>
+                              {String(t.status)}
+                            </span>
+                            {lastSender(t) === 'user' && msgs.length > 0 && (
+                              <span className="sa-unread">client replied last</span>
+                            )}
+                          </div>
                         </div>
+                        <button type="button" className="sa-icon-btn safe" onClick={close} aria-label="Close conversation">
+                          {I.x}
+                        </button>
                       </div>
-                      {msgs.map((m) => (
-                        <div key={String(m.id)} className={`sa-bubble-row ${m.sender_type === 'admin' ? 'admin' : ''}`}>
-                          {m.sender_type !== 'admin' && (
-                            <span className="sa-avatar">{(userEmail[0] || 'C').toUpperCase()}</span>
+                      <div className="sa-convo-body">
+                        <div className="sa-thread">
+                          <div className="sa-bubble-row">
+                            <Avatar photo={user?.photo} label={user?.name || userEmail || 'C'} size={30} round={15} />
+                            <div className="sa-bubble user">
+                              {String(t.message)}
+                              <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · {relTime(t.created_at)} · first message</small>
+                            </div>
+                          </div>
+                          {msgs.map((m) => (
+                            <div key={String(m.id)} className={`sa-bubble-row ${m.sender_type === 'admin' ? 'admin' : ''}`}>
+                              {m.sender_type !== 'admin' && (
+                                <Avatar photo={user?.photo} label={user?.name || userEmail || 'C'} size={30} round={15} />
+                              )}
+                              <div className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
+                                {String(m.body)}
+                                <small>
+                                  {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
+                                  {' · '}{fmtDateTime(m.created_at)} · {relTime(m.created_at)}
+                                </small>
+                              </div>
+                              {m.sender_type === 'admin' && <span className="sa-avatar">S</span>}
+                            </div>
+                          ))}
+                          {msgs.length === 0 && Boolean(t.admin_reply) && (
+                            <div className="sa-bubble-row admin">
+                              <div className="sa-bubble admin">
+                                {String(t.admin_reply)}
+                                <small>You (Swinfosystems) · earlier reply</small>
+                              </div>
+                              <span className="sa-avatar">S</span>
+                            </div>
                           )}
-                          <div className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
-                            {String(m.body)}
-                            <small>
-                              {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
-                              {' · '}{fmtDateTime(m.created_at)} · {relTime(m.created_at)}
-                            </small>
-                          </div>
-                          {m.sender_type === 'admin' && <span className="sa-avatar">S</span>}
                         </div>
-                      ))}
-                      {msgs.length === 0 && Boolean(t.admin_reply) && (
-                        <div className="sa-bubble-row admin">
-                          <div className="sa-bubble admin">
-                            {String(t.admin_reply)}
-                            <small>You (Swinfosystems) · earlier reply</small>
+                      </div>
+                      <div className="sa-convo-foot">
+                        {!ready ? (
+                          <div className="sa-config warn">
+                            <span className="sa-config-ic">{I.alert}</span>
+                            <span>
+                              Conversation is not switched on yet — run{' '}
+                              <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase,
+                              then replies work here and in the client dashboard.
+                            </span>
                           </div>
-                          <span className="sa-avatar">S</span>
-                        </div>
-                      )}
+                        ) : (
+                          <>
+                            <div className="sa-reply">
+                              <textarea className="sa-textarea" style={{ flex: 1 }}
+                                placeholder={`Reply to ${userEmail || 'the client'}…`}
+                                aria-label="Reply to client"
+                                value={replyDraft}
+                                onChange={(e) => setReplyDraft(e.target.value)} />
+                              <button className="sa-btn sa-btn-primary" disabled={busy === `reply-${String(t.id)}` || !replyDraft.trim()}
+                                onClick={async () => {
+                                  const text = replyDraft.trim();
+                                  setReplyDraft('');
+                                  await act(
+                                    { action: 'ticket-reply', ticketId: t.id, text },
+                                    `reply-${String(t.id)}`
+                                  );
+                                }}>
+                                {I.send} Send
+                              </button>
+                            </div>
+                            <p className="sa-field-hint" style={{ margin: '7px 4px 0' }}>
+                              Reply appears instantly here and in the client dashboard.
+                              Replying does not approve or reject — use the card buttons for that.
+                            </p>
+                          </>
+                        )}
+                      </div>
                     </div>
-                    {!ready ? (
-                      <div className="sa-config warn">
-                        <span className="sa-config-ic">{I.alert}</span>
-                        <span>
-                          Conversation is not switched on yet — run{' '}
-                          <strong>supabase/super-admin-batch2-schema.sql</strong> once in Supabase,
-                          then replies work here and in the client dashboard.
-                        </span>
-                      </div>
-                    ) : (
-                      <div>
-                        <div className="sa-reply">
-                          <textarea className="sa-textarea" style={{ flex: 1 }}
-                            placeholder={`Reply to ${userEmail || 'the client'}…`}
-                            aria-label="Reply to client"
-                            value={openThreadId === String(t.id) ? replyDraft : ''}
-                            onChange={(e) => setReplyDraft(e.target.value)} />
-                          <button className="sa-btn sa-btn-primary" disabled={busy === `reply-${String(t.id)}` || !replyDraft.trim()}
-                            onClick={async () => {
-                              await act(
-                                { action: 'ticket-reply', ticketId: t.id, text: replyDraft.trim() },
-                                `reply-${String(t.id)}`
-                              );
-                              setReplyDraft('');
-                            }}>
-                            {I.send} Send reply
-                          </button>
-                        </div>
-                        <p className="sa-field-hint" style={{ margin: '7px 4px 0' }}>
-                          The client sees this in their dashboard support thread. Replying does
-                          not approve or reject the request — use the buttons below for that.
-                        </p>
-                      </div>
-                    )}
                   </div>
                 );
               };
@@ -2153,10 +2417,7 @@ export default function SuperAdminPage() {
 
                         <button onClick={() => user && setDrawerUserId(user.id)}
                           style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, alignItems: 'center', background: C.surfaceSoft, border: `1px solid ${C.borderSoft}`, borderRadius: 14, padding: '11px 13px', cursor: 'pointer', fontFamily: 'inherit', color: INK }}>
-                          <span style={{
-                            width: 40, height: 40, flex: 'none', borderRadius: 12, display: 'grid', placeItems: 'center',
-                            background: 'linear-gradient(135deg,#f26a36,#ea7c28)', color: '#fff', fontWeight: 800,
-                          }}>{(user?.email?.[0] || 'U').toUpperCase()}</span>
+                          <Avatar photo={user?.photo} label={user?.name || user?.email || 'U'} size={42} round={13} />
                           <span style={{ flex: 1, minWidth: 0 }}>
                             <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
                               {user?.email || 'Unknown account'}
@@ -2206,12 +2467,11 @@ export default function SuperAdminPage() {
                         </p>
                         <button className="sa-btn sa-btn-ghost" style={{ width: '100%', justifyContent: 'center', marginBottom: 10 }}
                           onClick={() => {
-                            setOpenThreadId(openThreadId === id ? null : id);
+                            setOpenThreadId(id);
                             setReplyDraft('');
                           }}>
-                          {I.chat} {openThreadId === id ? 'Hide conversation' : `Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
+                          {I.chat} {`Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
                         </button>
-                        {openThreadId === id && renderThread(t, user?.email || '')}
                         {want ? (
                           <div style={{ display: 'flex', gap: 10 }}>
                             <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
@@ -2294,7 +2554,7 @@ export default function SuperAdminPage() {
                             </span>
                             <button className="sa-icon-btn safe" aria-label="Open conversation"
                               onClick={() => {
-                                setOpenThreadId(openThreadId === id ? null : id);
+                                setOpenThreadId(id);
                                 setReplyDraft('');
                               }}>
                               {I.chat}
@@ -2304,7 +2564,6 @@ export default function SuperAdminPage() {
                               {I.trash}
                             </button>
                           </div>
-                          {openThreadId === id && renderThread(t, user?.email || '')}
                           </div>
                         );
                       })}
@@ -2317,6 +2576,7 @@ export default function SuperAdminPage() {
                     <p style={{ color: MUTED, margin: '10px 0 0' }}>No tickets yet. Plan upgrade and support requests will appear here.</p>
                   </div>
                 )}
+                {openThreadId && renderConversationPopup()}
               </>
               );
             })()}
@@ -2527,9 +2787,9 @@ export default function SuperAdminPage() {
               const copyActiveEmails = async () => {
                 try {
                   await navigator.clipboard.writeText(active.map((n) => String(n.email)).join(', '));
-                  setNotice(`Copied ${active.length} subscribed email address(es).`);
+                  showToast(`Copied ${active.length} subscribed email address(es).`);
                 } catch {
-                  setError('Copy failed — your browser blocked clipboard access.');
+                  showToast('Copy failed — your browser blocked clipboard access.', true);
                 }
               };
               const configNote = (ok: boolean, okText: string, missing: string[], fix: string) => (
@@ -2581,6 +2841,7 @@ export default function SuperAdminPage() {
                             : 'Add Zoho SMTP env vars in Vercel'} />
                       </div>
 
+                      <div className="sa-aud-grid">
                       <section className="sa-card sa-compose">
                         <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
                           title="Send newsletter"
@@ -2662,52 +2923,41 @@ export default function SuperAdminPage() {
                             <p>{subs.length ? 'No subscriber matches that search.' : 'No newsletter subscribers yet — the signup form is live on the site.'}</p>
                           </div>
                         ) : (
-                          <div className="sa-table-wrap" style={{ marginTop: 8 }}>
-                            <table className="sa-table" style={{ minWidth: 640 }}>
-                              <thead>
-                                <tr><th>Email</th><th>Status</th><th>Source</th><th>Subscribed</th><th /></tr>
-                              </thead>
-                              <tbody>
-                                {shownSubs.map((n) => (
-                                  <tr key={String(n.email)}>
-                                    <td>
-                                      <span style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                                        <span className="sa-avatar" style={n.status === 'subscribed' ? undefined : { background: '#cbd5e1' }}>
-                                          {(String(n.email)[0] || 'S').toUpperCase()}
-                                        </span>
-                                        <strong style={{ overflowWrap: 'anywhere' }}>{String(n.email)}</strong>
-                                      </span>
-                                    </td>
-                                    <td>
-                                      <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
-                                        {String(n.status)}
-                                      </span>
-                                      {n.status !== 'subscribed' && n.unsubscribed_at
-                                        ? <div style={{ color: MUTED, fontSize: 12 }}>{fmtDate(n.unsubscribed_at)}</div> : null}
-                                    </td>
-                                    <td style={{ color: MUTED }}>{String(n.source || '—')}</td>
-                                    <td style={{ color: MUTED }}>{fmtDate(n.consent_at || n.created_at)}</td>
-                                    <td style={{ textAlign: 'right' }}>
-                                      <button className="sa-icon-btn" aria-label={`Delete subscriber ${String(n.email)}`}
-                                        disabled={busy === `nl-del-${String(n.email)}`}
-                                        onClick={() => askConfirm(
-                                          'Delete this subscriber?',
-                                          `${String(n.email)} will be permanently removed from the newsletter list. ` +
-                                          'Note: deleting an unsubscribed record removes the do-not-email block, so they could sign up again.',
-                                          'Delete permanently', true,
-                                          () => act(
-                                            { action: 'newsletter-delete', email: String(n.email) },
-                                            `nl-del-${String(n.email)}`))}>
-                                        {I.trash}
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                          <div style={{ marginTop: 6 }}>
+                            {shownSubs.map((n) => (
+                              <div key={String(n.email)} className="sa-sub-row">
+                                <Avatar label={String(n.email)} size={40} round={13} />
+                                <div style={{ flex: 1, minWidth: 'min(180px,100%)' }}>
+                                  <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
+                                    {String(n.email)}
+                                  </strong>
+                                  <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                    {String(n.source || 'website')} · joined {fmtDate(n.consent_at || n.created_at)}
+                                    {n.status !== 'subscribed' && n.unsubscribed_at
+                                      ? ` · left ${fmtDate(n.unsubscribed_at)}` : ''}
+                                  </span>
+                                </div>
+                                <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
+                                  {String(n.status)}
+                                </span>
+                                <button className="sa-icon-btn" aria-label={`Delete subscriber ${String(n.email)}`}
+                                  disabled={busy === `nl-del-${String(n.email)}`}
+                                  onClick={() => askConfirm(
+                                    'Delete this subscriber?',
+                                    `${String(n.email)} will be permanently removed from the newsletter list. ` +
+                                    'Note: deleting an unsubscribed record removes the do-not-email block, so they could sign up again.',
+                                    'Delete permanently', true,
+                                    () => act(
+                                      { action: 'newsletter-delete', email: String(n.email) },
+                                      `nl-del-${String(n.email)}`))}>
+                                  {I.trash}
+                                </button>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </section>
+                      </div>
                     </>
                   )}
 
@@ -2726,6 +2976,7 @@ export default function SuperAdminPage() {
                           sub={cfg?.vapidConfigured ? 'VAPID keys configured' : 'Add VAPID keys in Vercel'} />
                       </div>
 
+                      <div className="sa-aud-grid">
                       <section className="sa-card sa-compose">
                         <CardHead ic={I.bell} bg={C.accentSoft} color={C.accentInk}
                           title="Send push broadcast"
@@ -2787,58 +3038,50 @@ export default function SuperAdminPage() {
                             <p>No push subscriptions yet — visitors can enable notifications in site Settings.</p>
                           </div>
                         ) : (
-                          <div className="sa-table-wrap">
-                            <table className="sa-table" style={{ minWidth: 640 }}>
-                              <thead>
-                                <tr><th>ID</th><th>Push service</th><th>Device / browser</th><th>Subscribed</th><th /></tr>
-                              </thead>
-                              <tbody>
-                                {push.map((p) => (
-                                  <tr key={String(p.id)}>
-                                    <td>
-                                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, fontWeight: 700 }}>
-                                        <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.smartphone}</span>
-                                        {String(p.id)}
-                                      </span>
-                                    </td>
-                                    <td style={{ color: MUTED }}>{String(p.endpoint_host || '—')}</td>
-                                    <td style={{ color: MUTED, maxWidth: 320, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}
-                                      title={String(p.user_agent || '')}>
-                                      {String(p.user_agent || '—')}
-                                    </td>
-                                    <td style={{ color: MUTED }}>{fmtDate(p.created_at)}</td>
-                                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                                      <button className="sa-btn sa-btn-ghost" style={{ padding: '7px 12px', fontSize: 13 }}
-                                        disabled={busy === `push-test-${String(p.id)}`}
-                                        onClick={() => act(
-                                          {
-                                            action: 'push-test', id: String(p.id),
-                                            title: pushTitle.trim() || 'Test notification from Swalekhani',
-                                            text: pushBody.trim() || 'Notifications are working.',
-                                            url: pushUrl || '/',
-                                          },
-                                          `push-test-${String(p.id)}`)}>
-                                        {I.send} Test
-                                      </button>{' '}
-                                      <button className="sa-icon-btn" aria-label={`Delete push subscription ${String(p.id)}`}
-                                        disabled={busy === `push-del-${String(p.id)}`}
-                                        onClick={() => askConfirm(
-                                          'Delete this push subscription?',
-                                          `Subscription ${String(p.id)} will be removed and that browser will stop receiving Swalekhani notifications.`,
-                                          'Delete permanently', true,
-                                          () => act(
-                                            { action: 'push-delete', id: String(p.id) },
-                                            `push-del-${String(p.id)}`))}>
-                                        {I.trash}
-                                      </button>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
+                          <div>
+                            {push.map((p) => (
+                              <div key={String(p.id)} className="sa-sub-row">
+                                <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, width: 40, height: 40, borderRadius: 13 }}>
+                                  {I.smartphone}
+                                </span>
+                                <div style={{ flex: 1, minWidth: 'min(170px,100%)' }}>
+                                  <strong style={{ display: 'block', fontSize: 14 }}>
+                                    Device {String(p.id)} · {String(p.endpoint_host || 'push service')}
+                                  </strong>
+                                  <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}
+                                    title={String(p.user_agent || '')}>
+                                    Subscribed {fmtDate(p.created_at)}
+                                  </span>
+                                </div>
+                                <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 13px', minHeight: 42 }}
+                                  disabled={busy === `push-test-${String(p.id)}`}
+                                  onClick={() => act(
+                                    {
+                                      action: 'push-test', id: String(p.id),
+                                      title: pushTitle.trim() || 'Test notification from Swalekhani',
+                                      text: pushBody.trim() || 'Notifications are working.',
+                                      url: pushUrl || '/',
+                                    },
+                                    `push-test-${String(p.id)}`)}>
+                                  {I.send} Test
+                                </button>
+                                <button className="sa-icon-btn" aria-label={`Delete push subscription ${String(p.id)}`}
+                                  disabled={busy === `push-del-${String(p.id)}`}
+                                  onClick={() => askConfirm(
+                                    'Delete this push subscription?',
+                                    `Subscription ${String(p.id)} will be removed and that browser will stop receiving Swalekhani notifications.`,
+                                    'Delete permanently', true,
+                                    () => act(
+                                      { action: 'push-delete', id: String(p.id) },
+                                      `push-del-${String(p.id)}`))}>
+                                  {I.trash}
+                                </button>
+                              </div>
+                            ))}
                           </div>
                         )}
                       </section>
+                      </div>
                     </>
                   )}
                 </>
@@ -2882,18 +3125,22 @@ export default function SuperAdminPage() {
                 <section className="sa-card">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
                     <span className="sa-stat-ic" style={{ background: C.tealBg, color: C.tealInk }}>{I.calendar}</span>
-                    <h3 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, flex: 1 }}>{monthLabel}</h3>
-                    <button className="sa-btn sa-btn-ghost" onClick={() => move(-1)} aria-label="Previous month">← Prev</button>
-                    <button className="sa-btn sa-btn-ghost" onClick={() => {
+                    <h3 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, flex: '1 1 auto', whiteSpace: 'nowrap' }}>{monthLabel}</h3>
+                    <button className="sa-btn sa-btn-ghost sa-cal-nav" onClick={() => move(-1)} aria-label="Previous month">
+                      <span style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}>{I.chevron}</span> Prev
+                    </button>
+                    <button className="sa-btn sa-btn-ghost sa-cal-nav" onClick={() => {
                       const n = new Date();
                       setCalCursor({ y: n.getFullYear(), m: n.getMonth() });
                       setSelectedDay(n.toDateString());
-                    }}>Today</button>
-                    <button className="sa-btn sa-btn-ghost" onClick={() => move(1)} aria-label="Next month">Next →</button>
+                    }}>{I.calendar} Today</button>
+                    <button className="sa-btn sa-btn-ghost sa-cal-nav" onClick={() => move(1)} aria-label="Next month">
+                      Next {I.chevron}
+                    </button>
                   </div>
                   <div className="sa-cal2">
                     {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((d) => (
-                      <div key={d} style={{ color: MUTED, fontSize: 12.5, fontWeight: 750, paddingLeft: 2 }}>{d}</div>
+                      <div key={d} style={{ color: MUTED, fontSize: 12, fontWeight: 800, textAlign: 'center', padding: '2px 0' }}>{d}</div>
                     ))}
                     {cells.map((d, i) => {
                       const items = dayItems(d);
@@ -2909,8 +3156,9 @@ export default function SuperAdminPage() {
                             background: isToday && !isSel ? '#fff7ed' : undefined,
                             borderColor: isToday && !isSel ? ORANGE : undefined,
                           }}>
-                          <strong style={{ fontSize: 13.5, color: isToday ? C.accentInk : undefined }}>
-                            {d.getDate()}{isToday ? ' · today' : ''}
+                          <strong style={{ fontSize: 13.5, color: isToday ? C.accentInk : undefined }}
+                            title={isToday ? 'Today' : undefined}>
+                            {d.getDate()}
                           </strong>
                           <span className="sa-dots">
                             {dot('#15803d', items.signups.length, 'signups')}
@@ -2920,7 +3168,7 @@ export default function SuperAdminPage() {
                             {dot('#0369a1', items.logins.length, 'logins')}
                           </span>
                           {total > 0 && (
-                            <span className="sa-counts" style={{ display: 'block' }}>
+                            <span className="sa-counts">
                               {[
                                 items.signups.length ? `${items.signups.length} signup${items.signups.length > 1 ? 's' : ''}` : '',
                                 items.emails.length ? `${items.emails.length} emails` : '',
@@ -3402,6 +3650,16 @@ export default function SuperAdminPage() {
           </div>
         </div>
       )}
+      {toasts.length > 0 && (
+        <div className="sa-toasts" role="status" aria-live="polite">
+          {toasts.map((toast) => (
+            <div key={toast.id} className={`sa-toast${toast.error ? ' err' : ''}`}>
+              {toast.error ? I.alert : I.checkCircle}
+              <span>{toast.text}</span>
+            </div>
+          ))}
+        </div>
+      )}
     </main>
   );
 }
@@ -3409,7 +3667,7 @@ export default function SuperAdminPage() {
 /* ── User detail drawer: everything about one account + actions ─────── */
 interface DrawerUser {
   id: string; email: string; name: string; organisation: string;
-  senderOrgs: string[]; plan: string; created: unknown; lastLogin: unknown;
+  senderOrgs: string[]; plan: string; photo: string; created: unknown; lastLogin: unknown;
   provider: string; suspended: boolean;
   profile: { full_name: string; organisation: string; phone: string; role_title: string; city: string };
   campaigns: number; databases: number; people: number; emails: number;
@@ -3460,11 +3718,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
       <div className="sa-overlay" onClick={onClose} />
       <aside className="sa-drawer" role="dialog" aria-modal="true" aria-label={`User ${u.email}`}>
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-          <span style={{
-            width: 52, height: 52, flex: 'none', borderRadius: 16, display: 'grid', placeItems: 'center',
-            background: 'linear-gradient(135deg,#f26a36,#ea7c28)', color: '#fff',
-            fontFamily: FONT_HEAD, fontWeight: 800, fontSize: 20,
-          }}>{(u.email[0] || 'U').toUpperCase()}</span>
+          <Avatar photo={u.photo} label={u.name || u.email} size={54} round={16} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, overflowWrap: 'anywhere' }}>{u.email}</h2>
             <p style={{ margin: '3px 0 0', color: MUTED, fontSize: 13.5 }}>

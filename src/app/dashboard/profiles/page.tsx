@@ -25,6 +25,21 @@ const EMPTY = {
   closing_style: 'letter', closing_text: '',
 };
 
+/** Which header/footer mode to show when editing a saved profile.
+ *  A valid saved mode always wins (the user chose it); only when the
+ *  mode is missing/unknown do we detect from the saved data:
+ *  pasted HTML -> paste, uploaded image -> image, else manual. */
+function detectMode(
+  savedMode: string | null | undefined,
+  html: string | null | undefined,
+  imageUrl: string | null | undefined
+): 'manual' | 'image' | 'html' {
+  if (savedMode === 'manual' || savedMode === 'image' || savedMode === 'html') return savedMode;
+  if (html?.trim()) return 'html';
+  if (imageUrl?.trim()) return 'image';
+  return 'manual';
+}
+
 /** Resize an image file to a data URL (max dimension). */
 function imageToDataUrl(file: File, maxDim: number): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -198,10 +213,10 @@ export default function ProfilesPage() {
         logo_size: p.logo_size ?? 'medium',
         outward_prefix: p.outward_prefix ?? '',
         outward_next: p.outward_next ?? 1,
-        header_mode: p.header_mode ?? 'manual',
+        header_mode: detectMode(p.header_mode, p.header_html, p.header_image_url),
         header_image_url: p.header_image_url ?? '',
         header_html: cleanLetterHtml(p.header_html || ''),
-        footer_mode: p.footer_mode ?? 'manual',
+        footer_mode: detectMode(p.footer_mode, p.footer_html, p.footer_image_url),
         footer_image_url: p.footer_image_url ?? '',
         footer_html: cleanLetterHtml(p.footer_html || ''),
         header_layout: p.header_layout ?? 'stacked',
@@ -373,10 +388,10 @@ export default function ProfilesPage() {
                     logo_size: p.logo_size ?? 'medium',
                     outward_prefix: p.outward_prefix ?? '',
                     outward_next: p.outward_next ?? 1, is_default: p.is_default,
-                    header_mode: p.header_mode ?? 'manual',
+                    header_mode: detectMode(p.header_mode, p.header_html, p.header_image_url),
                     header_image_url: p.header_image_url ?? '',
                     header_html: p.header_html ?? '',
-                    footer_mode: p.footer_mode ?? 'manual',
+                    footer_mode: detectMode(p.footer_mode, p.footer_html, p.footer_image_url),
                     footer_image_url: p.footer_image_url ?? '',
                     footer_html: p.footer_html ?? '',
                     header_layout: p.header_layout ?? 'stacked',
@@ -475,6 +490,7 @@ export default function ProfilesPage() {
                 </>
               )}
             </div>
+            {form.header_mode === 'manual' ? (
             <div style={{ display: 'flex', gap: 8, marginTop: 12, flexWrap: 'wrap' }}>
               <span className={styles.muted} style={{ alignSelf: 'center' }}>Logo position:</span>
               {(['left', 'center', 'right'] as const).map((pos) => (
@@ -501,6 +517,12 @@ export default function ProfilesPage() {
                 </button>
               ))}
             </div>
+            ) : (
+              <p className={styles.muted} style={{ margin: '10px 0 0' }}>
+                Logo position and size apply only when the header is &ldquo;Write lines
+                myself&rdquo; — your ready header already contains its logo.
+              </p>
+            )}
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Signature photo → clear black sign</label>
@@ -612,8 +634,8 @@ export default function ProfilesPage() {
           Header &amp; footer design
         </h3>
         <p className={styles.muted} style={{ marginTop: 0 }}>
-          Companies that already have a letterhead can upload it as an image or paste its HTML.
-          Or design manually with logo + details layout.
+          Choose one way for the header and one way for the footer. Only that way&apos;s
+          options will show. Switching way does not delete what you typed in another way.
         </p>
         {(
           [
@@ -629,28 +651,75 @@ export default function ProfilesPage() {
           return (
             <div key={kind} className={styles.field} style={{ border: '1px solid var(--cd-border)', borderRadius: 16, padding: 16, marginBottom: 14 }}>
               <label className={styles.label}>{title}</label>
-              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 12 }}>
+              <div
+                role="radiogroup"
+                aria-label={`How to make the ${kind}`}
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))',
+                  gap: 10, marginBottom: 14,
+                }}
+              >
                 {(
                   [
-                    ['manual', 'Manual design'],
-                    ['image', 'Upload image'],
-                    ['html', 'Paste / upload HTML'],
+                    ['manual', 'Write lines myself', `Type the ${kind} line here. We arrange logo and details for you.`],
+                    ['html', `Paste ready ${kind}`, `Already have a made ${kind}? Paste it (HTML or text) or upload its .html file. Nothing else to fill.`],
+                    ['image', 'Upload image', `Upload a photo/image of your ready letterhead ${kind}. It prints as-is.`],
                   ] as const
-                ).map(([m, label]) => (
+                ).map(([m, label, desc]) => (
                   <button
                     key={m}
                     type="button"
-                    className={mode === m ? styles.btn : styles.btnGhost}
-                    style={{ borderRadius: 999 }}
+                    role="radio"
+                    aria-checked={mode === m}
                     onClick={() => setMode(m)}
+                    style={{
+                      textAlign: 'left', cursor: 'pointer', font: 'inherit',
+                      borderRadius: 14, padding: '12px 14px', minHeight: 44,
+                      border: mode === m ? '2px solid var(--cd-accent)' : '1.5px solid var(--cd-border)',
+                      background: mode === m ? 'var(--cd-accent-soft, #fff7ed)' : 'var(--cd-surface)',
+                      color: 'inherit',
+                    }}
                   >
-                    {label}
+                    <strong style={{ display: 'block', fontSize: 14.5 }}>
+                      {mode === m ? '● ' : '○ '}{label}
+                    </strong>
+                    <span className={styles.muted} style={{ display: 'block', fontSize: 12.5, marginTop: 3, lineHeight: 1.45 }}>
+                      {desc}
+                    </span>
                   </button>
                 ))}
               </div>
+              {mode === 'manual' && (
+                <div className={styles.field}>
+                  <label className={styles.label}>
+                    {kind === 'header' ? 'Header line' : 'Footer line'}
+                  </label>
+                  <input
+                    className={styles.input}
+                    value={kind === 'header' ? form.header_text : form.footer_text}
+                    onChange={(e) =>
+                      setForm((f) => ({
+                        ...f,
+                        [kind === 'header' ? 'header_text' : 'footer_text']: e.target.value,
+                      }))
+                    }
+                    placeholder={
+                      kind === 'header'
+                        ? 'e.g. Registered Office · CIN · Website'
+                        : 'e.g. Thank you for your business · www.example.com'
+                    }
+                  />
+                  <p className={styles.muted} style={{ margin: '6px 0 0' }}>
+                    {kind === 'header'
+                      ? 'Prints under your organisation name, above the address line.'
+                      : 'Prints centred at the bottom of every letter.'}
+                  </p>
+                </div>
+              )}
               {kind === 'header' && mode === 'manual' && (
                 <div>
-                  <label className={styles.label}>Manual layout</label>
+                  <label className={styles.label}>Arrangement</label>
                   <select
                     className={styles.select}
                     value={form.header_layout}
@@ -704,7 +773,8 @@ export default function ProfilesPage() {
                     </>
                   )}
                   <p className={styles.muted} style={{ margin: 0, width: '100%' }}>
-                    Full-width banner image of your ready letterhead {kind}. Prints exactly as uploaded.
+                    Only this image is used for the {kind} — logo, layout and typed lines are
+                    ignored. Prints exactly as uploaded.
                   </p>
                 </div>
               )}
@@ -717,7 +787,7 @@ export default function ProfilesPage() {
                     onChange={(e) =>
                       setForm((f) => ({ ...f, [kind === 'header' ? 'header_html' : 'footer_html']: e.target.value }))
                     }
-                    placeholder={`Paste your ${kind} HTML here, e.g. <div style="text-align:center"><h2>Company</h2><p>Address</p></div>`}
+                    placeholder={`Paste your ready ${kind} here…`}
                   />
                   <input
                     ref={kind === 'header' ? headerHtmlRef : footerHtmlRef}
@@ -738,7 +808,8 @@ export default function ProfilesPage() {
                     <IconUpload size={15} /> Upload .html file
                   </button>
                   <p className={styles.muted} style={{ margin: '6px 0 0' }}>
-                    Shows live in preview and email. In PDF, its text lines print in order.
+                    Only this is used for the {kind} — logo, layout and typed lines are ignored.
+                    Shows live in the preview below.
                   </p>
                 </div>
               )}
@@ -750,14 +821,29 @@ export default function ProfilesPage() {
           <IconEye size={17} /> How this profile looks on the PDF
         </h3>
         <p className={styles.muted} style={{ marginTop: 0 }}>
-          Click the header line or footer line inside the paper to edit them inline.
+          This preview follows the ways you chose above.
+          {form.header_mode === 'manual' || form.footer_mode === 'manual'
+            ? ' Typed header/footer lines can also be edited by clicking them inside the paper.'
+            : ''}
         </p>
         <div className={styles.letterPreview} key={editingId ?? 'new-profile'}>
-          {form.header_mode === 'image' && form.header_image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block' }} />
-          ) : form.header_mode === 'html' && form.header_html ? (
-            <div dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.header_html) }} />
+          {form.header_mode === 'image' ? (
+            form.header_image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={form.header_image_url} alt="Header" style={{ width: '100%', objectFit: 'contain', display: 'block' }} />
+            ) : (
+              <div style={{ border: '1.5px dashed #fdba74', borderRadius: 10, padding: 18, textAlign: 'center', color: '#9a3412', fontSize: 13.5 }}>
+                Upload your ready header image above — it will appear here.
+              </div>
+            )
+          ) : form.header_mode === 'html' ? (
+            form.header_html.trim() ? (
+              <div dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.header_html) }} />
+            ) : (
+              <div style={{ border: '1.5px dashed #fdba74', borderRadius: 10, padding: 18, textAlign: 'center', color: '#9a3412', fontSize: 13.5 }}>
+                Paste your ready header above — it will appear here.
+              </div>
+            )
           ) : form.header_layout !== 'stacked' ? (
             <div
               style={{
@@ -795,7 +881,7 @@ export default function ProfilesPage() {
                 <div
                   contentEditable
                   suppressContentEditableWarning
-                  onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
+                  onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, header_text: v === 'Click to write header line' ? '' : v })); }}
                   style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
                   title="Click to edit header line"
                 >
@@ -836,7 +922,7 @@ export default function ProfilesPage() {
               <div
                 contentEditable
                 suppressContentEditableWarning
-                onBlur={(e) => setForm((f) => ({ ...f, header_text: e.currentTarget.textContent ?? '' }))}
+                onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, header_text: v === 'Click to write header line' ? '' : v })); }}
                 style={{ color: '#57534e', fontSize: 12.5, marginTop: 2, outline: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block', minWidth: 'min(220px, 100%)' }}
                 title="Click to edit header line"
               >
@@ -895,16 +981,28 @@ export default function ProfilesPage() {
               </div>
             );
           })()}
-          {form.footer_mode === 'image' && form.footer_image_url ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={form.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />
-          ) : form.footer_mode === 'html' && form.footer_html ? (
-            <div style={{ marginTop: 44 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.footer_html) }} />
+          {form.footer_mode === 'image' ? (
+            form.footer_image_url ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={form.footer_image_url} alt="Footer" style={{ width: '100%', objectFit: 'contain', display: 'block', marginTop: 44 }} />
+            ) : (
+              <div style={{ marginTop: 44, border: '1.5px dashed #fdba74', borderRadius: 10, padding: 14, textAlign: 'center', color: '#9a3412', fontSize: 13.5 }}>
+                Upload your ready footer image above — it will appear here.
+              </div>
+            )
+          ) : form.footer_mode === 'html' ? (
+            form.footer_html.trim() ? (
+              <div style={{ marginTop: 44 }} dangerouslySetInnerHTML={{ __html: cleanLetterHtml(form.footer_html) }} />
+            ) : (
+              <div style={{ marginTop: 44, border: '1.5px dashed #fdba74', borderRadius: 10, padding: 14, textAlign: 'center', color: '#9a3412', fontSize: 13.5 }}>
+                Paste your ready footer above — it will appear here.
+              </div>
+            )
           ) : (
           <div
             contentEditable
             suppressContentEditableWarning
-            onBlur={(e) => setForm((f) => ({ ...f, footer_text: e.currentTarget.textContent ?? '' }))}
+            onBlur={(e) => { const v = (e.currentTarget.textContent ?? '').trim(); setForm((f) => ({ ...f, footer_text: v === 'Click to write footer line' ? '' : v })); }}
             style={{ marginTop: 44, paddingTop: 8, borderTop: '1px solid #e7e5e4', textAlign: 'center', color: '#78716c', fontSize: 11, outline: '1px dashed #fdba74', borderRadius: 6 }}
             title="Click to edit footer line"
           >

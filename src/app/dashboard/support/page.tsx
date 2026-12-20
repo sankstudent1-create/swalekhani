@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
-  IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat,
+  IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat, IconX,
 } from '../icons';
 import { BrandLogo } from '../logo';
 import Link from 'next/link';
@@ -83,6 +83,8 @@ export default function SupportPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [myInitial, setMyInitial] = useState('Y');
+  const [photoUrl, setPhotoUrl] = useState('');
+  const [loadError, setLoadError] = useState('');
   const [filter, setFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
   const [query, setQuery] = useState('');
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
@@ -111,9 +113,10 @@ export default function SupportPage() {
       .select('*')
       .order('created_at', { ascending: false });
     if (loadErr) {
-      setError('Could not load your tickets. Check your connection and reload.');
+      setLoadError(humanError(loadErr, 'Could not load your tickets.'));
       return;
     }
+    setLoadError('');
     setTickets((data as Ticket[]) ?? []);
     // Conversation thread (tolerant: until the batch-2 migration is
     // run, this errors and the page shows the old single-reply view).
@@ -132,10 +135,25 @@ export default function SupportPage() {
 
   async function sendReply(ticket: Ticket) {
     const body = replyDraft.trim();
-    if (!body) return;
+    if (!body || replyBusy) return;
     setReplyBusy(true);
-    setError('');
-    setNotice('');
+    // Optimistic: show the message instantly, sync in background.
+    const tempId = `temp-${Date.now()}`;
+    setMessages((prev) => [
+      ...prev,
+      {
+        id: tempId,
+        ticket_id: ticket.id,
+        sender_type: 'user',
+        sender_email: '',
+        body,
+        created_at: new Date().toISOString(),
+      },
+    ]);
+    setTickets((prev) =>
+      prev.map((x) => (x.id === ticket.id ? { ...x, status: 'open' } : x))
+    );
+    setReplyDraft('');
     try {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
@@ -147,22 +165,19 @@ export default function SupportPage() {
         sender_email: auth.user.email || '',
         body,
       });
-      if (err) {
-        throw new Error(
-          'Conversation is not switched on yet. Your reply was not sent — please raise a new ticket for now.'
-        );
-      }
-      // Replying always reopens — a follow-up on a closed or decided
-      // ticket goes back into the team's waiting queue.
-      await supabase
+      if (err) throw err;
+      // Replying always reopens — follow-up goes back to team queue.
+      supabase
         .from('cd_support_tickets')
         .update({ status: 'open', updated_at: new Date().toISOString() })
-        .eq('id', ticket.id);
-      setReplyDraft('');
+        .eq('id', ticket.id)
+        .then(() => undefined, () => undefined);
       toast('Reply sent. The SWInfoSystems team will answer here.');
-      await load();
+      load(); // background sync, do not block the UI
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send reply.');
+      setMessages((prev) => prev.filter((m) => m.id !== tempId));
+      setReplyDraft(body);
+      toast(humanError(err, 'Reply could not be sent. Please try again.'), true);
     } finally {
       setReplyBusy(false);
     }
@@ -176,6 +191,16 @@ export default function SupportPage() {
         const name =
           (data.user?.user_metadata?.full_name as string) || data.user?.email || 'You';
         setMyInitial(name.charAt(0).toUpperCase());
+        if (data.user) {
+          getDashboardClient()
+            .from('cd_profiles')
+            .select('photo_url')
+            .eq('id', data.user.id)
+            .maybeSingle()
+            .then(({ data: profile }) => {
+              if (profile?.photo_url) setPhotoUrl(profile.photo_url);
+            }, () => undefined);
+        }
       })
       .catch(() => undefined);
   }, [load]);
@@ -183,7 +208,7 @@ export default function SupportPage() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!form.subject.trim() || !form.message.trim()) {
-      setError('Please write a subject and a message.');
+      toast('Please write a subject and a message.', true);
       return;
     }
     setBusy(true);
@@ -193,23 +218,48 @@ export default function SupportPage() {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
-      const { error: err } = await supabase.from('cd_support_tickets').insert({
-        user_id: auth.user.id,
-        category: form.category,
-        subject: form.subject.trim(),
-        message: form.message.trim(),
-      });
+      const { data: created, error: err } = await supabase
+        .from('cd_support_tickets')
+        .insert({
+          user_id: auth.user.id,
+          category: form.category,
+          subject: form.subject.trim(),
+          message: form.message.trim(),
+        })
+        .select('*')
+        .single();
       if (err) throw err;
+      if (created) setTickets((prev) => [created as Ticket, ...prev]);
       setForm({ category: 'general', subject: '', message: '' });
       toast('Ticket sent. The SWInfoSystems team will reply here.');
-      await load();
+      load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not send ticket.');
+      toast(humanError(err, 'Could not send ticket.'), true);
     } finally {
       setBusy(false);
     }
   }
 
+  useEffect(() => {
+    if (!openTicket) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenTicket(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [openTicket]);
+
+  const myAvatar = photoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img src={photoUrl} alt="" />
+  ) : (
+    myInitial
+  );
   const threadOf = (t: Ticket) => messages.filter((m) => m.ticket_id === t.id);
   const isUnread = (t: Ticket) => {
     const thread = threadOf(t);
@@ -377,7 +427,19 @@ export default function SupportPage() {
           </div>
         </>
       )}
-      {tickets.length === 0 ? (
+      {loadError && tickets.length === 0 ? (
+        <div className={`${styles.card} ${styles.emptyState}`} role="alert">
+          <BrandLogo size={84} />
+          <p style={{ margin: '10px 0 14px' }}>
+            <strong>Tickets could not load.</strong>
+            <br />
+            <span className={styles.muted}>{loadError}</span>
+          </p>
+          <button type="button" className={styles.btn} onClick={() => load()}>
+            Retry
+          </button>
+        </div>
+      ) : tickets.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
           <BrandLogo size={84} />
           <p style={{ margin: '10px 0 0' }}>
@@ -394,7 +456,6 @@ export default function SupportPage() {
           {visibleTickets.map((t) => {
             const thread = threadOf(t);
             const unread = isUnread(t);
-            const open = openTicket === t.id;
             const lastAt = thread.length ? thread[thread.length - 1].created_at : t.created_at;
             return (
               <div
@@ -428,18 +489,18 @@ export default function SupportPage() {
                   </div>
                   <button
                     type="button"
-                    className={`${styles.btn} ${open ? styles.btnGhost : ''} ${styles.btnSmall}`}
+                    className={`${styles.btn} ${styles.btnSmall}`}
                     onClick={() => {
-                      setOpenTicket(open ? null : t.id);
+                      setOpenTicket(t.id);
                       setReplyDraft('');
                       setEditDraft(null);
-                      if (!open) markSeen(t.id);
+                      markSeen(t.id);
                     }}
                   >
-                    {open ? 'Hide conversation' : unread ? 'Read reply' : 'Open conversation'}
+                    {unread ? 'Read reply' : 'Open conversation'}
                   </button>
                 </div>
-                {!open && (
+                {(
                   <p
                     className={styles.muted}
                     style={{
@@ -451,18 +512,62 @@ export default function SupportPage() {
                     {thread.length ? thread[thread.length - 1].body : t.message}
                   </p>
                 )}
-                {!threadReady && t.admin_reply && !open && (
+                {false && !threadReady && t.admin_reply && (
                   <div className={styles.notice} style={{ marginTop: 12, marginBottom: 0 }}>
                     <span>
                       <strong>SWInfoSystems reply:</strong> {t.admin_reply}
                     </span>
                   </div>
                 )}
-                {open && (
-                  <div style={{ marginTop: 14, display: 'grid', gap: 10 }}>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {openTicket && (() => {
+        const t = tickets.find((x) => x.id === openTicket);
+        if (!t) return null;
+        const thread = threadOf(t);
+        return (
+          <div
+            className={`${styles.modalOverlay} ${styles.convoOverlay}`}
+            onClick={() => setOpenTicket(null)}
+            role="presentation"
+          >
+            <div
+              className={styles.convoPopup}
+              role="dialog"
+              aria-modal="true"
+              aria-label={`Conversation: ${t.subject}`}
+              onClick={(e) => e.stopPropagation()}
+            >
+              <div className={styles.convoHead}>
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h3>{t.subject}</h3>
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
+                    <span className={`${styles.pill} ${styles[statusPill(t.status === 'answered' ? 'success' : t.status)]}`}>
+                      {t.status === 'answered' ? 'replied' : t.status}
+                    </span>
+                    <span className={`${styles.pill} ${styles.pillNeutral}`}>{categoryLabel(t.category)}</span>
+                    <span className={`${styles.pill} ${styles.pillNeutral}`}>Raised {fmtDate(t.created_at)}</span>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  className={styles.btnGhost}
+                  style={{ minHeight: 42, width: 42, padding: 0, borderRadius: '50%', flexShrink: 0 }}
+                  aria-label="Close conversation"
+                  onClick={() => setOpenTicket(null)}
+                >
+                  <IconX size={18} />
+                </button>
+              </div>
+              <div className={styles.convoBody}>
+
                     <div className={styles.chatScroll}>
                       <div className={`${styles.chatRow} ${styles.chatRowMine}`}>
-                        <span className={styles.chatAvatar} aria-hidden="true">{myInitial}</span>
+                        <span className={styles.chatAvatar} aria-hidden="true">{myAvatar}</span>
                         <div className={`${styles.chatBubble} ${styles.chatBubbleMine}`}>
                           {t.message}
                           <small className={styles.chatMeta}>
@@ -481,7 +586,7 @@ export default function SupportPage() {
                               className={`${styles.chatAvatar} ${mine ? '' : styles.chatAvatarTeam}`}
                               aria-hidden="true"
                             >
-                              {mine ? myInitial : <IconPen size={16} />}
+                              {mine ? myAvatar : <IconPen size={16} />}
                             </span>
                             <div
                               className={`${styles.chatBubble} ${mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}`}
@@ -537,17 +642,18 @@ export default function SupportPage() {
                               confirmLabel: parsePlanRequest(t) ? 'Withdraw' : 'Delete ticket',
                               danger: true,
                               onConfirm: async () => {
+                                setTickets((prev) => prev.filter((x) => x.id !== t.id));
+                                setOpenTicket(null);
                                 const { error: delErr } = await getDashboardClient()
                                   .from('cd_support_tickets')
                                   .delete()
                                   .eq('id', t.id);
                                 if (delErr) {
                                   toast(humanError(delErr, 'Could not delete the ticket.'), true);
+                                  load();
                                   return;
                                 }
                                 toast('Ticket removed.');
-                                setOpenTicket(null);
-                                await load();
                               },
                             })
                           }
@@ -588,9 +694,16 @@ export default function SupportPage() {
                               toast(humanError(editErr, 'Could not save the edit.'), true);
                               return;
                             }
+                            setTickets((prev) =>
+                              prev.map((x) =>
+                                x.id === t.id
+                                  ? { ...x, subject: editDraft.subject.trim(), message: editDraft.message.trim() }
+                                  : x
+                              )
+                            );
                             toast('Ticket updated.');
                             setEditDraft(null);
-                            await load();
+                            load();
                           }}
                         >
                           Save changes
@@ -598,7 +711,7 @@ export default function SupportPage() {
                       </div>
                     )}
                     {threadReady ? (
-                      <div style={{ display: 'flex', gap: 9, alignItems: 'flex-end' }}>
+                      <div className={styles.convoReply}>
                         <textarea
                           className={styles.textarea}
                           style={{ flex: 1, minHeight: 52 }}
@@ -623,13 +736,12 @@ export default function SupportPage() {
                         ticket above if you need to add anything.
                       </p>
                     )}
-                  </div>
-                )}
+                  
               </div>
-            );
-          })}
-        </div>
-      )}
+            </div>
+          </div>
+        );
+      })()}
       <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </>
   );

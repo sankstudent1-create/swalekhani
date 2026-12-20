@@ -561,6 +561,18 @@ const STYLES = `
 .sa-kv span{display:block;font-size:11.5px;font-weight:800;letter-spacing:.08em;color:var(--sa-muted);text-transform:uppercase}
 .sa-kv strong{display:block;font-size:15px;margin-top:3px;overflow-wrap:anywhere}
 .sa-mini-row{display:flex;align-items:center;gap:10px;padding:10px 4px;border-top:1px solid var(--sa-border-soft);font-size:14px}
+.sa-report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px}
+.sa-report-btn{display:flex;gap:12px;align-items:flex-start;text-align:left;background:var(--sa-soft);border:1px solid var(--sa-border-soft);border-radius:16px;padding:15px;cursor:pointer;font-family:inherit;color:var(--sa-text);min-height:64px;transition:border-color .15s ease,transform .15s ease}
+.sa-report-btn:hover{border-color:var(--sa-accent-ring);transform:translateY(-1px)}
+.sa-report-btn strong{display:block;font-size:14.5px}
+.sa-report-btn span{display:block;color:var(--sa-muted);font-size:12.5px;line-height:1.45;margin-top:2px}
+.sa-logs{border:1px solid var(--sa-border);background:#fffdf8;border-radius:16px;padding:14px;margin:0 0 12px}
+.sa-logs h4{margin:14px 0 7px;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--sa-muted)}
+.sa-logs h4:first-child{margin-top:0}
+.sa-log-row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-top:1px solid var(--sa-border-soft);font-size:13px}
+.sa-log-row:first-of-type{border-top:none}
+.sa-log-row span{color:var(--sa-muted);min-width:0;overflow-wrap:anywhere}
+.sa-log-row strong{text-align:right;overflow-wrap:anywhere}
 .sa-icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--sa-border);background:var(--sa-surface);cursor:pointer;color:var(--sa-muted);transition:all .15s ease;flex:none}
 .sa-icon-btn:hover{color:var(--sa-danger);border-color:#fecaca;background:#fff5f5}
 .sa-icon-btn.safe:hover{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring);background:var(--sa-accent-soft)}
@@ -873,6 +885,7 @@ export default function SuperAdminPage() {
     } catch {}
   }, []);
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'custom' | 'changes' | 'support'>('all');
+  const [openLogs, setOpenLogs] = useState<Set<string>>(new Set());
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [approvalQuery, setApprovalQuery] = useState('');
   const [search, setSearch] = useState('');
@@ -1750,63 +1763,345 @@ export default function SuperAdminPage() {
     };
   }, [data, users]);
 
-  function printPhase4Report() {
-    if (!phase4) return;
+  /* ── Report Centre ──────────────────────────────────────────────────
+     Designed print/PDF reports, every number from loaded live data.
+     Estimates (revenue) are labelled estimates; empty = "No data yet". */
+  type ReportKind = 'full' | 'revenue' | 'audit' | 'users' | 'requests' | 'activity' | 'audience';
+  function printReport(kind: ReportKind) {
+    if (!phase4 || !data || !stats) return;
     const esc = (v: unknown) => String(v ?? '')
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    const inr = (n: number) => '₹' + Math.round(n).toLocaleString('en-IN');
+    const num = (n: number) => Math.round(n).toLocaleString('en-IN');
+    const inr = (n: number) => '₹' + num(n);
     const win = window.open('', '_blank');
     if (!win) {
       showToast('Report popup was blocked — allow popups for this site, then try again.', true);
       return;
     }
-    const findingRows = phase4.findings.length
-      ? phase4.findings.map((f) => `<tr><td><span class="pill ${f.severity}">${f.severity}</span></td><td><strong>${esc(f.title)}</strong><br>${esc(f.detail)}<br><em>${esc(f.action)}</em></td></tr>`).join('')
-      : '<tr><td colspan="2">No findings. Everything looks calm.</td></tr>';
-    const dueRows = phase4.dues.length
-      ? phase4.dues.map((d) => `<tr><td>${esc(d.user.email)}</td><td>${esc(d.user.billingType)}</td><td>${d.letters.toLocaleString('en-IN')}</td><td>${inr(d.amount)}</td><td>${d.user.paymentDueDate ? esc(fmtDate(d.user.paymentDueDate)) : '—'}${d.overdue ? ' <strong style="color:#991b1b">OVERDUE</strong>' : ''}</td></tr>`).join('')
-      : '<tr><td colspan="5">No postpaid / contract customers yet.</td></tr>';
-    win.document.write(`<!doctype html><html><head><title>Swalekhani Super Admin Report</title>
+    const now = new Date();
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+    const monthLabel = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const isLetter = (u: Row) => /letters_(printed|downloaded)|letter|pdf|print/i.test(String(u.event_type));
+    const lettersFor = (uid: string, from = 0) => data.usage
+      .filter((u) => u.user_id === uid && isLetter(u) && new Date(String(u.created_at)).getTime() >= from)
+      .reduce((a, u) => a + Number(u.count || 1), 0);
+    const emailOf = (uid: unknown) => users.find((u) => u.id === uid)?.email || 'unknown account';
+    const table = (heads: string[], rows: string[][], empty = 'No data yet.') =>
+      rows.length
+        ? `<table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
+            rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')
+          }</tbody></table>`
+        : `<p class="empty">${esc(empty)}</p>`;
+    const kpis = (items: [string, string][]) =>
+      `<div class="kpis">${items.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
+    const sec = (title: string, desc: string, body: string) =>
+      `<section class="rsec"><h2>${esc(title)}</h2>${desc ? `<p class="sdesc">${esc(desc)}</p>` : ''}${body}</section>`;
+    const bar = (label: string, value: number, max: number, suffix = '') =>
+      `<div class="bar-row"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%"></span></span><strong>${num(value)}${esc(suffix)}</strong></div>`;
+    const pill = (text: string, cls = 'neutral') => `<span class="pill ${cls}">${esc(text)}</span>`;
+    const statusPill = (s: string) =>
+      pill(s, s === 'approved' || s === 'sent' || s === 'subscribed' || s === 'active' ? 'ok'
+        : s === 'rejected' || s === 'failed' || s === 'overdue' ? 'bad'
+        : s === 'open' || s === 'pending' || s === 'invited' ? 'wait' : 'neutral');
+
+    /* ── Section builders (shared by single reports + Full MDR) ── */
+    const revenueSec = () => {
+      const planRows: string[][] = [
+        ['Free Trial', num(phase4.counts.free), '₹0'],
+        ['Pro (₹499/mo)', num(phase4.counts.pro), inr(phase4.counts.pro * 499)],
+        ['Business (₹1,499/mo)', num(phase4.counts.business), inr(phase4.counts.business * 1499)],
+        ['Custom / postpaid / contract', num(phase4.counts.custom), inr(phase4.customMrr)],
+        ['<strong>Estimated MRR</strong>', `<strong>${num(users.length)}</strong>`, `<strong>${inr(phase4.mrr)}</strong>`],
+      ];
+      const topLetters = users
+        .map((u) => ({ u, letters: lettersFor(u.id, monthStart) }))
+        .filter((x) => x.letters > 0)
+        .sort((a, b) => b.letters - a.letters)
+        .slice(0, 15);
+      const ledger = (data.letterLedger ?? []).slice(0, 20);
+      return sec('Revenue', `Estimate from plan prices and letter rates for ${monthLabel} — confirm against payments actually received. Not receipts.`,
+        kpis([
+          [inr(phase4.mrr), 'Estimated MRR'],
+          [num(phase4.lettersMonth), `Letters printed in ${monthLabel}`],
+          [num(phase4.dues.length), 'Postpaid / contract customers'],
+          [inr(phase4.dues.reduce((a, d) => a + d.amount, 0)), 'Estimated dues this month'],
+        ]) +
+        '<h3>Plans</h3>' + table(['Plan', 'Users', 'Monthly value (estimate)'], planRows) +
+        '<h3>Postpaid / contract dues (this month, estimate)</h3>' +
+        table(['Customer', 'Billing', 'Letters', 'Amount', 'Due date'],
+          phase4.dues.map((d) => [esc(d.user.email), esc(d.user.billingType), num(d.letters), inr(d.amount),
+            `${d.user.paymentDueDate ? esc(fmtDate(d.user.paymentDueDate)) : '—'}${d.overdue ? ' ' + pill('OVERDUE', 'bad') : ''}`]),
+          'No postpaid / contract customers yet.') +
+        '<h3>Top letter usage this month</h3>' +
+        (topLetters.length
+          ? topLetters.map((x) => bar(x.u.email, x.letters, topLetters[0].letters, ' letters')).join('')
+          : '<p class="empty">No letters printed this month yet.</p>') +
+        '<h3>Recent letter-credit ledger</h3>' +
+        table(['Date', 'Customer', 'Kind', 'Letters', 'Amount', 'Note'],
+          ledger.map((l) => [esc(fmtDate(l.created_at)), esc(emailOf(l.owner_id)), esc(l.kind),
+            num(Number(l.letters || 0)), inr(Number(l.amount_paise || 0) / 100), esc(l.note || '—')]),
+          'No letter packs or grants recorded yet.'));
+    };
+
+    const auditSec = () => {
+      const sev = (s: string) => phase4.findings.filter((f) => f.severity === s).length;
+      const auditRows = (data.auditLog ?? []).slice(0, 30);
+      return sec('AI Audit', 'Rule-based findings from live usage, dues, logins and audit logs. Review each manually before acting.',
+        kpis([
+          [num(phase4.findings.length), 'Total findings'],
+          [num(sev('high')), 'High severity'],
+          [num(sev('medium')), 'Medium severity'],
+          [num(sev('low')), 'Low severity'],
+        ]) +
+        '<h3>Findings &amp; suggested actions</h3>' +
+        table(['Severity', 'Finding', 'Detail', 'Suggested action'],
+          phase4.findings.map((f) => [pill(f.severity, f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'),
+            `<strong>${esc(f.title)}</strong>`, esc(f.detail), `<em>${esc(f.action)}</em>`]),
+          'No findings. Usage, dues and logins all look normal.') +
+        '<h3>Recent audit log (who changed what)</h3>' +
+        table(['When', 'Account', 'Actor', 'Action', 'Target'],
+          auditRows.map((a) => [esc(fmtDateTime(a.created_at)), esc(emailOf(a.owner_id)),
+            esc(a.actor_email || '—'), esc(String(a.action).replace(/_/g, ' ')),
+            esc([a.target_type, a.target_id].filter(Boolean).join(' · ') || '—')]),
+          'No audit entries recorded yet.'));
+    };
+
+    const usersSec = () => {
+      const shown = users.slice(0, 100);
+      const dormant = users.filter((u) => u.plan !== 'free' &&
+        (!u.lastLogin || Date.now() - new Date(String(u.lastLogin)).getTime() > 30 * 86400000));
+      return sec('Users', `Every Creative Director account loaded in Super Admin (${num(users.length)}). Accounts are never merged.`,
+        kpis([
+          [num(users.length), 'Total users'],
+          [`${num(phase4.active)} / ${num(users.length)}`, 'Active in last 30 days'],
+          [num(phase4.dormant), 'Dormant (30 days)'],
+          [num((data.teamMembers ?? []).length), 'Team members (all owners)'],
+        ]) +
+        '<h3>Users by plan</h3>' +
+        [['Free Trial', phase4.counts.free], ['Pro', phase4.counts.pro],
+         ['Business', phase4.counts.business], ['Custom', phase4.counts.custom]]
+          .map(([l, v]) => bar(String(l), Number(v), Math.max(1, users.length), ' users')).join('') +
+        `<h3>All users${users.length > shown.length ? ` (showing ${shown.length} of ${num(users.length)})` : ''}</h3>` +
+        table(['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
+          shown.map((u) => [
+            `<strong>${esc(u.email)}</strong>${u.name || u.organisation ? `<br><span class="muted">${esc([u.name, u.organisation].filter(Boolean).join(' · '))}</span>` : ''}${u.suspended ? ' ' + pill('suspended', 'bad') : ''}`,
+            esc(u.plan), `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
+            num(lettersFor(u.id, monthStart)), `${num(u.sent)} / ${num(u.failed)}`,
+            num(u.teamCount), esc(u.lastLogin ? fmtDate(u.lastLogin) : 'never'),
+          ]), 'No users yet.') +
+        '<h3>Paid users dormant 30+ days (churn risk)</h3>' +
+        table(['User', 'Plan', 'Last login'],
+          dormant.map((u) => [esc(u.email), esc(u.plan), esc(u.lastLogin ? fmtDate(u.lastLogin) : 'never')]),
+          'No dormant paid users.'));
+    };
+
+    const requestsSec = () => {
+      const pending = data.tickets.filter((t) => t.status === 'open' || t.status === 'answered');
+      const decided = data.tickets.filter((t) => t.status !== 'open' && t.status !== 'answered')
+        .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
+          new Date(String(a.updated_at || a.created_at)).getTime());
+      const changes = data.changeRequests ?? [];
+      const pendingChanges = changes.filter((r) => String(r.status) === 'pending');
+      const byStatus = (s: string) => data.tickets.filter((t) => t.status === s).length;
+      return sec('Requests & Approvals', 'Plan upgrades, custom plans, change requests and support — what is waiting and what was decided.',
+        kpis([
+          [num(pending.length), 'Tickets waiting'],
+          [num(pendingChanges.length), 'Change requests waiting'],
+          [num(byStatus('approved')), 'Approved (loaded)'],
+          [num(byStatus('rejected')), 'Rejected (loaded)'],
+        ]) +
+        '<h3>Waiting tickets (oldest first)</h3>' +
+        table(['Asked', 'User', 'Category', 'Subject', 'Status'],
+          [...pending]
+            .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime())
+            .map((t) => [esc(fmtDate(t.created_at)), esc(emailOf(t.user_id)),
+              esc(String(t.category || '').replace(/-/g, ' ')), esc(t.subject), statusPill(String(t.status))]),
+          'Nothing waiting. All clear.') +
+        '<h3>Pending change requests</h3>' +
+        table(['Asked', 'Account', 'Requested by', 'Field', 'Current → Requested', 'Reason'],
+          pendingChanges.map((r) => [esc(fmtDate(r.created_at)), esc(emailOf(r.owner_id)),
+            esc(r.requested_by_email || '—'), esc(String(r.field).replace(/_/g, ' ')),
+            `${esc(r.old_value || '—')} → <strong>${esc(r.new_value || '—')}</strong>`, esc(r.reason || '—')]),
+          'No pending change requests.') +
+        '<h3>Recent decisions</h3>' +
+        table(['Asked', 'User', 'Subject', 'Decision'],
+          decided.slice(0, 30).map((t) => [esc(fmtDate(t.created_at)), esc(emailOf(t.user_id)),
+            esc(t.subject), statusPill(String(t.status))]),
+          'No decisions recorded yet.'));
+    };
+
+    const activitySec = () => {
+      const loginRows = data.logins.filter((l) => String(l.event || 'login') === 'login');
+      const ips = new Set(loginRows.map((l) => String(l.ip_address || '')).filter(Boolean));
+      const countRows = (items: { label: string; count: number }[] | undefined, empty: string) =>
+        items && items.length
+          ? items.slice(0, 10).map((x) => bar(x.label || '—', x.count, items[0].count)).join('')
+          : `<p class="empty">${esc(empty)}</p>`;
+      return sec('Activity & Logins', 'Sign-ins, campaigns, emails and tickets across the platform, from loaded logs.',
+        kpis([
+          [num(loginRows.length), 'Logins (loaded)'],
+          [num(ips.size), 'Different IPs'],
+          [num(stats.letters), 'Letters generated (loaded)'],
+          [`${num(stats.health)}%`, 'Email delivery health'],
+        ]) +
+        '<h3>Last 12 months — emails &amp; campaigns</h3>' +
+        (stats.months.some((m) => m.emails + m.campaigns > 0)
+          ? stats.months.map((m) => bar(m.label, m.emails + m.campaigns,
+              Math.max(1, ...stats.months.map((x) => x.emails + x.campaigns)),
+              ` (${num(m.emails)} emails · ${num(m.campaigns)} campaigns)`)).join('')
+          : '<p class="empty">No email or campaign activity in the last 12 months.</p>') +
+        '<h3>Top login IPs</h3>' +
+        table(['IP', 'Logins', 'Accounts', 'Places', 'Last seen'],
+          (ipAnalysis?.topIps ?? []).slice(0, 15).map((x) => [esc(x.ip), num(x.count),
+            esc(x.accounts.join(', ') || '—'), esc(x.places.join(' · ') || '—'), esc(fmtDate(x.last))]),
+          'No login IP data captured yet.') +
+        '<h3>Login locations</h3>' + countRows(ipAnalysis?.locations, 'No location data yet.') +
+        '<h3>Devices</h3>' + countRows(ipAnalysis?.devices, 'No device data yet.') +
+        '<h3>Recent activity</h3>' +
+        table(['When', 'Event', 'Detail', 'User'],
+          logEntries.slice(0, 50).map((e) => [esc(fmtDateTime(e.at)), esc(e.title), esc(e.sub), esc(e.userEmail || '—')]),
+          'No activity recorded yet.'));
+    };
+
+    const audienceSec = () => {
+      const subs = data.newsletter;
+      const active = subs.filter((s) => String(s.status) === 'subscribed');
+      const unsub = subs.filter((s) => String(s.status) !== 'subscribed');
+      const bySource = new Map<string, number>();
+      for (const s of subs) bySource.set(String(s.source || 'unknown'), (bySource.get(String(s.source || 'unknown')) || 0) + 1);
+      const hosts = new Map<string, number>();
+      for (const p of data.pushSubscriptions) {
+        const h = String(p.endpoint_host || 'unknown');
+        hosts.set(h, (hosts.get(h) || 0) + 1);
+      }
+      const cfg = data.audienceConfig;
+      return sec('Audience', 'Newsletter subscribers and push devices. Sending readiness is shown honestly.',
+        kpis([
+          [num(active.length), 'Active subscribers'],
+          [num(unsub.length), 'Unsubscribed / other'],
+          [num(data.pushSubscriptions.length), 'Push devices'],
+          [cfg?.smtpConfigured ? 'Ready' : 'Not set', 'Newsletter sending (SMTP)'],
+        ]) +
+        '<h3>Sending readiness</h3>' +
+        table(['Channel', 'Status', 'Detail'], [
+          ['Newsletter email', cfg?.smtpConfigured ? pill('configured', 'ok') : pill('not configured', 'bad'),
+            esc(cfg?.smtpConfigured ? `From ${cfg.smtpFrom || 'configured sender'}` : `Missing: ${(cfg?.smtpMissing ?? []).join(', ') || 'SMTP settings'}`)],
+          ['Push notifications', cfg?.vapidConfigured ? pill('configured', 'ok') : pill('not configured', 'bad'),
+            esc(cfg?.vapidConfigured ? 'VAPID keys present' : `Missing: ${(cfg?.vapidMissing ?? []).join(', ') || 'VAPID keys'}`)],
+        ]) +
+        '<h3>Subscribers by source</h3>' +
+        (bySource.size
+          ? [...bySource.entries()].sort((a, b) => b[1] - a[1])
+              .map(([l, v]) => bar(l, v, Math.max(...bySource.values()))).join('')
+          : '<p class="empty">No subscribers yet.</p>') +
+        '<h3>Recent subscribers</h3>' +
+        table(['Email', 'Status', 'Source', 'Joined'],
+          subs.slice(0, 30).map((s) => [esc(s.email), statusPill(String(s.status)),
+            esc(s.source || '—'), esc(s.created_at ? fmtDate(s.created_at) : '—')]),
+          'No subscribers yet.') +
+        '<h3>Push devices by service</h3>' +
+        (hosts.size
+          ? [...hosts.entries()].sort((a, b) => b[1] - a[1])
+              .map(([l, v]) => bar(l, v, Math.max(...hosts.values()), ' devices')).join('')
+          : '<p class="empty">No push devices yet.</p>'));
+    };
+
+    const TITLES: Record<ReportKind, [string, string]> = {
+      full: ['Full MDR — Monthly Data Report', `All sections separate, real data only · ${monthLabel}`],
+      revenue: ['Revenue Report', `Plans, dues and letter usage · ${monthLabel} · estimate`],
+      audit: ['AI Audit Report', 'Findings, suggested actions and audit log'],
+      users: ['Users Report', 'Accounts, plans, usage and churn risk'],
+      requests: ['Requests & Approvals Report', 'Waiting requests and recent decisions'],
+      activity: ['Activity & Logins Report', 'Logins, IPs, locations, devices and recent events'],
+      audience: ['Audience Report', 'Newsletter, push devices and sending readiness'],
+    };
+    const [title, subtitle] = TITLES[kind];
+    const body =
+      kind === 'full'
+        ? [revenueSec(), auditSec(), usersSec(), requestsSec(), activitySec(), audienceSec()]
+            .join('<div class="page-break"></div>')
+        : kind === 'revenue' ? revenueSec()
+        : kind === 'audit' ? auditSec()
+        : kind === 'users' ? usersSec()
+        : kind === 'requests' ? requestsSec()
+        : kind === 'activity' ? activitySec()
+        : audienceSec();
+    const generatedBy = signedInEmail || 'Super Admin';
+    const stamp = now.toLocaleString('en-IN', {
+      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+    win.document.write(`<!doctype html><html><head><meta charset="utf-8">
+<title>Swalekhani — ${esc(title)}</title>
 <style>
-body{font-family:system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:36px;line-height:1.55}
-.head{display:flex;align-items:center;gap:14px;border-bottom:3px solid #f26a36;padding-bottom:16px;margin-bottom:22px}
-.head img{width:56px;height:56px;object-fit:contain;border-radius:50%}
-h1{margin:0;font-size:24px} .sub{color:#5d6d84;font-size:13px}
-h2{font-size:17px;margin:26px 0 10px}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th,td{border:1px solid #e9e1d2;padding:9px 11px;text-align:left;vertical-align:top}
-th{background:#fdf3e7}
-.kpis{display:flex;gap:12px;flex-wrap:wrap}
-.kpi{border:1px solid #e9e1d2;border-radius:14px;padding:14px 18px;min-width:150px}
-.kpi b{font-size:22px;display:block}.kpi span{color:#5d6d84;font-size:12.5px}
-.pill{border-radius:999px;padding:2px 10px;font-size:11.5px;font-weight:800;text-transform:capitalize}
-.pill.high{background:#fee2e2;color:#991b1b}.pill.medium{background:#fef3c7;color:#92400e}.pill.low{background:#dbeafe;color:#1e40af}
-.foot{margin-top:30px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
-@media print{body{margin:18px}}
-</style></head><body>
-<div class="head"><img src="${window.location.origin}/dashboard-logo.png" alt="">
-<div><h1>Swalekhani — Revenue &amp; AI Audit Report</h1>
-<div class="sub">Super Admin · ${esc(new Date().toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))} · Swinfosystems LLP</div></div></div>
-<div class="kpis">
-<div class="kpi"><b>${inr(phase4.mrr)}</b><span>Estimated MRR</span></div>
-<div class="kpi"><b>${phase4.lettersMonth.toLocaleString('en-IN')}</b><span>Letters printed this month</span></div>
-<div class="kpi"><b>${phase4.active} / ${users.length}</b><span>Active users (30 days)</span></div>
-<div class="kpi"><b>${phase4.findings.length}</b><span>AI Audit findings</span></div>
+@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Regular.ttf');font-weight:400}
+@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-SemiBold.ttf');font-weight:600}
+@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Bold.ttf');font-weight:700}
+*{box-sizing:border-box}
+body{font-family:Poppins,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:0;background:#faf8f3;line-height:1.55;font-size:14px}
+.page{max-width:920px;margin:0 auto;background:#fff;padding:42px 46px 70px;min-height:100vh}
+.cover{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#fff7ed,#fdf3e7);border:1px solid #f3ddc4;border-radius:22px;padding:24px 26px}
+.cover img{width:76px;height:76px;object-fit:contain;border-radius:50%;background:#fffaf2;border:2px solid #fdba9b;flex:none}
+.brand{font-size:12px;font-weight:700;letter-spacing:.16em;color:#9a3412;text-transform:uppercase}
+h1{margin:3px 0 4px;font-size:27px;line-height:1.2}
+.sub{color:#5d6d84;font-size:13.5px}
+.meta{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
+.meta span{background:#fbf9f4;border:1px solid #e9e1d2;border-radius:999px;padding:6px 14px;font-size:12.5px;color:#5d6d84}
+.meta strong{color:#1c2434}
+.rsec{margin-top:30px}
+h2{font-size:20px;margin:0 0 4px;padding-bottom:9px;border-bottom:3px solid #f26a36}
+.sdesc{color:#5d6d84;font-size:13px;margin:8px 0 14px}
+h3{font-size:15px;margin:22px 0 9px;color:#9a3412}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{border:1px solid #e9e1d2;padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th{background:#fdf3e7;font-weight:600}
+tbody tr:nth-child(even){background:#fffdf8}
+.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
+.kpi{border:1px solid #e9e1d2;border-top:4px solid #f26a36;border-radius:16px;padding:14px 18px;min-width:158px;flex:1;background:#fffdf8}
+.kpi b{font-size:23px;display:block;line-height:1.15}
+.kpi span{color:#5d6d84;font-size:12px}
+.pill{border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;text-transform:capitalize;white-space:nowrap}
+.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}
+.pill.wait{background:#fef3c7;color:#92400e}.pill.info{background:#dbeafe;color:#1e40af}
+.pill.neutral{background:#f6f1e7;color:#5d6d84}
+.bar-row{display:flex;align-items:center;gap:12px;padding:5px 0;font-size:13px}
+.bar-label{flex:0 1 240px;overflow-wrap:anywhere}
+.bar-track{flex:1;height:12px;background:#f6f1e7;border-radius:999px;overflow:hidden;min-width:60px}
+.bar-fill{display:block;height:100%;background:linear-gradient(90deg,#ea7c28,#f26a36);border-radius:999px}
+.bar-row strong{white-space:nowrap}
+.empty{color:#5d6d84;background:#fbf9f4;border:1px dashed #e9e1d2;border-radius:14px;padding:14px 16px;margin:0}
+.muted{color:#5d6d84}
+.page-break{break-before:page}
+.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e9e1d2;color:#5d6d84;font-size:11.5px;padding:9px 46px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
+.note{margin-top:28px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
+@page{margin:14mm 12mm 18mm}
+@media print{body{background:#fff}.page{padding:0 0 54px;max-width:none}tr{break-inside:avoid}h2,h3{break-after:avoid}}
+@media (max-width:640px){.page{padding:24px 18px 80px}.cover{flex-direction:column;text-align:center}h1{font-size:22px}.bar-label{flex-basis:130px}}
+</style></head><body><div class="page">
+<header class="cover">
+<img src="${window.location.origin}/dashboard-logo.png" alt="Swalekhani logo">
+<div>
+<div class="brand">Swalekhani · Super Admin</div>
+<h1>${esc(title)}</h1>
+<div class="sub">${esc(subtitle)} · Letters that get answers.</div>
 </div>
-<h2>Plans</h2>
-<table><tr><th>Plan</th><th>Users</th><th>Monthly value</th></tr>
-<tr><td>Free Trial</td><td>${phase4.counts.free}</td><td>₹0</td></tr>
-<tr><td>Pro (₹499)</td><td>${phase4.counts.pro}</td><td>${inr(phase4.counts.pro * 499)}</td></tr>
-<tr><td>Business (₹1,499)</td><td>${phase4.counts.business}</td><td>${inr(phase4.counts.business * 1499)}</td></tr>
-<tr><td>Custom / postpaid / contract</td><td>${phase4.counts.custom}</td><td>${inr(phase4.customMrr)}</td></tr></table>
-<h2>Postpaid / contract dues (this month, estimate)</h2>
-<table><tr><th>Customer</th><th>Billing</th><th>Letters</th><th>Amount</th><th>Due date</th></tr>${dueRows}</table>
-<h2>AI Audit findings</h2>
-<table><tr><th>Severity</th><th>Finding &amp; suggested action</th></tr>${findingRows}</table>
-<p class="foot">Revenue is an estimate from plan prices and letter rates — confirm against actual payments received. Generated from Super Admin live data.</p>
-<script>window.onload=function(){setTimeout(function(){window.print()},350)}<\/script>
+</header>
+<div class="meta">
+<span>Generated <strong>${esc(stamp)}</strong></span>
+<span>Generated by <strong>${esc(generatedBy)}</strong></span>
+<span>Data <strong>live Super Admin records</strong></span>
+<span>Estimates <strong>labelled as estimates</strong></span>
+</div>
+${body}
+<p class="note">Every number in this report comes from records loaded in Super Admin at generation time.
+Revenue and dues are estimates from plan prices and letter rates — confirm against payments actually received.
+Large lists show the most recent records loaded in the panel. Empty sections mean no such data exists yet.</p>
+</div>
+<footer class="foot"><span>Swalekhani · ${esc(title)}</span><span>Swinfosystems LLP · swalekhani.swinfosystems.tech</span></footer>
+<script>window.onload=function(){setTimeout(function(){window.print()},400)}<\/script>
 </body></html>`);
     win.document.close();
+    showToast(`${title} opened — use the print dialog to save as PDF.`);
   }
 
   if (error && !data) {
@@ -2192,14 +2487,43 @@ th{background:#fdf3e7}
 
 
                 {phase4 && (
+                  <section className="sa-card" style={{ marginTop: 16 }}>
+                    <CardHead ic={I.download} bg={C.accentSoft} color={C.accentInk}
+                      title="Report Centre — PDF reports"
+                      desc="Neatly designed, real-data reports. Each opens a print window — save as PDF from there. Estimates are labelled." />
+                    <div className="sa-report-grid" style={{ marginTop: 14 }}>
+                      {([
+                        ['full', I.chart, 'Full MDR', 'Monthly Data Report — every section separate, one PDF'],
+                        ['revenue', I.crown, 'Revenue Report', 'Plans, MRR estimate, dues, letter usage'],
+                        ['audit', I.shieldStar, 'AI Audit Report', 'Findings, actions and who-changed-what log'],
+                        ['users', I.users, 'Users Report', 'Accounts, plans, usage, churn risk'],
+                        ['requests', I.badge, 'Requests & Approvals', 'Waiting requests and recent decisions'],
+                        ['activity', I.pulse, 'Activity & Logins', 'Logins, IPs, locations, devices, events'],
+                        ['audience', I.megaphone, 'Audience Report', 'Newsletter, push devices, sending readiness'],
+                      ] as const).map(([kind, ic, label, desc]) => (
+                        <button key={kind} type="button" className="sa-report-btn"
+                          onClick={() => printReport(kind)}
+                          aria-label={`Generate ${label} PDF`}>
+                          <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, flex: 'none' }}>{ic}</span>
+                          <span>
+                            <strong>{label}</strong>
+                            <span>{desc}</span>
+                          </span>
+                        </button>
+                      ))}
+                    </div>
+                  </section>
+                )}
+
+                {phase4 && (
                   <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginTop: 16 }}>
                     <div className="sa-card">
                       <CardHead ic={I.chart} bg={C.successBg} color={C.successInk}
                         title="Revenue"
                         desc="Estimate from plan prices + letter rates — confirm against payments received."
                         action={(
-                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }} onClick={printPhase4Report}>
-                            {I.download} PDF report
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }} onClick={() => printReport('revenue')}>
+                            {I.download} Revenue PDF
                           </button>
                         )} />
                       <div className="sa-kv" style={{ marginTop: 14 }}>
@@ -2574,6 +2898,125 @@ th{background:#fdf3e7}
                 const msgs = threadFor(t);
                 return msgs.length ? String(msgs[msgs.length - 1].sender_type) : '';
               };
+              /* Expandable per-user data logs on request cards, so the
+                 approve/reject decision is made with the user's real
+                 usage in front of the admin. All from loaded payload. */
+              const renderUserLogs = (userId: unknown, cardKey: string) => {
+                const user = users.find((u) => u.id === userId);
+                if (!user) return null;
+                const open = openLogs.has(cardKey);
+                const toggle = () => setOpenLogs((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(cardKey)) next.delete(cardKey); else next.add(cardKey);
+                  return next;
+                });
+                const now = Date.now();
+                const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+                const isLetterEv = (u: Row) => /letters_(printed|downloaded)|letter|pdf|print/i.test(String(u.event_type));
+                const myUsage = data.usage.filter((u) => u.user_id === user.id);
+                const lettersMonth = myUsage.filter((u) => isLetterEv(u) &&
+                  new Date(String(u.created_at)).getTime() >= monthStart)
+                  .reduce((a, u) => a + Number(u.count || 1), 0);
+                const lettersAll = myUsage.filter(isLetterEv)
+                  .reduce((a, u) => a + Number(u.count || 1), 0);
+                const includedMap: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
+                const included = user.plan === 'custom'
+                  ? user.customLettersPerMonth : (includedMap[user.plan] ?? 25);
+                const balance = included + user.letterCredits -
+                  (user.plan === 'free' ? lettersAll : lettersMonth);
+                const myDbs = data.databases.filter((d) => d.user_id === user.id);
+                const myCampaigns = data.campaigns.filter((c) => c.user_id === user.id)
+                  .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
+                    new Date(String(a.updated_at || a.created_at)).getTime());
+                const myTickets = data.tickets.filter((t) => t.user_id === user.id)
+                  .sort((a, b) => new Date(String(b.created_at)).getTime() -
+                    new Date(String(a.created_at)).getTime());
+                const myTeam = (data.teamMembers ?? []).filter((m) => m.owner_id === user.id);
+                const myLogins = data.logins.filter((l) => l.user_id === user.id)
+                  .sort((a, b) => new Date(String(b.created_at)).getTime() -
+                    new Date(String(a.created_at)).getTime());
+                const ipSet = new Set(myLogins.map((l) => String(l.ip_address || '')).filter(Boolean));
+                const places = [...new Set(myLogins
+                  .map((l) => [l.city, l.country].filter(Boolean).join(', ')).filter(Boolean))];
+                const myAudit = (data.auditLog ?? []).filter((a) => a.owner_id === user.id)
+                  .sort((a, b) => new Date(String(b.created_at)).getTime() -
+                    new Date(String(a.created_at)).getTime());
+                const recentUsage = [...myUsage]
+                  .sort((a, b) => new Date(String(b.created_at)).getTime() -
+                    new Date(String(a.created_at)).getTime()).slice(0, 6);
+                const kv: [string, string][] = [
+                  ['Plan', `${user.plan}${user.billingType !== 'prepaid' ? ` · ${user.billingType}` : ''}`],
+                  ['Letter balance (est.)', `${balance.toLocaleString('en-IN')} left`],
+                  ['Letters this month', lettersMonth.toLocaleString('en-IN')],
+                  ['Letters all time (loaded)', lettersAll.toLocaleString('en-IN')],
+                  ['Top-up credits', user.letterCredits.toLocaleString('en-IN')],
+                  ['Databases / people', `${user.databases} / ${user.people.toLocaleString('en-IN')}`],
+                  ['Campaigns', String(user.campaigns)],
+                  ['Emails sent / failed', `${user.sent} / ${user.failed}`],
+                  ['Tickets (all)', String(myTickets.length)],
+                  ['Team members', String(myTeam.length)],
+                  ['Last login', user.lastLogin ? `${fmtDate(user.lastLogin)} · ${relTime(user.lastLogin)}` : 'never'],
+                  ['Login IPs (loaded)', `${ipSet.size}${places.length ? ` · ${places.slice(0, 3).join(' · ')}` : ''}`],
+                ];
+                if (user.planExpiresAt) kv.push(['Plan expires', fmtDate(user.planExpiresAt)]);
+                if (user.paymentDueDate) kv.push(['Payment due', fmtDate(user.paymentDueDate)]);
+                const row = (label: string, value: string) => (
+                  <div className="sa-log-row" key={label + value}>
+                    <span>{label}</span><strong>{value}</strong>
+                  </div>
+                );
+                return (
+                  <div style={{ marginBottom: 12 }}>
+                    <button type="button" className="sa-btn sa-btn-ghost"
+                      style={{ width: '100%', justifyContent: 'center', minHeight: 44 }}
+                      aria-expanded={open} onClick={toggle}>
+                      {I.eye} {open ? 'Hide user data logs' : 'User data logs — check before deciding'}
+                    </button>
+                    {open && (
+                      <div className="sa-logs" style={{ marginTop: 10, marginBottom: 0 }}>
+                        <h4>Account &amp; usage</h4>
+                        {kv.map(([l, v]) => row(l, v))}
+                        <h4>Databases{myDbs.length ? ` (${myDbs.length})` : ''}</h4>
+                        {myDbs.length ? myDbs.slice(0, 8).map((d) => row(
+                          `${String(d.name || 'Untitled')}${d.department ? ` · ${String(d.department)}` : ''}`,
+                          `${Number(d.row_count || 0).toLocaleString('en-IN')} people`))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No databases yet.</p>}
+                        <h4>Recent campaigns</h4>
+                        {myCampaigns.length ? myCampaigns.slice(0, 5).map((c) => row(
+                          `${String(c.name || 'Untitled')} · ${fmtDate(c.updated_at || c.created_at)}`,
+                          `${String(c.status || 'draft')} · ${Number(c.recipient_count || 0).toLocaleString('en-IN')} people`))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No campaigns yet.</p>}
+                        <h4>Ticket history</h4>
+                        {myTickets.length ? myTickets.slice(0, 6).map((t) => row(
+                          `${String(t.subject)} · ${fmtDate(t.created_at)}`,
+                          String(t.status)))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No tickets yet.</p>}
+                        <h4>Team members</h4>
+                        {myTeam.length ? myTeam.slice(0, 8).map((m) => row(
+                          `${String(m.email)} · ${String(m.role).replace(/_/g, ' ')}`,
+                          String(m.status)))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No team members.</p>}
+                        <h4>Recent usage events</h4>
+                        {recentUsage.length ? recentUsage.map((u) => row(
+                          `${String(u.event_type).replace(/_/g, ' ')} · ${fmtDateTime(u.created_at)}`,
+                          `× ${Number(u.count || 1).toLocaleString('en-IN')}`))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No usage events recorded.</p>}
+                        <h4>Recent audit log</h4>
+                        {myAudit.length ? myAudit.slice(0, 6).map((a) => row(
+                          `${String(a.action).replace(/_/g, ' ')} · ${fmtDateTime(a.created_at)}`,
+                          String(a.actor_email || '—')))
+                          : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No audit entries recorded.</p>}
+                        <p style={{ margin: '12px 0 0', color: MUTED, fontSize: 12 }}>
+                          From records loaded in Super Admin
+                          {myLogins.length ? ` · last sign-in ${fmtDateTime(myLogins[0].created_at)}` : ''}
+                          {now - new Date(String(user.created || now)).getTime() < 7 * 86400000
+                            ? ' · account joined in the last 7 days' : ''}.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              };
               const renderConversationPopup = () => {
                 const t = data.tickets.find((x) => String(x.id) === openThreadId);
                 if (!t) return null;
@@ -2813,6 +3256,7 @@ th{background:#fdf3e7}
                               <p style={{ margin: 0, color: '#374151' }}>Reason: {String(r.reason)}</p>
                             )}
                           </div>
+                          {renderUserLogs(r.owner_id, `cr-${rid}`)}
                           <input className="sa-input" style={{ width: '100%', minHeight: 44, marginBottom: 10 }}
                             placeholder="Review note / reason (optional, shown in record)"
                             aria-label="Review note"
@@ -2928,6 +3372,7 @@ th{background:#fdf3e7}
                             <> · <span className="sa-unread">client replied</span></>
                           )}
                         </p>
+                        {renderUserLogs(t.user_id, `t-${id}`)}
                         <button className="sa-btn sa-btn-ghost" style={{ width: '100%', justifyContent: 'center', marginBottom: 10 }}
                           onClick={() => {
                             setOpenThreadId(id);

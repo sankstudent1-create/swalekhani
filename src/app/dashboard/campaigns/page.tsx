@@ -590,10 +590,14 @@ function CampaignBuilder() {
   async function bumpOutward(count: number) {
     if (!profile?.id || !count) return;
     const next = (profile.outward_next || 1) + count;
-    await getDashboardClient()
+    const { error } = await getDashboardClient()
       .from('cd_communication_profiles')
       .update({ outward_next: next })
       .eq('id', profile.id);
+    if (error) {
+      toast('Outward number could not be saved — check it before the next batch so numbers do not repeat.', true);
+      return;
+    }
     setProfiles((cur) =>
       cur.map((p) => (p.id === profile.id ? { ...p, outward_next: next } : p))
     );
@@ -652,13 +656,13 @@ function CampaignBuilder() {
         outwardStart: profile?.outward_next || undefined,
         lang: letterLang,
       });
-      await bumpOutward(recipients.length);
       const url = URL.createObjectURL(blob);
       if (mode === 'download') {
         const a = document.createElement('a');
         a.href = url;
         a.download = `${(name || 'campaign').replace(/[^\w-]+/g, '-')}-letters.pdf`;
         a.click();
+        await bumpOutward(recipients.length);
         await logUsage('letters_downloaded', recipients.length);
         setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
         setNotice(`Downloaded ${recipients.length} personalised letters in one PDF.`);
@@ -672,6 +676,7 @@ function CampaignBuilder() {
           toast('Print popup blocked — allow popups or download the PDF', true);
           return;
         }
+        await bumpOutward(recipients.length);
         await logUsage('letters_printed', recipients.length);
         setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
         setNotice(
@@ -1768,7 +1773,9 @@ function CampaignBuilder() {
             {previewTab === 'pdf' && (
               <>
             <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 12.5 }}>
-              Exact preview — this is precisely how the PDF and print will look.
+              {profile?.header_mode === 'html' || profile?.footer_mode === 'html'
+                ? 'Preview — note: a pasted ready header/footer is simplified to clean text lines in the PDF/print, so colours and layout of that part may differ.'
+                : 'Preview — this is how the PDF and print will look.'}
             </p>
             <div className={`${styles.letterPreview} ${letterLang !== 'en' ? styles.letterDeva : ''}`}>
               {profile?.header_mode === 'image' && profile.header_image_url ? (

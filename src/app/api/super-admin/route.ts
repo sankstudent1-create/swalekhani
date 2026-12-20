@@ -10,7 +10,9 @@ import { insertLoginLog } from '@/lib/dashboard/request-meta';
 import {
   createNewsletterTransport,
   describeSmtpError,
+  newsletterHtml,
   resolveSmtpConfig,
+  unsubscribeHeaders,
 } from '@/lib/newsletter-sender';
 import {
   deletePushSubscription,
@@ -360,6 +362,39 @@ async function setTicketStatus(
       .update({ admin_reply: lines[status] })
       .eq('id', ticketId)
       .then(() => undefined, () => undefined);
+    // Best-effort branded decision email — a user who does not log
+    // in still learns the outcome. Never blocks the decision: no
+    // SMTP configured or any failure is silently skipped.
+    try {
+      const { config: smtp } = resolveSmtpConfig();
+      if (smtp) {
+        const { data: authUser } = await db.auth.admin.getUserById(before.user_id);
+        const to = authUser?.user?.email || '';
+        if (to && isValidEmail(to)) {
+          await assertSmtpHost(smtp.host, smtp.port);
+          const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+          const subjectLine = String(before.subject || 'your request');
+          await createNewsletterTransport(smtp).sendMail({
+            from: smtp.from,
+            to,
+            subject: `Swalekhani: ${status} — ${subjectLine}`.slice(0, 200),
+            text: `${lines[status]}\n\nOpen your dashboard to reply: https://swalekhani.swinfosystems.tech/dashboard/support\n\nSwalekhani — Letters that get answers.\nSwinfosystems LLP`,
+            html:
+              `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+              `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Poppins,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">` +
+              `<div style="text-align:center"><img src="https://swalekhani.swinfosystems.tech/dashboard-logo.png" alt="Swalekhani" width="64" height="64" style="max-width:100%;object-fit:contain">` +
+              `<div style="font-weight:bold;font-size:20px;color:#7c2d12;margin-top:6px">Swalekhani</div>` +
+              `<div style="color:#57534e;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase">Letters that get answers</div></div>` +
+              `<div style="border-top:2.2px solid #ea580c;margin-top:14px"></div>` +
+              `<div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>` +
+              `<p style="margin:0 0 14px">${esc(lines[status])}</p>` +
+              `<p style="margin:0 0 14px"><a href="https://swalekhani.swinfosystems.tech/dashboard/support" style="color:#ea580c;font-weight:bold">Open Support in your dashboard to reply</a></p>` +
+              `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">Swalekhani — Letters that get answers.<br>Swinfosystems LLP</div>` +
+              `</div></div>`,
+          });
+        }
+      }
+    } catch { /* decision already saved + in thread; email is bonus */ }
   }
   return { ticket, upgraded };
 }
@@ -760,11 +795,15 @@ export async function POST(req: Request) {
           'Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.',
         ].join('\n');
         try {
+          const unsubscribeUrl = `https://swalekhani.swinfosystems.tech/unsubscribe?email=${encodeURIComponent(reader.email)}&token=${reader.token}`;
+          const oneClickUrl = `https://swalekhani.swinfosystems.tech/api/newsletter/unsubscribe?email=${encodeURIComponent(reader.email)}&token=${reader.token}`;
           await transporter.sendMail({
             from: smtpConfig!.from,
             to: reader.email,
             subject,
             text: `${text}\n\n${footer}`,
+            html: newsletterHtml(subject, text, unsubscribeUrl),
+            headers: unsubscribeHeaders(oneClickUrl),
           });
           sent += 1;
         } catch {

@@ -51,7 +51,9 @@ import { getAdminSecret, isAdminRequest } from '@/lib/admin-auth';
 import {
   createNewsletterTransport,
   describeSmtpError,
+  newsletterHtml,
   resolveSmtpConfig,
+  unsubscribeHeaders,
 } from '@/lib/newsletter-sender';
 import {
   isValidEmail,
@@ -227,12 +229,16 @@ export async function POST(req: NextRequest) {
   const failedEmails: string[] = [];
   for (const reader of recipients) {
     const textWithFooter = `${text.trim()}\n\n${footerFor(reader.email, reader.token)}`;
+    const unsubscribeUrl = `${SITE_URL}/unsubscribe?email=${encodeURIComponent(reader.email)}&token=${reader.token}`;
+    const oneClickUrl = `${SITE_URL}/api/newsletter/unsubscribe?email=${encodeURIComponent(reader.email)}&token=${reader.token}`;
     try {
       await transporter.sendMail({
         from: smtpConfig!.from,
         to: reader.email,
         subject: subject.trim(),
         text: textWithFooter,
+        html: newsletterHtml(subject, text, unsubscribeUrl),
+        headers: unsubscribeHeaders(oneClickUrl),
       });
       sent += 1;
     } catch {

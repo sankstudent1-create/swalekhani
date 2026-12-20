@@ -117,11 +117,11 @@ function LetterPage({
   const mergedBody = mergeFields(body, row);
   const paragraphs = mergedBody.split(/\n{2,}/).filter((p) => p.trim());
   return (
-    <Page size="A4" style={{ ...s.page, fontFamily: lang === 'en' ? SERIF : POPPINS }}>
+    <Page size="A4" style={{ ...s.page, paddingBottom: profile?.footer_image_url || profile?.footer_html || profile?.footer_text ? 88 : 44, fontFamily: lang === 'en' ? SERIF : POPPINS }}>
       {profile?.header_mode === 'image' && profile.header_image_url ? (
-        <Image src={profile.header_image_url} style={{ width: '100%', objectFit: 'contain' }} />
+        <Image src={profile.header_image_url} style={{ width: '100%', maxHeight: 110, objectFit: 'contain' }} />
       ) : profile?.header_mode === 'html' && profile.header_html ? (
-        <View>
+        <View style={s.header}>
           {htmlToTextLines(profile.header_html).map((line, i) => (
             <Text key={i} style={i === 0 ? s.org : s.headerLine}>{line}</Text>
           ))}
@@ -222,14 +222,16 @@ function LetterPage({
       )}
       {paragraphs.map((p, i) => (
         <Text key={i} style={i === 0 && p.length < 60 ? s.salutation : s.body}>
-          {p}
+          {p.split('\n').map((line, j) => (
+            <Text key={j}>{j > 0 ? '\n' : ''}{line}</Text>
+          ))}
         </Text>
       ))}
       {(() => {
         const closing = resolveClosing(profile, lang);
         if (!closing) return null;
         return (
-          <View style={s.sign}>
+          <View style={s.sign} wrap={false}>
             {closing.topLines.map((line, i) => (
               <Text key={i} style={{ textAlign: 'center' }}>{line}</Text>
             ))}
@@ -251,14 +253,19 @@ function LetterPage({
       })()}
       {profile?.footer_mode === 'image' && profile.footer_image_url ? (
         <Image
+          fixed
           src={profile.footer_image_url}
-          style={{ position: 'absolute', bottom: 20, left: 40, right: 40, objectFit: 'contain' }}
+          style={{ position: 'absolute', bottom: 20, left: 40, right: 40, maxHeight: 60, objectFit: 'contain' }}
         />
       ) : profile?.footer_mode === 'html' && profile.footer_html ? (
-        <Text style={s.footer}>{htmlToTextLines(profile.footer_html).join('  ·  ')}</Text>
+        <View fixed style={s.footer}>
+          {htmlToTextLines(profile.footer_html).map((line, i) => (
+            <Text key={i}>{line}</Text>
+          ))}
+        </View>
       ) : (
         !!(profile?.footer_text || totalPages > 1) && (
-          <Text style={s.footer}>
+          <Text fixed style={s.footer}>
             {[profile?.footer_text, totalPages > 1 ? `Page ${pageIndex + 1} of ${totalPages}` : '']
               .filter(Boolean)
               .join('  ·  ')}

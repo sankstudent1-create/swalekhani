@@ -150,3 +150,43 @@ export function describeSmtpError(err: unknown): string {
       return `SMTP connection failed (${message}). ${hostHint}`;
   }
 }
+
+const escNewsletterHtml = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
+/** Branded HTML part for newsletter/audience mail (text part kept).
+ *  Plain-text body paragraphs, Swalekhani header/footer, one-click
+ *  unsubscribe link. Caller passes this reader's unsubscribe URL. */
+export function newsletterHtml(subject: string, text: string, unsubscribeUrl: string): string {
+  const paras = escNewsletterHtml(text.trim())
+    .split(/\n{2,}/)
+    .filter((p) => p.trim())
+    .map((p) => `<p style="margin:0 0 14px">${p.replace(/\n/g, '<br>')}</p>`)
+    .join('');
+  const unsub = escNewsletterHtml(unsubscribeUrl);
+  return `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<style>@media only screen and (max-width:600px){.sw-news{padding:22px 18px !important}img{max-width:100% !important;height:auto}}</style>` +
+    `<div style="background:#faf8f3;padding:28px 14px">` +
+    `<div class="sw-news" style="font-family:Poppins,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">` +
+    `<div style="text-align:center"><img src="https://swalekhani.swinfosystems.tech/dashboard-logo.png" alt="Swalekhani" width="64" height="64" style="max-width:100%;object-fit:contain">` +
+    `<div style="font-weight:bold;font-size:20px;color:#7c2d12;margin-top:6px">Swalekhani</div>` +
+    `<div style="color:#57534e;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase">Letters that get answers</div></div>` +
+    `<div style="border-top:2.2px solid #ea580c;margin-top:14px"></div>` +
+    `<div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>` +
+    `<h1 style="font-size:19px;margin:0 0 16px">${escNewsletterHtml(subject.trim())}</h1>` +
+    paras +
+    `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">` +
+    `Swalekhani — Letters that get answers.<br>` +
+    `You are getting this because you asked for one short email a month from Swalekhani.<br>` +
+    `<a href="${unsub}" style="color:#ea580c">Unsubscribe in one click</a><br>` +
+    `Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.</div>` +
+    `</div></div>`;
+}
+
+/** RFC 8058 one-click unsubscribe headers for nodemailer sendMail. */
+export function unsubscribeHeaders(unsubscribeUrl: string): Record<string, string> {
+  return {
+    'List-Unsubscribe': `<${unsubscribeUrl}>`,
+    'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+  };
+}

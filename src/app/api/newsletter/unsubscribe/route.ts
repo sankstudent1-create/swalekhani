@@ -21,14 +21,17 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  let body: unknown;
+  // JSON body from the /unsubscribe page, or query params from a
+  // mail client's RFC 8058 one-click List-Unsubscribe POST.
+  let body: unknown = null;
   try {
     body = await req.json();
-  } catch {
-    return NextResponse.json({ ok: false, error: 'Invalid request.' }, { status: 400 });
-  }
-
-  const { email, token } = (body ?? {}) as { email?: unknown; token?: unknown };
+  } catch { /* one-click POSTs send a form body — query carries the data */ }
+  const q = req.nextUrl.searchParams;
+  const { email, token } = {
+    email: (body as { email?: unknown } | null)?.email ?? q.get('email') ?? undefined,
+    token: (body as { token?: unknown } | null)?.token ?? q.get('token') ?? undefined,
+  };
   if (
     typeof email !== 'string' ||
     !isValidEmail(normalizeEmail(email)) ||

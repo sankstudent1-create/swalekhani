@@ -187,7 +187,7 @@ export function letterHtml(
   const dateStr = new Date().toLocaleDateString('en-IN', {
     day: 'numeric', month: 'long', year: 'numeric',
   });
-  const metaHtml = `<div style="display:flex;justify-content:space-between;font-size:13px;color:#44403c;margin-bottom:16px"><span>${meta?.outwardNo ? `${L.outward}: ${escHtml(meta.outwardNo)}` : ''}</span><span>${L.date}: ${dateStr}</span></div>${
+  const metaHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#44403c;margin-bottom:16px"><tr><td>${meta?.outwardNo ? `${L.outward}: ${escHtml(meta.outwardNo)}` : ''}</td><td align="right" style="text-align:right">${L.date}: ${dateStr}</td></tr></table>${
     meta?.toName || meta?.toAddress
       ? `<div style="margin-bottom:14px"><div>${L.to}</div>${meta.toName ? `<div style="font-weight:bold">${escHtml(meta.toName)}</div>` : ''}${meta.toAddress ? `<div>${escHtml(meta.toAddress)}</div>` : ''}</div>`
       : ''
@@ -200,16 +200,13 @@ export function letterHtml(
     : '';
   const manualHeader = profile
     ? profile.header_layout && profile.header_layout !== 'stacked'
-      ? `<div style="display:flex;align-items:center;gap:16px;flex-direction:${profile.header_layout === 'logo-right-data-left' ? 'row-reverse' : 'row'}">
-          ${profile.header_layout !== 'data-only' && safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;flex-shrink:0">` : ''}
-          <div style="flex:1;text-align:${profile.header_layout === 'logo-left-data-centre' ? 'center' : profile.header_layout === 'logo-left-data-right' ? 'right' : 'left'}">
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${profile.header_layout === 'logo-right-data-left' ? '' : `<td valign="middle" style="padding-right:16px">${profile.header_layout !== 'data-only' && safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain">` : ''}</td>`}<td valign="middle" style="text-align:${profile.header_layout === 'logo-left-data-centre' ? 'center' : profile.header_layout === 'logo-left-data-right' ? 'right' : 'left'}">
             ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
             ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
             ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
-          </div>
-        </div>`
+          </td>${profile.header_layout === 'logo-right-data-left' ? `<td valign="middle" align="right" style="padding-left:16px">${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain">` : ''}</td>` : ''}</tr></table>`
       : `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
-        ${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;object-fit:contain;margin-bottom:6px">` : ''}
+        ${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain;margin-bottom:6px">` : ''}
         ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
         ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
         ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
@@ -218,7 +215,7 @@ export function letterHtml(
   const header = profile
     ? `${
         profile.header_mode === 'image' && safeImgSrc(profile.header_image_url)
-          ? `<img src="${safeImgSrc(profile.header_image_url)}" alt="" style="width:100%;object-fit:contain;display:block">`
+          ? `<img src="${safeImgSrc(profile.header_image_url)}" alt="" style="width:100%;max-width:100%;height:auto;object-fit:contain;display:block">`
           : profile.header_mode === 'html' && profile.header_html
             ? cleanLetterHtmlServer(profile.header_html)
             : manualHeader
@@ -227,11 +224,11 @@ export function letterHtml(
       <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
     : '';
   const sign = safeImgSrc(profile?.signature_url)
-    ? `<img src="${safeImgSrc(profile?.signature_url)}" alt="" style="height:52px;object-fit:contain;display:block;margin:8px auto 2px">`
+    ? `<img src="${safeImgSrc(profile?.signature_url)}" alt="" style="height:52px;max-width:100%;object-fit:contain;display:block;margin:8px auto 2px">`
     : '';
   const footer =
     profile?.footer_mode === 'image' && safeImgSrc(profile?.footer_image_url)
-      ? `<img src="${safeImgSrc(profile?.footer_image_url)}" alt="" style="width:100%;object-fit:contain;display:block;margin-top:40px">`
+      ? `<img src="${safeImgSrc(profile?.footer_image_url)}" alt="" style="width:100%;max-width:100%;height:auto;object-fit:contain;display:block;margin-top:40px">`
       : profile?.footer_mode === 'html' && profile.footer_html
         ? `<div style="margin-top:40px">${cleanLetterHtmlServer(profile.footer_html)}</div>`
         : profile?.footer_text
@@ -275,7 +272,7 @@ export function letterHtml(
     meta?.lang === 'hi' || meta?.lang === 'mr'
       ? "'Poppins','Noto Sans Devanagari',sans-serif"
       : "Georgia,'Times New Roman',serif";
-  return `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:${fontStack};font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div></div>`;
+  return `<meta name="viewport" content="width=device-width,initial-scale=1"><style>@media only screen and (max-width:600px){.sw-letter{padding:22px 18px !important}.sw-wrap{padding:14px 6px !important}img{max-width:100% !important;height:auto}}</style><div class="sw-wrap" style="background:#faf8f3;padding:28px 14px"><div class="sw-letter" style="font-family:${fontStack};font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div></div>`;
 }
 
 /**

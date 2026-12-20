@@ -11,9 +11,13 @@ import {
   type DbRow,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconSearch, IconRocket, IconPlus } from '../icons';
+import {
+  IconSearch, IconRocket, IconPlus, IconPencil, IconTrash,
+  IconSmartphone, IconMail, IconChat,
+} from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 
 interface PersonRef {
   db: PeopleDatabase;
@@ -25,6 +29,28 @@ interface PersonRef {
 function personName(db: PeopleDatabase, row: DbRow): string {
   const col = db.columns.find((c) => /name/i.test(c.label)) ?? db.columns[0];
   return col ? row[col.key] || 'Unnamed' : 'Unnamed';
+}
+
+/** Contact details from the person's own row, when present. */
+function personContact(db: PeopleDatabase, row: DbRow): { phone: string; email: string } {
+  const phoneCol =
+    db.columns.find((c) => c.type === 'phone') ??
+    db.columns.find((c) => /phone|mobile|whatsapp|contact/i.test(c.label));
+  const emailCol =
+    db.columns.find((c) => c.type === 'email') ??
+    db.columns.find((c) => /e-?mail/i.test(c.label));
+  const phone = phoneCol ? (row[phoneCol.key] || '').trim() : '';
+  const email = emailCol ? (row[emailCol.key] || '').trim() : '';
+  return {
+    phone: phone.replace(/\D/g, '').length >= 7 ? phone : '',
+    email: email.includes('@') ? email : '',
+  };
+}
+
+/** wa.me / tel number: digits only, 91 prefixed for 10-digit Indian numbers. */
+function dialDigits(phone: string): string {
+  const digits = phone.replace(/\D/g, '').replace(/^0+/, '');
+  return digits.length === 10 ? `91${digits}` : digits;
 }
 
 function personKey(db: PeopleDatabase, row: DbRow): string {
@@ -41,20 +67,27 @@ export default function PeoplePage() {
   const [noteText, setNoteText] = useState('');
   const [history, setHistory] = useState<{ subject: string; status: string; created_at: string }[]>([]);
   const [error, setError] = useState('');
+  const [editingNote, setEditingNote] = useState<number | null>(null);
+  const [editText, setEditText] = useState('');
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setQuery(q);
     (async () => {
-      const { data } = await getDashboardClient()
+      const { data, error: err } = await getDashboardClient()
         .from('cd_databases')
         .select('*')
         .order('created_at', { ascending: false });
+      if (err) {
+        setError(humanError(err, 'Could not load your people. Please try again.'));
+        return;
+      }
       setDatabases((data as PeopleDatabase[]) ?? []);
     })();
   }, []);
 
-  const people = useMemo<PersonRef[]>(() => {
+  const { people, matched } = useMemo(() => {
     const all: PersonRef[] = [];
     for (const db of databases) {
       for (const row of db.rows) {
@@ -62,10 +95,10 @@ export default function PeoplePage() {
       }
     }
     const q = query.trim().toLowerCase();
-    if (!q) return all.slice(0, 60);
-    return all
-      .filter((p) => Object.values(p.row).some((v) => v.toLowerCase().includes(q)))
-      .slice(0, 60);
+    const hits = q
+      ? all.filter((p) => Object.values(p.row).some((v) => v.toLowerCase().includes(q)))
+      : all;
+    return { people: hits.slice(0, 60), matched: hits.length };
   }, [databases, query]);
 
   const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
@@ -73,8 +106,12 @@ export default function PeoplePage() {
   async function openPerson(p: PersonRef) {
     setSelected(p);
     setNoteText('');
+    setEditingNote(null);
     const supabase = getDashboardClient();
-    const [{ data: noteRows }, { data: sends }] = await Promise.all([
+    const [
+      { data: noteRows, error: notesErr },
+      { data: sends, error: sendsErr },
+    ] = await Promise.all([
       supabase
         .from('cd_people_notes')
         .select('id,note,created_at')
@@ -87,8 +124,10 @@ export default function PeoplePage() {
             .eq('recipient_email', p.key)
             .order('created_at', { ascending: false })
             .limit(10)
-        : Promise.resolve({ data: [] }),
+        : Promise.resolve({ data: [], error: null }),
     ]);
+    if (notesErr) toast(humanError(notesErr, 'Could not load notes for this person.'), true);
+    if (sendsErr) toast(humanError(sendsErr, 'Could not load email history.'), true);
     setNotes((noteRows as typeof notes) ?? []);
     setHistory((sends as typeof history) ?? []);
   }
@@ -113,9 +152,51 @@ export default function PeoplePage() {
       if (err) throw err;
       setNotes((cur) => [data as (typeof notes)[0], ...cur]);
       setNoteText('');
+      toast('Note added.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save note.');
+      toast(humanError(err, 'Could not save note. Please try again.'), true);
     }
+  }
+
+  async function saveNote(id: number) {
+    const text = editText.trim();
+    if (!text) {
+      toast('Note cannot be empty.', true);
+      return;
+    }
+    const { error: err } = await getDashboardClient()
+      .from('cd_people_notes')
+      .update({ note: text })
+      .eq('id', id);
+    if (err) {
+      toast(humanError(err, 'Could not update note. Please try again.'), true);
+      return;
+    }
+    setNotes((cur) => cur.map((n) => (n.id === id ? { ...n, note: text } : n)));
+    setEditingNote(null);
+    toast('Note updated.');
+  }
+
+  function deleteNote(note: (typeof notes)[0]) {
+    setConfirm({
+      title: 'Delete this note?',
+      body: `“${note.note}” will be removed from ${selected?.name ?? 'this person'}'s record. This cannot be undone.`,
+      confirmLabel: 'Delete note',
+      danger: true,
+      onConfirm: async () => {
+        const { error: err } = await getDashboardClient()
+          .from('cd_people_notes')
+          .delete()
+          .eq('id', note.id);
+        if (err) {
+          toast(humanError(err, 'Could not delete note. Please try again.'), true);
+          return;
+        }
+        setNotes((cur) => cur.filter((n) => n.id !== note.id));
+        if (editingNote === note.id) setEditingNote(null);
+        toast('Note deleted.');
+      },
+    });
   }
 
   return (
@@ -194,9 +275,9 @@ export default function PeoplePage() {
                 </span>
               </button>
             ))}
-            {!query && totalPeople > 60 && (
+            {matched > 60 && (
               <p className={styles.muted} style={{ padding: '4px 12px' }}>
-                Showing first 60 — search to find anyone.
+                Showing first 60 of {matched.toLocaleString('en-IN')} — refine search to find anyone.
               </p>
             )}
           </div>
@@ -227,6 +308,35 @@ export default function PeoplePage() {
                     </tbody>
                   </table>
                 </div>
+                {(() => {
+                  const contact = personContact(selected.db, selected.row);
+                  const digits = contact.phone ? dialDigits(contact.phone) : '';
+                  if (!contact.phone && !contact.email) return null;
+                  return (
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+                      {contact.phone && (
+                        <a href={`tel:+${digits}`} className={`${styles.btnGhost} ${styles.btnSmall}`}>
+                          <IconSmartphone size={14} /> Call
+                        </a>
+                      )}
+                      {contact.email && (
+                        <a href={`mailto:${contact.email}`} className={`${styles.btnGhost} ${styles.btnSmall}`}>
+                          <IconMail size={14} /> Email
+                        </a>
+                      )}
+                      {contact.phone && (
+                        <a
+                          href={`https://wa.me/${digits}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className={`${styles.btnGhost} ${styles.btnSmall}`}
+                        >
+                          <IconChat size={14} /> WhatsApp
+                        </a>
+                      )}
+                    </div>
+                  );
+                })()}
                 <Link
                   href={`/dashboard/campaigns?db=${selected.db.id}`}
                   className={`${styles.btn} ${styles.btnSmall}`}
@@ -245,10 +355,21 @@ export default function PeoplePage() {
                     placeholder="e.g. Promised payment on 20th, visited office"
                     onKeyDown={(e) => e.key === 'Enter' && addNote()}
                   />
-                  <button className={`${styles.btn} ${styles.btnSmall}`} onClick={addNote}>
+                  <button
+                    className={`${styles.btn} ${styles.btnSmall}`}
+                    onClick={addNote}
+                    disabled={!noteText.trim()}
+                    style={!noteText.trim() ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                    title={noteText.trim() ? 'Add note' : 'Write a note first'}
+                  >
                     <IconPlus size={14} /> Add
                   </button>
                 </div>
+                {!noteText.trim() && (
+                  <p className={styles.muted} style={{ margin: '-4px 0 10px', fontSize: 12.5 }}>
+                    Write a note above, then tap Add.
+                  </p>
+                )}
                 {notes.length === 0 ? (
                   <div className={styles.emptyState} style={{ padding: '18px 14px' }}>
                     <BrandLogo size={60} />
@@ -257,11 +378,60 @@ export default function PeoplePage() {
                     </p>
                   </div>
                 ) : (
-                  <ul style={{ margin: 0, paddingLeft: 18, fontSize: 13.5, lineHeight: 1.8 }}>
+                  <ul style={{ margin: 0, padding: 0, listStyle: 'none', fontSize: 13.5, lineHeight: 1.6 }}>
                     {notes.map((n) => (
-                      <li key={n.id} style={{ overflowWrap: 'anywhere' }}>
-                        {n.note}{' '}
-                        <span className={styles.muted}>({fmtDate(n.created_at)})</span>
+                      <li
+                        key={n.id}
+                        style={{
+                          padding: '8px 0', borderBottom: '1px solid var(--cd-border)',
+                          overflowWrap: 'anywhere',
+                        }}
+                      >
+                        {editingNote === n.id ? (
+                          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            <input
+                              className={styles.input}
+                              style={{ flex: '1 1 180px', minWidth: 0 }}
+                              value={editText}
+                              onChange={(e) => setEditText(e.target.value)}
+                              onKeyDown={(e) => e.key === 'Enter' && saveNote(n.id)}
+                              autoFocus
+                            />
+                            <button
+                              className={`${styles.btn} ${styles.btnSmall}`}
+                              onClick={() => saveNote(n.id)}
+                              disabled={!editText.trim()}
+                              style={!editText.trim() ? { opacity: 0.55, cursor: 'not-allowed' } : undefined}
+                            >
+                              Save
+                            </button>
+                            <button
+                              className={`${styles.btnGhost} ${styles.btnSmall}`}
+                              onClick={() => setEditingNote(null)}
+                            >
+                              Cancel
+                            </button>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', gap: 8, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+                            <span style={{ flex: '1 1 180px', minWidth: 0 }}>
+                              {n.note}{' '}
+                              <span className={styles.muted}>({fmtDate(n.created_at)})</span>
+                            </span>
+                            <button
+                              className={`${styles.btnGhost} ${styles.btnSmall}`}
+                              onClick={() => { setEditingNote(n.id); setEditText(n.note); }}
+                            >
+                              <IconPencil size={13} /> Edit
+                            </button>
+                            <button
+                              className={`${styles.btnGhost} ${styles.btnSmall}`}
+                              onClick={() => deleteNote(n)}
+                            >
+                              <IconTrash size={13} /> Delete
+                            </button>
+                          </div>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -301,6 +471,7 @@ export default function PeoplePage() {
           </div>
         </div>
       )}
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </>
   );
 }

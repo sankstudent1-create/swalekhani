@@ -111,6 +111,14 @@ export const IconPlus = ({ size = 18, className }: P) =>
     </>
   ));
 
+export const IconClock = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M12 7v5l3.5 2" />
+    </>
+  ));
+
 export const IconX = ({ size = 16, className }: P) =>
   base(size, className, (
     <>

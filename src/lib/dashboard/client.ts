@@ -468,11 +468,11 @@ export const CD_PLANS: CdPlan[] = [
     people: 10000,
     emailsPerMonth: 5000,
     features: [
-      'Everything in Free',
-      'Birthday + reminder automations',
-      'Relationship Manager with notes',
-      'Analytics dashboard',
-      'Priority data support',
+      'Everything in Free, at working volume',
+      '25 databases · 10,000 people',
+      '5,000 emails / month',
+      'Birthday letters + Relationship Manager',
+      'Analytics + email delivery log',
     ],
   },
   {
@@ -483,11 +483,11 @@ export const CD_PLANS: CdPlan[] = [
     people: 100000,
     emailsPerMonth: 50000,
     features: [
-      'Everything in Pro',
-      'Multiple sender profiles per branch',
-      'Team access (coming)',
-      'WhatsApp Business sending (coming)',
-      'Dedicated support',
+      'Everything in Pro, at organisation volume',
+      '200 databases · 100,000 people',
+      '50,000 emails / month',
+      'Sender profile for every branch',
+      'Direct support from the SWInfoSystems team',
     ],
   },
 ];

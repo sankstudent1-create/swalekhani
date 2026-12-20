@@ -9,23 +9,26 @@ import styles from '../dashboard.module.css';
 import { IconKey, IconSend, IconTrash, IconCheck, IconPlus } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDateTime, statusPill } from '../format';
+import { toast, humanError } from '../ui';
+
+const EMPTY_FORM = {
+  name: '',
+  from_name: '',
+  from_email: '',
+  host: '',
+  port: '465',
+  secure: true,
+  username: '',
+  password: '',
+  is_default: true,
+};
 
 export default function CredentialsPage() {
   const [creds, setCreds] = useState<SmtpCredential[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState('');
-  const [form, setForm] = useState({
-    name: '',
-    from_name: '',
-    from_email: '',
-    host: '',
-    port: '465',
-    secure: true,
-    username: '',
-    password: '',
-    is_default: true,
-  });
+  const [form, setForm] = useState({ ...EMPTY_FORM });
   const [hint, setHint] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
   const [editingId, setEditingId] = useState('');
@@ -37,7 +40,7 @@ export default function CredentialsPage() {
       );
       setCreds(credentials);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load credentials.');
+      setError(humanError(err, 'Could not load credentials.'));
     }
   }, []);
 
@@ -71,22 +74,92 @@ export default function CredentialsPage() {
           body: JSON.stringify({ ...form, id: editingId || undefined, port: parseInt(form.port, 10) || 465 }),
         }
       );
+      const wasEditing = Boolean(editingId);
+      const prev = creds.find((c) => c.id === credential.id);
+      // If connection settings changed, the old "Test passed" no
+      // longer describes this credential — clear it locally until a
+      // fresh test runs. (Server row keeps history; display must
+      // not claim a pass for untested settings.)
+      const settingsChanged = Boolean(
+        wasEditing &&
+          prev &&
+          (form.password ||
+            prev.from_email !== credential.from_email ||
+            prev.host !== credential.host ||
+            prev.port !== credential.port ||
+            prev.secure !== credential.secure ||
+            prev.username !== credential.username)
+      );
+      const shown: SmtpCredential = settingsChanged
+        ? { ...credential, last_tested_at: null, last_test_ok: null }
+        : credential;
       setCreds((cur) => {
         const rest = cur
           .filter((c) => c.id !== credential.id)
           .map((c) => (credential.is_default ? { ...c, is_default: false } : c));
-        return [credential, ...rest];
+        return [shown, ...rest];
       });
-      const wasEditing = Boolean(editingId);
       setEditingId('');
-      setForm({ ...form, password: '', name: '' });
-      setNotice(
-        wasEditing
-          ? 'Credential updated. Tap "Send test" to verify it still works.'
-          : 'Credential saved securely. Now tap "Send test" to verify it works.'
-      );
+      setHint('');
+      setForm({ ...EMPTY_FORM });
+      const msg = wasEditing
+        ? settingsChanged
+          ? 'Credential updated — settings changed, so the old test result was cleared. Tap "Send test" to verify the new settings.'
+          : 'Credential updated. Tap "Send test" to verify it still works.'
+        : 'Credential saved securely. Now tap "Send test" to verify it works.';
+      setNotice(msg);
+      toast(wasEditing ? 'Credential updated.' : 'Credential saved securely.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save credential.');
+      const msg = humanError(err, 'Could not save credential.');
+      setError(msg);
+      toast(msg, true);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /** One-click default: re-save the same credential with
+   *  is_default=true and a blank password (server keeps the saved
+   *  password and clears is_default on the others). */
+  async function makeDefault(c: SmtpCredential) {
+    setBusy(`default-${c.id}`);
+    setError('');
+    setNotice('');
+    try {
+      const { credential } = await dashboardApi<{ credential: SmtpCredential }>(
+        '/api/dashboard/smtp',
+        {
+          method: 'POST',
+          body: JSON.stringify({
+            id: c.id,
+            name: c.name,
+            from_name: c.from_name,
+            from_email: c.from_email,
+            host: c.host,
+            port: c.port,
+            secure: c.secure,
+            username: c.username,
+            password: '',
+            is_default: true,
+          }),
+        }
+      );
+      if (!credential?.is_default)
+        throw new Error('Default sender was not changed. Please try again.');
+      setCreds((cur) =>
+        cur.map((x) =>
+          x.id === credential.id
+            ? { ...x, is_default: true }
+            : { ...x, is_default: false }
+        )
+      );
+      const msg = `“${credential.name || credential.from_email}” is now the default sender for campaigns.`;
+      setNotice(msg);
+      toast('Default sender updated.');
+    } catch (err) {
+      const msg = humanError(err, 'Could not change the default sender.');
+      setError(msg);
+      toast(msg, true);
     } finally {
       setBusy('');
     }
@@ -104,7 +177,7 @@ export default function CredentialsPage() {
       setNotice(`Test email sent to ${r.sentTo} — check that inbox. This credential is ready for campaigns.`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SMTP test failed.');
+      setError(humanError(err, 'SMTP test failed.'));
       await load();
     } finally {
       setBusy('');
@@ -121,8 +194,11 @@ export default function CredentialsPage() {
       await dashboardApi(`/api/dashboard/smtp?id=${id}`, { method: 'DELETE' });
       setCreds((cur) => cur.filter((c) => c.id !== id));
       setNotice('Credential deleted.');
+      toast('Credential deleted.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not delete.');
+      const msg = humanError(err, 'Could not delete.');
+      setError(msg);
+      toast(msg, true);
     }
   }
 
@@ -197,9 +273,17 @@ export default function CredentialsPage() {
                 >
                   Edit
                 </button>
+                {!c.is_default && (
+                  <button
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    disabled={busy === `default-${c.id}`}
+                    onClick={() => makeDefault(c)}
+                  >
+                    <IconCheck size={14} /> {busy === `default-${c.id}` ? 'Setting…' : 'Make default'}
+                  </button>
+                )}
                 <button
-                  className={`${styles.btnGhost} ${styles.btnSmall}`}
-                  style={confirmDelete === c.id ? { background: '#dc2626', color: '#fff', borderColor: '#dc2626' } : undefined}
+                  className={`${confirmDelete === c.id ? styles.btnDanger : styles.btnGhost} ${styles.btnSmall}`}
                   onClick={() => remove(c.id)}
                 >
                   <IconTrash /> {confirmDelete === c.id ? 'Tap again to delete' : 'Delete'}
@@ -221,6 +305,16 @@ export default function CredentialsPage() {
           </div>
         </div>
         <form onSubmit={save}>
+          <div className={styles.field}>
+            <label className={styles.label}>Credential name (label for you)</label>
+            <input
+              className={styles.input}
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Office Gmail, Bank notices email"
+              maxLength={120}
+            />
+          </div>
           <div className={styles.row}>
             <div className={styles.field}>
               <label className={styles.label}>Sender email *</label>
@@ -327,7 +421,7 @@ export default function CredentialsPage() {
                 className={styles.btnGhost}
                 onClick={() => {
                   setEditingId(''); setHint('');
-                  setForm({ name: '', from_name: '', from_email: '', host: '', port: '465', secure: true, username: '', password: '', is_default: true });
+                  setForm({ ...EMPTY_FORM });
                 }}
               >
                 Cancel edit

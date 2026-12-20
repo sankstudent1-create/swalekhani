@@ -7,6 +7,7 @@ import styles from '../dashboard.module.css';
 import {
   IconRocket, IconDatabase, IconMail, IconKey, IconUsers, IconChart,
   IconCake, IconUser, IconCrown, IconLifeBuoy, IconPen, IconSend, IconChat, IconArrowRight,
+  IconSparkles,
 } from '../icons';
 
 const SECTIONS: {
@@ -76,6 +77,22 @@ const SECTIONS: {
     ],
   },
   {
+    id: 'templates', title: 'My Templates — reuse your best letters', Icon: IconSparkles,
+    href: '/dashboard/templates',
+    intro: 'Save a letter once, reuse it for every new campaign in one click.',
+    steps: [
+      'Write a letter in Create Campaign, then tap "Save this letter as template" — give it a name and category, e.g. "Loan reminder — polite".',
+      'Open My Templates to see all your saved letters with subject, category and language.',
+      'Search by name, category or subject when your library grows.',
+      'Tap Use template — the letter loads into a new campaign, ready to attach a database and send.',
+      'Delete templates you no longer need with the Delete button on the card.',
+    ],
+    tips: [
+      'Merge fields like {name} and {loan_amount} stay in the template and personalise again for each new database.',
+      'Keep one template per letter type — reminder, thank you, invitation — and your monthly letters take minutes.',
+    ],
+  },
+  {
     id: 'credentials', title: 'Credentials — connect your email (SMTP)', Icon: IconKey,
     href: '/dashboard/credentials',
     intro: 'Campaign email goes from your own email address, not ours.',
@@ -92,7 +109,7 @@ const SECTIONS: {
   },
   {
     id: 'birthdays', title: 'Birthday letters — automatic every morning', Icon: IconCake,
-    href: '/dashboard',
+    href: '/dashboard/birthdays',
     intro: 'Never miss a customer or member birthday again.',
     steps: [
       'Make sure a database has a date_of_birth column.',

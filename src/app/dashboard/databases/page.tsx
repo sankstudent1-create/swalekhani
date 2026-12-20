@@ -30,6 +30,7 @@ import {
 } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
 John Smith,male,9000000001,john.smith@example.com,Example Village,50000,2025-06-15,1990-12-12
@@ -86,6 +87,8 @@ export default function DatabasesPage() {
   const [confirmRowDelete, setConfirmRowDelete] = useState(-1);
   const [newColLabel, setNewColLabel] = useState('');
   const [newColType, setNewColType] = useState<DbColumn['type']>('text');
+  const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
+  const [dupBusy, setDupBusy] = useState('');
 
   const plan = CD_PLANS.find((p) => p.id === planId) ?? CD_PLANS[0];
   const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
@@ -254,6 +257,79 @@ export default function DatabasesPage() {
       }
       load();
     }
+  }
+
+  async function duplicateDatabase(db: PeopleDatabase) {
+    const rows = db.rows ?? [];
+    const limitError = checkDatabaseLimit(rows.length);
+    if (limitError) {
+      toast(limitError, true);
+      setError(limitError);
+      return;
+    }
+    setDupBusy(db.id);
+    setError('');
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please log in again.');
+      // Copy the data, not the sheet link: a duplicate must never be
+      // overwritten by re-syncing the original's Google Sheet.
+      const { data: inserted, error: err } = await supabase
+        .from('cd_databases')
+        .insert({
+          user_id: auth.user.id,
+          name: `${db.name} (copy)`,
+          source: db.source,
+          columns: db.columns.map((c) => ({ ...c })),
+          rows: rows.map((r) => ({ ...r })),
+          row_count: rows.length,
+        })
+        .select('id,name')
+        .single();
+      if (err) throw err;
+      if (!inserted) throw new Error('Duplicate was not created. Please try again.');
+      await load();
+      toast(`Duplicated as “${inserted.name}” — ${rows.length.toLocaleString('en-IN')} people copied.`);
+    } catch (err) {
+      const msg = humanError(err, 'Could not duplicate this database.');
+      toast(msg, true);
+      setError(msg);
+    } finally {
+      setDupBusy('');
+    }
+  }
+
+  /** Close/discard must never silently throw away unsaved edits. */
+  function closeEditor(mode: 'close' | 'discard') {
+    if (!draft) return;
+    const doClose = () => {
+      if (mode === 'discard') {
+        const original = databases.find((d) => d.id === draft.id);
+        if (original) {
+          setDraft({
+            id: original.id,
+            name: original.name,
+            columns: original.columns.map((c) => ({ ...c })),
+            rows: original.rows.map((r) => ({ ...r })),
+            source: original.source,
+            source_url: original.source_url ?? null,
+          });
+        } else setDraft(null);
+      } else setDraft(null);
+      setDirty(false);
+    };
+    if (!dirty) {
+      doClose();
+      return;
+    }
+    setConfirmRequest({
+      title: 'Discard unsaved changes?',
+      body: `“${draft.name}” has changes you have not saved. ${mode === 'close' ? 'Closing' : 'Discarding'} now will lose them. Press Cancel and tap “Save changes” to keep them.`,
+      confirmLabel: 'Discard changes',
+      danger: true,
+      onConfirm: doClose,
+    });
   }
 
   async function importSql() {
@@ -784,7 +860,19 @@ export default function DatabasesPage() {
               >
                 Export CSV
               </button>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => remove(db.id)}>
+              <button
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                style={{ flex: '1 1 110px' }}
+                disabled={dupBusy === db.id}
+                onClick={() => duplicateDatabase(db)}
+              >
+                {dupBusy === db.id ? 'Duplicating…' : 'Duplicate'}
+              </button>
+              <button
+                className={`${confirmDelete === db.id ? styles.btnDanger : styles.btnGhost} ${styles.btnSmall}`}
+                style={{ flex: '1 1 110px' }}
+                onClick={() => remove(db.id)}
+              >
                 <IconTrash /> {confirmDelete === db.id ? 'Tap again to delete' : 'Delete'}
               </button>
             </div>
@@ -1070,17 +1158,14 @@ export default function DatabasesPage() {
             <button
               className={styles.btnGhost}
               disabled={!dirty || saving}
-              onClick={() => {
-                const original = databases.find((d) => d.id === draft.id);
-                if (original) openEditor(original);
-                setDirty(false);
-              }}
+              onClick={() => closeEditor('discard')}
             >
               Discard changes
             </button>
             <button
               className={styles.btnGhost}
-              onClick={() => { setDraft(null); setDirty(false); }}
+              disabled={saving}
+              onClick={() => closeEditor('close')}
             >
               Close editor
             </button>
@@ -1109,6 +1194,7 @@ export default function DatabasesPage() {
           </div>
         </div>
       )}
+      <ConfirmDialog request={confirmRequest} onClose={() => setConfirmRequest(null)} />
     </>
   );
 }

@@ -27,8 +27,9 @@ import styles from '../dashboard.module.css';
 import {
   IconSparkles, IconPrinter, IconDownload, IconPlus, IconX,
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
-  IconSearch, IconChevronDown, IconX as IconClose,
+  IconSearch, IconChevronDown, IconX as IconClose, IconTrash, IconLayers, IconPencil,
 } from '../icons';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
 
@@ -121,6 +122,10 @@ function CampaignBuilder() {
   const [templates, setTemplates] = useState<LetterTemplate[]>([]);
   const [templateName, setTemplateName] = useState('');
   const [templateCategory, setTemplateCategory] = useState('General');
+  // Set when a saved template is loaded for editing: Save then
+  // UPDATEs that template in place instead of inserting a copy.
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(null);
+  const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [aiPrompt, setAiPrompt] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -168,6 +173,9 @@ function CampaignBuilder() {
         setName(tpl.name);
         setSubject(tpl.subject);
         setBody(tpl.body);
+        setEditingTemplateId(tpl.id);
+        setTemplateName(tpl.name);
+        setTemplateCategory(tpl.category || 'General');
         if (tpl.lang === 'hi' || tpl.lang === 'mr' || tpl.lang === 'en') setLetterLang(tpl.lang);
         setStep(1);
       }
@@ -193,6 +201,7 @@ function CampaignBuilder() {
   }, []);
 
   function loadCampaign(c: Campaign) {
+    setEditingTemplateId(null);
     setCampaignId(c.id);
     setName(c.name);
     setSubject(c.subject);
@@ -205,6 +214,8 @@ function CampaignBuilder() {
   }
 
   function newCampaign() {
+    setEditingTemplateId(null);
+    setTemplateName('');
     setCampaignId(null);
     setName('Untitled campaign');
     setSubject('');
@@ -403,7 +414,7 @@ function CampaignBuilder() {
     }
   }
 
-  async function saveTemplate() {
+  async function saveTemplate(asNew = false) {
     const tplName = templateName.trim() || name.trim() || 'My template';
     if (!subject.trim() && !body.trim()) {
       setError('Write the letter first, then save it as a template.');
@@ -411,34 +422,146 @@ function CampaignBuilder() {
     }
     setBusy('template');
     setError('');
-    const supabase = getDashboardClient();
-    const { data: userData } = await supabase.auth.getUser();
-    const { data, error: err } = await supabase
-      .from('cd_templates')
-      .insert({
-        owner_id: userData.user?.id,
+    try {
+      const supabase = getDashboardClient();
+      const fields = {
         name: tplName,
         category: templateCategory,
         subject,
         body,
         lang: letterLang,
-      })
-      .select('*')
-      .single();
-    setBusy('');
-    if (err) {
-      setError(err.message);
-      return;
+        updated_at: new Date().toISOString(),
+      };
+      if (editingTemplateId && !asNew) {
+        // Editing a loaded template: update that row in place.
+        const { data, error: err } = await supabase
+          .from('cd_templates')
+          .update(fields)
+          .eq('id', editingTemplateId)
+          .select('*')
+          .single();
+        if (err) throw err;
+        setTemplates((cur) =>
+          cur.map((x) => (x.id === editingTemplateId ? (data as LetterTemplate) : x))
+        );
+        setTemplateName(tplName);
+        setNotice(`Template “${tplName}” updated in your library.`);
+        toast('Template updated');
+        return;
+      }
+      const { data: userData, error: authErr } = await supabase.auth.getUser();
+      if (authErr || !userData.user) throw new Error('Please log in again.');
+      const { data, error: err } = await supabase
+        .from('cd_templates')
+        .insert({ owner_id: userData.user.id, ...fields })
+        .select('*')
+        .single();
+      if (err) throw err;
+      setTemplates((cur) => [data as LetterTemplate, ...cur]);
+      // Further saves now update this template instead of copying it.
+      setEditingTemplateId((data as LetterTemplate).id);
+      setTemplateName(tplName);
+      setNotice(`Template “${tplName}” saved to your library. Reuse it anytime from My templates.`);
+      toast('Template saved');
+      await logUsage('template_saved', 1);
+    } catch (err) {
+      setError(humanError(err, 'Could not save the template. Please try again.'));
+      toast(humanError(err, 'Could not save the template.'), true);
+    } finally {
+      setBusy('');
     }
-    setTemplates((cur) => [data as LetterTemplate, ...cur]);
-    setTemplateName('');
-    setNotice(`Template “${tplName}” saved to your library. Reuse it anytime from My templates.`);
-    await logUsage('template_saved', 1);
   }
 
-  async function deleteTemplate(id: string) {
-    await getDashboardClient().from('cd_templates').delete().eq('id', id);
-    setTemplates((cur) => cur.filter((x) => x.id !== id));
+  function deleteTemplate(t: LetterTemplate) {
+    setConfirmReq({
+      title: 'Delete this template?',
+      body: `“${t.name}” will be removed from your template library. Campaigns already created from it stay as they are.`,
+      confirmLabel: 'Delete template',
+      danger: true,
+      onConfirm: async () => {
+        const { error: err } = await getDashboardClient()
+          .from('cd_templates')
+          .delete()
+          .eq('id', t.id);
+        if (err) {
+          toast(humanError(err, 'Could not delete the template.'), true);
+          return;
+        }
+        setTemplates((cur) => cur.filter((x) => x.id !== t.id));
+        if (editingTemplateId === t.id) {
+          setEditingTemplateId(null);
+          setTemplateName('');
+        }
+        toast('Template deleted');
+      },
+    });
+  }
+
+  async function refreshCampaigns() {
+    const { data, error: err } = await getDashboardClient()
+      .from('cd_campaigns')
+      .select('*')
+      .order('updated_at', { ascending: false });
+    if (err) {
+      toast(humanError(err, 'Could not refresh your campaigns.'), true);
+      return;
+    }
+    setCampaigns((data as Campaign[]) ?? []);
+  }
+
+  function deleteCampaign(c: Campaign) {
+    setConfirmReq({
+      title: 'Delete this campaign?',
+      body: `“${c.name}” and its letter, filters and settings will be permanently deleted. Your databases and people are not touched.`,
+      confirmLabel: 'Delete campaign',
+      danger: true,
+      onConfirm: async () => {
+        const { error: err } = await getDashboardClient()
+          .from('cd_campaigns')
+          .delete()
+          .eq('id', c.id);
+        if (err) {
+          toast(humanError(err, 'Could not delete the campaign.'), true);
+          return;
+        }
+        setCampaigns((cur) => cur.filter((x) => x.id !== c.id));
+        if (expandedCampaignId === c.id) setExpandedCampaignId(null);
+        if (campaignId === c.id) newCampaign();
+        toast('Campaign deleted');
+        await refreshCampaigns();
+      },
+    });
+  }
+
+  async function duplicateCampaign(c: Campaign) {
+    if (busy) return;
+    setBusy(`duplicate-${c.id}`);
+    try {
+      const { data, error: err } = await getDashboardClient()
+        .from('cd_campaigns')
+        .insert({
+          user_id: c.user_id,
+          name: `${c.name} (copy)`,
+          subject: c.subject,
+          body: c.body,
+          comm_profile_id: c.comm_profile_id,
+          database_id: c.database_id,
+          filters: c.filters ?? [],
+          status: 'draft',
+          recipient_count: c.recipient_count ?? 0,
+          updated_at: new Date().toISOString(),
+        })
+        .select('*')
+        .single();
+      if (err) throw err;
+      setCampaigns((cur) => [data as Campaign, ...cur]);
+      toast(`Campaign duplicated as “${(data as Campaign).name}”`);
+      await logUsage('campaign_created');
+    } catch (err) {
+      toast(humanError(err, 'Could not duplicate the campaign.'), true);
+    } finally {
+      setBusy('');
+    }
   }
 
   async function bumpOutward(count: number) {
@@ -705,6 +828,7 @@ function CampaignBuilder() {
 
   return (
     <>
+      <ConfirmDialog request={confirmReq} onClose={() => setConfirmReq(null)} />
       <h1 className={styles.h1}>Create Campaign</h1>
       <p className={styles.sub}>
         Write once with merge fields like <code>{'{name}'}</code>, attach your data, filter people,
@@ -881,6 +1005,21 @@ function CampaignBuilder() {
                                     <button
                                       type="button"
                                       className={`${styles.btnGhost} ${styles.btnSmall}`}
+                                      onClick={() => duplicateCampaign(c)}
+                                      disabled={busy === `duplicate-${c.id}`}
+                                    >
+                                      <IconLayers size={14} /> {busy === `duplicate-${c.id}` ? 'Duplicating…' : 'Duplicate'}
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`${styles.btnDanger} ${styles.btnSmall}`}
+                                      onClick={() => deleteCampaign(c)}
+                                    >
+                                      <IconTrash size={14} /> Delete
+                                    </button>
+                                    <button
+                                      type="button"
+                                      className={`${styles.btnGhost} ${styles.btnSmall}`}
                                       onClick={() => setExpandedCampaignId(null)}
                                     >
                                       Collapse
@@ -968,6 +1107,8 @@ function CampaignBuilder() {
               key={s.label}
               className={styles.chip}
               onClick={() => {
+                setEditingTemplateId(null);
+                setTemplateName('');
                 setSubject(s.subject);
                 setBody(s.body);
               }}
@@ -991,7 +1132,10 @@ function CampaignBuilder() {
                       setSubject(t.subject);
                       setBody(t.body);
                       if (t.lang === 'hi' || t.lang === 'mr' || t.lang === 'en') setLetterLang(t.lang);
-                      setNotice(`Template “${t.name}” loaded.`);
+                      setEditingTemplateId(t.id);
+                      setTemplateName(t.name);
+                      setTemplateCategory(t.category || 'General');
+                      setNotice(`Template “${t.name}” loaded. Saving updates this template.`);
                     }}
                   >
                     {t.name} · {t.category}
@@ -1001,7 +1145,7 @@ function CampaignBuilder() {
                     style={{ padding: '4px 8px', borderRadius: 999 }}
                     title="Delete template"
                     aria-label={`Delete template ${t.name}`}
-                    onClick={() => deleteTemplate(t.id)}
+                    onClick={() => deleteTemplate(t)}
                   >
                     <IconX size={13} />
                   </button>
@@ -1012,7 +1156,7 @@ function CampaignBuilder() {
         )}
         <div className={styles.row} style={{ alignItems: 'end', marginBottom: 14 }}>
           <div className={styles.field} style={{ marginBottom: 0 }}>
-            <label className={styles.label}>Save this letter as template</label>
+            <label className={styles.label}>{editingTemplateId ? 'Editing saved template' : 'Save this letter as template'}</label>
             <input
               className={styles.input}
               value={templateName}
@@ -1027,14 +1171,19 @@ function CampaignBuilder() {
               value={templateCategory}
               onChange={(e) => setTemplateCategory(e.target.value)}
             >
-              {['General', 'Loan & Bank', 'Birthday', 'Fees', 'Invitation', 'Welcome', 'Thank You', 'Notice'].map((c) => (
+              {[...new Set(['General', 'Loan & Bank', 'Birthday', 'Fees', 'Invitation', 'Welcome', 'Thank You', 'Notice', templateCategory])].map((c) => (
                 <option key={c}>{c}</option>
               ))}
             </select>
           </div>
-          <button className={styles.btnGhost} onClick={saveTemplate} disabled={busy === 'template'}>
-            {busy === 'template' ? 'Saving…' : 'Save template'}
+          <button className={styles.btnGhost} onClick={() => saveTemplate()} disabled={busy === 'template'}>
+            {busy === 'template' ? 'Saving…' : editingTemplateId ? <><IconPencil size={14} /> Update template</> : 'Save template'}
           </button>
+          {editingTemplateId && (
+            <button className={styles.btnGhost} onClick={() => saveTemplate(true)} disabled={busy === 'template'}>
+              Save as new copy
+            </button>
+          )}
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 14, flexWrap: 'wrap' }}>
           <span className={styles.muted} style={{ fontWeight: 650 }}>Letter language:</span>

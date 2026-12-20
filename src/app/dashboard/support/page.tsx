@@ -10,6 +10,9 @@ import {
   IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat,
 } from '../icons';
 import { BrandLogo } from '../logo';
+import Link from 'next/link';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 interface Ticket {
@@ -36,11 +39,14 @@ const CATEGORIES: { value: string; label: string }[] = [
   { value: 'data-import', label: 'Data import' },
   { value: 'smtp-email', label: 'SMTP / email' },
   { value: 'campaign', label: 'Campaigns' },
-  { value: 'plan', label: 'Plan / billing' },
   { value: 'bug', label: 'Something is broken' },
 ];
 const categoryLabel = (v: string) =>
-  CATEGORIES.find((c) => c.value === v)?.label ?? v;
+  v.startsWith('plan-upgrade:')
+    ? 'Plan upgrade'
+    : v === 'plan'
+      ? 'Plan / billing'
+      : (CATEGORIES.find((c) => c.value === v)?.label ?? v);
 
 const HELP: { q: string; a: string }[] = [
   {
@@ -77,13 +83,37 @@ export default function SupportPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [myInitial, setMyInitial] = useState('Y');
+  const [filter, setFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
+  const [query, setQuery] = useState('');
+  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
+  const [editDraft, setEditDraft] = useState<{ subject: string; message: string } | null>(null);
+  const [seen, setSeen] = useState<Record<string, string>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('cd-support-seen') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const markSeen = (ticketId: string) => {
+    setSeen((prev) => {
+      const next = { ...prev, [ticketId]: new Date().toISOString() };
+      try {
+        localStorage.setItem('cd-support-seen', JSON.stringify(next));
+      } catch {}
+      return next;
+    });
+  };
 
   const load = useCallback(async () => {
     const supabase = getDashboardClient();
-    const { data } = await supabase
+    const { data, error: loadErr } = await supabase
       .from('cd_support_tickets')
       .select('*')
       .order('created_at', { ascending: false });
+    if (loadErr) {
+      setError('Could not load your tickets. Check your connection and reload.');
+      return;
+    }
     setTickets((data as Ticket[]) ?? []);
     // Conversation thread (tolerant: until the batch-2 migration is
     // run, this errors and the page shows the old single-reply view).
@@ -122,15 +152,14 @@ export default function SupportPage() {
           'Conversation is not switched on yet. Your reply was not sent — please raise a new ticket for now.'
         );
       }
-      // Waiting on the team again (unless already decided).
-      if (ticket.status === 'open' || ticket.status === 'answered') {
-        await supabase
-          .from('cd_support_tickets')
-          .update({ status: 'open', updated_at: new Date().toISOString() })
-          .eq('id', ticket.id);
-      }
+      // Replying always reopens — a follow-up on a closed or decided
+      // ticket goes back into the team's waiting queue.
+      await supabase
+        .from('cd_support_tickets')
+        .update({ status: 'open', updated_at: new Date().toISOString() })
+        .eq('id', ticket.id);
       setReplyDraft('');
-      setNotice('Reply sent. The SWInfoSystems team will answer here.');
+      toast('Reply sent. The SWInfoSystems team will answer here.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send reply.');
@@ -153,6 +182,10 @@ export default function SupportPage() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (!form.subject.trim() || !form.message.trim()) {
+      setError('Please write a subject and a message.');
+      return;
+    }
     setBusy(true);
     setError('');
     setNotice('');
@@ -168,7 +201,7 @@ export default function SupportPage() {
       });
       if (err) throw err;
       setForm({ category: 'general', subject: '', message: '' });
-      setNotice('Ticket sent. The SWInfoSystems team will reply here.');
+      toast('Ticket sent. The SWInfoSystems team will reply here.');
       await load();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not send ticket.');
@@ -180,11 +213,19 @@ export default function SupportPage() {
   const threadOf = (t: Ticket) => messages.filter((m) => m.ticket_id === t.id);
   const isUnread = (t: Ticket) => {
     const thread = threadOf(t);
-    return (
-      t.status === 'answered' ||
-      (thread.length > 0 && thread[thread.length - 1].sender_type === 'admin')
-    );
+    const lastAdmin = [...thread].reverse().find((m) => m.sender_type === 'admin');
+    if (lastAdmin) return !seen[t.id] || lastAdmin.created_at > seen[t.id];
+    return t.status === 'answered' && !seen[t.id];
   };
+  const visibleTickets = tickets.filter((t) => {
+    if (filter === 'open' && t.status !== 'open') return false;
+    if (filter === 'answered' && t.status !== 'answered') return false;
+    if (filter === 'closed' && !['closed', 'approved', 'rejected'].includes(t.status)) return false;
+    const q = query.trim().toLowerCase();
+    if (q && !`${t.subject} ${t.message} ${categoryLabel(t.category)}`.toLowerCase().includes(q))
+      return false;
+    return true;
+  });
   const unreadCount = tickets.filter(isUnread).length;
   const openCount = tickets.filter((t) => t.status === 'open').length;
 
@@ -289,7 +330,53 @@ export default function SupportPage() {
         </form>
       </div>
 
+      <div className={styles.pendingBanner} style={{ marginBottom: 16 }}>
+        <IconLifeBuoy size={20} />
+        <p style={{ margin: 0, flex: 1, minWidth: 'min(220px, 100%)', fontSize: 14 }}>
+          <strong>Want a bigger plan?</strong> Upgrade requests are handled on the Plan page,
+          with live status tracking — not inside support tickets.
+        </p>
+        <Link href="/dashboard/plan" className={`${styles.btn} ${styles.btnSmall}`}>
+          Open User Plan
+        </Link>
+      </div>
+
       <h2 className={styles.sectionTitle}>My tickets</h2>
+      {tickets.length > 0 && (
+        <>
+          <div className={styles.filterChips} role="tablist" aria-label="Filter tickets">
+            {(
+              [
+                ['all', 'All'],
+                ['open', 'Waiting for team'],
+                ['answered', 'Team replied'],
+                ['closed', 'Decided / closed'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                role="tab"
+                aria-selected={filter === value}
+                className={`${styles.filterChip} ${filter === value ? styles.filterChipOn : ''}`}
+                onClick={() => setFilter(value)}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <div className={styles.field}>
+            <input
+              className={styles.input}
+              type="search"
+              placeholder="Search my tickets…"
+              aria-label="Search my tickets"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+          </div>
+        </>
+      )}
       {tickets.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
           <BrandLogo size={84} />
@@ -299,7 +386,12 @@ export default function SupportPage() {
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
-          {tickets.map((t) => {
+          {visibleTickets.length === 0 && (
+            <div className={`${styles.card} ${styles.emptyState}`}>
+              <p style={{ margin: 0 }}>No tickets match this filter.</p>
+            </div>
+          )}
+          {visibleTickets.map((t) => {
             const thread = threadOf(t);
             const unread = isUnread(t);
             const open = openTicket === t.id;
@@ -340,6 +432,8 @@ export default function SupportPage() {
                     onClick={() => {
                       setOpenTicket(open ? null : t.id);
                       setReplyDraft('');
+                      setEditDraft(null);
+                      if (!open) markSeen(t.id);
                     }}
                   >
                     {open ? 'Hide conversation' : unread ? 'Read reply' : 'Open conversation'}
@@ -420,6 +514,89 @@ export default function SupportPage() {
                         </div>
                       )}
                     </div>
+                    {(t.status === 'open' || t.status === 'answered') && (
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button
+                          type="button"
+                          className={`${styles.btnGhost} ${styles.btnSmall}`}
+                          onClick={() =>
+                            setEditDraft(
+                              editDraft ? null : { subject: t.subject, message: t.message }
+                            )
+                          }
+                        >
+                          {editDraft ? 'Cancel edit' : 'Edit ticket'}
+                        </button>
+                        <button
+                          type="button"
+                          className={`${styles.btnDanger} ${styles.btnSmall}`}
+                          onClick={() =>
+                            setConfirm({
+                              title: parsePlanRequest(t) ? 'Withdraw this request?' : 'Delete this ticket?',
+                              body: 'The ticket and its conversation will be removed. This cannot be undone.',
+                              confirmLabel: parsePlanRequest(t) ? 'Withdraw' : 'Delete ticket',
+                              danger: true,
+                              onConfirm: async () => {
+                                const { error: delErr } = await getDashboardClient()
+                                  .from('cd_support_tickets')
+                                  .delete()
+                                  .eq('id', t.id);
+                                if (delErr) {
+                                  toast(humanError(delErr, 'Could not delete the ticket.'), true);
+                                  return;
+                                }
+                                toast('Ticket removed.');
+                                setOpenTicket(null);
+                                await load();
+                              },
+                            })
+                          }
+                        >
+                          {parsePlanRequest(t) ? 'Withdraw request' : 'Delete ticket'}
+                        </button>
+                      </div>
+                    )}
+                    {editDraft && (
+                      <div style={{ display: 'grid', gap: 9 }}>
+                        <input
+                          className={styles.input}
+                          aria-label="Ticket subject"
+                          value={editDraft.subject}
+                          onChange={(e) => setEditDraft({ ...editDraft, subject: e.target.value })}
+                        />
+                        <textarea
+                          className={styles.textarea}
+                          rows={3}
+                          aria-label="Ticket message"
+                          value={editDraft.message}
+                          onChange={(e) => setEditDraft({ ...editDraft, message: e.target.value })}
+                        />
+                        <button
+                          type="button"
+                          className={styles.btn}
+                          disabled={!editDraft.subject.trim() || !editDraft.message.trim()}
+                          onClick={async () => {
+                            const { error: editErr } = await getDashboardClient()
+                              .from('cd_support_tickets')
+                              .update({
+                                subject: editDraft.subject.trim(),
+                                message: editDraft.message.trim(),
+                                updated_at: new Date().toISOString(),
+                              })
+                              .eq('id', t.id);
+                            if (editErr) {
+                              toast(humanError(editErr, 'Could not save the edit.'), true);
+                              return;
+                            }
+                            toast('Ticket updated.');
+                            setEditDraft(null);
+                            await load();
+                          }}
+                        >
+                          Save changes
+                        </button>
+                      </div>
+                    )}
                     {threadReady ? (
                       <div style={{ display: 'flex', gap: 9, alignItems: 'flex-end' }}>
                         <textarea
@@ -453,6 +630,7 @@ export default function SupportPage() {
           })}
         </div>
       )}
+      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </>
   );
 }

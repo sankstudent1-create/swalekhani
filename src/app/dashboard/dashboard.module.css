@@ -1100,3 +1100,95 @@
   .loginArt h1 { font-size: clamp(23px, 6.5vw, 26px); }
   .drawerSignOut { font-size: 13.5px; }
 }
+
+/* ── Overhaul 2026-12-20: phone skeleton + shared components ──
+   Bottom navigation (phones), danger button, toast, confirm sheet,
+   status timeline and plan/support components used across pages. */
+.bottomNav { display: none; }
+@media (max-width: 900px) {
+  .bottomNav {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 55;
+    display: grid; grid-template-columns: repeat(5, 1fr);
+    background: color-mix(in srgb, var(--cd-surface) 92%, transparent);
+    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--cd-border);
+    padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+  }
+  .bottomNav a, .bottomNav button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 2px; min-height: 52px; border: 0; background: none; cursor: pointer;
+    color: var(--cd-muted); font: inherit; font-size: 11px; font-weight: 650;
+    text-decoration: none; border-radius: 14px; -webkit-tap-highlight-color: transparent;
+  }
+  .bottomNav a:active, .bottomNav button:active { background: var(--cd-surface-2); }
+  .bottomActive { color: var(--cd-accent) !important; }
+  .bottomCreateBtn {
+    display: grid; place-items: center; width: 46px; height: 46px; margin-top: -18px;
+    border-radius: 50%; color: #fff;
+    background: linear-gradient(145deg, #f2762e, #e85a24);
+    box-shadow: 0 10px 22px rgba(232, 90, 36, .38), 0 0 0 5px var(--cd-bg);
+  }
+  .bottomIconWrap { position: relative; display: grid; place-items: center; }
+  .bottomBadge {
+    position: absolute; top: -6px; right: -14px; min-width: 18px; height: 18px;
+    padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff;
+    font-size: 10.5px; font-weight: 800; display: grid; place-items: center;
+  }
+  /* keep page content + sticky bars clear of the bottom nav */
+  .mainInner { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .outputBar, .sendPill { bottom: calc(84px + env(safe-area-inset-bottom)); }
+}
+.btnDanger {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 11px 18px; border-radius: 999px; cursor: pointer;
+  border: 1px solid #fecaca; background: #fef2f2; color: #b91c1c;
+  font: inherit; font-size: 14px; font-weight: 700;
+}
+.btnDanger:hover { background: #fee2e2; }
+.btnDanger:disabled { opacity: .55; cursor: default; }
+.toastWrap {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 90;
+  display: flex; flex-direction: column; align-items: center; gap: 8px;
+  width: min(440px, calc(100vw - 24px)); pointer-events: none;
+}
+@media (min-width: 901px) { .toastWrap { bottom: 28px; } }
+.toast {
+  pointer-events: auto; width: 100%; padding: 13px 16px; border-radius: 16px;
+  background: #1c2434; color: #fff; font-size: 14px; font-weight: 600;
+  box-shadow: 0 16px 40px rgba(15, 23, 42, .3);
+  display: flex; gap: 10px; align-items: flex-start;
+}
+.toastError { background: #7f1d1d; }
+.confirmSheet { text-align: left; }
+.confirmSheet h3 { margin: 0 0 8px; font-size: 18px; }
+.confirmActions { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.confirmActions > * { flex: 1 1 140px; }
+.statusTimeline { display: flex; align-items: center; gap: 0; margin: 14px 0 4px; }
+.statusStep { display: flex; flex-direction: column; align-items: center; gap: 5px; flex: 0 0 auto; }
+.statusDot {
+  width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--cd-surface-2); color: var(--cd-faint); border: 2px solid var(--cd-border);
+  font-size: 12px; font-weight: 800;
+}
+.statusStepDone .statusDot { background: #16a34a; border-color: #16a34a; color: #fff; }
+.statusStepNow .statusDot { background: var(--cd-accent); border-color: var(--cd-accent); color: #fff; }
+.statusStep span { font-size: 11px; font-weight: 700; color: var(--cd-muted); text-align: center; }
+.statusLine { flex: 1 1 auto; height: 2px; background: var(--cd-border); margin: 0 6px 18px; border-radius: 2px; }
+.statusLineDone { background: #16a34a; }
+.pendingBanner {
+  display: flex; gap: 12px; align-items: flex-start; padding: 15px 16px;
+  border-radius: 18px; border: 1.5px solid #fed7aa; background: #fff7ed; margin-bottom: 16px;
+}
+.filterChips { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 14px; }
+.filterChip {
+  min-height: 40px; padding: 8px 15px; border-radius: 999px; cursor: pointer;
+  border: 1.5px solid var(--cd-border); background: var(--cd-surface);
+  font: inherit; font-size: 13.5px; font-weight: 700; color: var(--cd-muted);
+}
+.filterChipOn { background: #1c2434; border-color: #1c2434; color: #fff; }
+@media (max-width: 640px) {
+  .pendingBanner { flex-direction: column; }
+  .pendingBanner > div:last-child { display: flex; width: 100%; }
+  .pendingBanner > div:last-child > * { flex: 1 1 140px; justify-content: center; text-align: center; }
+}

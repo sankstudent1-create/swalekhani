@@ -12,6 +12,7 @@ import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate } from '../format';
+import { toast, humanError } from '../ui';
 
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
@@ -82,6 +83,7 @@ export default function ProfilesPage() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [confirmDelete, setConfirmDelete] = useState('');
+  const [dupBusy, setDupBusy] = useState('');
   const [search, setSearch] = useState('');
   const [signStrength, setSignStrength] = useState(55);
   const [rawSign, setRawSign] = useState('');
@@ -104,27 +106,44 @@ export default function ProfilesPage() {
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
+    // A profile with no name and no organisation is unusable in
+    // campaigns and impossible to tell apart in lists — block it.
+    if (!form.name.trim() && !form.organisation.trim()) {
+      toast('Add a sender name or organisation first — a profile needs at least one.', true);
+      return;
+    }
+    if (form.email.trim() && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(form.email.trim())) {
+      toast('That email address does not look complete. Check it and try again.', true);
+      return;
+    }
     setBusy(true); setError(''); setNotice('');
     try {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
       if (form.is_default) {
-        await supabase.from('cd_communication_profiles')
+        const { error: clearErr } = await supabase.from('cd_communication_profiles')
           .update({ is_default: false }).eq('user_id', auth.user.id);
+        if (clearErr) throw clearErr;
       }
       // Sanitize pasted header/footer HTML at save time too (render
       // paths sanitize again, so older rows are covered either way).
       const payload = {
         ...form,
+        name: form.name.trim(),
+        organisation: form.organisation.trim(),
+        email: form.email.trim(),
         header_html: cleanLetterHtml(form.header_html || ''),
         footer_html: cleanLetterHtml(form.footer_html || ''),
         user_id: auth.user.id,
         updated_at: new Date().toISOString(),
       };
-      let { error: err } = editingId
-        ? await supabase.from('cd_communication_profiles').update(payload).eq('id', editingId)
-        : await supabase.from('cd_communication_profiles').insert(payload);
+      const write = (body: Record<string, unknown>) =>
+        editingId
+          ? supabase.from('cd_communication_profiles').update(body)
+              .eq('id', editingId).eq('user_id', auth.user!.id).select('id')
+          : supabase.from('cd_communication_profiles').insert(body).select('id');
+      let { data: written, error: err } = await write(payload);
       let closingNote = '';
       if (err && isMissingColumnError(err)) {
         // Batch-B migration not run yet: save everything else and say
@@ -132,19 +151,85 @@ export default function ProfilesPage() {
         const rest: Record<string, unknown> = { ...payload };
         delete rest.closing_style;
         delete rest.closing_text;
-        ({ error: err } = editingId
-          ? await supabase.from('cd_communication_profiles').update(rest).eq('id', editingId)
-          : await supabase.from('cd_communication_profiles').insert(rest));
+        ({ data: written, error: err } = await write(rest));
         closingNote =
           ' Note: the closing style was not saved — it needs the one-time database update (dashboard-batch-b-schema.sql). Letters keep the Yours faithfully closing until then.';
       }
       if (err) throw err;
-      setNotice((editingId ? 'Profile updated.' : 'Profile saved. Use it in any campaign.') + closingNote);
+      // No affected row = nothing was saved (deleted elsewhere or
+      // not owned) — never claim success for that.
+      if (!written?.length)
+        throw new Error('This profile could not be saved — it may have been deleted. Refresh and try again.');
+      const msg = (editingId ? 'Profile updated.' : 'Profile saved. Use it in any campaign.') + closingNote;
+      setNotice(msg);
+      toast(editingId ? 'Profile updated.' : 'Profile saved.');
       setForm({ ...EMPTY }); setEditingId(null); setRawSign('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save.');
+      const msg = humanError(err, 'Could not save this profile.');
+      setError(msg);
+      toast(msg, true);
     } finally { setBusy(false); }
+  }
+
+  async function duplicateProfile(p: CommProfile) {
+    setDupBusy(p.id);
+    setError('');
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) throw new Error('Please log in again.');
+      const payload: Record<string, unknown> = {
+        user_id: auth.user.id,
+        // Every field copied — logo, signature, header/footer,
+        // closing, outward settings — except identity and default.
+        name: `${p.name || p.organisation || 'Profile'} (copy)`,
+        designation: p.designation ?? '',
+        organisation: p.organisation ?? '',
+        email: p.email ?? '',
+        phone: p.phone ?? '',
+        address: p.address ?? '',
+        header_text: p.header_text ?? '',
+        footer_text: p.footer_text ?? '',
+        signature_name: p.signature_name ?? '',
+        logo_url: p.logo_url ?? '',
+        signature_url: p.signature_url ?? '',
+        logo_position: p.logo_position ?? 'center',
+        logo_size: p.logo_size ?? 'medium',
+        outward_prefix: p.outward_prefix ?? '',
+        outward_next: p.outward_next ?? 1,
+        header_mode: p.header_mode ?? 'manual',
+        header_image_url: p.header_image_url ?? '',
+        header_html: cleanLetterHtml(p.header_html || ''),
+        footer_mode: p.footer_mode ?? 'manual',
+        footer_image_url: p.footer_image_url ?? '',
+        footer_html: cleanLetterHtml(p.footer_html || ''),
+        header_layout: p.header_layout ?? 'stacked',
+        closing_style: p.closing_style ?? 'letter',
+        closing_text: p.closing_text ?? '',
+        is_default: false,
+        updated_at: new Date().toISOString(),
+      };
+      let { data: inserted, error: err } = await supabase
+        .from('cd_communication_profiles').insert(payload).select('id,name').single();
+      if (err && isMissingColumnError(err)) {
+        const rest = { ...payload };
+        delete rest.closing_style;
+        delete rest.closing_text;
+        ({ data: inserted, error: err } = await supabase
+          .from('cd_communication_profiles').insert(rest).select('id,name').single());
+      }
+      if (err) throw err;
+      if (!inserted) throw new Error('Duplicate was not created. Please try again.');
+      await load();
+      toast(`Duplicated as “${inserted.name}”. It is not the default — edit it to make changes.`);
+    } catch (err) {
+      const msg = humanError(err, 'Could not duplicate this profile.');
+      setError(msg);
+      toast(msg, true);
+    } finally {
+      setDupBusy('');
+    }
   }
 
   async function remove(id: string) {
@@ -304,7 +389,17 @@ export default function ProfilesPage() {
               >
                 <IconEye size={15} /> Edit + preview
               </button>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => remove(p.id)}>
+              <button
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                disabled={dupBusy === p.id}
+                onClick={() => duplicateProfile(p)}
+              >
+                {dupBusy === p.id ? 'Duplicating…' : 'Duplicate'}
+              </button>
+              <button
+                className={`${confirmDelete === p.id ? styles.btnDanger : styles.btnGhost} ${styles.btnSmall}`}
+                onClick={() => remove(p.id)}
+              >
                 <IconTrash /> {confirmDelete === p.id ? 'Tap again to delete' : 'Delete'}
               </button>
             </div>
@@ -350,11 +445,11 @@ export default function ProfilesPage() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Phone</label>
-            <input className={styles.input} value={form.phone} onChange={set('phone')} />
+            <input className={styles.input} type="tel" inputMode="tel" autoComplete="tel" value={form.phone} onChange={set('phone')} placeholder="e.g. 9000000001" />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Email</label>
-            <input className={styles.input} value={form.email} onChange={set('email')} />
+            <input className={styles.input} type="email" inputMode="email" autoComplete="email" value={form.email} onChange={set('email')} placeholder="e.g. office@example.com" />
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Address</label>

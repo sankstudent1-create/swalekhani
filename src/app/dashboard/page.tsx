@@ -4,7 +4,7 @@
  * Dashboard home: welcome card (profile + login log, auto-close 10s),
  * module tiles, usage snapshot, today's birthdays, recent campaigns.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   getDashboardClient,
@@ -14,6 +14,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import { BrandLogo } from './logo';
+import { humanError } from './ui';
 import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
 import styles from './dashboard.module.css';
@@ -55,16 +56,21 @@ export default function DashboardHomePage() {
   const [welcome, setWelcome] = useState(false);
   const [pendingReplies, setPendingReplies] = useState(0);
   const [templateCount, setTemplateCount] = useState(0);
+  const [campaignTotal, setCampaignTotal] = useState(0);
+  const [loadError, setLoadError] = useState('');
+  const [loaded, setLoaded] = useState(false);
   const [countdown, setCountdown] = useState(10);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);
 
-  useEffect(() => {
-    (async () => {
+  const load = useCallback(async () => {
+    setLoadError('');
+    try {
       const supabase = getDashboardClient();
-      const { data: auth } = await supabase.auth.getUser();
-      if (!auth.user) return;
+      const { data: auth, error: authErr } = await supabase.auth.getUser();
+      if (authErr) throw authErr;
+      if (!auth.user) throw new Error('Please log in again.');
       setEmail(auth.user.email ?? '');
-      const [p, l, c, d, u, tk, tp] = await Promise.all([
+      const [p, l, c, ct, d, u, tk, tp] = await Promise.all([
         supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
         supabase
           .from('cd_login_logs')
@@ -76,13 +82,17 @@ export default function DashboardHomePage() {
           .select('*')
           .order('updated_at', { ascending: false })
           .limit(5),
+        supabase.from('cd_campaigns').select('id', { count: 'exact', head: true }),
         supabase.from('cd_databases').select('*').order('updated_at', { ascending: false }),
         supabase.from('cd_usage_events').select('kind,count,created_at'),
         supabase.from('cd_support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'answered'),
         supabase.from('cd_templates').select('id', { count: 'exact', head: true }),
       ]);
+      const failed = [p, l, c, ct, d, u, tk, tp].find((r) => r.error);
+      if (failed?.error) throw failed.error;
       setPendingReplies(tk.count ?? 0);
       setTemplateCount(tp.count ?? 0);
+      setCampaignTotal(ct.count ?? 0);
       if (p.data) setProfile(p.data as CdProfile);
       setLogs((l.data as LoginLog[]) ?? []);
       setCampaigns((c.data as Campaign[]) ?? []);
@@ -98,12 +108,17 @@ export default function DashboardHomePage() {
       }
       setUsage(sums);
       setEvents(ev);
+      setLoaded(true);
       if (!sessionStorage.getItem('cd-welcome-shown')) {
         sessionStorage.setItem('cd-welcome-shown', '1');
         setWelcome(true);
       }
-    })();
+    } catch (err) {
+      setLoadError(humanError(err, 'Could not load your dashboard. Please try again.'));
+    }
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     if (!welcome) return;
@@ -133,27 +148,35 @@ export default function DashboardHomePage() {
   const todaysBirthdays = birthdayEntries.filter((e) => e.daysLeft === 0);
   const upcomingBirthdays = birthdayEntries.filter((e) => e.daysLeft > 0 && e.daysLeft < 7);
 
-  // Sparkline series: letters output per day, last 14 days.
+  // Sparkline series: real usage events per day, last 14 days —
+  // one honest series per card, nothing invented.
   const dayKey = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const lettersByDay = new Map<string, number>();
-  for (const e of events) {
-    if (e.kind === 'letters_printed' || e.kind === 'letters_downloaded' || e.kind === 'emails_sent') {
-      const k = e.created_at ? dayKey(new Date(e.created_at)) : '';
-      lettersByDay.set(k, (lettersByDay.get(k) ?? 0) + e.count);
+  const byDay = (kinds: string[]) => {
+    const map = new Map<string, number>();
+    for (const e of events) {
+      if (!kinds.includes(e.kind) || !e.created_at) continue;
+      const k = dayKey(new Date(e.created_at));
+      map.set(k, (map.get(k) ?? 0) + e.count);
     }
-  }
-  const last14 = Array.from({ length: 14 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (13 - i));
-    return lettersByDay.get(dayKey(d)) ?? 0;
-  });
+    return map;
+  };
+  const last14Of = (map: Map<string, number>) =>
+    Array.from({ length: 14 }, (_, i) => {
+      const d = new Date();
+      d.setDate(d.getDate() - (13 - i));
+      return map.get(dayKey(d)) ?? 0;
+    });
+  const letters14 = last14Of(byDay(['letters_printed', 'letters_downloaded']));
+  const campaigns14 = last14Of(byDay(['campaign_created']));
+  const emails14 = last14Of(byDay(['emails_sent']));
+  const outputByDay = byDay(['letters_printed', 'letters_downloaded', 'emails_sent']);
   const week = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
     d.setDate(d.getDate() - (6 - i));
     return {
       label: 'SMTWTFS'[d.getDay()],
-      value: lettersByDay.get(dayKey(d)) ?? 0,
+      value: outputByDay.get(dayKey(d)) ?? 0,
       isToday: i === 6,
     };
   });
@@ -236,6 +259,19 @@ export default function DashboardHomePage() {
         </Link>
       </div>
 
+      {loadError && !loaded ? (
+        <div className={`${styles.card} ${styles.emptyState}`}>
+          <BrandLogo size={72} />
+          <p style={{ margin: '12px 0 6px', fontWeight: 650 }}>Dashboard could not load</p>
+          <p className={styles.muted} style={{ margin: '0 0 16px' }}>{loadError}</p>
+          <button className={styles.btn} onClick={load}>
+            Try again
+          </button>
+        </div>
+      ) : !loaded ? (
+        <p className={styles.muted} style={{ padding: '18px 2px' }}>Loading your dashboard…</p>
+      ) : (
+        <>
       <div className={styles.statGrid}>
         <Link href="/dashboard/campaigns" className={`${styles.bigStat} ${styles.bigStatFilled}`}>
           <span className={styles.bigStatLabel}>
@@ -245,7 +281,7 @@ export default function DashboardHomePage() {
           <div className={styles.bigStatNum}><CountUp value={usage.letters} /></div>
           <span className={styles.bigStatSub}>Printed + downloaded personalised letters</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14)} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="2" />
+            <polyline points={sparkPoints(letters14)} fill="none" stroke="rgba(255,255,255,.9)" strokeWidth="2" />
           </svg>
         </Link>
         <Link href="/dashboard/people" className={styles.bigStat}>
@@ -255,19 +291,16 @@ export default function DashboardHomePage() {
           </span>
           <div className={styles.bigStatNum}><CountUp value={totalPeople} /></div>
           <span className={styles.bigStatSub}>Across {databases.length} database{databases.length === 1 ? '' : 's'}</span>
-          <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14.map((v, i) => v + i))} fill="none" stroke="#f26a36" strokeWidth="2" />
-          </svg>
         </Link>
         <Link href="/dashboard/campaigns" className={styles.bigStat}>
           <span className={styles.bigStatLabel}>
             Campaigns
             <span className={styles.arrowCircle}><IconArrowRight size={15} /></span>
           </span>
-          <div className={styles.bigStatNum}><CountUp value={campaigns.length} /></div>
+          <div className={styles.bigStatNum}><CountUp value={campaignTotal} /></div>
           <span className={styles.bigStatSub}>Saved letter campaigns</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14.map((v) => Math.min(v, 3)))} fill="none" stroke="#ea7c28" strokeWidth="2" />
+            <polyline points={sparkPoints(campaigns14)} fill="none" stroke="#ea7c28" strokeWidth="2" />
           </svg>
         </Link>
         <Link href="/dashboard/credentials" className={styles.bigStat}>
@@ -278,7 +311,7 @@ export default function DashboardHomePage() {
           <div className={styles.bigStatNum}><CountUp value={usage.emails} /></div>
           <span className={styles.bigStatSub}>Through your own SMTP</span>
           <svg className={styles.spark} viewBox="0 0 260 44" preserveAspectRatio="none" aria-hidden="true">
-            <polyline points={sparkPoints(last14.map((v, i) => (i % 3) + v))} fill="none" stroke="#c2410c" strokeWidth="2" />
+            <polyline points={sparkPoints(emails14)} fill="none" stroke="#c2410c" strokeWidth="2" />
           </svg>
         </Link>
       </div>
@@ -451,6 +484,9 @@ export default function DashboardHomePage() {
           </div>
         );
       })()}
+
+        </>
+      )}
 
       <h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
       <div className={styles.grid}>

@@ -28,6 +28,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
 });
 import { CD_PLANS, dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import { csvCell } from '@/lib/security/csv';
+import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 
 interface Row { [k: string]: unknown }
 interface Data {
@@ -761,7 +762,24 @@ export default function SuperAdminPage() {
   // undefined = still checking, null = no session on this browser.
   const [signedInEmail, setSignedInEmail] = useState<string | null | undefined>(undefined);
   const [notice, setNotice] = useState('');
-  const [section, setSection] = useState<Section>('overview');
+  const [section, setSectionState] = useState<Section>('overview');
+  const setSection = useCallback((next: Section) => {
+    setSectionState(next);
+    try {
+      const url = new URL(window.location.href);
+      url.searchParams.set('section', next);
+      window.history.replaceState(null, '', url.toString());
+    } catch {}
+  }, []);
+  useEffect(() => {
+    try {
+      const fromUrl = new URL(window.location.href).searchParams.get('section');
+      const valid: Section[] = ['overview', 'users', 'approvals', 'site', 'performance', 'audience', 'calendar', 'activity'];
+      if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
+    } catch {}
+  }, []);
+  const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'support'>('all');
+  const [approvalQuery, setApprovalQuery] = useState('');
   const [search, setSearch] = useState('');
   const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business'>('all');
   const [busy, setBusy] = useState('');
@@ -1894,9 +1912,23 @@ export default function SuperAdminPage() {
                 .filter((t) => t.status !== 'open' && t.status !== 'answered')
                 .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
                   new Date(String(a.updated_at || a.created_at)).getTime());
-              const requestedPlan = (t: Row) =>
-                /business/i.test(`${t.subject} ${t.message}`) ? 'business'
-                  : /pro|upgrade|plan/i.test(`${t.category} ${t.subject} ${t.message}`) ? 'pro' : null;
+              const requestedPlan = (t: Row) => parsePlanRequest(t)?.planId ?? null;
+              const categoryLabel = (t: Row) => {
+                const info = parsePlanRequest(t);
+                if (info) return `Plan upgrade${info.months ? ` · ${info.months} mo` : ''}`;
+                return String(t.category).replace(/-/g, ' ');
+              };
+              const visiblePending = pending.filter((t) => {
+                const isPlan = Boolean(parsePlanRequest(t));
+                if (approvalFilter === 'plan' && !isPlan) return false;
+                if (approvalFilter === 'support' && isPlan) return false;
+                const q = approvalQuery.trim().toLowerCase();
+                if (!q) return true;
+                const user = users.find((u) => u.id === t.user_id);
+                return `${t.subject} ${t.message} ${user?.email ?? ''} ${categoryLabel(t)}`
+                  .toLowerCase()
+                  .includes(q);
+              });
               const ageDays = (t: Row) =>
                 Math.floor((Date.now() - new Date(String(t.created_at)).getTime()) / 86400000);
               const toggleSelect = (id: string) =>
@@ -2028,6 +2060,35 @@ export default function SuperAdminPage() {
                     sub={pending.length ? String(pending[0].subject) : 'All clear — nothing pending'} />
                 </section>
 
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
+                  {(
+                    [
+                      ['all', `All waiting (${pending.length})`],
+                      ['plan', `Plan upgrades (${pending.filter((t) => parsePlanRequest(t)).length})`],
+                      ['support', `Support (${pending.filter((t) => !parsePlanRequest(t)).length})`],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`sa-chip ${approvalFilter === value ? 'on' : ''}`}
+                      onClick={() => setApprovalFilter(value)}
+                      aria-pressed={approvalFilter === value}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <input
+                    className="sa-input"
+                    style={{ flex: '1 1 200px', minHeight: 44 }}
+                    type="search"
+                    placeholder="Search subject, message or user email…"
+                    aria-label="Search approvals"
+                    value={approvalQuery}
+                    onChange={(e) => setApprovalQuery(e.target.value)}
+                  />
+                </div>
+
                 {selectedTickets.size > 0 && (
                   <div className="sa-bulkbar" role="region" aria-label="Bulk actions">
                     <span className="sa-bulk-count">{selectedTickets.size}</span>
@@ -2062,7 +2123,7 @@ export default function SuperAdminPage() {
                 )}
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))' }}>
-                  {pending.map((t) => {
+                  {visiblePending.map((t) => {
                     const user = users.find((u) => u.id === t.user_id);
                     const want = requestedPlan(t);
                     const age = ageDays(t);
@@ -2076,7 +2137,7 @@ export default function SuperAdminPage() {
                               onChange={() => toggleSelect(id)} aria-label="Select for bulk action"
                               style={{ width: 17, height: 17, accentColor: ORANGE }} />
                             <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>
-                              {String(t.category)}
+                              {categoryLabel(t)}
                             </span>
                           </label>
                           <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
@@ -2151,26 +2212,47 @@ export default function SuperAdminPage() {
                           {I.chat} {openThreadId === id ? 'Hide conversation' : `Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
                         </button>
                         {openThreadId === id && renderThread(t, user?.email || '')}
-                        <div style={{ display: 'flex', gap: 10 }}>
-                          <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
-                            disabled={busy === id}
-                            onClick={() => askConfirm('Reject this request?',
-                              `“${String(t.subject)}” from ${user?.email || 'this user'} will be marked rejected. Their plan stays ${user?.plan || 'free'}.`,
-                              'Reject request', true,
-                              () => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, id))}>
-                            {I.x} Reject
-                          </button>
-                          <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
-                            disabled={busy === id}
-                            onClick={() => askConfirm('Approve this request?',
-                              want && user
-                                ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately.`
-                                : `“${String(t.subject)}” from ${user?.email || 'this user'} will be marked approved.`,
-                              'Approve', false,
-                              () => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, id))}>
-                            {I.check} Approve
-                          </button>
-                        </div>
+                        {want ? (
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
+                              disabled={busy === id}
+                              onClick={() => askConfirm('Reject this upgrade?',
+                                `${user?.email || 'This user'} stays on ${user?.plan || 'free'}. They will see a rejection message in their support thread.`,
+                                'Reject upgrade', true,
+                                () => act({ action: 'ticket-status', ticketId: t.id, status: 'rejected' }, id))}>
+                              {I.x} Reject
+                            </button>
+                            <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
+                              disabled={busy === id}
+                              onClick={() => askConfirm('Approve this upgrade?',
+                                user
+                                  ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately, and told in their support thread.`
+                                  : `This user will be upgraded to ${want} immediately.`,
+                                'Approve upgrade', false,
+                                () => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, id))}>
+                              {I.check} Approve {want}
+                            </button>
+                          </div>
+                        ) : (
+                          <div style={{ display: 'flex', gap: 10 }}>
+                            <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
+                              disabled={busy === id}
+                              onClick={() => askConfirm('Close this ticket?',
+                                'The client will see it as closed and can reopen by replying.',
+                                'Close ticket', false,
+                                () => act({ action: 'ticket-status', ticketId: t.id, status: 'closed' }, id))}>
+                              {I.x} Close ticket
+                            </button>
+                            <button className="sa-btn sa-btn-primary" style={{ flex: 1.4, justifyContent: 'center' }}
+                              disabled={busy === id}
+                              onClick={() => {
+                                setOpenThreadId(id);
+                                setReplyDraft('');
+                              }}>
+                              {I.chat} Reply to client
+                            </button>
+                          </div>
+                        )}
                       </article>
                     );
                   })}
@@ -3414,6 +3496,30 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
         </div>
 
         {sectionTitle('Account actions', undefined, I.shieldStar)}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`} style={{ textDecoration: 'none' }}>
+            {I.mail} Email user
+          </a>
+          {u.profile.phone && (
+            <>
+              <a className="sa-btn sa-btn-ghost" href={`tel:${u.profile.phone.replace(/[^\d+]/g, '')}`} style={{ textDecoration: 'none' }}>
+                {I.smartphone} Call {u.profile.phone}
+              </a>
+              <a
+                className="sa-btn sa-btn-ghost"
+                href={`https://wa.me/${(() => {
+                  const d = u.profile.phone.replace(/\D/g, '');
+                  return d.length === 10 ? `91${d}` : d;
+                })()}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ textDecoration: 'none' }}
+              >
+                {I.chat} WhatsApp
+              </a>
+            </>
+          )}
+        </div>
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: MUTED }}>
             Plan

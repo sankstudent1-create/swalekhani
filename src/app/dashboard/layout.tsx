@@ -24,10 +24,11 @@ import { usePathname, useRouter } from 'next/navigation';
 import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
+import { ToastHost } from './ui';
 import {
   IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
-  IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut,
+  IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut, IconPlus,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -80,6 +81,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Small screens: sidebar becomes a slide-in drawer (see CSS ≤900px).
   const [navOpen, setNavOpen] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
+  const searchRef = useRef<HTMLInputElement | null>(null);
   const isLogin = [
     '/dashboard/login',
     '/dashboard/signup',
@@ -142,6 +144,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     setNavPath(pathname);
     setNavOpen(false);
   }
+  // ⌘K / Ctrl+K focuses search (the kbd hint in the pill is real now).
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        searchRef.current?.focus();
+        searchRef.current?.select();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   useEffect(() => {
     if (!navOpen) return;
     const prevOverflow = document.body.style.overflow;
@@ -160,9 +175,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   if (isLogin) return <div className={`${styles.shell} ${fontVars}`}>{children}</div>;
   if (checking)
     return (
-      <div className={`${styles.shell} ${fontVars}`}>
+      <div className={`${styles.shell} ${fontVars}`} aria-busy="true" aria-label="Opening your dashboard">
         <main className={styles.main}>
-          <p className={styles.muted}>Opening your dashboard…</p>
+          <div className={styles.skeleton} style={{ height: 30, width: 'min(320px, 70%)', marginBottom: 12 }} />
+          <div className={styles.skeleton} style={{ height: 16, width: 'min(460px, 90%)', marginBottom: 26 }} />
+          <div className={styles.grid}>
+            {[0, 1, 2].map((i) => (
+              <div key={i} className={styles.skeleton} style={{ height: 150 }} />
+            ))}
+          </div>
         </main>
       </div>
     );
@@ -279,6 +300,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <IconSearch size={17} />
               <input
+                ref={searchRef}
                 type="search"
                 enterKeyHint="search"
                 autoComplete="off"
@@ -312,6 +334,43 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <main key={pathname} className={`${styles.mainInner} ${styles.pageIn}`}>{children}</main>
         </div>
       </div>
+
+      {/* Phone bottom navigation: the five jobs a user does daily,
+          one thumb-tap away. Full menu stays in the drawer (More). */}
+      <nav className={styles.bottomNav} aria-label="Quick navigation">
+        <Link href="/dashboard" className={pathname === '/dashboard' ? styles.bottomActive : ''}>
+          <IconHome size={21} />
+          <span>Home</span>
+        </Link>
+        <Link
+          href="/dashboard/databases"
+          className={pathname.startsWith('/dashboard/databases') ? styles.bottomActive : ''}
+        >
+          <IconDatabase size={21} />
+          <span>Data</span>
+        </Link>
+        <Link href="/dashboard/campaigns" className={styles.bottomCreate} aria-label="Create campaign">
+          <span className={styles.bottomCreateBtn}>
+            <IconPlus size={24} />
+          </span>
+          <span>Create</span>
+        </Link>
+        <Link
+          href="/dashboard/people"
+          className={pathname.startsWith('/dashboard/people') ? styles.bottomActive : ''}
+        >
+          <IconUsers size={21} />
+          <span>People</span>
+        </Link>
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
+          <span className={styles.bottomIconWrap}>
+            <IconMenu size={21} />
+            {supportBadge > 0 && <span className={styles.bottomBadge}>{supportBadge}</span>}
+          </span>
+          <span>More</span>
+        </button>
+      </nav>
+      <ToastHost />
     </div>
   );
 }

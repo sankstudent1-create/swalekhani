@@ -21,6 +21,7 @@ import {
 } from '@/lib/subscriptions';
 import { pushConfigStatus, sendPush } from '@/lib/push-send';
 import { assertSmtpHost } from '@/lib/security/ssrf';
+import { parsePlanRequest, PLAN_RANK } from '@/lib/dashboard/plan-request';
 
 export const dynamic = 'force-dynamic';
 
@@ -264,23 +265,80 @@ function pickFields(input: Record<string, unknown> | undefined, allowed: string[
   return out;
 }
 
-async function setTicketStatus(db: Db, ticketId: string, status: string) {
+async function setTicketStatus(
+  db: Db,
+  ticketId: string,
+  status: string,
+  adminEmail = '',
+  reason = ''
+) {
+  const { data: before, error: readErr } = await db
+    .from('cd_support_tickets')
+    .select('*')
+    .eq('id', ticketId)
+    .single();
+  if (readErr || !before) throw new Error('Ticket not found.');
+
+  // Structured upgrade requests only — never guess a plan from free
+  // text (a bug ticket saying "problem" used to match "pro").
+  const request = parsePlanRequest(before);
+  let upgraded = '';
+  if (status === 'approved' && request) {
+    const { data: profile } = await db
+      .from('cd_profiles')
+      .select('plan')
+      .eq('id', before.user_id)
+      .maybeSingle();
+    const currentPlan = String(profile?.plan ?? 'free');
+    if ((PLAN_RANK[request.planId] ?? 0) > (PLAN_RANK[currentPlan] ?? 0)) {
+      const { data: updated, error: planErr } = await db
+        .from('cd_profiles')
+        .update({ plan: request.planId, updated_at: new Date().toISOString() })
+        .eq('id', before.user_id)
+        .select('id');
+      if (planErr) throw planErr;
+      if (!updated?.length)
+        throw new Error('User profile not found — plan was NOT changed. Ticket left unchanged.');
+      upgraded = ` User upgraded from ${currentPlan} to ${request.planId}.`;
+    } else {
+      upgraded = ` User is already on ${currentPlan} — no plan change needed.`;
+    }
+  }
+
   const { data: ticket, error } = await db
     .from('cd_support_tickets')
-    .update({ status })
+    .update({ status, updated_at: new Date().toISOString() })
     .eq('id', ticketId)
     .select('*')
     .single();
   if (error) throw error;
-  let upgraded = '';
-  if (
-    status === 'approved' &&
-    ticket &&
-    /upgrade|plan/i.test(`${ticket.category} ${ticket.subject} ${ticket.message}`)
-  ) {
-    const plan = /business/i.test(`${ticket.subject} ${ticket.message}`) ? 'business' : 'pro';
-    await db.from('cd_profiles').update({ plan }).eq('id', ticket.user_id);
-    upgraded = ` User upgraded to ${plan}.`;
+
+  // Tell the user in the thread — decisions are never silent.
+  if (['approved', 'rejected', 'closed'].includes(status)) {
+    const planName = request
+      ? request.planId.charAt(0).toUpperCase() + request.planId.slice(1)
+      : '';
+    const lines: Record<string, string> = {
+      approved: request
+        ? `Good news — your ${planName} upgrade is approved and active now.${request.months ? ` Duration requested: ${request.months} month${request.months === 1 ? '' : 's'}.` : ''} Your new limits apply immediately. Thank you for choosing Swalekhani!`
+        : 'Your request is approved. Thank you!',
+      rejected: request
+        ? `We could not approve your ${planName} upgrade request this time.${reason ? ` Reason: ${reason}` : ''} Reply here if you would like to discuss it — your current plan continues unchanged.`
+        : `We could not approve this request.${reason ? ` Reason: ${reason}` : ''} Reply here if you need anything else.`,
+      closed: `This ticket is closed.${reason ? ` ${reason}` : ''} Reply any time to reopen it.`,
+    };
+    await db.from('cd_ticket_messages').insert({
+      ticket_id: ticketId,
+      user_id: before.user_id,
+      sender_type: 'admin',
+      sender_email: adminEmail,
+      body: lines[status],
+    }).then(() => undefined, () => undefined);
+    await db
+      .from('cd_support_tickets')
+      .update({ admin_reply: lines[status] })
+      .eq('id', ticketId)
+      .then(() => undefined, () => undefined);
   }
   return { ticket, upgraded };
 }
@@ -307,6 +365,7 @@ export async function POST(req: Request) {
       title?: string;
       url?: string;
       alertKey?: string;
+      reason?: string;
       mode?: string;
       count?: number;
     };
@@ -314,8 +373,13 @@ export async function POST(req: Request) {
 
     if (body.action === 'set-plan' && body.userId && body.plan) {
       if (!['free', 'pro', 'business'].includes(body.plan)) throw new Error('Invalid plan');
-      const { error } = await db.from('cd_profiles').update({ plan: body.plan }).eq('id', body.userId);
+      const { data: updated, error } = await db
+        .from('cd_profiles')
+        .update({ plan: body.plan, updated_at: new Date().toISOString() })
+        .eq('id', body.userId)
+        .select('id');
       if (error) throw error;
+      if (!updated?.length) throw new Error('User profile not found — plan was NOT changed.');
       await audit(db, admin.userId, req, `set-plan user=${body.userId} plan=${body.plan}`);
       return Response.json({ ok: true, message: `Plan changed to ${body.plan}.` });
     }
@@ -323,7 +387,7 @@ export async function POST(req: Request) {
     if (body.action === 'ticket-status' && body.ticketId && body.status) {
       if (!['open', 'answered', 'approved', 'rejected', 'closed'].includes(body.status))
         throw new Error('Invalid status');
-      const { upgraded } = await setTicketStatus(db, body.ticketId, body.status);
+      const { upgraded } = await setTicketStatus(db, body.ticketId, body.status, admin.email, String(body.reason || '').slice(0, 500));
       await audit(db, admin.userId, req, `ticket-status id=${body.ticketId} status=${body.status}`);
       return Response.json({ ok: true, message: `Ticket ${body.status}.${upgraded}` });
     }
@@ -335,7 +399,7 @@ export async function POST(req: Request) {
       const failures: string[] = [];
       for (const id of body.ticketIds.slice(0, 100)) {
         try {
-          await setTicketStatus(db, String(id), body.status);
+          await setTicketStatus(db, String(id), body.status, admin.email, String(body.reason || '').slice(0, 500));
           done += 1;
         } catch {
           failures.push(String(id));

@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   getDashboardClient,
+  resolveWorkspace,
+  deptAllowed,
   CD_PLANS,
   type Campaign,
   type CdProfile,
@@ -70,6 +72,8 @@ export default function DashboardHomePage() {
       if (authErr) throw authErr;
       if (!auth.user) throw new Error('Please log in again.');
       setEmail(auth.user.email ?? '');
+      const ws = await resolveWorkspace();
+      const ownerId = ws?.ownerId ?? auth.user.id;
       const [p, l, c, ct, d, u, tk, tp] = await Promise.all([
         supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
         supabase
@@ -80,13 +84,14 @@ export default function DashboardHomePage() {
         supabase
           .from('cd_campaigns')
           .select('*')
+          .eq('user_id', ownerId)
           .order('updated_at', { ascending: false })
-          .limit(5),
-        supabase.from('cd_campaigns').select('id', { count: 'exact', head: true }),
-        supabase.from('cd_databases').select('*').order('updated_at', { ascending: false }),
-        supabase.from('cd_usage_events').select('kind,count,created_at'),
+          .limit(20),
+        supabase.from('cd_campaigns').select('id', { count: 'exact', head: true }).eq('user_id', ownerId),
+        supabase.from('cd_databases').select('*').eq('user_id', ownerId).order('updated_at', { ascending: false }),
+        supabase.from('cd_usage_events').select('kind,count,created_at').eq('user_id', ownerId),
         supabase.from('cd_support_tickets').select('id', { count: 'exact', head: true }).eq('status', 'answered'),
-        supabase.from('cd_templates').select('id', { count: 'exact', head: true }),
+        supabase.from('cd_templates').select('id', { count: 'exact', head: true }).eq('owner_id', ownerId),
       ]);
       const failed = [p, l, c, ct, d, u, tk, tp].find((r) => r.error);
       if (failed?.error) throw failed.error;
@@ -95,8 +100,8 @@ export default function DashboardHomePage() {
       setCampaignTotal(ct.count ?? 0);
       if (p.data) setProfile(p.data as CdProfile);
       setLogs((l.data as LoginLog[]) ?? []);
-      setCampaigns((c.data as Campaign[]) ?? []);
-      setDatabases((d.data as PeopleDatabase[]) ?? []);
+      setCampaigns(((c.data as Campaign[]) ?? []).filter((x) => deptAllowed(ws, x.department)).slice(0, 5));
+      setDatabases(((d.data as PeopleDatabase[]) ?? []).filter((x) => deptAllowed(ws, x.department)));
       const sums = { letters: 0, campaigns: 0, imports: 0, emails: 0 };
       const ev = (u.data as { kind: string; count: number; created_at: string }[]) ?? [];
       for (const row of ev) {

@@ -132,8 +132,8 @@ export default function TeamPage() {
     setEmail(m.email);
     setRole(m.role);
     const deps = m.departments ?? [];
-    setAllDepartments(deps.length === 0);
-    setDepartments(deps.length ? deps : ['Loan']);
+    setAllDepartments(deps.includes('All'));
+    setDepartments(deps.filter((d) => d !== 'All').length ? deps.filter((d) => d !== 'All') : ['Loan']);
     setPermissions({
       campaigns: m.permissions?.campaigns === true,
       databases: m.permissions?.databases === true,
@@ -167,7 +167,7 @@ export default function TeamPage() {
     const payload = {
       name: name.trim(),
       role,
-      departments: allDepartments ? [] : departments,
+      departments: allDepartments ? ['All'] : departments,
       permissions,
     };
     if (!allDepartments && departments.length === 0) {
@@ -425,7 +425,7 @@ export default function TeamPage() {
                             {m.status === 'active' ? 'Active' : m.status === 'suspended' ? 'Suspended' : 'Invite sent'}
                           </span>
                           <span className={`${styles.pill} ${styles.pillNeutral}`}>
-                            {deps.length ? deps.join(' · ') : 'All departments'}
+                            {deps.includes('All') ? 'All departments' : deps.length ? deps.join(' · ') : 'No departments'}
                           </span>
                         </div>
                         <p className={styles.muted} style={{ fontSize: 13, margin: '8px 0 0', lineHeight: 1.55 }}>

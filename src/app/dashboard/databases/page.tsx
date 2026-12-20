@@ -14,6 +14,8 @@ import {
   getDashboardClient,
   isMissingColumnError,
   logUsage,
+  resolveWorkspace,
+  deptAllowed,
   parseCsv,
   parseSqlInserts,
   slugKey,
@@ -123,18 +125,21 @@ export default function DatabasesPage() {
 
   async function load() {
     const supabase = getDashboardClient();
+    const ws = await resolveWorkspace();
+    const { data: auth } = await supabase.auth.getUser();
+    const ownerId = ws?.ownerId ?? auth.user?.id ?? '';
     const { data, error: err } = await supabase
       .from('cd_databases')
       .select('*')
+      .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
     if (err) setError(err.message);
-    else setDatabases((data as DbRow2[]) ?? []);
-    const { data: auth } = await supabase.auth.getUser();
-    if (auth.user) {
+    else setDatabases(((data as DbRow2[]) ?? []).filter((d) => deptAllowed(ws, (d as { department?: string }).department)));
+    if (ownerId) {
       const { data: profile } = await supabase
         .from('cd_profiles')
         .select('plan')
-        .eq('id', auth.user.id)
+        .eq('id', ownerId)
         .maybeSingle();
       if (profile?.plan) setPlanId(profile.plan as string);
     }
@@ -150,7 +155,7 @@ export default function DatabasesPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
       await supabase.from('cd_audit_log').insert({
-        owner_id: auth.user.id, actor_id: auth.user.id,
+        owner_id: (await resolveWorkspace())?.ownerId ?? auth.user.id, actor_id: auth.user.id,
         actor_email: auth.user.email ?? '', action,
         target_type: 'database', target_id: targetId, detail,
       });
@@ -233,7 +238,7 @@ export default function DatabasesPage() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) throw new Error('Please log in again.');
     const base: Record<string, unknown> = {
-      user_id: auth.user.id,
+      user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
       name: dbName || 'Imported database',
       source,
       columns,
@@ -350,7 +355,7 @@ export default function DatabasesPage() {
       // Copy the data, not the sheet link: a duplicate must never be
       // overwritten by re-syncing the original's Google Sheet.
       const inserted = await insertDatabase({
-        user_id: auth.user.id,
+        user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
         name: `${db.name} (copy)`,
         source: db.source,
         columns: db.columns.map((c) => ({ ...c })),
@@ -444,7 +449,7 @@ export default function DatabasesPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
       const inserted = await insertDatabase({
-        user_id: auth.user.id,
+        user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
         name: manualName.trim(),
         source: 'manual',
         columns,

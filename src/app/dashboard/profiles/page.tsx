@@ -5,7 +5,7 @@
  *  preview (2026-12-13, his ask). */
 import { useEffect, useRef, useState } from 'react';
 import {
-  cleanLetterHtml, getDashboardClient, isMissingColumnError, type CommProfile,
+  cleanLetterHtml, getDashboardClient, isMissingColumnError, resolveWorkspace, deptAllowed, type CommProfile,
 } from '@/lib/dashboard/client';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
@@ -149,19 +149,22 @@ export default function ProfilesPage() {
 
   async function load() {
     const supabase = getDashboardClient();
+    const ws = await resolveWorkspace();
+    const ownerId = ws?.ownerId ?? '';
     const { data, error: err } = await supabase
       .from('cd_communication_profiles')
       .select('*')
+      .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
     if (err) setError(err.message);
-    else setProfiles((data as ProfileRow[]) ?? []);
+    else setProfiles(((data as ProfileRow[]) ?? []).filter((x) => deptAllowed(ws, (x as { department?: string }).department)));
     // Plan (sender-profile limit) + which profiles are locked because
     // letters were already sent with them. Both best-effort.
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
         const { data: me } = await supabase.from('cd_profiles')
-          .select('plan').eq('id', auth.user.id).maybeSingle();
+          .select('plan').eq('id', (await resolveWorkspace())?.ownerId ?? auth.user.id).maybeSingle();
         if (me?.plan) setPlanId(String(me.plan));
       }
       const { data: used } = await supabase.from('cd_campaigns')
@@ -177,7 +180,7 @@ export default function ProfilesPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) return;
       await supabase.from('cd_audit_log').insert({
-        owner_id: auth.user.id, actor_id: auth.user.id,
+        owner_id: (await resolveWorkspace())?.ownerId ?? auth.user.id, actor_id: auth.user.id,
         actor_email: auth.user.email ?? '', action,
         target_type: 'comm_profile', target_id: targetId, detail,
       });
@@ -209,7 +212,7 @@ export default function ProfilesPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
       const { error: err } = await supabase.from('cd_change_requests').insert({
-        owner_id: auth.user.id, requested_by: auth.user.id,
+        owner_id: (await resolveWorkspace())?.ownerId ?? auth.user.id, requested_by: auth.user.id,
         requested_by_email: auth.user.email ?? '',
         target_type: 'comm_profile', target_id: editingId,
         field: changeReq.field, old_value: changeReq.oldValue,
@@ -217,7 +220,7 @@ export default function ProfilesPage() {
       });
       if (err) {
         const { error: ticketErr } = await supabase.from('cd_support_tickets').insert({
-          user_id: auth.user.id, category: 'change-request',
+          user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id, category: 'change-request',
           subject: `Change request: ${changeReq.field} (${original?.organisation || original?.name || 'sender profile'})`,
           message:
             `Field: ${changeReq.field}\nCurrent: ${changeReq.oldValue || '(empty)'}\n` +
@@ -253,9 +256,10 @@ export default function ProfilesPage() {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
+      const ownerId = (await resolveWorkspace())?.ownerId ?? auth.user.id;
       if (form.is_default) {
         const { error: clearErr } = await supabase.from('cd_communication_profiles')
-          .update({ is_default: false }).eq('user_id', auth.user.id);
+          .update({ is_default: false }).eq('user_id', ownerId);
         if (clearErr) throw clearErr;
       }
       // Sanitize pasted header/footer HTML at save time too (render
@@ -268,7 +272,7 @@ export default function ProfilesPage() {
         email: form.email.trim(),
         header_html: cleanLetterHtml(form.header_html || ''),
         footer_html: cleanLetterHtml(form.footer_html || ''),
-        user_id: auth.user.id,
+        user_id: ownerId,
         updated_at: new Date().toISOString(),
       };
       // Locked profile (letters already sent): core identity can
@@ -293,7 +297,7 @@ export default function ProfilesPage() {
       const write = (body: Record<string, unknown>) =>
         editingId
           ? supabase.from('cd_communication_profiles').update(body)
-              .eq('id', editingId).eq('user_id', auth.user!.id).select('id')
+              .eq('id', editingId).eq('user_id', ownerId).select('id')
           : supabase.from('cd_communication_profiles').insert(body).select('id');
       let { data: written, error: err } = await write(payload);
       let closingNote = '';
@@ -351,7 +355,7 @@ export default function ProfilesPage() {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
       const payload: Record<string, unknown> = {
-        user_id: auth.user.id,
+        user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
         // Every field copied — logo, signature, header/footer,
         // closing, outward settings — except identity and default.
         name: `${p.name || p.organisation || 'Profile'} (copy)`,

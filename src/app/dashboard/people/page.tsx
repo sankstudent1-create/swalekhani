@@ -7,6 +7,8 @@ import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   getDashboardClient,
+  resolveWorkspace,
+  deptAllowed,
   type PeopleDatabase,
   type DbRow,
 } from '@/lib/dashboard/client';
@@ -75,15 +77,17 @@ export default function PeoplePage() {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setQuery(q);
     (async () => {
+      const ws = await resolveWorkspace();
       const { data, error: err } = await getDashboardClient()
         .from('cd_databases')
         .select('*')
+        .eq('user_id', ws?.ownerId ?? '')
         .order('created_at', { ascending: false });
       if (err) {
         setError(humanError(err, 'Could not load your people. Please try again.'));
         return;
       }
-      setDatabases((data as PeopleDatabase[]) ?? []);
+      setDatabases(((data as PeopleDatabase[]) ?? []).filter((x) => deptAllowed(ws, x.department)));
     })();
   }, []);
 
@@ -115,6 +119,7 @@ export default function PeoplePage() {
       supabase
         .from('cd_people_notes')
         .select('id,note,created_at')
+        .eq('user_id', (await resolveWorkspace())?.ownerId ?? '')
         .eq('person_key', p.key)
         .order('created_at', { ascending: false }),
       p.key.includes('@')
@@ -141,7 +146,7 @@ export default function PeoplePage() {
       const { data, error: err } = await supabase
         .from('cd_people_notes')
         .insert({
-          user_id: auth.user.id,
+          user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
           database_id: selected.db.id,
           person_key: selected.key,
           person_name: selected.name,

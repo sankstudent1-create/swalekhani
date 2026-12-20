@@ -7,7 +7,7 @@
  *  updated", never as "most used". */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getDashboardClient } from '@/lib/dashboard/client';
+import { getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
   IconChart, IconPrinter, IconSend, IconRocket, IconUsers,
@@ -81,51 +81,60 @@ export default function AnalyticsPage() {
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
+      const ws = await resolveWorkspace();
+      const ownerId = ws?.ownerId ?? '';
       const [eventsRes, sendsRes, sentCount, failedCount, campsRes, dbsRes, tplRes] =
         await Promise.all([
           supabase
             .from('cd_usage_events')
             .select('kind,count,created_at')
+            .eq('user_id', ownerId)
             .order('created_at', { ascending: false })
             .limit(2000),
           supabase
             .from('cd_email_sends')
             .select('campaign_id,recipient_email,recipient_name,subject,status,error,created_at')
+            .eq('user_id', ownerId)
             .order('created_at', { ascending: false })
             .limit(1000),
           supabase
             .from('cd_email_sends')
             .select('id', { count: 'exact', head: true })
+            .eq('user_id', ownerId)
             .eq('status', 'sent'),
           supabase
             .from('cd_email_sends')
             .select('id', { count: 'exact', head: true })
+            .eq('user_id', ownerId)
             .eq('status', 'failed'),
           supabase
             .from('cd_campaigns')
-            .select('id,name,status,recipient_count,created_at,updated_at')
+            .select('id,name,status,recipient_count,department,created_at,updated_at')
+            .eq('user_id', ownerId)
             .order('updated_at', { ascending: false }),
           supabase
             .from('cd_databases')
-            .select('id,name,row_count,columns,source,updated_at')
+            .select('id,name,row_count,columns,source,department,updated_at')
+            .eq('user_id', ownerId)
             .order('row_count', { ascending: false }),
           supabase
             .from('cd_templates')
             .select('id,name,category,lang,updated_at')
+            .eq('owner_id', ownerId)
             .order('updated_at', { ascending: false })
             .limit(6),
         ]);
       const ev = (eventsRes.data as Stats['events']) ?? [];
       const sends = (sendsRes.data as SendRow[]) ?? [];
       const sum = (kind: string) =>
-        ev.filter((e) => e.kind === kind).reduce((n, e) => n + e.count, 0);
-      const dbRows = (dbsRes.data as DbRowLite[]) ?? [];
+        ev.filter((e) => e.kind === kind).reduce((n, e) => n + Math.max(0, Math.trunc(Number(e.count) || 0)), 0);
+      const dbRows = ((dbsRes.data as (DbRowLite & { department?: string })[]) ?? []).filter((x) => deptAllowed(ws, x.department));
       setStats({
         printed: sum('letters_printed'),
         downloaded: sum('letters_downloaded'),
         emailsSent: sentCount.count ?? sends.filter((s) => s.status === 'sent').length,
         emailsFailed: failedCount.count ?? sends.filter((s) => s.status === 'failed').length,
-        campaigns: (campsRes.data as CampaignRow[]) ?? [],
+        campaigns: ((campsRes.data as (CampaignRow & { department?: string })[]) ?? []).filter((x) => deptAllowed(ws, x.department)),
         databases: dbRows,
         people: dbRows.reduce((n, d) => n + (d.row_count || 0), 0),
         imports: sum('database_imported'),

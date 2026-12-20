@@ -421,7 +421,10 @@ export async function POST(req: Request) {
     /* ── Phase 4: change requests, letter credits, custom plans ──── */
 
     if (body.action === 'review-change-request' && body.requestId) {
-      const decision = body.decision === 'rejected' ? 'rejected' : 'approved';
+      if (body.decision !== 'approved' && body.decision !== 'rejected') {
+        throw new Error('Decision must be exactly "approved" or "rejected". Nothing was changed.');
+      }
+      const decision = body.decision;
       const note = String(body.note || body.reason || '').slice(0, 500);
       const { data: cr, error: crErr } = await db
         .from('cd_change_requests').select('*').eq('id', body.requestId).maybeSingle();
@@ -450,8 +453,19 @@ export async function POST(req: Request) {
         if (!table || !targetId || !allowed.includes(field)) {
           throw new Error(`Cannot apply this change automatically (${String(cr.target_type)}.${field}). Apply it manually, then reject this request with a note.`);
         }
+        // Verify the target row belongs to the request's owner
+        // account before applying anything (no cross-account writes).
+        const ownerCol = table === 'cd_profiles' ? 'id' : 'user_id';
+        const { data: target, error: targetErr } = await db
+          .from(table).select(`id, ${ownerCol}`).eq('id', targetId).maybeSingle();
+        if (targetErr) throw targetErr;
+        if (!target) throw new Error('Target record not found — change was NOT applied.');
+        if (String((target as Record<string, unknown>)[ownerCol]) !== String(cr.owner_id)) {
+          throw new Error('Target record does not belong to the requesting account — change was NOT applied.');
+        }
         const { data: updated, error: upErr } = await db
-          .from(table).update({ [field]: value }).eq('id', targetId).select('id');
+          .from(table).update({ [field]: value }).eq('id', targetId)
+          .eq(ownerCol, String(cr.owner_id)).select('id');
         if (upErr) throw upErr;
         if (!updated?.length) throw new Error('Target record not found — change was NOT applied.');
         applied = ` ${field} updated.`;

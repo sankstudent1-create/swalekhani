@@ -36,10 +36,10 @@ type Body = {
 
 function cleanDepartments(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
-  const out = value
-    .map((d) => String(d).trim().slice(0, 60))
-    .filter((d) => d && d !== 'All');
-  // Empty list = all departments (owner choice, per schema comment).
+  const out = value.map((d) => String(d).trim().slice(0, 60)).filter(Boolean);
+  // Explicit ['All'] = every department. Empty = NO departments
+  // (phase-5 security: never silently widen access).
+  if (out.includes('All')) return ['All'];
   return [...new Set(out)].slice(0, 12);
 }
 
@@ -67,19 +67,26 @@ const NOT_READY =
 
 export async function POST(req: Request) {
   try {
-    const { userId, email: ownerEmail } = await requireDashboardUser(req);
+    const { userId, email: ownerEmail, emailConfirmedAt } = await requireDashboardUser(req);
     const body = (await req.json().catch(() => ({}))) as Body;
     const action = String(body.action || '');
     const db = serviceClient();
 
     /* ── Member first login: link auth user, mark active ─────────── */
     if (action === 'activate') {
-      const { data: rows, error } = await db
-        .from('cd_team_members')
-        .select('id, owner_id, role, departments, permissions, status')
-        .or(`user_id.eq.${userId},email.ilike.${ownerEmail}`)
-        .neq('status', 'suspended')
-        .limit(5);
+      if (!emailConfirmedAt) {
+        return Response.json({ member: null, error: 'Confirm your email first, then log in to join the workspace.' });
+      }
+      const email = ownerEmail.trim().toLowerCase();
+      const cols = 'id, owner_id, role, departments, permissions, status';
+      const [byId, byEmail] = await Promise.all([
+        db.from('cd_team_members').select(cols).eq('user_id', userId).neq('status', 'suspended').limit(5),
+        email
+          ? db.from('cd_team_members').select(cols).eq('email', email).neq('status', 'suspended').limit(5)
+          : Promise.resolve({ data: [], error: null }),
+      ]);
+      const rows = [...(byId.data ?? []), ...(byEmail.data ?? [])];
+      const error = byId.error && byEmail.error ? byId.error : null;
       if (error) {
         if (isMissingTable(error)) return Response.json({ member: null, notReady: true });
         throw error;
@@ -146,13 +153,16 @@ export async function POST(req: Request) {
         const existing = list?.users.find(
           (u) => (u.email || '').toLowerCase() === email.toLowerCase()
         );
-        if (existing) {
+        if (existing && existing.email_confirmed_at) {
           await db
             .from('cd_team_members')
             .update({ user_id: existing.id, status: 'active', joined_at: new Date().toISOString() })
             .eq('owner_id', userId)
             .eq('email', email);
           return 'This email already has a Swalekhani account, so no invite email was needed — they can log in with their existing password.';
+        }
+        if (existing) {
+          return 'Member saved. Their existing account email is not confirmed yet — they must confirm it before workspace access activates.';
         }
       }
       console.error('[team invite]', error);
@@ -164,6 +174,9 @@ export async function POST(req: Request) {
       const name = String(body.name || '').trim().slice(0, 120);
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
         throw new Error('Enter a valid email address for the team member.');
+      }
+      if (cleanDepartments(body.departments).length === 0) {
+        throw new Error('Choose at least one department, or All departments.');
       }
       if (email === ownerEmail.toLowerCase()) {
         throw new Error('That is your own email — you already have full access as owner.');
@@ -247,6 +260,9 @@ export async function POST(req: Request) {
     }
 
     if (action === 'update') {
+      if (cleanDepartments(body.departments).length === 0) {
+        throw new Error('Choose at least one department, or All departments.');
+      }
       const member = await ownMember(String(body.memberId || ''));
       const { data: updated, error } = await db
         .from('cd_team_members')

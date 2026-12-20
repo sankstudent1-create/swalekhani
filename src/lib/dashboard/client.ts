@@ -54,6 +54,7 @@ export interface CommProfile {
   header_text: string;
   footer_text: string;
   signature_name: string;
+  department?: string;
   logo_url?: string;
   signature_url?: string;
   logo_position?: string;
@@ -92,6 +93,7 @@ export interface PeopleDatabase {
   columns: DbColumn[];
   rows: DbRow[];
   row_count: number;
+  department?: string;
   /** Google Sheet / CSV URL this database syncs from (batch B). */
   source_url?: string | null;
   source_synced_at?: string | null;
@@ -116,6 +118,7 @@ export interface Campaign {
   filters: CampaignFilter[];
   status: string;
   recipient_count: number;
+  department?: string;
   created_at: string;
   updated_at: string;
 }
@@ -321,12 +324,75 @@ export function parseCsv(text: string): string[][] {
 
 export async function logUsage(kind: string, count = 1): Promise<void> {
   try {
+    const safeCount = Math.max(0, Math.trunc(Number(count) || 0));
+    if (!safeCount || !kind) return;
     const supabase = getDashboardClient();
     const { data } = await supabase.auth.getUser();
     if (!data.user) return;
-    await supabase.from('cd_usage_events').insert({ user_id: data.user.id, kind, count });
+    const ws = await resolveWorkspace().catch(() => null);
+    await supabase.from('cd_usage_events').insert({
+      user_id: ws?.ownerId ?? data.user.id, kind, count: safeCount,
+    });
   } catch {
     /* usage logging must never block the user's work */
+  }
+}
+
+/* ── Workspace / team-member context (Phase 5) ─────────────────────
+ * Owner: ownerId = own id. Active team member: ownerId = the account
+ * they were invited into, with role/departments/permissions. Pages
+ * scope every query to ownerId; RLS (phase-5 SQL) is the real wall,
+ * this keeps the UI honest and unmixed. Departments: ['All'] = every
+ * department; [] = none (legacy empty rows are migrated to ['All']). */
+export interface WorkspaceContext {
+  userId: string;
+  ownerId: string;
+  isMember: boolean;
+  role: string;
+  departments: string[];
+  permissions: Record<string, boolean>;
+}
+
+export function deptAllowed(ws: WorkspaceContext | null, department: unknown): boolean {
+  if (!ws || !ws.isMember) return true;
+  if (ws.departments.includes('All')) return true;
+  const dept = String(department || 'General');
+  return ws.departments.includes(dept);
+}
+
+export async function resolveWorkspace(): Promise<WorkspaceContext | null> {
+  try {
+    const supabase = getDashboardClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) return null;
+    const self: WorkspaceContext = {
+      userId: auth.user.id, ownerId: auth.user.id, isMember: false,
+      role: 'owner', departments: ['All'], permissions: {},
+    };
+    const email = (auth.user.email || '').trim().toLowerCase();
+    const cols = 'owner_id, role, departments, permissions, status';
+    const [byId, byEmail] = await Promise.all([
+      supabase.from('cd_team_members').select(cols)
+        .eq('user_id', auth.user.id).eq('status', 'active').limit(5),
+      email
+        ? supabase.from('cd_team_members').select(cols)
+            .eq('email', email).eq('status', 'active').limit(5)
+        : Promise.resolve({ data: [], error: null }),
+    ]);
+    if (byId.error && byEmail.error) return self;
+    const rows = [...(byId.data ?? []), ...(byEmail.data ?? [])];
+    const mine = rows.find((r) => String(r.owner_id) !== auth.user.id);
+    if (!mine) return self;
+    return {
+      userId: auth.user.id,
+      ownerId: String(mine.owner_id),
+      isMember: true,
+      role: String(mine.role || 'staff'),
+      departments: Array.isArray(mine.departments) ? mine.departments.map(String) : [],
+      permissions: (mine.permissions ?? {}) as Record<string, boolean>,
+    };
+  } catch {
+    return null;
   }
 }
 
@@ -546,8 +612,12 @@ export function planById(id: string | null | undefined): CdPlan {
  *  the standard plan. Tolerant when phase-4 columns do not exist. */
 export function effectiveLimits(profile: Partial<CdProfile> | null | undefined) {
   const plan = planById(profile?.plan);
-  const databases = profile?.custom_databases ?? plan.databases;
-  const peoplePerDb = profile?.custom_people_per_db ?? plan.peoplePerDb;
+  const posInt = (v: unknown, fallback: number) => {
+    const n = Math.trunc(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  const databases = posInt(profile?.custom_databases, plan.databases);
+  const peoplePerDb = posInt(profile?.custom_people_per_db, plan.peoplePerDb);
   return {
     plan,
     databases,
@@ -555,7 +625,7 @@ export function effectiveLimits(profile: Partial<CdProfile> | null | undefined) 
     people: profile?.custom_people_per_db || profile?.custom_databases
       ? databases * peoplePerDb
       : plan.people,
-    lettersPerMonth: profile?.custom_letters_per_month ?? plan.lettersPerMonth,
+    lettersPerMonth: posInt(profile?.custom_letters_per_month, plan.lettersPerMonth),
     senderProfiles: plan.senderProfiles,
     teamUsers: plan.teamUsers,
     emailWhatsapp: plan.emailWhatsapp,
@@ -596,8 +666,8 @@ export function letterBalance(
       const t = e.created_at ? new Date(e.created_at).getTime() : NaN;
       return Number.isNaN(t) || t >= monthStart;
     })
-    .reduce((n, e) => n + (Number(e.count) || 0), 0);
-  const included = limits.lettersPerMonth;
+    .reduce((n, e) => n + Math.max(0, Math.trunc(Number(e.count) || 0)), 0);
+  const included = Math.max(0, Math.trunc(limits.lettersPerMonth) || 0);
   const topUp = Math.max(0, Number(profile?.letter_credits) || 0);
   const billingType = limits.billingType;
   return {
@@ -622,11 +692,14 @@ export async function fetchLetterBalance(): Promise<{
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return null;
+    const ws = await resolveWorkspace().catch(() => null);
+    const ownerId = ws?.ownerId ?? auth.user.id;
     const [profileRes, usageRes] = await Promise.all([
-      supabase.from('cd_profiles').select('*').eq('id', auth.user.id).maybeSingle(),
+      supabase.from('cd_profiles').select('*').eq('id', ownerId).maybeSingle(),
       supabase
         .from('cd_usage_events')
         .select('kind,count,created_at')
+        .eq('user_id', ownerId)
         .in('kind', ['letters_printed', 'letters_downloaded'])
         .order('created_at', { ascending: false })
         .limit(2000),

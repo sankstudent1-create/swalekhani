@@ -16,6 +16,8 @@ import {
   logUsage,
   type LetterBalance,
   mergeFields,
+  resolveWorkspace,
+  deptAllowed,
   suggestFilters,
   type Campaign,
   type CampaignFilter,
@@ -162,18 +164,20 @@ function CampaignBuilder() {
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
+      const ws = await resolveWorkspace();
+      const ownerId = ws?.ownerId ?? '';
       const [c, p, d, t] = await Promise.all([
-        supabase.from('cd_campaigns').select('*').order('updated_at', { ascending: false }),
-        supabase.from('cd_communication_profiles').select('*').order('created_at', { ascending: false }),
-        supabase.from('cd_databases').select('*').order('created_at', { ascending: false }),
-        supabase.from('cd_templates').select('*').order('updated_at', { ascending: false }),
+        supabase.from('cd_campaigns').select('*').eq('user_id', ownerId).order('updated_at', { ascending: false }),
+        supabase.from('cd_communication_profiles').select('*').eq('user_id', ownerId).order('created_at', { ascending: false }),
+        supabase.from('cd_databases').select('*').eq('user_id', ownerId).order('created_at', { ascending: false }),
+        supabase.from('cd_templates').select('*').eq('owner_id', ownerId).order('updated_at', { ascending: false }),
       ]);
       fetchLetterBalance().then((r) => { if (r) setLetterBal(r.balance); }).catch(() => {});
-      const cs = (c.data as Campaign[]) ?? [];
-      const ps = (p.data as CommProfile[]) ?? [];
+      const cs = ((c.data as Campaign[]) ?? []).filter((x) => deptAllowed(ws, x.department));
+      const ps = ((p.data as CommProfile[]) ?? []).filter((x) => deptAllowed(ws, x.department));
       setCampaigns(cs);
       setProfiles(ps);
-      setDatabases((d.data as PeopleDatabase[]) ?? []);
+      setDatabases(((d.data as PeopleDatabase[]) ?? []).filter((x) => deptAllowed(ws, x.department)));
       const ts = (t.data as LetterTemplate[]) ?? [];
       setTemplates(ts);
       const tpl = ts.find((x) => x.id === params.get('template'));
@@ -300,7 +304,7 @@ function CampaignBuilder() {
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) throw new Error('Please log in again.');
     const payload = {
-      user_id: auth.user.id,
+      user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
       name: name.trim() || 'Untitled campaign',
       subject,
       body,
@@ -472,7 +476,7 @@ function CampaignBuilder() {
       if (authErr || !userData.user) throw new Error('Please log in again.');
       const { data, error: err } = await supabase
         .from('cd_templates')
-        .insert({ owner_id: userData.user.id, ...fields })
+        .insert({ owner_id: (await resolveWorkspace())?.ownerId ?? userData.user.id, ...fields })
         .select('*')
         .single();
       if (err) throw err;

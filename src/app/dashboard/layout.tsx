@@ -163,12 +163,18 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       // there yet. Invited members are activated on first login.
       (async () => {
         try {
-          const { data: rows, error } = await supabase
-            .from('cd_team_members')
-            .select('owner_id, role, departments, permissions, status')
-            .or(`user_id.eq.${user.id},email.ilike.${user.email ?? ''}`)
-            .neq('status', 'suspended')
-            .limit(5);
+          const cols = 'owner_id, role, departments, permissions, status';
+          const email = (user.email ?? '').trim().toLowerCase();
+          const [byId, byEmail] = await Promise.all([
+            supabase.from('cd_team_members').select(cols)
+              .eq('user_id', user.id).neq('status', 'suspended').limit(5),
+            email
+              ? supabase.from('cd_team_members').select(cols)
+                  .eq('email', email).neq('status', 'suspended').limit(5)
+              : Promise.resolve({ data: [], error: null }),
+          ]);
+          const rows = [...(byId.data ?? []), ...(byEmail.data ?? [])];
+          const error = byId.error && byEmail.error ? byId.error : null;
           if (!alive || error) {
             try { localStorage.setItem('cd-effective-owner', user.id); } catch {}
             return;
@@ -461,9 +467,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               Working in {member.ownerName} workspace ·{' '}
               {MEMBER_ROLE_LABELS[member.role] ?? member.role}
-              {member.departments.length
-                ? ` · ${member.departments.join(', ')}`
-                : ' · All departments'}
+              {member.departments.includes('All')
+                ? ' · All departments'
+                : member.departments.length
+                  ? ` · ${member.departments.join(', ')}`
+                  : ' · No departments'}
             </div>
           )}
           <main key={pathname} className={`${styles.mainInner} ${styles.pageIn}`}>{children}</main>

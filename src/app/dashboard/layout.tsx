@@ -24,7 +24,7 @@ import { usePathname, useRouter } from 'next/navigation';
 import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
-import { ToastHost } from './ui';
+import { ToastHost, toast } from './ui';
 import {
   IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
@@ -131,8 +131,23 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     '/dashboard/signup',
     '/dashboard/forgot-password',
     '/dashboard/reset-password',
+    '/dashboard/set-password',
     '/dashboard/auth/confirm',
   ].includes(pathname);
+
+  // Welcome toast after invite set-password (flag left in
+  // sessionStorage by /dashboard/set-password).
+  useEffect(() => {
+    if (isLogin) return;
+    try {
+      const msg = sessionStorage.getItem('cd-welcome-toast');
+      if (msg) {
+        sessionStorage.removeItem('cd-welcome-toast');
+        const t = setTimeout(() => toast(msg), 600);
+        return () => clearTimeout(t);
+      }
+    } catch {}
+  }, [isLogin, pathname]);
 
   useEffect(() => {
     if (isLogin) {

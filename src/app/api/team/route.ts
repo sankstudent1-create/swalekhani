@@ -135,7 +135,10 @@ export async function POST(req: Request) {
       const origin = new URL(req.url).origin;
       const { data, error } = await db.auth.admin.inviteUserByEmail(email, {
         data: { full_name: name, invited_by: ownerEmail },
-        redirectTo: `${origin}/dashboard`,
+        // Invite link lands on set-password: the one-time session
+        // alone must not drop them into the dashboard with no
+        // password for next time.
+        redirectTo: `${origin}/dashboard/set-password`,
       });
       if (!error && data.user) {
         await db

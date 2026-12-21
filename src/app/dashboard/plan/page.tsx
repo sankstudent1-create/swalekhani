@@ -62,9 +62,6 @@ const DURATIONS = [
   { months: 12, label: '1 year' },
 ];
 
-const esc = (v: unknown) =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-
 export default function PlanPage() {
   const [profile, setProfile] = useState<CdProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -247,7 +244,9 @@ export default function PlanPage() {
     });
   }
 
-  function printReport() {
+  async function printReport() {
+    /* Direct-rendered A4 PDF (same renderer as Super Admin reports)
+       — compact, muted, print-ready. No print-webpage popup. */
     const limits = effectiveLimits(profile);
     const current = limits.plan;
     const rows: [string, string][] = [
@@ -265,34 +264,33 @@ export default function PlanPage() {
       ['Team users', `${usage.team} / ${limits.teamUsers}`],
       ['Emails sent this month', usage.emails.toLocaleString('en-IN')],
     ];
-    const win = window.open('', '_blank');
-    if (!win) {
-      toast('Report popup blocked — allow popups for this site, then try again.', true);
-      return;
+    try {
+      const { downloadReportPdf } = await import('@/app/super-admin/report-pdf');
+      await downloadReportPdf({
+        title: 'Plan & usage report',
+        subtitle: `${current.name} plan · ${new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' })}`,
+        generatedAt: new Date().toLocaleString('en-IN', {
+          weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
+          hour: 'numeric', minute: '2-digit',
+        }),
+        meta: ['Creative Director dashboard'],
+        sections: [{
+          title: 'Your plan and usage',
+          kpis: [
+            { value: `${(balance?.balance ?? 0).toLocaleString('en-IN')}`, label: 'Letter balance' },
+            { value: current.name, label: 'Current plan' },
+            { value: `${usage.databases} / ${limits.databases}`, label: 'Databases' },
+            { value: `${usage.team} / ${limits.teamUsers}`, label: 'Team users' },
+          ],
+          tables: [{ heads: ['Item', 'Detail'], rows: rows.map(([k, v]) => [k, v]) }],
+          notes: ['Generated from the Creative Director dashboard. Swinfosystems LLP · swalekhani.swinfosystems.tech'],
+        }],
+        fileName: `swalekhani-plan-report-${new Date().toISOString().slice(0, 10)}.pdf`,
+      });
+      toast('Plan report PDF downloaded.');
+    } catch {
+      toast('PDF could not be generated — try again.', true);
     }
-    win.document.write(`<!doctype html><html><head><title>Swalekhani plan &amp; usage report</title>
-<style>
-  @font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Regular.ttf');font-weight:400}
-  @font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Bold.ttf');font-weight:700}
-  body{font-family:Poppins,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:0;padding:40px;background:#fff}
-  .head{display:flex;align-items:center;gap:14px;border-bottom:3px solid #f26a36;padding-bottom:16px}
-  .mark{width:64px;height:64px;border-radius:50%;background:#fffaf2;border:2px solid #fdba9b;object-fit:contain}
-  h1{font-size:26px;margin:0} .tag{color:#5d6d84;font-size:13px;letter-spacing:.14em;text-transform:uppercase}
-  h2{font-size:17px;margin:26px 0 10px} table{width:100%;border-collapse:collapse;font-size:14.5px}
-  td{padding:9px 10px;border-bottom:1px solid #e9e1d2} td:first-child{color:#5d6d84;width:42%}
-  td:last-child{font-weight:700;text-align:right}
-  .foot{margin-top:30px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
-  @page{margin:14mm 12mm 18mm}
-  @media print{body{padding:18px}}
-</style></head><body>
-<div class="head"><img class="mark" src="${window.location.origin}/dashboard-logo.png" alt="Swalekhani logo"><div><h1>Swalekhani</h1><div class="tag">Letters that get answers</div></div></div>
-<h2>Plan &amp; usage report — ${esc(new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }))}</h2>
-<table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>
-<p class="foot">Generated from the Creative Director dashboard · Swinfosystems LLP · swalekhani.swinfosystems.tech</p>
-<script>window.onload=function(){var done=false;function go(){if(done)return;done=true;window.print()}var img=document.querySelector('.mark');var imgReady=!img||img.complete?Promise.resolve():new Promise(function(r){img.onload=r;img.onerror=r});Promise.all([document.fonts?document.fonts.ready:Promise.resolve(),imgReady]).then(function(){setTimeout(go,150)});setTimeout(go,3000)}<\/script>
-</body></html>`);
-    win.document.close();
-    toast('Report opened — print or save as PDF there.');
   }
 
   if (!loaded) {

@@ -17,6 +17,7 @@ import {
 } from '@/lib/newsletter-sender';
 import {
   deletePushSubscription,
+  findNewsletter,
   isValidEmail,
   listPushSubscriptions,
   listSubscribedNewsletter,
@@ -217,6 +218,9 @@ export async function GET(req: Request) {
     // instead of silently pretending the feature works.
     // Phase 4: change requests, team members, letter ledger, audit log.
     // Optional — [] until supabase/dashboard-phase4-schema.sql runs.
+    const marketingSends = await optionalRows(() =>
+      db.from('cd_marketing_sends').select('*').order('created_at', { ascending: false }).limit(100)
+    );
     const [changeRequests, teamMembers, letterLedger, auditLog] = await Promise.all([
       optionalRows(() =>
         db.from('cd_change_requests').select('*').order('created_at', { ascending: false }).limit(300)
@@ -282,6 +286,7 @@ export async function GET(req: Request) {
       alertDismissals: alertDismissalsRes.error ? [] : alertDismissalsRes.data ?? [],
       alertDismissalsReady: !alertDismissalsRes.error,
       changeRequests,
+      marketingSends,
       teamMembers,
       letterLedger,
       auditLog,
@@ -592,7 +597,7 @@ function htmlEmailText(html: string): string {
 
 /** Branded shell (cream/orange, logo) around maker HTML — mirrors
     newsletterHtml in lib/newsletter-sender, which only takes text. */
-function brandedMakerHtml(subject: string, innerHtml: string, unsubscribeUrl: string): string {
+function brandedMakerHtml(subject: string, innerHtml: string, unsubscribeUrl: string, footerKind: 'newsletter' | 'direct' | 'marketing' = 'newsletter'): string {
   return `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<style>@media only screen and (max-width:600px){.sw-news{padding:22px 18px !important}img{max-width:100% !important;height:auto}}</style>` +
     `<div style="background:#faf8f3;padding:28px 14px">` +
@@ -606,8 +611,15 @@ function brandedMakerHtml(subject: string, innerHtml: string, unsubscribeUrl: st
     innerHtml +
     `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">` +
     `Swalekhani — Letters that get answers.<br>` +
-    `You are getting this because you asked for one short email a month from Swalekhani.<br>` +
-    `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>` +
+    (footerKind === 'direct'
+      ? `You are getting this because you have a Swalekhani account.<br>`
+      : footerKind === 'marketing'
+        ? `You are getting this because you have a Swalekhani account. ` +
+          (unsubscribeUrl
+            ? `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>`
+            : `Reply STOP or write to advsanket01@gmail.com to stop marketing emails.<br>`)
+        : `You are getting this because you asked for one short email a month from Swalekhani.<br>` +
+          `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>`) +
     `Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.</div>` +
     `</div></div>`;
 }
@@ -734,6 +746,8 @@ export async function POST(req: Request) {
       prompt?: string;
       html?: string;
       format?: string;
+      segment?: string;
+      userIds?: string[];
     };
     const db = getSupabaseServer();
 
@@ -1178,6 +1192,124 @@ export async function POST(req: Request) {
       if (!data?.length) throw new Error('No subscriber with that email.');
       await audit(db, admin.userId, req, `newsletter-delete email=${email}`);
       return Response.json({ ok: true, message: `Subscriber ${email} deleted.` });
+    }
+
+
+    /* ── Direct user email + Marketing segment send ───────────────
+       Both go through the site's own SMTP (resolveSmtpConfig, the
+       noreply/hq Zoho sender). Recipient emails are resolved
+       server-side from auth — the client sends user IDs only, so a
+       tampered request cannot mail arbitrary addresses. Marketing
+       excludes suspended accounts and anyone who unsubscribed from
+       the newsletter; subscribed readers keep their one-click
+       unsubscribe link, others get a reply-STOP footer. Every send
+       is audit-logged and recorded in cd_marketing_sends (phase 9
+       migration; best-effort until it runs). */
+    if (body.action === 'send-user-email' || body.action === 'marketing-send') {
+      const subject = String(body.subject || '').trim();
+      const text = String(body.text || '').trim();
+      if (!subject || subject.length > 200) throw new Error('Give a subject of 1–200 characters.');
+      if (!text || text.length > 20_000) throw new Error('Give a body of 1–20,000 characters.');
+      const direct = body.action === 'send-user-email';
+      const segment = direct ? 'direct' : String(body.segment || 'all').slice(0, 60);
+      const wantedIds = direct
+        ? (body.userId ? [String(body.userId)] : [])
+        : Array.isArray(body.userIds) ? [...new Set(body.userIds.map(String))] : [];
+      if (!wantedIds.length) throw new Error(direct ? 'No user selected.' : 'This segment has no users — nothing to send.');
+      if (wantedIds.length > 500) throw new Error(`Too many recipients in one send (${wantedIds.length}, max 500). Split the segment.`);
+      const { config: smtpConfig, missing } = resolveSmtpConfig();
+      if (!smtpConfig) {
+        return Response.json({
+          ok: false, notConfigured: true,
+          message: `Email sender is not configured yet — nothing was sent. Missing env var(s): ${missing.join(', ')}. Set SMTP_HOST, SMTP_USER and SMTP_PASS in Vercel, then try again.`,
+        });
+      }
+      // Resolve recipients from auth (email + suspension), never client.
+      const { data: authList } = await db.auth.admin.listUsers({ perPage: 1000 });
+      const byId = new Map((authList?.users ?? []).map((u) => [u.id, u]));
+      let skippedSuspended = 0;
+      let skippedUnsubscribed = 0;
+      const recipients: { id: string; email: string; unsubscribeUrl: string; oneClickUrl: string }[] = [];
+      for (const id of wantedIds) {
+        const u = byId.get(id);
+        const email = normalizeEmail(u?.email || '');
+        if (!u || !isValidEmail(email)) continue;
+        const banned = (u as { banned_until?: string | null }).banned_until;
+        if (!direct && banned && new Date(banned).getTime() > Date.now()) { skippedSuspended += 1; continue; }
+        let unsubscribeUrl = '';
+        let oneClickUrl = '';
+        if (!direct) {
+          const record = await findNewsletter(email).catch(() => undefined);
+          if (record?.status === 'unsubscribed') { skippedUnsubscribed += 1; continue; }
+          if (record?.status === 'subscribed' && record.token) {
+            unsubscribeUrl = `https://swalekhani.swinfosystems.tech/unsubscribe?email=${encodeURIComponent(email)}&token=${record.token}`;
+            oneClickUrl = `https://swalekhani.swinfosystems.tech/api/newsletter/unsubscribe?email=${encodeURIComponent(email)}&token=${record.token}`;
+          }
+        }
+        recipients.push({ id, email, unsubscribeUrl, oneClickUrl });
+      }
+      if (!recipients.length) {
+        throw new Error(direct
+          ? 'That user has no valid email on their account — nothing was sent.'
+          : 'No reachable users in this segment (suspended/unsubscribed/invalid skipped) — nothing was sent.');
+      }
+      await assertSmtpHost(smtpConfig.host, smtpConfig.port);
+      const transporter = createNewsletterTransport(smtpConfig);
+      try { await transporter.verify(); } catch (err) { throw new Error(describeSmtpError(err)); }
+      const innerHtml = markdownEmailHtml(text);
+      const textBody = markdownEmailText(text);
+      let sent = 0;
+      const failedEmails: string[] = [];
+      for (const r of recipients) {
+        const footer = direct
+          ? ['---', 'Swalekhani — Letters that get answers.',
+             'You are getting this because you have a Swalekhani account.',
+             'Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.'].join('\n')
+          : ['---', 'Swalekhani — Letters that get answers.',
+             'You are getting this because you have a Swalekhani account.',
+             r.unsubscribeUrl
+               ? `Unsubscribe in one click: ${r.unsubscribeUrl}`
+               : 'Reply STOP or write to advsanket01@gmail.com to stop marketing emails.',
+             'Swinfosystems LLP'].join('\n');
+        try {
+          await transporter.sendMail({
+            from: smtpConfig.from,
+            to: r.email,
+            subject,
+            text: `${textBody}\n\n${footer}`,
+            html: brandedMakerHtml(subject, innerHtml, r.unsubscribeUrl, direct ? 'direct' : 'marketing'),
+            headers: r.oneClickUrl ? unsubscribeHeaders(r.oneClickUrl) : undefined,
+          });
+          sent += 1;
+        } catch { failedEmails.push(r.email); }
+      }
+      // Send-history row (best-effort until phase-9 migration runs).
+      const { error: logError } = await db.from('cd_marketing_sends').insert({
+        kind: direct ? 'direct' : 'marketing',
+        segment,
+        subject: subject.slice(0, 200),
+        recipient_count: recipients.length,
+        sent_count: sent,
+        failed_count: failedEmails.length,
+        created_by: admin.email,
+      });
+      await audit(db, admin.userId, req,
+        `${body.action} segment=${segment} subject=${subject.slice(0, 60)} sent=${sent} failed=${failedEmails.length}`);
+      const skippedNote = [
+        skippedSuspended ? `${skippedSuspended} suspended skipped` : '',
+        skippedUnsubscribed ? `${skippedUnsubscribed} unsubscribed skipped` : '',
+        logError ? 'send history table not ready yet — run dashboard-phase9-marketing.sql' : '',
+      ].filter(Boolean).join(' · ');
+      return Response.json({
+        ok: failedEmails.length === 0,
+        sent, failed: failedEmails.length, recipients: recipients.length,
+        message: (direct
+          ? (sent ? `Email sent to ${recipients[0].email} via ${smtpConfig.from}.` : `Email to ${recipients[0].email} failed — check the SMTP sender and try again.`)
+          : failedEmails.length === 0
+            ? `Marketing email sent to ${sent} user(s) in segment “${segment}”.`
+            : `Sent to ${sent} of ${recipients.length} — ${failedEmails.length} failed: ${failedEmails.slice(0, 5).join(', ')}`)
+          + (skippedNote ? ` (${skippedNote})` : ''),
+      });
     }
 
     if (body.action === 'newsletter-send') {

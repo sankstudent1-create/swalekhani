@@ -29,6 +29,9 @@ const LocationMap = dynamic(() => import('./location-map'), {
 import { CD_PLANS, dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import { csvCell } from '@/lib/security/csv';
 import { parsePlanRequest } from '@/lib/dashboard/plan-request';
+import type { ReportSection } from './report-pdf';
+import { EmailComposerModal } from './email-composer';
+import { MarketingSection, type MarketingUser } from './marketing';
 
 interface Row { [k: string]: unknown }
 interface Data {
@@ -38,7 +41,7 @@ interface Data {
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
   ticketMessages?: Row[]; ticketMessagesReady?: boolean;
   ticketAttachments?: Row[]; ticketAttachmentsReady?: boolean;
-  changeRequests?: Row[]; teamMembers?: Row[];
+  changeRequests?: Row[]; teamMembers?: Row[]; marketingSends?: Row[];
   letterLedger?: Row[]; auditLog?: Row[];
   alertDismissals?: Row[]; alertDismissalsReady?: boolean;
   audienceConfig?: {
@@ -82,7 +85,7 @@ const MUTED = C.muted;
 const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
+type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'marketing' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
 
 /* ── List pagination (11b): load-more, 25 at a time ───────────────────
    Every long list shows "Showing X of Y" over the rows actually
@@ -518,6 +521,7 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
   reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
   revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
+  marketing: { title: 'Marketing', desc: 'Talk to all users at once — AI-analysed segments, offers, email and push.' },
   audit: { title: 'AI Audit', desc: 'Rule-based risk findings from usage, dues, logins and audit logs. Review manually.' },
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
   performance: { title: 'Performance', desc: 'Page speed and uptime from the live check, plus product numbers.' },
@@ -1200,7 +1204,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     try {
       const fromUrl = new URL(window.location.href).searchParams.get('section');
-      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'site', 'performance', 'audience', 'calendar', 'activity'];
+      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'marketing', 'site', 'performance', 'audience', 'calendar', 'activity'];
       if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
     } catch {}
   }, []);
@@ -1230,6 +1234,7 @@ export default function SuperAdminPage() {
   const [logQuery, setLogQuery] = useState('');
   const [activityTab, setActivityTab] = useState<'log' | 'ips'>('log');
   const [drawerUserId, setDrawerUserId] = useState<string | null>(null);
+  const [emailUser, setEmailUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<null | {
     title: string; body: string; confirmLabel: string; danger?: boolean;
     run: () => Promise<unknown> | unknown;
@@ -2255,18 +2260,61 @@ export default function SuperAdminPage() {
   /* ── Report Centre ──────────────────────────────────────────────────
      Designed print/PDF reports, every number from loaded live data.
      Estimates (revenue) are labelled estimates; empty = "No data yet". */
+
+  /* Shared AI email draft for composer + marketing (existing
+     admin-gated ai-email action; honest toast on failure). */
+  const aiEmailDraftFor = useCallback(async (
+    prompt: string, subject: string, body: string
+  ): Promise<{ subject: string; body: string } | null> => {
+    try {
+      const r = await dashboardApi<{ ok?: boolean; message: string; subject?: string; body?: string }>(
+        '/api/super-admin',
+        { method: 'POST', body: JSON.stringify({ action: 'ai-email', prompt, subject, text: body }) });
+      if (r.ok === false || !r.subject || !r.body) { showToast(r.message, true); return null; }
+      showToast(r.message);
+      return { subject: r.subject, body: r.body };
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'AI draft failed. Nothing was inserted.', true);
+      return null;
+    }
+  }, [showToast]);
+
+  /* Marketing segment inputs: letters this month / all time and
+     remaining balance per user, from the same usage definition as
+     phase4 (printed + downloaded, clamped). */
+  const marketingUsers = useMemo<MarketingUser[]>(() => {
+    if (!data) return [];
+    const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+    const included: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
+    return users.map((u) => {
+      const rows = data.usage.filter((x) => x.user_id === u.id &&
+        (x.event_type === 'letters_printed' || x.event_type === 'letters_downloaded'));
+      const sum = (from: number) => rows
+        .filter((x) => new Date(String(x.created_at)).getTime() >= from)
+        .reduce((a, x) => a + Math.max(0, Number(x.count) || 0), 0);
+      const lettersMonth = sum(monthStart);
+      const lettersAllTime = sum(0);
+      const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
+      const used = u.plan === 'free' ? lettersAllTime : lettersMonth;
+      return {
+        id: u.id, email: u.email, name: u.name, organisation: u.organisation,
+        plan: u.plan, suspended: u.suspended, created: u.created, lastLogin: u.lastLogin,
+        campaigns: u.campaigns, databases: u.databases, people: u.people,
+        letterCredits: u.letterCredits, billingType: u.billingType,
+        paymentDueDate: u.paymentDueDate, lettersMonth, lettersAllTime,
+        letterBalance: cap + u.letterCredits - used,
+      };
+    });
+  }, [data, users]);
+
   type ReportKind = 'full' | 'revenue' | 'audit' | 'users' | 'requests' | 'activity' | 'audience';
-  function printReport(kind: ReportKind) {
+  async function printReport(kind: ReportKind) {
     if (!phase4 || !data || !stats) return;
-    const esc = (v: unknown) => String(v ?? '')
-      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    /* Direct-rendered PDF (report-pdf.tsx, @react-pdf/renderer) —
+       A4, compact type, muted palette. Same data as the old print
+       page; only the rendering changed. */
     const num = (n: number) => Math.round(n).toLocaleString('en-IN');
     const inr = (n: number) => '₹' + num(n);
-    const win = window.open('', '_blank');
-    if (!win) {
-      showToast('Report popup was blocked — allow popups for this site, then try again.', true);
-      return;
-    }
     const now = new Date();
     const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
     const monthLabel = now.toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
@@ -2275,165 +2323,168 @@ export default function SuperAdminPage() {
       .filter((u) => u.user_id === uid && isLetter(u) && new Date(String(u.created_at)).getTime() >= from)
       .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
     const emailOf = (uid: unknown) => users.find((u) => u.id === uid)?.email || 'unknown account';
-    const table = (heads: string[], rows: string[][], empty = 'No data yet.') =>
-      rows.length
-        ? `<table><thead><tr>${heads.map((h) => `<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${
-            rows.map((r) => `<tr>${r.map((c) => `<td>${c}</td>`).join('')}</tr>`).join('')
-          }</tbody></table>`
-        : `<p class="empty">${esc(empty)}</p>`;
-    const kpis = (items: [string, string][]) =>
-      `<div class="kpis">${items.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
-    const sec = (title: string, desc: string, body: string) =>
-      `<section class="rsec"><h2>${esc(title)}</h2>${desc ? `<p class="sdesc">${esc(desc)}</p>` : ''}${body}</section>`;
-    const bar = (label: string, value: number, max: number, suffix = '', colour = '') =>
-      `<div class="bar-row"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%${colour ? `;background:${colour}` : ''}"></span></span><strong>${num(value)}${esc(suffix)}</strong></div>`;
-    /* CSS donut (conic-gradient) + legend. Soft calm palette only. */
-    const donut = (items: [string, number, string][], centreValue: string, centreLabel: string, money = false) => {
+    type Sec = ReportSection;
+    const kpis = (items: [string, string][]) => items.map(([value, label]) => ({ value, label }));
+    const shareBars = (items: [string, number][], suffix = ''): ReportSection['bars'] => {
+      const max = Math.max(1, ...items.map(([, v]) => v));
       const total = items.reduce((a, [, v]) => a + Math.max(0, v), 0);
-      let acc = 0;
-      const stops = total > 0
-        ? items.filter(([, v]) => v > 0).map(([, v, colour]) => {
-            const from = (acc / total) * 360;
-            acc += Math.max(0, v);
-            return `${colour} ${from.toFixed(1)}deg ${((acc / total) * 360).toFixed(1)}deg`;
-          }).join(',')
-        : '#f3ecdd 0deg 360deg';
-      return `<div class="chart-card"><div class="donut-wrap">` +
-        `<div class="donut" style="background:conic-gradient(${stops})"><div class="donut-centre"><b>${esc(centreValue)}</b><span>${esc(centreLabel)}</span></div></div>` +
-        `<div class="legend">${items.map(([label, v, colour]) =>
-          `<div class="legend-row"><i style="background:${colour}"></i><span>${esc(label)}</span><strong>${money ? inr(v) : num(v)}${total > 0 ? ` · ${Math.round((Math.max(0, v) / total) * 100)}%` : ''}</strong></div>`).join('')}</div>` +
-        `</div></div>`;
+      return items.map(([label, value]) => ({
+        label: total > 0 ? `${label} · ${Math.round((Math.max(0, value) / total) * 100)}%` : label,
+        value, max, suffix,
+      }));
     };
-    const pill = (text: string, cls = 'neutral') => `<span class="pill ${cls}">${esc(text)}</span>`;
-    const statusPill = (s: string) =>
-      pill(s, s === 'approved' || s === 'sent' || s === 'subscribed' || s === 'active' ? 'ok'
-        : s === 'rejected' || s === 'failed' || s === 'overdue' ? 'bad'
-        : s === 'open' || s === 'pending' || s === 'invited' ? 'wait' : 'neutral');
 
-    /* ── Section builders (shared by single reports + Full MDR) ── */
-    const revenueSec = () => {
-      const planRows: string[][] = [
-        ['Free Trial', num(phase4.counts.free), '₹0'],
-        ['Pro (₹499/mo)', num(phase4.counts.pro), inr(phase4.counts.pro * 499)],
-        ['Business (₹1,499/mo)', num(phase4.counts.business), inr(phase4.counts.business * 1499)],
-        ['Custom / postpaid / contract', num(phase4.counts.custom), inr(phase4.customMrr)],
-        ['<strong>Estimated MRR</strong>', `<strong>${num(users.length)}</strong>`, `<strong>${inr(phase4.mrr)}</strong>`],
-      ];
+    const revenueSec = (): Sec => {
       const topLetters = users
         .map((u) => ({ u, letters: lettersFor(u.id, monthStart) }))
         .filter((x) => x.letters > 0)
         .sort((a, b) => b.letters - a.letters)
         .slice(0, 15);
       const ledger = (data.letterLedger ?? []).slice(0, 20);
-      return sec('Revenue', `Estimate from plan prices and letter rates for ${monthLabel} — confirm against payments actually received. Not receipts.`,
-        kpis([
+      return {
+        title: 'Revenue',
+        desc: `Estimate from plan prices and letter rates for ${monthLabel} — confirm against payments actually received. Not receipts.`,
+        kpis: kpis([
           [inr(phase4.mrr), 'Estimated MRR'],
           [num(phase4.lettersMonth), `Letters printed in ${monthLabel}`],
           [num(phase4.dues.length), 'Postpaid / contract customers'],
           [inr(phase4.dues.reduce((a, d) => a + d.amount, 0)), 'Estimated dues this month'],
-        ]) +
-        '<h3>Plan mix — where the estimated MRR comes from</h3>' +
-        donut([
-          ['Pro (₹499/mo)', phase4.counts.pro * 499, '#f26a36'],
-          ['Business (₹1,499/mo)', phase4.counts.business * 1499, '#0f766e'],
-          ['Custom / postpaid / contract', phase4.customMrr, '#7c6aae'],
-        ], inr(phase4.mrr), 'Estimated MRR', true) +
-        '<h3>Plans</h3>' + table(['Plan', 'Users', 'Monthly value (estimate)'], planRows) +
-        '<h3>Insights (rule-based, from the same numbers)</h3>' +
-        phase4.insights.map((x) =>
-          `<div class="insight"><span class="pill ${x.tone === 'good' ? 'ok' : x.tone === 'act' ? 'bad' : 'wait'}">${x.tone === 'good' ? 'good' : x.tone === 'act' ? 'act now' : 'watch'}</span><div><strong>${esc(x.title)}</strong><p>${esc(x.detail)}</p></div></div>`).join('') +
-        '<h3>Postpaid / contract dues (this month, estimate)</h3>' +
-        table(['Customer', 'Billing', 'Letters', 'Amount', 'Due date'],
-          phase4.dues.map((d) => [esc(d.user.email), esc(d.user.billingType), num(d.letters), inr(d.amount),
-            `${d.user.paymentDueDate ? esc(fmtDate(d.user.paymentDueDate)) : '—'}${d.overdue ? ' ' + pill('OVERDUE', 'bad') : ''}`]),
-          'No postpaid / contract customers yet.') +
-        '<h3>Top letter usage this month</h3>' +
-        (topLetters.length
-          ? topLetters.map((x) => bar(x.u.email, x.letters, topLetters[0].letters, ' letters')).join('')
-          : '<p class="empty">No letters printed this month yet.</p>') +
-        '<h3>Recent letter-credit ledger</h3>' +
-        table(['Date', 'Customer', 'Kind', 'Letters', 'Amount', 'Note'],
-          ledger.map((l) => [esc(fmtDate(l.created_at)), esc(emailOf(l.owner_id)), esc(l.kind),
-            num(Number(l.letters || 0)), inr(Number(l.amount_paise || 0) / 100), esc(l.note || '—')]),
-          'No letter packs or grants recorded yet.'));
+        ]),
+        barsTitle: 'Plan mix — where the estimated MRR comes from',
+        bars: shareBars([
+          ['Pro (₹499/mo)', phase4.counts.pro * 499],
+          ['Business (₹1,499/mo)', phase4.counts.business * 1499],
+          ['Custom / postpaid / contract', phase4.customMrr],
+        ]),
+        tables: [
+          {
+            title: 'Plans', heads: ['Plan', 'Users', 'Monthly value (estimate)'],
+            rows: [
+              ['Free Trial', num(phase4.counts.free), '₹0'],
+              ['Pro (₹499/mo)', num(phase4.counts.pro), inr(phase4.counts.pro * 499)],
+              ['Business (₹1,499/mo)', num(phase4.counts.business), inr(phase4.counts.business * 1499)],
+              ['Custom / postpaid / contract', num(phase4.counts.custom), inr(phase4.customMrr)],
+              ['Estimated MRR', num(users.length), inr(phase4.mrr)],
+            ],
+          },
+          {
+            title: 'Insights (rule-based, from the same numbers)',
+            heads: ['Signal', 'Insight', 'Detail'],
+            rows: phase4.insights.map((x) => [
+              x.tone === 'good' ? 'Good' : x.tone === 'act' ? 'Act now' : 'Watch', x.title, x.detail,
+            ]),
+            empty: 'No insights yet.',
+          },
+          {
+            title: 'Postpaid / contract dues (this month, estimate)',
+            heads: ['Customer', 'Billing', 'Letters', 'Amount', 'Due date'],
+            rows: phase4.dues.map((d) => [d.user.email, d.user.billingType, num(d.letters), inr(d.amount),
+              `${d.user.paymentDueDate ? fmtDate(d.user.paymentDueDate) : '—'}${d.overdue ? ' · OVERDUE' : ''}`]),
+            empty: 'No postpaid / contract customers yet.',
+          },
+          {
+            title: 'Top letter usage this month', heads: ['Customer', 'Letters'],
+            rows: topLetters.map((x) => [x.u.email, num(x.letters)]),
+            empty: 'No letters printed this month yet.',
+          },
+          {
+            title: 'Recent letter-credit ledger',
+            heads: ['Date', 'Customer', 'Kind', 'Letters', 'Amount', 'Note'],
+            rows: ledger.map((l) => [fmtDate(l.created_at), emailOf(l.owner_id), String(l.kind ?? ''),
+              num(Number(l.letters || 0)), inr(Number(l.amount_paise || 0) / 100), String(l.note || '—')]),
+            empty: 'No letter packs or grants recorded yet.',
+          },
+        ],
+      };
     };
 
-    const auditSec = () => {
+    const auditSec = (): Sec => {
       const sev = (s: string) => phase4.findings.filter((f) => f.severity === s).length;
       const auditRows = (data.auditLog ?? []).slice(0, 30);
-      return sec('AI Audit', 'Rule-based findings from live usage, dues, logins and audit logs. Review each manually before acting.',
-        kpis([
+      return {
+        title: 'AI Audit',
+        desc: 'Rule-based findings from live usage, dues, logins and audit logs. Review each manually before acting.',
+        kpis: kpis([
           [`${num(phase4.riskScore)} / 100`, `Risk score — ${phase4.riskLabel}`],
           [num(phase4.findings.length), 'Total findings'],
           [num(sev('high')), 'High severity'],
           [num(sev('medium') + sev('low')), 'Medium + low severity'],
-        ]) +
-        '<h3>Findings by severity</h3>' +
-        donut([
-          ['High', sev('high'), '#dc2626'],
-          ['Medium', sev('medium'), '#d97706'],
-          ['Low', sev('low'), '#0369a1'],
-        ], num(phase4.findings.length), 'Findings') +
-        '<p class="sdesc">Risk score starts at 100 and loses 18 per high finding, 8 per medium, 3 per low (floor 5). It is a sorting aid, not a verdict — review each finding manually.</p>' +
-        '<h3>Findings &amp; suggested actions</h3>' +
-        table(['Severity', 'Finding', 'Detail', 'Suggested action'],
-          phase4.findings.map((f) => [pill(f.severity, f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'),
-            `<strong>${esc(f.title)}</strong>`, esc(f.detail), `<em>${esc(f.action)}</em>`]),
-          'No findings. Usage, dues and logins all look normal.') +
-        '<h3>User risk table (highest first)</h3>' +
-        table(['Account', 'Risk points', 'Findings', 'Worst severity', 'Top issue'],
-          phase4.userRisk.map((r) => [esc(r.email), num(r.score), num(r.count),
-            pill(r.worst, r.worst === 'high' ? 'bad' : r.worst === 'medium' ? 'wait' : 'info'), esc(r.top)]),
-          'No account carries a finding right now.') +
-        '<h3>Recommended actions checklist</h3>' +
-        (phase4.recommendedActions.length
-          ? `<ul class="checklist">${phase4.recommendedActions.map((a) =>
-              `<li><span class="box"></span><span>${esc(a.action)}${a.count > 1 ? ` <span class="muted">(${num(a.count)} findings)</span>` : ''}</span>${pill(a.severity, a.severity === 'high' ? 'bad' : a.severity === 'medium' ? 'wait' : 'info')}</li>`).join('')}</ul>`
-          : '<p class="empty">Nothing to do — no findings, no actions.</p>') +
-        '<h3>Recent audit log (who changed what)</h3>' +
-        table(['When', 'Account', 'Actor', 'Action', 'Target'],
-          auditRows.map((a) => [esc(fmtDateTime(a.created_at)), esc(emailOf(a.owner_id)),
-            esc(a.actor_email || '—'), esc(String(a.action).replace(/_/g, ' ')),
-            esc([a.target_type, a.target_id].filter(Boolean).join(' · ') || '—')]),
-          'No audit entries recorded yet.'));
+        ]),
+        barsTitle: 'Findings by severity',
+        bars: shareBars([['High', sev('high')], ['Medium', sev('medium')], ['Low', sev('low')]]),
+        notes: ['Risk score starts at 100 and loses 18 per high finding, 8 per medium, 3 per low (floor 5). It is a sorting aid, not a verdict — review each finding manually.'],
+        tables: [
+          {
+            title: 'Findings & suggested actions',
+            heads: ['Severity', 'Finding', 'Detail', 'Suggested action'],
+            rows: phase4.findings.map((f) => [f.severity, f.title, f.detail, f.action]),
+            empty: 'No findings. Usage, dues and logins all look normal.',
+          },
+          {
+            title: 'User risk table (highest first)',
+            heads: ['Account', 'Risk points', 'Findings', 'Worst severity', 'Top issue'],
+            rows: phase4.userRisk.map((r) => [r.email, num(r.score), num(r.count), r.worst, r.top]),
+            empty: 'No account carries a finding right now.',
+          },
+          {
+            title: 'Recommended actions checklist',
+            heads: ['Action', 'Findings', 'Severity'],
+            rows: phase4.recommendedActions.map((a) => [a.action, num(a.count), a.severity]),
+            empty: 'Nothing to do — no findings, no actions.',
+          },
+          {
+            title: 'Recent audit log (who changed what)',
+            heads: ['When', 'Account', 'Actor', 'Action', 'Target'],
+            rows: auditRows.map((a) => [fmtDateTime(a.created_at), emailOf(a.owner_id),
+              String(a.actor_email || '—'), String(a.action).replace(/_/g, ' '),
+              [a.target_type, a.target_id].filter(Boolean).join(' · ') || '—']),
+            empty: 'No audit entries recorded yet.',
+          },
+        ],
+      };
     };
 
-    const usersSec = () => {
+    const usersSec = (): Sec => {
       const shown = users.slice(0, 100);
       const dormant = users.filter((u) => u.plan !== 'free' &&
         (!u.lastLogin || Date.now() - new Date(String(u.lastLogin)).getTime() > 30 * 86400000));
-      return sec('Users', `Every Creative Director account loaded in Super Admin (${num(users.length)}). Accounts are never merged.`,
-        kpis([
+      return {
+        title: 'Users',
+        desc: `Every Creative Director account loaded in Super Admin (${num(users.length)}). Accounts are never merged.`,
+        kpis: kpis([
           [num(users.length), 'Total users'],
           [`${num(phase4.active)} / ${num(users.length)}`, 'Active in last 30 days'],
           [num(phase4.dormant), 'Dormant (30 days)'],
           [num((data.teamMembers ?? []).length), 'Team members (all owners)'],
-        ]) +
-        '<h3>Users by plan</h3>' +
-        donut([
-          ['Free Trial', phase4.counts.free, '#cbbfa5'],
-          ['Pro', phase4.counts.pro, '#f26a36'],
-          ['Business', phase4.counts.business, '#0f766e'],
-          ['Custom', phase4.counts.custom, '#7c6aae'],
-        ], num(users.length), 'Accounts') +
-        [['Free Trial', phase4.counts.free, '#cbbfa5'], ['Pro', phase4.counts.pro, '#f26a36'],
-         ['Business', phase4.counts.business, '#0f766e'], ['Custom', phase4.counts.custom, '#7c6aae']]
-          .map(([l, v, colour]) => bar(String(l), Number(v), Math.max(1, users.length), ' users', String(colour))).join('') +
-        `<h3>All users${users.length > shown.length ? ` (showing ${shown.length} of ${num(users.length)})` : ''}</h3>` +
-        table(['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
-          shown.map((u) => [
-            `<strong>${esc(u.email)}</strong>${u.name || u.organisation ? `<br><span class="muted">${esc([u.name, u.organisation].filter(Boolean).join(' · '))}</span>` : ''}${u.suspended ? ' ' + pill('suspended', 'bad') : ''}`,
-            esc(u.plan), `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
-            num(lettersFor(u.id, monthStart)), `${num(u.sent)} / ${num(u.failed)}`,
-            num(u.teamCount), esc(u.lastLogin ? fmtDate(u.lastLogin) : 'never'),
-          ]), 'No users yet.') +
-        '<h3>Paid users dormant 30+ days (churn risk)</h3>' +
-        table(['User', 'Plan', 'Last login'],
-          dormant.map((u) => [esc(u.email), esc(u.plan), esc(u.lastLogin ? fmtDate(u.lastLogin) : 'never')]),
-          'No dormant paid users.'));
+        ]),
+        barsTitle: 'Users by plan',
+        bars: shareBars([
+          ['Free Trial', phase4.counts.free], ['Pro', phase4.counts.pro],
+          ['Business', phase4.counts.business], ['Custom', phase4.counts.custom],
+        ], ' users'),
+        tables: [
+          {
+            title: `All users${users.length > shown.length ? ` (showing ${shown.length} of ${num(users.length)})` : ''}`,
+            heads: ['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
+            rows: shown.map((u) => [
+              `${u.email}${u.name || u.organisation ? ` (${[u.name, u.organisation].filter(Boolean).join(' · ')})` : ''}${u.suspended ? ' · suspended' : ''}`,
+              u.plan, `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
+              num(lettersFor(u.id, monthStart)), `${num(u.sent)} / ${num(u.failed)}`,
+              num(u.teamCount), u.lastLogin ? fmtDate(u.lastLogin) : 'never',
+            ]),
+            empty: 'No users yet.',
+          },
+          {
+            title: 'Paid users dormant 30+ days (churn risk)',
+            heads: ['User', 'Plan', 'Last login'],
+            rows: dormant.map((u) => [u.email, u.plan, u.lastLogin ? fmtDate(u.lastLogin) : 'never']),
+            empty: 'No dormant paid users.',
+          },
+        ],
+      };
     };
 
-    const requestsSec = () => {
+    const requestsSec = (): Sec => {
       const pending = data.tickets.filter((t) => t.status === 'open' || t.status === 'answered');
       const decided = data.tickets.filter((t) => t.status !== 'open' && t.status !== 'answered')
         .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
@@ -2441,67 +2492,95 @@ export default function SuperAdminPage() {
       const changes = data.changeRequests ?? [];
       const pendingChanges = changes.filter((r) => String(r.status) === 'pending');
       const byStatus = (s: string) => data.tickets.filter((t) => t.status === s).length;
-      return sec('Requests & Approvals', 'Plan upgrades, custom plans, change requests and support — what is waiting and what was decided.',
-        kpis([
+      return {
+        title: 'Requests & Approvals',
+        desc: 'Plan upgrades, custom plans, change requests and support — what is waiting and what was decided.',
+        kpis: kpis([
           [num(pending.length), 'Tickets waiting'],
           [num(pendingChanges.length), 'Change requests waiting'],
           [num(byStatus('approved')), 'Approved (loaded)'],
           [num(byStatus('rejected')), 'Rejected (loaded)'],
-        ]) +
-        '<h3>Waiting tickets (oldest first)</h3>' +
-        table(['Asked', 'User', 'Category', 'Subject', 'Status'],
-          [...pending]
-            .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime())
-            .map((t) => [esc(fmtDate(t.created_at)), esc(emailOf(t.user_id)),
-              esc(String(t.category || '').replace(/-/g, ' ')), esc(t.subject), statusPill(String(t.status))]),
-          'Nothing waiting. All clear.') +
-        '<h3>Pending change requests</h3>' +
-        table(['Asked', 'Account', 'Requested by', 'Field', 'Current → Requested', 'Reason'],
-          pendingChanges.map((r) => [esc(fmtDate(r.created_at)), esc(emailOf(r.owner_id)),
-            esc(r.requested_by_email || '—'), esc(String(r.field).replace(/_/g, ' ')),
-            `${esc(r.old_value || '—')} → <strong>${esc(r.new_value || '—')}</strong>`, esc(r.reason || '—')]),
-          'No pending change requests.') +
-        '<h3>Recent decisions</h3>' +
-        table(['Asked', 'User', 'Subject', 'Decision'],
-          decided.slice(0, 30).map((t) => [esc(fmtDate(t.created_at)), esc(emailOf(t.user_id)),
-            esc(t.subject), statusPill(String(t.status))]),
-          'No decisions recorded yet.'));
+        ]),
+        tables: [
+          {
+            title: 'Waiting tickets (oldest first)',
+            heads: ['Asked', 'User', 'Category', 'Subject', 'Status'],
+            rows: [...pending]
+              .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime())
+              .map((t) => [fmtDate(t.created_at), emailOf(t.user_id),
+                String(t.category || '').replace(/-/g, ' '), String(t.subject ?? ''), String(t.status)]),
+            empty: 'Nothing waiting. All clear.',
+          },
+          {
+            title: 'Pending change requests',
+            heads: ['Asked', 'Account', 'Requested by', 'Field', 'Current → Requested', 'Reason'],
+            rows: pendingChanges.map((r) => [fmtDate(r.created_at), emailOf(r.owner_id),
+              String(r.requested_by_email || '—'), String(r.field).replace(/_/g, ' '),
+              `${String(r.old_value || '—')} → ${String(r.new_value || '—')}`, String(r.reason || '—')]),
+            empty: 'No pending change requests.',
+          },
+          {
+            title: 'Recent decisions',
+            heads: ['Asked', 'User', 'Subject', 'Decision'],
+            rows: decided.slice(0, 30).map((t) => [fmtDate(t.created_at), emailOf(t.user_id),
+              String(t.subject ?? ''), String(t.status)]),
+            empty: 'No decisions recorded yet.',
+          },
+        ],
+      };
     };
 
-    const activitySec = () => {
+    const activitySec = (): Sec => {
       const loginRows = data.logins.filter((l) => String(l.event || 'login') === 'login');
       const ips = new Set(loginRows.map((l) => String(l.ip_address || '')).filter(Boolean));
-      const countRows = (items: { label: string; count: number }[] | undefined, empty: string) =>
-        items && items.length
-          ? items.slice(0, 10).map((x) => bar(x.label || '—', x.count, items[0].count)).join('')
-          : `<p class="empty">${esc(empty)}</p>`;
-      return sec('Activity & Logins', 'Sign-ins, campaigns, emails and tickets across the platform, from loaded logs.',
-        kpis([
+      const countBars = (items: { label: string; count: number }[] | undefined) =>
+        (items ?? []).slice(0, 10).map((x) => ({
+          label: x.label || '—', value: x.count, max: items?.[0]?.count || 1,
+        }));
+      return {
+        title: 'Activity & Logins',
+        desc: 'Sign-ins, campaigns, emails and tickets across the platform, from loaded logs.',
+        kpis: kpis([
           [num(loginRows.length), 'Logins (loaded)'],
           [num(ips.size), 'Different IPs'],
           [num(stats.letters), 'Letters generated (loaded)'],
           [`${num(stats.health)}%`, 'Email delivery health'],
-        ]) +
-        '<h3>Last 12 months — emails &amp; campaigns</h3>' +
-        (stats.months.some((m) => m.emails + m.campaigns > 0)
-          ? stats.months.map((m) => bar(m.label, m.emails + m.campaigns,
-              Math.max(1, ...stats.months.map((x) => x.emails + x.campaigns)),
-              ` (${num(m.emails)} emails · ${num(m.campaigns)} campaigns)`)).join('')
-          : '<p class="empty">No email or campaign activity in the last 12 months.</p>') +
-        '<h3>Top login IPs</h3>' +
-        table(['IP', 'Logins', 'Accounts', 'Places', 'Last seen'],
-          (ipAnalysis?.topIps ?? []).slice(0, 15).map((x) => [esc(x.ip), num(x.count),
-            esc(x.accounts.join(', ') || '—'), esc(x.places.join(' · ') || '—'), esc(fmtDate(x.last))]),
-          'No login IP data captured yet.') +
-        '<h3>Login locations</h3>' + countRows(ipAnalysis?.locations, 'No location data yet.') +
-        '<h3>Devices</h3>' + countRows(ipAnalysis?.devices, 'No device data yet.') +
-        '<h3>Recent activity</h3>' +
-        table(['When', 'Event', 'Detail', 'User'],
-          logEntries.slice(0, 50).map((e) => [esc(fmtDateTime(e.at)), esc(e.title), esc(e.sub), esc(e.userEmail || '—')]),
-          'No activity recorded yet.'));
+        ]),
+        barsTitle: 'Last 12 months — emails & campaigns',
+        bars: stats.months.map((m) => ({
+          label: `${m.label} (${num(m.emails)} emails · ${num(m.campaigns)} campaigns)`,
+          value: m.emails + m.campaigns,
+          max: Math.max(1, ...stats.months.map((x) => x.emails + x.campaigns)),
+        })),
+        tables: [
+          {
+            title: 'Top login IPs',
+            heads: ['IP', 'Logins', 'Accounts', 'Places', 'Last seen'],
+            rows: (ipAnalysis?.topIps ?? []).slice(0, 15).map((x) => [x.ip, num(x.count),
+              x.accounts.join(', ') || '—', x.places.join(' · ') || '—', fmtDate(x.last)]),
+            empty: 'No login IP data captured yet.',
+          },
+          {
+            title: 'Login locations', heads: ['Place', 'Logins'],
+            rows: countBars(ipAnalysis?.locations).map((b) => [b.label, num(b.value)]),
+            empty: 'No location data yet.',
+          },
+          {
+            title: 'Devices', heads: ['Device', 'Logins'],
+            rows: countBars(ipAnalysis?.devices).map((b) => [b.label, num(b.value)]),
+            empty: 'No device data yet.',
+          },
+          {
+            title: 'Recent activity',
+            heads: ['When', 'Event', 'Detail', 'User'],
+            rows: logEntries.slice(0, 50).map((e) => [fmtDateTime(e.at), e.title, e.sub, e.userEmail || '—']),
+            empty: 'No activity recorded yet.',
+          },
+        ],
+      };
     };
 
-    const audienceSec = () => {
+    const audienceSec = (): Sec => {
       const subs = data.newsletter;
       const active = subs.filter((s) => String(s.status) === 'subscribed');
       const unsub = subs.filter((s) => String(s.status) !== 'subscribed');
@@ -2513,35 +2592,48 @@ export default function SuperAdminPage() {
         hosts.set(h, (hosts.get(h) || 0) + 1);
       }
       const cfg = data.audienceConfig;
-      return sec('Audience', 'Newsletter subscribers and push devices. Sending readiness is shown honestly.',
-        kpis([
+      return {
+        title: 'Audience',
+        desc: 'Newsletter subscribers and push devices. Sending readiness is shown honestly.',
+        kpis: kpis([
           [num(active.length), 'Active subscribers'],
           [num(unsub.length), 'Unsubscribed / other'],
           [num(data.pushSubscriptions.length), 'Push devices'],
           [cfg?.smtpConfigured ? 'Ready' : 'Not set', 'Newsletter sending (SMTP)'],
-        ]) +
-        '<h3>Sending readiness</h3>' +
-        table(['Channel', 'Status', 'Detail'], [
-          ['Newsletter email', cfg?.smtpConfigured ? pill('configured', 'ok') : pill('not configured', 'bad'),
-            esc(cfg?.smtpConfigured ? `From ${cfg.smtpFrom || 'configured sender'}` : `Missing: ${(cfg?.smtpMissing ?? []).join(', ') || 'SMTP settings'}`)],
-          ['Push notifications', cfg?.vapidConfigured ? pill('configured', 'ok') : pill('not configured', 'bad'),
-            esc(cfg?.vapidConfigured ? 'VAPID keys present' : `Missing: ${(cfg?.vapidMissing ?? []).join(', ') || 'VAPID keys'}`)],
-        ]) +
-        '<h3>Subscribers by source</h3>' +
-        (bySource.size
+        ]),
+        barsTitle: 'Subscribers by source',
+        bars: bySource.size
           ? [...bySource.entries()].sort((a, b) => b[1] - a[1])
-              .map(([l, v]) => bar(l, v, Math.max(...bySource.values()))).join('')
-          : '<p class="empty">No subscribers yet.</p>') +
-        '<h3>Recent subscribers</h3>' +
-        table(['Email', 'Status', 'Source', 'Joined'],
-          subs.slice(0, 30).map((s) => [esc(s.email), statusPill(String(s.status)),
-            esc(s.source || '—'), esc(s.created_at ? fmtDate(s.created_at) : '—')]),
-          'No subscribers yet.') +
-        '<h3>Push devices by service</h3>' +
-        (hosts.size
-          ? [...hosts.entries()].sort((a, b) => b[1] - a[1])
-              .map(([l, v]) => bar(l, v, Math.max(...hosts.values()), ' devices')).join('')
-          : '<p class="empty">No push devices yet.</p>'));
+              .map(([label, value]) => ({ label, value, max: Math.max(...bySource.values()) }))
+          : [],
+        tables: [
+          {
+            title: 'Sending readiness',
+            heads: ['Channel', 'Status', 'Detail'],
+            rows: [
+              ['Newsletter email', cfg?.smtpConfigured ? 'configured' : 'not configured',
+                cfg?.smtpConfigured ? `From ${cfg.smtpFrom || 'configured sender'}` : `Missing: ${(cfg?.smtpMissing ?? []).join(', ') || 'SMTP settings'}`],
+              ['Push notifications', cfg?.vapidConfigured ? 'configured' : 'not configured',
+                cfg?.vapidConfigured ? 'VAPID keys present' : `Missing: ${(cfg?.vapidMissing ?? []).join(', ') || 'VAPID keys'}`],
+            ],
+          },
+          {
+            title: 'Recent subscribers',
+            heads: ['Email', 'Status', 'Source', 'Joined'],
+            rows: subs.slice(0, 30).map((s) => [String(s.email ?? ''), String(s.status),
+              String(s.source || '—'), s.created_at ? fmtDate(s.created_at) : '—']),
+            empty: 'No subscribers yet.',
+          },
+          {
+            title: 'Push devices by service',
+            heads: ['Service', 'Devices'],
+            rows: hosts.size
+              ? [...hosts.entries()].sort((a, b) => b[1] - a[1]).map(([h, v]) => [h, num(v)])
+              : [],
+            empty: 'No push devices yet.',
+          },
+        ],
+      };
     };
 
     const TITLES: Record<ReportKind, [string, string]> = {
@@ -2554,117 +2646,43 @@ export default function SuperAdminPage() {
       audience: ['Audience Report', 'Newsletter, push devices and sending readiness'],
     };
     const [title, subtitle] = TITLES[kind];
-    const body =
+    const sections =
       kind === 'full'
         ? [revenueSec(), auditSec(), usersSec(), requestsSec(), activitySec(), audienceSec()]
-            .join('<div class="page-break"></div>')
-        : kind === 'revenue' ? revenueSec()
-        : kind === 'audit' ? auditSec()
-        : kind === 'users' ? usersSec()
-        : kind === 'requests' ? requestsSec()
-        : kind === 'activity' ? activitySec()
-        : audienceSec();
-    const generatedBy = signedInEmail || 'Super Admin';
+        : kind === 'revenue' ? [revenueSec()]
+        : kind === 'audit' ? [auditSec()]
+        : kind === 'users' ? [usersSec()]
+        : kind === 'requests' ? [requestsSec()]
+        : kind === 'activity' ? [activitySec()]
+        : [audienceSec()];
     const stamp = now.toLocaleString('en-IN', {
       weekday: 'long', day: 'numeric', month: 'long', year: 'numeric',
       hour: 'numeric', minute: '2-digit',
     });
-    win.document.write(`<!doctype html><html><head><meta charset="utf-8">
-<title>Swalekhani — ${esc(title)}</title>
-<style>
-@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Regular.ttf');font-weight:400}
-@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-SemiBold.ttf');font-weight:600}
-@font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Bold.ttf');font-weight:700}
-*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-body{font-family:Poppins,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:0;background:#faf8f3;line-height:1.55;font-size:14px}
-.page{max-width:920px;margin:0 auto;background:#fff;padding:42px 46px 70px;min-height:100vh}
-.cover{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#fff7ed,#fdf3e7);border:1px solid #f3ddc4;border-top:5px solid #f26a36;border-radius:22px;padding:24px 26px}
-.cover img{width:76px;height:76px;object-fit:contain;border-radius:50%;background:#fffaf2;border:2px solid #fdba9b;flex:none}
-.brand{font-size:12px;font-weight:700;letter-spacing:.16em;color:#9a3412;text-transform:uppercase}
-h1{margin:3px 0 4px;font-size:27px;line-height:1.2}
-.sub{color:#5d6d84;font-size:13.5px}
-.meta{display:flex;gap:10px;flex-wrap:wrap;margin:16px 0 4px}
-.meta span{background:#fbf9f4;border:1px solid #e9e1d2;border-radius:999px;padding:6px 14px;font-size:12.5px;color:#5d6d84}
-.meta strong{color:#1c2434}
-.rsec{margin-top:30px}
-h2{font-size:20px;margin:0 0 4px;padding-bottom:9px;border-bottom:3px solid #f26a36}
-.sdesc{color:#5d6d84;font-size:13px;margin:8px 0 14px}
-h3{font-size:15px;margin:22px 0 9px;color:#9a3412}
-table{width:100%;border-collapse:collapse;font-size:13px}
-th,td{border:1px solid #e9e1d2;padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
-th{background:#fdf3e7;font-weight:600}
-thead{display:table-header-group}
-tbody tr:nth-child(even){background:#fbf7ee}
-tbody tr:hover{background:#fff7ed}
-.kpis{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
-.kpi{border:1px solid #e9e1d2;border-top:4px solid #f26a36;border-radius:16px;padding:14px 18px;min-width:158px;flex:1;background:#fffdf8;break-inside:avoid}
-.kpi:nth-child(2){border-top-color:#0f766e;background:#f6fcfb}
-.kpi:nth-child(3){border-top-color:#0369a1;background:#f5faff}
-.kpi:nth-child(4){border-top-color:#b45309;background:#fffcf3}
-.chart-card{border:1px solid #f3ecdd;background:#fffdf8;border-radius:18px;padding:18px 20px;margin:4px 0 6px;break-inside:avoid}
-.donut-wrap{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
-.donut{position:relative;width:170px;height:170px;flex:none;border-radius:50%}
-.donut::after{content:"";position:absolute;inset:27px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #f3ecdd}
-.donut-centre{position:absolute;inset:0;z-index:1;display:grid;place-content:center;text-align:center;padding:36px}
-.donut-centre b{display:block;font-size:21px;line-height:1.15;overflow-wrap:anywhere}
-.donut-centre span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#5d6d84;text-transform:uppercase;margin-top:2px}
-.legend{display:grid;gap:9px;flex:1 1 240px}
-.legend-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
-.legend-row i{width:13px;height:13px;flex:none;border-radius:4px;display:block}
-.legend-row span{color:#5d6d84}
-.legend-row strong{margin-left:auto;white-space:nowrap}
-.insight{display:flex;gap:12px;align-items:flex-start;border:1px solid #f3ecdd;background:#fbf9f4;border-radius:14px;padding:12px 15px;margin-bottom:9px;break-inside:avoid}
-.insight strong{display:block;font-size:14px}
-.insight p{margin:2px 0 0;color:#5d6d84;font-size:13px}
-.checklist{list-style:none;margin:0;padding:0;display:grid;gap:9px}
-.checklist li{display:flex;gap:11px;align-items:flex-start;border:1px solid #f3ecdd;background:#fbf9f4;border-radius:14px;padding:12px 15px;font-size:13.5px;break-inside:avoid}
-.checklist .box{width:17px;height:17px;flex:none;margin-top:1px;border:2px solid #fdba9b;border-radius:5px;background:#fff}
-.checklist .pill{margin-left:auto;flex:none}
-.kpi b{font-size:23px;display:block;line-height:1.15}
-.kpi span{color:#5d6d84;font-size:12px}
-.pill{border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;text-transform:capitalize;white-space:nowrap}
-.pill.ok{background:#dcfce7;color:#166534}.pill.bad{background:#fee2e2;color:#991b1b}
-.pill.wait{background:#fef3c7;color:#92400e}.pill.info{background:#dbeafe;color:#1e40af}
-.pill.neutral{background:#f6f1e7;color:#5d6d84}
-.bar-row{display:flex;align-items:center;gap:12px;padding:5px 0;font-size:13px}
-.bar-label{flex:0 1 240px;overflow-wrap:anywhere}
-.bar-track{flex:1;height:12px;background:#f6f1e7;border-radius:999px;overflow:hidden;min-width:60px}
-.bar-fill{display:block;height:100%;background:linear-gradient(90deg,#ea7c28,#f26a36);border-radius:999px}
-.bar-row strong{white-space:nowrap}
-.empty{color:#5d6d84;background:#fbf9f4;border:1px dashed #e9e1d2;border-radius:14px;padding:14px 16px;margin:0}
-.muted{color:#5d6d84}
-.page-break{break-before:page}
-.foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e9e1d2;color:#5d6d84;font-size:11.5px;padding:9px 46px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
-.note{margin-top:28px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
-@page{margin:14mm 12mm 18mm}
-@media print{body{background:#fff}.page{padding:0 0 54px;max-width:none}tr{break-inside:avoid}h2,h3{break-after:avoid}.kpis,.cover,.meta{break-inside:avoid}.rsec{break-inside:auto}}
-@media (max-width:640px){.page{padding:24px 18px 80px}.cover{flex-direction:column;text-align:center}h1{font-size:22px}.bar-label{flex-basis:130px}.donut{width:150px;height:150px;margin:0 auto}.donut-wrap{justify-content:center}.foot{padding:9px 18px}}
-</style></head><body><div class="page">
-<header class="cover">
-<img src="${window.location.origin}/dashboard-logo.png" alt="Swalekhani logo">
-<div>
-<div class="brand">Swalekhani · Super Admin</div>
-<h1>${esc(title)}</h1>
-<div class="sub">${esc(subtitle)} · Letters that get answers.</div>
-</div>
-</header>
-<div class="meta">
-<span>Generated <strong>${esc(stamp)}</strong></span>
-<span>Generated by <strong>${esc(generatedBy)}</strong></span>
-<span>Data <strong>loaded Super Admin records (caps below)</strong></span>
-<span>Estimates <strong>labelled as estimates</strong></span>
-</div>
-${body}
-<p class="note">Every number in this report comes from records loaded in Super Admin at generation time.
-Revenue and dues are estimates from plan prices and letter rates — confirm against payments actually received.
-Record caps in the loaded data: 500 user profiles, 300 tickets, 300 campaigns, 300 databases, 1,000 usage events, 1,000 email sends, 500 login records, 500 subscribers — totals beyond these caps are undercounted, so treat big totals as minimums.
-Empty sections mean no such data exists yet.</p>
-</div>
-<footer class="foot"><span>Swalekhani · ${esc(title)}</span><span>Generated ${esc(stamp)}</span><span>Swinfosystems LLP · swalekhani.swinfosystems.tech</span></footer>
-<script>window.onload=function(){var done=false;function go(){if(done)return;done=true;window.print()}var img=document.querySelector('.cover img');var imgReady=!img||img.complete?Promise.resolve():new Promise(function(r){img.onload=r;img.onerror=r});Promise.all([document.fonts?document.fonts.ready:Promise.resolve(),imgReady]).then(function(){setTimeout(go,150)});setTimeout(go,3000)}<\/script>
-</body></html>`);
-    win.document.close();
-    showToast(`${title} opened — use the print dialog to save as PDF.`);
+    try {
+      const { downloadReportPdf } = await import('./report-pdf');
+      await downloadReportPdf({
+        title,
+        subtitle,
+        generatedAt: stamp,
+        meta: [
+          `Generated by ${signedInEmail || 'Super Admin'}`,
+          'Data: loaded Super Admin records (caps below)',
+          'Estimates labelled as estimates',
+        ],
+        sections: [...sections, {
+          title: 'About this report',
+          notes: [
+            'Every number in this report comes from records loaded in Super Admin at generation time. Revenue and dues are estimates from plan prices and letter rates — confirm against payments actually received.',
+            'Record caps in the loaded data: 500 user profiles, 300 tickets, 300 campaigns, 300 databases, 1,000 usage events, 1,000 email sends, 500 login records, 500 subscribers — totals beyond these caps are undercounted, so treat big totals as minimums. Empty sections mean no such data exists yet.',
+          ],
+        }],
+        fileName: `swalekhani-${kind}-report-${now.toISOString().slice(0, 10)}.pdf`,
+      });
+      showToast(`${title} PDF downloaded.`);
+    } catch {
+      showToast('PDF could not be generated — try again. Nothing was changed.', true);
+    }
   }
 
   if (error && !data) {
@@ -2814,6 +2832,8 @@ Empty sections mean no such data exists yet.</p>
             {navItem('reports', 'Reports', I.fileText)}
             {navItem('revenue', 'Revenue', I.wallet, phase4?.overdueDues.length ?? 0)}
             {navItem('audit', 'AI Audit', I.shieldStar, phase4?.findings.length ?? 0)}
+            <div className="sa-group">GROWTH</div>
+            {navItem('marketing', 'Marketing', I.megaphone)}
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
@@ -3934,7 +3954,7 @@ Empty sections mean no such data exists yet.</p>
                           <button className="sa-btn sa-btn-outline" onClick={() => setDrawerUserId(u.id)}>
                             {I.eye} Open
                           </button>
-                          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`}>{I.mail} Email</a>
+                          <button type="button" className="sa-btn sa-btn-ghost" onClick={() => setEmailUser({ id: u.id, email: u.email, name: u.name })}>{I.mail} Email</button>
                           {u.profile.phone && (
                             <a className="sa-btn sa-btn-ghost" target="_blank" rel="noreferrer"
                               href={`https://wa.me/${(() => { const d = u.profile.phone.replace(/\D/g, ''); return d.length === 10 ? `91${d}` : d; })()}`}>
@@ -4977,6 +4997,28 @@ Empty sections mean no such data exists yet.</p>
               </>
               );
             })()}
+
+            {section === 'marketing' && (
+              <MarketingSection
+                users={marketingUsers}
+                pushDevices={data.pushSubscriptions.length}
+                smtpReady={Boolean(data.audienceConfig?.smtpConfigured)}
+                smtpFrom={data.audienceConfig?.smtpFrom ?? ''}
+                onAi={aiEmailDraftFor}
+                onSendSegment={(segment, userIds, subject, body) =>
+                  act({ action: 'marketing-send', segment, userIds, subject, text: body }, 'marketing-send')}
+                onPushBroadcast={(title, text, url) =>
+                  act({ action: 'push-broadcast', title, text, url }, 'marketing-push')}
+                history={(data.marketingSends ?? []).map((r) => ({
+                  segment: String(r.segment || ''), subject: String(r.subject || ''),
+                  recipient_count: Number(r.recipient_count || 0),
+                  sent_count: Number(r.sent_count || 0),
+                  failed_count: Number(r.failed_count || 0),
+                  created_at: r.created_at, kind: String(r.kind || ''),
+                }))}
+                showToast={showToast}
+              />
+            )}
 
             {section === 'site' && (
               <>
@@ -6216,9 +6258,27 @@ Empty sections mean no such data exists yet.</p>
             askConfirm={askConfirm}
             askDelete={askDelete}
             onClose={() => setDrawerUserId(null)}
+            onEmail={() => setEmailUser({ id: u.id, email: u.email, name: u.name })}
           />
         );
       })()}
+
+      {emailUser && (
+        <EmailComposerModal
+          open
+          title={`Email ${emailUser.name || emailUser.email}`}
+          toLabel={emailUser.email}
+          onClose={() => setEmailUser(null)}
+          onAi={(prompt, subject, body) => aiEmailDraftFor(
+            `${prompt} (This is a personal email from the Swalekhani team to one account holder, ${emailUser.email}.)`,
+            subject, body)}
+          onSend={(subject, body) =>
+            act({ action: 'send-user-email', userId: emailUser.id, subject, text: body },
+              `send-user-email-${emailUser.id}`)}
+          sendLabel="Send email"
+          confirmText={`Send this email to ${emailUser.email} from the Swalekhani sender? This cannot be unsent.`}
+        />
+      )}
 
       {confirm && (
         <div className="sa-overlay" onClick={() => setConfirm(null)}>
@@ -6273,7 +6333,7 @@ interface DrawerUser {
   planNote: string; teamCount: number;
 }
 
-function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }: {
+function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, onEmail }: {
   user: DrawerUser;
   data: Data;
   busy: string;
@@ -6282,6 +6342,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
     run: () => Promise<unknown> | unknown) => void;
   askDelete: (table: string, id: unknown, label: string, extra?: string) => void;
   onClose: () => void;
+  onEmail: () => void;
 }) {
   const [form, setForm] = useState(u.profile);
   const [grantCustom, setGrantCustom] = useState('');
@@ -6341,10 +6402,10 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
               <span className="sa-pill neutral">{u.provider} sign-in</span>
             </div>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
-              <a className="sa-btn sa-btn-outline" href={`mailto:${u.email}`}
-                style={{ textDecoration: 'none', padding: '8px 14px', minHeight: 40 }}>
+              <button type="button" className="sa-btn sa-btn-outline" onClick={onEmail}
+                style={{ padding: '8px 14px', minHeight: 40 }}>
                 {I.mail} Email
-              </a>
+              </button>
               {u.profile.phone && (
                 <a className="sa-btn sa-btn-ghost" target="_blank" rel="noreferrer"
                   href={`https://wa.me/${(() => { const digits = u.profile.phone.replace(/\D/g, ''); return digits.length === 10 ? `91${digits}` : digits; })()}`}
@@ -6708,9 +6769,9 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           <div className="sa-sec-label">Actions</div>
         {sectionTitle('Contact, plan & suspension', undefined, I.shieldStar)}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`} style={{ textDecoration: 'none' }}>
+          <button type="button" className="sa-btn sa-btn-ghost" onClick={onEmail}>
             {I.mail} Email user
-          </a>
+          </button>
           {u.profile.phone && (
             <>
               <a className="sa-btn sa-btn-ghost" href={`tel:${u.profile.phone.replace(/[^\d+]/g, '')}`} style={{ textDecoration: 'none' }}>

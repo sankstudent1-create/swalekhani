@@ -8,6 +8,7 @@ import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
   IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat, IconX,
+  IconUpload, IconDownload,
 } from '../icons';
 import { BrandLogo } from '../logo';
 import Link from 'next/link';
@@ -15,9 +16,12 @@ import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts
 import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
+type Priority = 'low' | 'normal' | 'high' | 'urgent';
+
 interface Ticket {
   id: string;
   category: string;
+  priority?: string;
   subject: string;
   message: string;
   status: string;
@@ -32,6 +36,79 @@ interface TicketMessage {
   sender_email: string;
   body: string;
   created_at: string;
+}
+
+interface TicketAttachment {
+  id: string;
+  ticket_id: string;
+  message_id: string | null;
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  data_base64: string;
+  created_at: string;
+}
+interface PendingFile {
+  file_name: string;
+  mime_type: string;
+  size_bytes: number;
+  data_base64: string;
+}
+
+const PRIORITIES: { value: Priority; label: string; pill: string }[] = [
+  { value: 'low', label: 'Low', pill: 'pillInfo' },
+  { value: 'normal', label: 'Normal', pill: 'pillNeutral' },
+  { value: 'high', label: 'High', pill: 'pillWarning' },
+  { value: 'urgent', label: 'Urgent', pill: 'pillDanger' },
+];
+const priorityOf = (t: Ticket): Priority =>
+  (PRIORITIES.some((x) => x.value === t.priority) ? t.priority : 'normal') as Priority;
+const priorityMeta = (t: Ticket) => PRIORITIES.find((x) => x.value === priorityOf(t))!;
+const PRIORITY_RANK: Record<Priority, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+
+const MAX_ATTACH_BYTES = 512 * 1024;
+const ATTACH_TYPES = ['image/png', 'image/jpeg', 'image/webp', 'image/gif', 'application/pdf'];
+const fmtSize = (n: number) =>
+  n >= 1024 * 1024 ? `${(n / (1024 * 1024)).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+
+/** Validate + read one attachment (image/PDF, max 512 KB). Toasts and
+ *  returns null on any problem so the ticket itself can still send. */
+async function readAttachment(file: File): Promise<PendingFile | null> {
+  if (!ATTACH_TYPES.includes(file.type)) {
+    toast(`“${file.name}” is not supported — attach a PNG, JPG, WebP, GIF or PDF.`, true);
+    return null;
+  }
+  if (file.size === 0) {
+    toast(`“${file.name}” is empty — please choose another file.`, true);
+    return null;
+  }
+  if (file.size > MAX_ATTACH_BYTES) {
+    toast(
+      `“${file.name}” is ${fmtSize(file.size)} — attachments must be 512 KB or smaller. ` +
+        'Please compress it or take a smaller screenshot.',
+      true
+    );
+    return null;
+  }
+  try {
+    const dataUrl = await new Promise<string>((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result || ''));
+      r.onerror = () => reject(new Error('read failed'));
+      r.readAsDataURL(file);
+    });
+    const data_base64 = dataUrl.split(',')[1] || '';
+    if (!data_base64) throw new Error('empty');
+    return {
+      file_name: file.name.slice(0, 180),
+      mime_type: file.type,
+      size_bytes: file.size,
+      data_base64,
+    };
+  } catch {
+    toast(`Could not read “${file.name}” — please try again.`, true);
+    return null;
+  }
 }
 
 const CATEGORIES: { value: string; label: string }[] = [
@@ -78,7 +155,14 @@ export default function SupportPage() {
   const [openTicket, setOpenTicket] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [replyBusy, setReplyBusy] = useState(false);
-  const [form, setForm] = useState({ category: 'general', subject: '', message: '' });
+  const [form, setForm] = useState<{ category: string; subject: string; message: string; priority: Priority }>(
+    { category: 'general', subject: '', message: '', priority: 'normal' }
+  );
+  const [attachments, setAttachments] = useState<TicketAttachment[]>([]);
+  const [newAttachment, setNewAttachment] = useState<PendingFile | null>(null);
+  const [replyAttachment, setReplyAttachment] = useState<PendingFile | null>(null);
+  const [priorityFilter, setPriorityFilter] = useState<'all' | Priority>('all');
+  const [urgentFirst, setUrgentFirst] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -132,10 +216,47 @@ export default function SupportPage() {
       setThreadReady(true);
       setMessages((msgs as TicketMessage[]) ?? []);
     }
+    // Attachments (tolerant: [] until dashboard-phase7-support.sql runs).
+    const { data: atts, error: attErr } = await supabase
+      .from('cd_ticket_attachments')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200);
+    setAttachments(attErr ? [] : (((atts as TicketAttachment[]) ?? []).reverse()));
   }, []);
 
+  /** Save one attachment; false (never throws) when the phase-7
+   *  migration has not run yet, so the ticket/reply still counts. */
+  const saveAttachment = useCallback(
+    async (
+      userId: string,
+      ticketId: string,
+      messageId: string | null,
+      file: PendingFile
+    ): Promise<boolean> => {
+      const { data, error: err } = await getDashboardClient()
+        .from('cd_ticket_attachments')
+        .insert({
+          ticket_id: ticketId,
+          message_id: messageId,
+          user_id: userId,
+          file_name: file.file_name,
+          mime_type: file.mime_type,
+          size_bytes: file.size_bytes,
+          data_base64: file.data_base64,
+        })
+        .select('*')
+        .single();
+      if (err || !data) return false;
+      setAttachments((prev) => [...prev, data as TicketAttachment]);
+      return true;
+    },
+    []
+  );
+
   async function sendReply(ticket: Ticket) {
-    const body = replyDraft.trim();
+    const attachment = replyAttachment;
+    const body = replyDraft.trim() || (attachment ? `Attachment: ${attachment.file_name}` : '');
     if (!body || replyBusy) return;
     setReplyBusy(true);
     // Optimistic: show the message instantly, sync in background.
@@ -155,29 +276,46 @@ export default function SupportPage() {
       prev.map((x) => (x.id === ticket.id ? { ...x, status: 'open' } : x))
     );
     setReplyDraft('');
+    setReplyAttachment(null);
     try {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
-      const { error: err } = await supabase.from('cd_ticket_messages').insert({
-        ticket_id: ticket.id,
-        user_id: auth.user.id,
-        sender_type: 'user',
-        sender_email: auth.user.email || '',
-        body,
-      });
+      const { data: createdMsg, error: err } = await supabase
+        .from('cd_ticket_messages')
+        .insert({
+          ticket_id: ticket.id,
+          user_id: auth.user.id,
+          sender_type: 'user',
+          sender_email: auth.user.email || '',
+          body,
+        })
+        .select('*')
+        .single();
       if (err) throw err;
+      let attachmentSaved = true;
+      if (attachment) {
+        attachmentSaved = await saveAttachment(
+          auth.user.id, ticket.id, (createdMsg as TicketMessage | null)?.id ?? null, attachment
+        );
+      }
       // Replying always reopens — follow-up goes back to team queue.
       supabase
         .from('cd_support_tickets')
         .update({ status: 'open', updated_at: new Date().toISOString() })
         .eq('id', ticket.id)
         .then(() => undefined, () => undefined);
-      toast('Reply sent. The SWInfoSystems team will answer here.');
+      toast(
+        attachment && !attachmentSaved
+          ? 'Reply sent, but the attachment could not be saved yet — attachments switch on after a pending update. Please mention the file in your reply.'
+          : 'Reply sent. The SWInfoSystems team will answer here.',
+        Boolean(attachment && !attachmentSaved)
+      );
       load(); // background sync, do not block the UI
     } catch (err) {
       setMessages((prev) => prev.filter((m) => m.id !== tempId));
-      setReplyDraft(body);
+      setReplyDraft(replyDraft.trim() ? body : '');
+      setReplyAttachment(attachment);
       toast(humanError(err, 'Reply could not be sent. Please try again.'), true);
     } finally {
       setReplyBusy(false);
@@ -219,20 +357,53 @@ export default function SupportPage() {
       const supabase = getDashboardClient();
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) throw new Error('Please log in again.');
-      const { data: created, error: err } = await supabase
+      const base = {
+        user_id: auth.user.id,
+        category: form.category,
+        subject: form.subject.trim(),
+        message: form.message.trim(),
+      };
+      let { data: created, error: err } = await supabase
         .from('cd_support_tickets')
-        .insert({
-          user_id: auth.user.id,
-          category: form.category,
-          subject: form.subject.trim(),
-          message: form.message.trim(),
-        })
+        .insert({ ...base, priority: form.priority })
         .select('*')
         .single();
+      let prioritySaved = !err;
+      // Tolerant: priority column arrives with dashboard-phase7-support.sql
+      // (or the overhaul migration). Until then, send without it.
+      if (err && /priority|schema cache|column/i.test(String(err.message || ''))) {
+        ({ data: created, error: err } = await supabase
+          .from('cd_support_tickets')
+          .insert(base)
+          .select('*')
+          .single());
+        prioritySaved = false;
+      }
       if (err) throw err;
-      if (created) setTickets((prev) => [created as Ticket, ...prev]);
-      setForm({ category: 'general', subject: '', message: '' });
-      toast('Ticket sent. The SWInfoSystems team will reply here.');
+      const ticketRow = created as Ticket | null;
+      if (ticketRow) {
+        setTickets((prev) => [
+          { ...ticketRow, priority: ticketRow.priority ?? form.priority },
+          ...prev,
+        ]);
+      }
+      let attachmentSaved = true;
+      if (newAttachment && ticketRow) {
+        attachmentSaved = await saveAttachment(auth.user.id, ticketRow.id, null, newAttachment);
+      }
+      setForm({ category: 'general', subject: '', message: '', priority: 'normal' });
+      setNewAttachment(null);
+      const notes: string[] = [];
+      if (!prioritySaved && form.priority !== 'normal')
+        notes.push('priority could not be saved yet');
+      if (newAttachment && !attachmentSaved)
+        notes.push('the attachment could not be saved yet');
+      toast(
+        notes.length
+          ? `Ticket sent, but ${notes.join(' and ')} — that switches on after a pending update. The team still has your message.`
+          : 'Ticket sent. The SWInfoSystems team will reply here.',
+        notes.length > 0
+      );
       load();
     } catch (err) {
       toast(humanError(err, 'Could not send ticket.'), true);
@@ -262,21 +433,116 @@ export default function SupportPage() {
     myInitial
   );
   const threadOf = (t: Ticket) => messages.filter((m) => m.ticket_id === t.id);
+  const attachmentsOf = (t: Ticket) => attachments.filter((a) => a.ticket_id === t.id);
+  const renderAttachments = (list: TicketAttachment[]) =>
+    list.length === 0 ? null : (
+      <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
+        {list.map((a) => {
+          const href = `data:${a.mime_type};base64,${a.data_base64}`;
+          const isImage = a.mime_type.startsWith('image/');
+          return (
+            <div
+              key={a.id}
+              style={{
+                display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
+                background: 'var(--cd-surface)', border: '1px solid var(--cd-border)',
+                borderRadius: 12, padding: '8px 10px', color: 'var(--cd-text)',
+              }}
+            >
+              {isImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={href}
+                  alt={a.file_name}
+                  style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 9, flexShrink: 0 }}
+                />
+              ) : (
+                <span className={`${styles.pill} ${styles.pillDanger}`} style={{ flexShrink: 0 }}>PDF</span>
+              )}
+              <span style={{ flex: 1, minWidth: 'min(140px, 100%)' }}>
+                <strong style={{ display: 'block', fontSize: 13, overflowWrap: 'anywhere' }}>{a.file_name}</strong>
+                <span className={styles.muted} style={{ fontSize: 12 }}>{fmtSize(a.size_bytes)}</span>
+              </span>
+              <a
+                href={href}
+                download={a.file_name}
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                style={{ display: 'inline-flex', alignItems: 'center', gap: 6, textDecoration: 'none' }}
+              >
+                <IconDownload size={14} /> Download
+              </a>
+            </div>
+          );
+        })}
+      </div>
+    );
+  const attachmentPicker = (
+    pending: PendingFile | null,
+    setPending: (f: PendingFile | null) => void,
+    label: string
+  ) => (
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+      <label
+        className={`${styles.btnGhost} ${styles.btnSmall}`}
+        style={{ display: 'inline-flex', alignItems: 'center', gap: 7, cursor: 'pointer', minHeight: 42 }}
+      >
+        <IconUpload size={15} /> {pending ? 'Replace file' : label}
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,image/gif,application/pdf"
+          aria-label={label}
+          style={{ display: 'none' }}
+          onChange={async (e) => {
+            const file = e.target.files?.[0];
+            e.target.value = '';
+            if (!file) return;
+            const read = await readAttachment(file);
+            if (read) setPending(read);
+          }}
+        />
+      </label>
+      {pending ? (
+        <span style={{ display: 'inline-flex', gap: 7, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
+          <strong style={{ overflowWrap: 'anywhere' }}>{pending.file_name}</strong>
+          <span className={styles.muted}>{fmtSize(pending.size_bytes)}</span>
+          <button
+            type="button"
+            className={`${styles.btnGhost} ${styles.btnSmall}`}
+            onClick={() => setPending(null)}
+          >
+            Remove
+          </button>
+        </span>
+      ) : (
+        <span className={styles.muted} style={{ fontSize: 12.5 }}>
+          Screenshot or PDF, up to 512 KB.
+        </span>
+      )}
+    </div>
+  );
   const isUnread = (t: Ticket) => {
     const thread = threadOf(t);
     const lastAdmin = [...thread].reverse().find((m) => m.sender_type === 'admin');
     if (lastAdmin) return !seen[t.id] || lastAdmin.created_at > seen[t.id];
     return t.status === 'answered' && !seen[t.id];
   };
-  const visibleTickets = tickets.filter((t) => {
+  const visibleTickets = tickets
+    .filter((t) => {
+    if (priorityFilter !== 'all' && priorityOf(t) !== priorityFilter) return false;
     if (filter === 'open' && t.status !== 'open') return false;
     if (filter === 'answered' && t.status !== 'answered') return false;
     if (filter === 'closed' && !['closed', 'approved', 'rejected'].includes(t.status)) return false;
     const q = query.trim().toLowerCase();
-    if (q && !`${t.subject} ${t.message} ${categoryLabel(t.category)}`.toLowerCase().includes(q))
+    if (q && !`${t.subject} ${t.message} ${categoryLabel(t.category)} ${priorityOf(t)}`.toLowerCase().includes(q))
       return false;
     return true;
-  });
+    })
+    .sort((a, b) =>
+      urgentFirst
+        ? PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)] ||
+          b.created_at.localeCompare(a.created_at)
+        : b.created_at.localeCompare(a.created_at)
+    );
   const unreadCount = tickets.filter(isUnread).length;
   const openCount = tickets.filter((t) => t.status === 'open').length;
 
@@ -375,6 +641,30 @@ export default function SupportPage() {
               placeholder="What happened? What did you expect?"
             />
           </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Priority</label>
+            <div className={styles.categoryChips} role="radiogroup" aria-label="Ticket priority">
+              {PRIORITIES.map((pr) => (
+                <button
+                  key={pr.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={form.priority === pr.value}
+                  className={`${styles.categoryChip} ${form.priority === pr.value ? styles.categoryChipActive : ''}`}
+                  onClick={() => setForm({ ...form, priority: pr.value })}
+                >
+                  {pr.label}
+                </button>
+              ))}
+            </div>
+            <p className={styles.muted} style={{ margin: '7px 0 0', fontSize: 12.5 }}>
+              Urgent is for work that is fully stopped — the team sees urgent tickets first.
+            </p>
+          </div>
+          <div className={styles.field}>
+            <label className={styles.label}>Attachment (optional)</label>
+            {attachmentPicker(newAttachment, setNewAttachment, 'Attach screenshot / PDF')}
+          </div>
           <button className={styles.btn} disabled={busy}>
             <IconLifeBuoy size={16} /> {busy ? 'Sending…' : 'Send ticket'}
           </button>
@@ -415,6 +705,37 @@ export default function SupportPage() {
                 {label}
               </button>
             ))}
+          </div>
+          <div className={styles.filterChips} role="group" aria-label="Filter by priority">
+            {(
+              [
+                ['all', 'All priorities'],
+                ['urgent', 'Urgent'],
+                ['high', 'High'],
+                ['normal', 'Normal'],
+                ['low', 'Low'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={priorityFilter === value}
+                className={`${styles.filterChip} ${priorityFilter === value ? styles.filterChipOn : ''}`}
+                onClick={() => setPriorityFilter(value)}
+              >
+                {label}
+                {value !== 'all' &&
+                  ` (${tickets.filter((t) => priorityOf(t) === value).length})`}
+              </button>
+            ))}
+            <button
+              type="button"
+              aria-pressed={urgentFirst}
+              className={`${styles.filterChip} ${urgentFirst ? styles.filterChipOn : ''}`}
+              onClick={() => setUrgentFirst((v) => !v)}
+            >
+              Urgent first
+            </button>
           </div>
           <div className={styles.field}>
             <input
@@ -477,6 +798,14 @@ export default function SupportPage() {
                       <span className={`${styles.pill} ${styles.pillNeutral}`}>
                         {categoryLabel(t.category)}
                       </span>
+                      <span className={`${styles.pill} ${styles[priorityMeta(t).pill]}`}>
+                        {priorityMeta(t).label} priority
+                      </span>
+                      {attachmentsOf(t).length > 0 && (
+                        <span className={`${styles.pill} ${styles.pillInfo}`}>
+                          {attachmentsOf(t).length} attachment{attachmentsOf(t).length === 1 ? '' : 's'}
+                        </span>
+                      )}
                       {unread && (
                         <span className={`${styles.pill} ${styles.pillDanger}`}>team replied</span>
                       )}
@@ -494,6 +823,7 @@ export default function SupportPage() {
                     onClick={() => {
                       setOpenTicket(t.id);
                       setReplyDraft('');
+                      setReplyAttachment(null);
                       setEditDraft(null);
                       markSeen(t.id);
                     }}
@@ -551,6 +881,14 @@ export default function SupportPage() {
                       {t.status === 'answered' ? 'replied' : t.status}
                     </span>
                     <span className={`${styles.pill} ${styles.pillNeutral}`}>{categoryLabel(t.category)}</span>
+                    <span className={`${styles.pill} ${styles[priorityMeta(t).pill]}`}>
+                      {priorityMeta(t).label} priority
+                    </span>
+                    {attachmentsOf(t).length > 0 && (
+                      <span className={`${styles.pill} ${styles.pillInfo}`}>
+                        {attachmentsOf(t).length} attachment{attachmentsOf(t).length === 1 ? '' : 's'}
+                      </span>
+                    )}
                     <span className={`${styles.pill} ${styles.pillNeutral}`}>Raised {fmtDate(t.created_at)}</span>
                   </div>
                 </div>
@@ -571,6 +909,7 @@ export default function SupportPage() {
                         <span className={styles.chatAvatar} aria-hidden="true">{myAvatar}</span>
                         <div className={`${styles.chatBubble} ${styles.chatBubbleMine}`}>
                           {t.message}
+                          {renderAttachments(attachmentsOf(t).filter((a) => !a.message_id))}
                           <small className={styles.chatMeta}>
                             You · {fmtDateTime(t.created_at)} · first message
                           </small>
@@ -593,6 +932,7 @@ export default function SupportPage() {
                               className={`${styles.chatBubble} ${mine ? styles.chatBubbleMine : styles.chatBubbleTheirs}`}
                             >
                               {m.body}
+                              {renderAttachments(attachmentsOf(t).filter((a) => a.message_id === m.id))}
                               <small className={styles.chatMeta}>
                                 {mine ? 'You' : 'SWInfoSystems team'} · {fmtDateTime(m.created_at)} ({relTime(m.created_at)})
                               </small>
@@ -712,6 +1052,8 @@ export default function SupportPage() {
                       </div>
                     )}
                     {threadReady ? (
+                      <div style={{ position: 'sticky', bottom: 0, background: 'var(--cd-surface)', paddingTop: 8, display: 'grid', gap: 8 }}>
+                      {attachmentPicker(replyAttachment, setReplyAttachment, 'Attach screenshot / PDF')}
                       <div className={styles.convoReply}>
                         <textarea
                           className={styles.textarea}
@@ -725,11 +1067,12 @@ export default function SupportPage() {
                         <button
                           type="button"
                           className={styles.btn}
-                          disabled={replyBusy || !replyDraft.trim()}
+                          disabled={replyBusy || (!replyDraft.trim() && !replyAttachment)}
                           onClick={() => sendReply(t)}
                         >
                           <IconSend size={15} /> {replyBusy ? 'Sending…' : 'Send reply'}
                         </button>
+                      </div>
                       </div>
                     ) : (
                       <p className={styles.muted} style={{ margin: 0 }}>

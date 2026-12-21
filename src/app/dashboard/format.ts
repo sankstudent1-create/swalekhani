@@ -40,5 +40,6 @@ export function statusPill(status: string | null | undefined): string {
     return 'pillSuccess';
   if (['failed', 'rejected', 'error', 'bounced', 'suspended'].includes(s)) return 'pillDanger';
   if (['open', 'pending', 'answered', 'draft', 'queued', 'sending'].includes(s)) return 'pillWarning';
+  if (['scheduled', 'ready', 'ready_to_print'].includes(s)) return 'pillInfo';
   return 'pillNeutral';
 }

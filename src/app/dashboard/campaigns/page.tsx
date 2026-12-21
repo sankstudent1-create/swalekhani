@@ -13,6 +13,7 @@ import {
   dashboardApi,
   getDashboardClient,
   fetchLetterBalance,
+  isMissingColumnError,
   logUsage,
   type LetterBalance,
   mergeFields,
@@ -35,7 +36,7 @@ import {
 } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 import { BrandLogo } from '../logo';
-import { fmtDate, statusPill } from '../format';
+import { fmtDate, fmtDateTime, statusPill } from '../format';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
   {
@@ -106,6 +107,18 @@ interface EmailJob {
   remaining: number;
 }
 
+/** ISO timestamp → value for <input type="datetime-local"> (local time). */
+function toLocalInputValue(iso: string | null | undefined): string {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+const scheduleChannelLabel = (c: Campaign) =>
+  c.schedule_channel === 'print' ? 'Print' : 'Email';
+
 function CampaignBuilder() {
   const params = useSearchParams();
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
@@ -122,6 +135,9 @@ function CampaignBuilder() {
   const [previewTab, setPreviewTab] = useState<'pdf' | 'email' | 'whatsapp'>('pdf');
   const [step, setStep] = useState(1);
   const [attachPdf, setAttachPdf] = useState(false);
+  // Phase 8 scheduling (12b): datetime-local value + channel.
+  const [scheduleAt, setScheduleAt] = useState('');
+  const [scheduleChannel, setScheduleChannel] = useState<'email' | 'print'>('email');
   const [letterLang, setLetterLang] = useState<'en' | 'hi' | 'mr'>('en');
   const [templates, setTemplates] = useState<LetterTemplate[]>([]);
   const [templateName, setTemplateName] = useState('');
@@ -228,6 +244,10 @@ function CampaignBuilder() {
     setProfileId(c.comm_profile_id ?? '');
     setDatabaseId(c.database_id ?? '');
     setFilters(c.filters ?? []);
+    setScheduleAt(toLocalInputValue(c.scheduled_at));
+    setScheduleChannel(c.schedule_channel === 'print' ? 'print' : 'email');
+    if (c.schedule_lang === 'hi' || c.schedule_lang === 'mr' || c.schedule_lang === 'en')
+      setLetterLang(c.schedule_lang);
     setPreviewIdx(0);
     setStep(1); // opening a campaign always shows Step 1 first
   }
@@ -240,6 +260,8 @@ function CampaignBuilder() {
     setSubject('');
     setBody('');
     setFilters([]);
+    setScheduleAt('');
+    setScheduleChannel('email');
     setPreviewIdx(0);
     setNotice('');
     setStep(1);
@@ -306,11 +328,19 @@ function CampaignBuilder() {
     });
   }
 
-  async function save(status = 'draft'): Promise<string | null> {
+  /** Save the wizard. `extra` carries phase-8 schedule fields.
+   *  Tolerant until dashboard-phase8-features.sql runs: clearing a
+   *  schedule (extra with scheduled_at null) retries without the new
+   *  columns, but SETTING a schedule fails loudly — silently saving
+   *  it as a plain draft would promise a send that never happens. */
+  async function save(
+    status = 'draft',
+    extra?: Record<string, unknown>
+  ): Promise<string | null> {
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) throw new Error('Please log in again.');
-    const payload = {
+    const payload: Record<string, unknown> = {
       user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
       name: name.trim() || 'Untitled campaign',
       subject,
@@ -321,43 +351,165 @@ function CampaignBuilder() {
       status,
       recipient_count: recipients.length,
       updated_at: new Date().toISOString(),
+      ...(extra ?? {}),
     };
-    if (campaignId) {
-      const { data: updated, error: err } = await supabase
+    async function attempt(body: Record<string, unknown>): Promise<string> {
+      if (campaignId) {
+        const { data: updated, error: err } = await supabase
+          .from('cd_campaigns')
+          .update(body)
+          .eq('id', campaignId)
+          .select('id');
+        if (err) throw err;
+        if (!updated?.length) throw new Error('Campaign not found — it may have been deleted.');
+        return campaignId;
+      }
+      const { data, error: err } = await supabase
         .from('cd_campaigns')
-        .update(payload)
-        .eq('id', campaignId)
-        .select('id');
+        .insert(body)
+        .select('id')
+        .single();
       if (err) throw err;
-      if (!updated?.length) throw new Error('Campaign not found — it may have been deleted.');
-      return campaignId;
+      setCampaignId(data.id);
+      await logUsage('campaign_created');
+      return data.id;
     }
-    const { data, error: err } = await supabase
-      .from('cd_campaigns')
-      .insert(payload)
-      .select('id')
-      .single();
-    if (err) throw err;
-    setCampaignId(data.id);
-    await logUsage('campaign_created');
-    return data.id;
+    try {
+      return await attempt(payload);
+    } catch (err) {
+      if (!isMissingColumnError(err) || !extra) throw err;
+      if (extra.scheduled_at) {
+        throw new Error(
+          'Scheduling needs the one-time database update (dashboard-phase8-features.sql) — ask the admin to run it, then schedule again. Nothing was scheduled.'
+        );
+      }
+      const retry = { ...payload };
+      for (const col of ['scheduled_at', 'schedule_channel', 'schedule_note', 'schedule_lang'])
+        delete retry[col];
+      return attempt(retry);
+    }
   }
 
   async function onSave() {
     setBusy('save');
     setError('');
     try {
-      await save();
-      setNotice('Campaign saved.');
-      toast('Campaign saved');
-      const { data } = await getDashboardClient()
-        .from('cd_campaigns')
-        .select('*')
-        .order('updated_at', { ascending: false });
-      setCampaigns((data as Campaign[]) ?? []);
+      // Saving a scheduled campaign must not silently un-schedule it:
+      // keep status + schedule (with any date/channel edits from
+      // Step 3). Cancel schedule is the explicit way out.
+      const current = campaigns.find((c) => c.id === campaignId);
+      if (current?.status === 'scheduled') {
+        await save('scheduled', {
+          scheduled_at: scheduleAt
+            ? new Date(scheduleAt).toISOString()
+            : current.scheduled_at ?? null,
+          schedule_channel: scheduleChannel,
+          schedule_lang: letterLang,
+        });
+        setNotice('Campaign saved — it stays scheduled. Use “Cancel schedule” in My campaigns to stop it.');
+        toast('Campaign saved — still scheduled');
+      } else {
+        await save();
+        setNotice('Campaign saved.');
+        toast('Campaign saved');
+      }
+      await refreshCampaigns();
     } catch (err) {
       setError(humanError(err, 'Could not save the campaign.'));
       toast(humanError(err, 'Could not save the campaign.'), true);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /** Phase 8 (12b): schedule this campaign. The daily server cron
+   *  (09:00 IST, Vercel Hobby limit) emails it at the first run
+   *  after the chosen time, or marks it ready_to_print. */
+  async function scheduleCampaign() {
+    if (!db || recipients.length === 0) {
+      setError('Choose a database and make sure at least one person matches your filters.');
+      toast('Choose a database with matching people first', true);
+      return;
+    }
+    if (!body.trim()) {
+      setError('Write the letter first.');
+      toast('Write the letter first', true);
+      return;
+    }
+    const when = scheduleAt ? new Date(scheduleAt) : null;
+    if (!when || Number.isNaN(when.getTime())) {
+      setError('Pick the date and time for this campaign.');
+      toast('Pick a date and time first', true);
+      return;
+    }
+    if (when.getTime() <= Date.now()) {
+      setError('That time is already past. Pick a future date and time.');
+      toast('Pick a future date and time', true);
+      return;
+    }
+    if (scheduleChannel === 'email') {
+      if (emailWhatsappLocked) { lockedFeature('Scheduled email'); return; }
+      if (!emailColumn || emailable.length === 0) {
+        setError('No selected person has a valid email address, so an email schedule would send nothing. Check the email column, or schedule for Print.');
+        toast('No valid email addresses in the selected people', true);
+        return;
+      }
+    }
+    setBusy('schedule');
+    setError('');
+    try {
+      await save('scheduled', {
+        scheduled_at: when.toISOString(),
+        schedule_channel: scheduleChannel,
+        schedule_lang: letterLang,
+        schedule_note: '',
+      });
+      await refreshCampaigns();
+      const label =
+        scheduleChannel === 'email'
+          ? `Scheduled: ${emailable.length} email letter${emailable.length === 1 ? '' : 's'} for ${fmtDateTime(when)} — sent at the next daily server run (9:00 am IST) after that time.`
+          : `Scheduled for print on ${fmtDateTime(when)} — it will be marked “Ready to print” at the next daily server run (9:00 am IST) after that time. Open it here and print.`;
+      setNotice(label);
+      toast('Campaign scheduled');
+    } catch (err) {
+      setError(humanError(err, 'Could not schedule the campaign.'));
+      toast(humanError(err, 'Could not schedule the campaign.'), true);
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /** Cancel a schedule: back to draft, schedule fields cleared. */
+  async function cancelSchedule(c: Campaign) {
+    if (busy) return;
+    setBusy(`cancel-schedule-${c.id}`);
+    try {
+      let { data: updated, error: err } = await getDashboardClient()
+        .from('cd_campaigns')
+        .update({
+          status: 'draft',
+          scheduled_at: null,
+          schedule_channel: null,
+          schedule_note: '',
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', c.id)
+        .select('id');
+      if (err && isMissingColumnError(err)) {
+        ({ data: updated, error: err } = await getDashboardClient()
+          .from('cd_campaigns')
+          .update({ status: 'draft', updated_at: new Date().toISOString() })
+          .eq('id', c.id)
+          .select('id'));
+      }
+      if (err) throw err;
+      if (!updated?.length)
+        throw new Error('Your role does not allow changing this campaign — the schedule is still active.');
+      if (campaignId === c.id) setScheduleAt('');
+      toast(`Schedule cancelled — “${c.name}” is a draft again. Nothing will be sent.`);
+      await refreshCampaigns();
+    } catch (err) {
+      toast(humanError(err, 'Could not cancel the schedule.'), true);
     } finally {
       setBusy('');
     }
@@ -656,7 +808,8 @@ function CampaignBuilder() {
     setBusy(mode);
     setError('');
     try {
-      await save('ready');
+      // Printing/emailing now supersedes any schedule.
+      await save('ready', { scheduled_at: null, schedule_channel: null, schedule_note: '' });
       const { buildCampaignPdf } = await import('@/lib/dashboard/pdf');
       const blob = await buildCampaignPdf({
         subject, body, profile, recipients,
@@ -794,7 +947,7 @@ function CampaignBuilder() {
     const failedLetters: EmailLetter[] = [];
     let stopped = false;
     try {
-      const id = await save('ready');
+      const id = await save('ready', { scheduled_at: null, schedule_channel: null, schedule_note: '' });
       setEmailJob((j) => (j ? { ...j, phase: 'sending', minimised: false } : j));
       for (let ci = 0; ci < chunks.length; ci++) {
         if (emailRunRef.current.doneChunks.has(ci)) continue;
@@ -1120,7 +1273,14 @@ function CampaignBuilder() {
                                   <IconChevronDown size={16} />
                                 </span>
                                 <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{c.name}</strong>
-                                <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>{c.status}</span>
+                                <span className={`${styles.pill} ${styles[statusPill(c.status)]}`}>
+                                  {c.status === 'ready_to_print' ? 'ready to print' : c.status}
+                                </span>
+                                {c.status === 'scheduled' && c.scheduled_at && (
+                                  <span className={`${styles.pill} ${styles.pillInfo}`}>
+                                    {scheduleChannelLabel(c)} · {fmtDateTime(c.scheduled_at)}
+                                  </span>
+                                )}
                                 <span className={styles.muted} style={{ fontSize: 12 }}>
                                   {c.recipient_count} recipient{c.recipient_count === 1 ? '' : 's'} · {fmtDate(c.updated_at || c.created_at)}
                                 </span>
@@ -1137,6 +1297,22 @@ function CampaignBuilder() {
                                     Database: {cdb ? cdb.name : 'not attached'} · Sender: {cprofile ? cprofile.name : 'not chosen'} ·{' '}
                                     {(c.filters ?? []).length} filter{(c.filters ?? []).length === 1 ? '' : 's'} · Updated {fmtDate(c.updated_at || c.created_at)}
                                   </p>
+                                  {c.status === 'scheduled' && c.scheduled_at && (
+                                    <p style={{ margin: '0 0 10px', fontSize: 13 }}>
+                                      <strong>Scheduled</strong> for {fmtDateTime(c.scheduled_at)} ({scheduleChannelLabel(c).toLowerCase()}).
+                                      The server checks once a day at 9:00 am IST, so it runs at the first check after that time.
+                                    </p>
+                                  )}
+                                  {c.schedule_note && (
+                                    <p
+                                      style={{
+                                        margin: '0 0 10px', fontSize: 13,
+                                        color: c.status === 'failed' ? 'var(--cd-danger, #b91c1c)' : undefined,
+                                      }}
+                                    >
+                                      {c.schedule_note}
+                                    </p>
+                                  )}
                                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                                     <button
                                       type="button"
@@ -1145,6 +1321,16 @@ function CampaignBuilder() {
                                     >
                                       Open at Step 1: Data &amp; sender
                                     </button>
+                                    {c.status === 'scheduled' && (
+                                      <button
+                                        type="button"
+                                        className={`${styles.btnGhost} ${styles.btnSmall}`}
+                                        onClick={() => cancelSchedule(c)}
+                                        disabled={busy === `cancel-schedule-${c.id}`}
+                                      >
+                                        <IconX size={14} /> {busy === `cancel-schedule-${c.id}` ? 'Cancelling…' : 'Cancel schedule'}
+                                      </button>
+                                    )}
                                     <button
                                       type="button"
                                       className={`${styles.btnGhost} ${styles.btnSmall}`}
@@ -2007,6 +2193,60 @@ function CampaignBuilder() {
           <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
             {busy === 'save' ? 'Saving…' : 'Save campaign'}
           </button>
+        </div>
+
+        <div
+          style={{
+            marginTop: 16, padding: '14px 16px', borderRadius: 16,
+            border: '1px solid var(--cd-border)', background: 'var(--cd-surface-2)',
+          }}
+        >
+          <strong style={{ fontSize: 14.5 }}>Schedule for later</strong>
+          <p className={styles.muted} style={{ margin: '4px 0 12px', fontSize: 13 }}>
+            Pick a date and time. The server checks once a day at 9:00 am IST, so an email
+            schedule sends at the first check <em>after</em> your chosen time — for example,
+            choosing today 6:00 pm sends tomorrow 9:00 am. A print schedule is marked
+            “Ready to print” then; open the campaign here and print it.
+          </p>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'end' }}>
+            <div className={styles.field} style={{ flex: '1 1 210px', minWidth: 0, marginBottom: 0 }}>
+              <label className={styles.label}>Date &amp; time</label>
+              <input
+                type="datetime-local"
+                className={styles.input}
+                value={scheduleAt}
+                min={toLocalInputValue(new Date().toISOString())}
+                onChange={(e) => setScheduleAt(e.target.value)}
+              />
+            </div>
+            <div className={styles.field} style={{ flex: '1 1 180px', minWidth: 0, marginBottom: 0 }}>
+              <label className={styles.label}>Channel</label>
+              <select
+                className={styles.select}
+                value={scheduleChannel}
+                onChange={(e) => setScheduleChannel(e.target.value as 'email' | 'print')}
+              >
+                <option value="email">Email automatically ({emailable.length} with email)</option>
+                <option value="print">Print — mark ready to print</option>
+              </select>
+            </div>
+            <button
+              type="button"
+              className={styles.btn}
+              disabled={!!busy || !scheduleAt}
+              onClick={scheduleCampaign}
+              style={{ flex: '0 1 auto' }}
+            >
+              <IconSend size={15} /> {busy === 'schedule' ? 'Scheduling…' : 'Schedule campaign'}
+            </button>
+          </div>
+          {campaigns.find((c) => c.id === campaignId)?.status === 'scheduled' && (
+            <p className={styles.muted} style={{ margin: '10px 0 0', fontSize: 13 }}>
+              This campaign is currently scheduled
+              {scheduleAt ? ` for ${fmtDateTime(new Date(scheduleAt))}` : ''}. Scheduling
+              again updates the time; “Cancel schedule” in My campaigns stops it.
+            </p>
+          )}
         </div>
         {showWhatsApp && (
           <div style={{ marginTop: 16 }}>

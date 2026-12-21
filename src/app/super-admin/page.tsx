@@ -37,6 +37,7 @@ interface Data {
   commProfiles: Row[]; authUsers: Row[];
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
   ticketMessages?: Row[]; ticketMessagesReady?: boolean;
+  ticketAttachments?: Row[]; ticketAttachmentsReady?: boolean;
   changeRequests?: Row[]; teamMembers?: Row[];
   letterLedger?: Row[]; auditLog?: Row[];
   alertDismissals?: Row[]; alertDismissalsReady?: boolean;
@@ -44,6 +45,13 @@ interface Data {
     smtpConfigured: boolean; smtpMissing: string[]; smtpFrom: string;
     vapidConfigured: boolean; vapidMissing: string[];
   };
+  // 11b: real table totals vs loaded caps (null = count unavailable).
+  totals?: {
+    profiles: number | null; tickets: number | null;
+    newsletter: number | null; pushSubscriptions: number | null;
+    authUsersLoaded: number;
+  };
+  caps?: { profiles: number; tickets: number; newsletter: number; pushSubscriptions: number; authUsers: number };
 }
 
 /* ── Colour tokens (single source of truth; mirrored as CSS vars) ────── */
@@ -75,6 +83,30 @@ const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-syst
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
 type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
+
+/* ── List pagination (11b): load-more, 25 at a time ───────────────────
+   Every long list shows "Showing X of Y" over the rows actually
+   loaded; capNote is the honest server-cap warning when the table
+   holds more than the API loaded (totals vs caps from the payload). */
+const PAGE_SIZE = 25;
+function Pager({ shown, total, onMore, capNote }: {
+  shown: number; total: number; onMore: () => void; capNote?: string;
+}) {
+  if (total <= PAGE_SIZE && !capNote) return null;
+  return (
+    <div style={{ textAlign: 'center', marginTop: 16 }}>
+      <p style={{ color: MUTED, fontSize: 13, margin: '0 0 8px' }} role="status">
+        Showing {Math.min(shown, total).toLocaleString('en-IN')} of {total.toLocaleString('en-IN')}
+        {capNote ? <> · {capNote}</> : null}
+      </p>
+      {shown < total && (
+        <button type="button" className="sa-btn sa-btn-ghost" onClick={onMore}>
+          Load more ({(total - shown).toLocaleString('en-IN')} remaining)
+        </button>
+      )}
+    </div>
+  );
+}
 
 /* ── Site page catalogue (real routes: src/app + sitemap.ts) ─────────── */
 interface SitePage { name: string; path: string }
@@ -516,10 +548,16 @@ const STYLES = `
 .sa-shell{display:grid;grid-template-columns:262px minmax(0,1fr);min-height:100dvh}
 .sa-side{position:sticky;top:0;height:100dvh;overflow-y:auto;display:flex;flex-direction:column;gap:4px;
   padding:22px 16px 18px;border-right:1px solid var(--sa-border);background:rgba(255,255,255,.78);backdrop-filter:blur(8px)}
+@font-face{font-family:'PoppinsSA';src:url('/fonts/Poppins-SemiBold.ttf');font-weight:600;font-display:swap}
+@font-face{font-family:'PoppinsSA';src:url('/fonts/Poppins-Bold.ttf');font-weight:700;font-display:swap}
+.sa-wordmark{font-family:'PoppinsSA',var(--font-sora),sans-serif!important;font-weight:700;letter-spacing:-.02em;color:var(--sa-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sa-wordmark-pill{display:inline-flex;align-items:center;gap:5px;margin-top:3px;padding:2.5px 9px;border-radius:999px;
+  background:var(--sa-accent-soft);border:1px solid var(--sa-accent-ring);color:var(--sa-accent-ink);
+  font-size:9.5px;font-weight:800;letter-spacing:.22em;line-height:1.5;white-space:nowrap}
 .sa-brand{display:flex;align-items:center;gap:12px;padding:2px 8px 18px;min-width:0}
 .sa-brand img{flex:none;border-radius:50%;border:2px solid var(--sa-accent-ring);background:#fffaf2;box-shadow:0 6px 16px rgba(242,106,54,.25)}
 .sa-brand>div{min-width:0}
-.sa-brand b{display:block;font-size:18px;line-height:1.2;overflow-wrap:anywhere}
+.sa-brand b{display:block;font-size:21px;line-height:1.15}
 .sa-brand span{display:block;font-size:10.5px;font-weight:800;letter-spacing:.18em;color:var(--sa-accent);line-height:1.5}
 .sa-group{font-size:10.5px;font-weight:800;letter-spacing:.16em;color:var(--sa-faint);padding:16px 12px 6px}
 .sa-nav{display:flex;align-items:center;gap:11px;width:100%;text-align:left;border:none;background:none;cursor:pointer;
@@ -830,8 +868,8 @@ const STYLES = `
     background:var(--sa-surface);color:var(--sa-text);border:1px solid var(--sa-border);border-radius:13px}
   .sa-menu-btn:active{background:#f6f1e7}
   .sa-mobilebar-title{min-width:0;line-height:1.15}
-  .sa-mobilebar-title b{display:block;font-size:16px;font-family:var(--font-sora),var(--font-manrope),sans-serif}
-  .sa-mobilebar-title span{display:block;font-size:8.5px;font-weight:800;letter-spacing:.16em;color:var(--sa-accent)}
+  .sa-mobilebar-title b{display:block;font-size:17px}.sa-mobilebar-title .sa-wordmark-pill{margin-top:1px;padding:1px 7px;font-size:8px}
+  .sa-mobilebar-title{min-width:0;flex:0 1 auto}
   .sa-mobilebar-section{margin-left:auto;flex:none;font-size:12px;font-weight:800;color:var(--sa-accent-ink);
     background:var(--sa-accent-soft);border:1px solid var(--sa-accent-ring);border-radius:999px;padding:6px 11px}
   .sa-nav-backdrop{display:block;position:fixed;inset:0;z-index:70;border:none;cursor:pointer;
@@ -1167,6 +1205,8 @@ export default function SuperAdminPage() {
     } catch {}
   }, []);
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'custom' | 'changes' | 'support'>('all');
+  const [approvalPriority, setApprovalPriority] = useState<'all' | 'low' | 'normal' | 'high' | 'urgent'>('all');
+  const [approvalUrgentFirst, setApprovalUrgentFirst] = useState(false);
   const [openLogs, setOpenLogs] = useState<Set<string>>(new Set());
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [approvalQuery, setApprovalQuery] = useState('');
@@ -1180,13 +1220,19 @@ export default function SuperAdminPage() {
   const [checkedCount, setCheckedCount] = useState(0);
   const [checkedAt, setCheckedAt] = useState<Date | null>(null);
   const [logFilter, setLogFilter] = useState<'all' | 'login' | 'campaign' | 'email' | 'ticket'>('all');
-  const [logShown, setLogShown] = useState(100);
+  const [logShown, setLogShown] = useState(PAGE_SIZE);
+  // 11b load-more counts; every search/filter change resets its list.
+  const [usersShown, setUsersShown] = useState(PAGE_SIZE);
+  const [ticketsShown, setTicketsShown] = useState(PAGE_SIZE);
+  const [decidedShown, setDecidedShown] = useState(PAGE_SIZE);
+  const [subsShown, setSubsShown] = useState(PAGE_SIZE);
+  const [pushShown, setPushShown] = useState(PAGE_SIZE);
   const [logQuery, setLogQuery] = useState('');
   const [activityTab, setActivityTab] = useState<'log' | 'ips'>('log');
   const [drawerUserId, setDrawerUserId] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<null | {
     title: string; body: string; confirmLabel: string; danger?: boolean;
-    run: () => Promise<void> | void;
+    run: () => Promise<unknown> | unknown;
   }>(null);
   const [selectedTickets, setSelectedTickets] = useState<Set<string>>(new Set());
   const [calCursor, setCalCursor] = useState(() => {
@@ -1428,6 +1474,16 @@ export default function SuperAdminPage() {
           ),
         };
       }
+      if (action === 'delete-user') {
+        // Remove the account from view instantly; the background
+        // reload reconciles every linked list (and restores the
+        // account if the server reports a partial failure).
+        return {
+          ...prev,
+          authUsers: prev.authUsers.filter((u) => u.id !== body.userId),
+          profiles: prev.profiles.filter((pr) => pr.id !== body.userId),
+        };
+      }
       if (action === 'newsletter-delete') {
         return { ...prev, newsletter: prev.newsletter.filter((n) => String(n.email) !== String(body.email)) };
       }
@@ -1441,7 +1497,7 @@ export default function SuperAdminPage() {
     });
   }
 
-  async function act(body: Record<string, unknown>, key: string) {
+  async function act(body: Record<string, unknown>, key: string): Promise<boolean> {
     setBusy(key);
     const snapshot = data;
     applyOptimistic(body);
@@ -1450,20 +1506,25 @@ export default function SuperAdminPage() {
         method: 'POST', body: JSON.stringify(body),
       });
       if (r.ok === false) {
-        setData(snapshot);
+        // A partial delete-user really did remove rows — restoring
+        // the snapshot would lie. Reload the truth instead.
+        if (body.action === 'delete-user') silentReload();
+        else setData(snapshot);
         showToast(r.message, true);
-      } else {
-        showToast(r.message);
-        silentReload();
+        return false;
       }
+      showToast(r.message);
+      silentReload();
+      return true;
     } catch (e) {
       setData(snapshot);
       showToast(e instanceof Error ? e.message : 'Action failed. Nothing was changed.', true);
+      return false;
     } finally { setBusy(''); }
   }
 
   function askConfirm(title: string, body: string, confirmLabel: string, danger: boolean,
-    run: () => Promise<void> | void) {
+    run: () => Promise<unknown> | unknown) {
     setConfirm({ title, body, confirmLabel, danger, run });
   }
   function askDelete(table: string, id: unknown, label: string, extra = '') {
@@ -2719,8 +2780,8 @@ Empty sections mean no such data exists yet.</p>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/dashboard-logo.png" alt="" width={36} height={36} />
           <div className="sa-mobilebar-title">
-            <b>Swalekhani</b>
-            <span>SUPER ADMIN</span>
+            <b className="sa-wordmark">Swalekhani</b>
+            <span className="sa-wordmark-pill">SUPER ADMIN</span>
           </div>
           <span className="sa-mobilebar-section">{SECTION_META[section].title}</span>
         </header>
@@ -2734,8 +2795,8 @@ Empty sections mean no such data exists yet.</p>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/dashboard-logo.png" alt="Swalekhani" width={44} height={44} />
             <div>
-              <b>Swalekhani</b>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+              <b className="sa-wordmark">Swalekhani</b>
+              <span className="sa-wordmark-pill">
                 {I.shieldStar} SUPER ADMIN
               </span>
             </div>
@@ -2828,7 +2889,7 @@ Empty sections mean no such data exists yet.</p>
                           </button>
                         ))}
                         {nHits.map((n, i) => (
-                          <button key={i} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('audience'); setAudienceTab('newsletter'); setNlSearch(String(n.email)); }}>
+                          <button key={i} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('audience'); setAudienceTab('newsletter'); setNlSearch(String(n.email)); setSubsShown(PAGE_SIZE); }}>
                             <span style={{ color: ORANGE }}>{I.mail}</span>
                             <span><strong>{String(n.email)}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>Newsletter · {String(n.status)}</span></span>
@@ -3820,13 +3881,13 @@ Empty sections mean no such data exists yet.</p>
                 <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center', marginBottom: 16 }}>
                   <label className="sa-search">
                     {I.search}
-                    <input value={search} onChange={(e) => setSearch(e.target.value)}
+                    <input value={search} onChange={(e) => { setSearch(e.target.value); setUsersShown(PAGE_SIZE); }}
                       placeholder="Search email, name, organisation, sender profile…" aria-label="Search users" />
                   </label>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {(['all', 'free', 'pro', 'business'] as const).map((p) => (
                       <button key={p} className={`sa-chip${planFilter === p ? ' on' : ''}`}
-                        onClick={() => setPlanFilter(p)} style={{ textTransform: 'capitalize' }}>
+                        onClick={() => { setPlanFilter(p); setUsersShown(PAGE_SIZE); }} style={{ textTransform: 'capitalize' }}>
                         {p === 'all' ? `All (${users.length})` : `${p} (${users.filter((u) => u.plan === p).length})`}
                       </button>
                     ))}
@@ -3842,7 +3903,7 @@ Empty sections mean no such data exists yet.</p>
                   </section>
                 ) : (
                   <div className="sa-user-grid">
-                    {shownUsers.map((u) => (
+                    {shownUsers.slice(0, usersShown).map((u) => (
                       <article key={u.id} className="sa-user-card" onClick={() => setDrawerUserId(u.id)}
                         aria-label={`Open ${u.email}`}>
                         <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
@@ -3885,6 +3946,13 @@ Empty sections mean no such data exists yet.</p>
                     ))}
                   </div>
                 )}
+                <Pager shown={usersShown} total={shownUsers.length}
+                  onMore={() => setUsersShown((n) => n + PAGE_SIZE)}
+                  capNote={data.totals?.profiles != null && data.totals.profiles > data.profiles.length
+                    ? `server loaded the newest ${data.profiles.length} of ${data.totals.profiles.toLocaleString('en-IN')} profiles — older accounts are not in this panel yet`
+                    : data.authUsers.length >= (data.caps?.authUsers ?? 500)
+                      ? `server loads at most ${data.caps?.authUsers ?? 500} accounts — there may be more`
+                      : undefined} />
                 <p style={{ color: MUTED, fontSize: 13, marginTop: 12 }}>
                   Sorted by recent activity. Click any account to see everything about it — profiles, databases, campaigns,
                   tickets, templates, login history — and to edit, suspend or delete its data.
@@ -3913,9 +3981,52 @@ Empty sections mean no such data exists yet.</p>
               const pendingChanges = (data.changeRequests ?? [])
                 .filter((r) => String(r.status) === 'pending')
                 .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+              /* Phase 7: priority + attachments (tolerant pre-migration:
+                 priority defaults 'normal', attachments []). */
+              const prioOf = (t: Row) =>
+                ['low', 'normal', 'high', 'urgent'].includes(String(t.priority))
+                  ? String(t.priority) : 'normal';
+              const prioRank: Record<string, number> = { urgent: 0, high: 1, normal: 2, low: 3 };
+              const prioPill = (t: Row) =>
+                prioOf(t) === 'urgent' ? 'bad' : prioOf(t) === 'high' ? 'wait'
+                  : prioOf(t) === 'low' ? 'info' : 'neutral';
+              const attachmentsFor = (t: Row) =>
+                (data.ticketAttachments ?? []).filter((a) => String(a.ticket_id) === String(t.id));
+              const renderAttachments = (list: Row[]) => list.length === 0 ? null : (
+                <div style={{ display: 'grid', gap: 7, marginTop: 9 }}>
+                  {list.map((a) => {
+                    const href = a.data_base64
+                      ? `data:${String(a.mime_type)};base64,${String(a.data_base64)}` : '';
+                    const kb = Math.max(1, Math.round(Number(a.size_bytes || 0) / 1024));
+                    return (
+                      <div key={String(a.id)} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: '#fff', border: `1px solid ${C.borderSoft}`, borderRadius: 12, padding: '8px 10px', color: INK }}>
+                        {href && String(a.mime_type).startsWith('image/') ? (
+                          // eslint-disable-next-line @next/next/no-img-element
+                          <img src={href} alt={String(a.file_name)} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 9, flexShrink: 0 }} />
+                        ) : (
+                          <span className="sa-pill bad" style={{ flexShrink: 0 }}>PDF</span>
+                        )}
+                        <span style={{ flex: 1, minWidth: 'min(140px, 100%)' }}>
+                          <strong style={{ display: 'block', fontSize: 13, overflowWrap: 'anywhere' }}>{String(a.file_name)}</strong>
+                          <span style={{ color: MUTED, fontSize: 12 }}>
+                            {kb} KB{a.data_omitted ? ' · too many attachments loaded — ask client to re-send if needed' : ''}
+                          </span>
+                        </span>
+                        {href && (
+                          <a href={href} download={String(a.file_name)} className="sa-btn sa-btn-ghost"
+                            style={{ textDecoration: 'none', minHeight: 40 }}>
+                            Download
+                          </a>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              );
               const visiblePending = pending.filter((t) => {
                 const isPlan = Boolean(parsePlanRequest(t));
                 const isCustom = isCustomTicket(t);
+                if (approvalPriority !== 'all' && prioOf(t) !== approvalPriority) return false;
                 if (approvalFilter === 'plan' && !isPlan) return false;
                 if (approvalFilter === 'custom' && !isCustom) return false;
                 if (approvalFilter === 'changes') return false;
@@ -3923,10 +4034,13 @@ Empty sections mean no such data exists yet.</p>
                 const q = approvalQuery.trim().toLowerCase();
                 if (!q) return true;
                 const user = users.find((u) => u.id === t.user_id);
-                return `${t.subject} ${t.message} ${user?.email ?? ''} ${categoryLabel(t)}`
+                return `${t.subject} ${t.message} ${user?.email ?? ''} ${categoryLabel(t)} ${prioOf(t)}`
                   .toLowerCase()
                   .includes(q);
-              });
+              }).sort((a, b) => approvalUrgentFirst
+                ? prioRank[prioOf(a)] - prioRank[prioOf(b)] ||
+                  new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime()
+                : 0);
               const ageDays = (t: Row) =>
                 Math.floor((Date.now() - new Date(String(t.created_at)).getTime()) / 86400000);
               const toggleSelect = (id: string) =>
@@ -4098,6 +4212,12 @@ Empty sections mean no such data exists yet.</p>
                           </span>
                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
                             <span className="sa-pill neutral">{msgs.length + 1} message{msgs.length ? 's' : ''}</span>
+                            <span className={`sa-pill ${prioPill(t)}`}>{prioOf(t)} priority</span>
+                            {attachmentsFor(t).length > 0 && (
+                              <span className="sa-pill info">
+                                {attachmentsFor(t).length} attachment{attachmentsFor(t).length === 1 ? '' : 's'}
+                              </span>
+                            )}
                             <span className={`sa-pill ${t.status === 'answered' ? 'info' : t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'wait'}`}>
                               {String(t.status)}
                             </span>
@@ -4116,6 +4236,7 @@ Empty sections mean no such data exists yet.</p>
                             <Avatar photo={user?.photo} label={user?.name || userEmail || 'C'} size={30} round={15} />
                             <div className="sa-bubble user">
                               {String(t.message)}
+                              {renderAttachments(attachmentsFor(t).filter((a) => !a.message_id))}
                               <small>{userEmail || 'Client'} · {fmtDateTime(t.created_at)} · {relTime(t.created_at)} · first message</small>
                             </div>
                           </div>
@@ -4126,6 +4247,7 @@ Empty sections mean no such data exists yet.</p>
                               )}
                               <div className={`sa-bubble ${m.sender_type === 'admin' ? 'admin' : 'user'}`}>
                                 {String(m.body)}
+                                {renderAttachments(attachmentsFor(t).filter((a) => String(a.message_id) === String(m.id)))}
                                 <small>
                                   {m.sender_type === 'admin' ? 'You (Swinfosystems)' : userEmail || 'Client'}
                                   {' · '}{fmtDateTime(m.created_at)} · {relTime(m.created_at)}
@@ -4218,12 +4340,39 @@ Empty sections mean no such data exists yet.</p>
                       key={value}
                       type="button"
                       className={`sa-chip ${approvalFilter === value ? 'on' : ''}`}
-                      onClick={() => setApprovalFilter(value)}
+                      onClick={() => { setApprovalFilter(value); setTicketsShown(PAGE_SIZE); setDecidedShown(PAGE_SIZE); }}
                       aria-pressed={approvalFilter === value}
                     >
                       {label}
                     </button>
                   ))}
+                  {(
+                    [
+                      ['all', 'All priorities'],
+                      ['urgent', `Urgent (${pending.filter((t) => prioOf(t) === 'urgent').length})`],
+                      ['high', `High (${pending.filter((t) => prioOf(t) === 'high').length})`],
+                      ['normal', 'Normal'],
+                      ['low', 'Low'],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button
+                      key={value}
+                      type="button"
+                      className={`sa-chip ${approvalPriority === value ? 'on' : ''}`}
+                      onClick={() => setApprovalPriority(value)}
+                      aria-pressed={approvalPriority === value}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className={`sa-chip ${approvalUrgentFirst ? 'on' : ''}`}
+                    onClick={() => setApprovalUrgentFirst((v) => !v)}
+                    aria-pressed={approvalUrgentFirst}
+                  >
+                    Urgent first
+                  </button>
                   <input
                     className="sa-input"
                     style={{ flex: '1 1 200px', minHeight: 44 }}
@@ -4231,7 +4380,7 @@ Empty sections mean no such data exists yet.</p>
                     placeholder="Search subject, message or user email…"
                     aria-label="Search approvals"
                     value={approvalQuery}
-                    onChange={(e) => setApprovalQuery(e.target.value)}
+                    onChange={(e) => { setApprovalQuery(e.target.value); setTicketsShown(PAGE_SIZE); setDecidedShown(PAGE_SIZE); }}
                   />
                 </div>
 
@@ -4351,7 +4500,7 @@ Empty sections mean no such data exists yet.</p>
                 )}
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))' }}>
-                  {visiblePending.map((t) => {
+                  {visiblePending.slice(0, ticketsShown).map((t) => {
                     const user = users.find((u) => u.id === t.user_id);
                     const want = requestedPlan(t);
                     const age = ageDays(t);
@@ -4369,6 +4518,12 @@ Empty sections mean no such data exists yet.</p>
                             </span>
                           </label>
                           <span style={{ display: 'inline-flex', gap: 6, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                            <span className={`sa-pill ${prioPill(t)}`}>{prioOf(t)} priority</span>
+                            {attachmentsFor(t).length > 0 && (
+                              <span className="sa-pill info">
+                                {attachmentsFor(t).length} attachment{attachmentsFor(t).length === 1 ? '' : 's'}
+                              </span>
+                            )}
                             <span className={`sa-pill ${t.status === 'answered' ? 'info' : 'wait'}`}>
                               {t.status === 'answered' ? I.chat : I.inbox} {String(t.status)}
                             </span>
@@ -4491,6 +4646,12 @@ Empty sections mean no such data exists yet.</p>
                   })}
                 </section>
 
+                <Pager shown={ticketsShown} total={visiblePending.length}
+                  onMore={() => setTicketsShown((n) => n + PAGE_SIZE)}
+                  capNote={data.totals?.tickets != null && data.totals.tickets > data.tickets.length
+                    ? `server loaded the newest ${data.tickets.length} of ${data.totals.tickets.toLocaleString('en-IN')} tickets — older tickets are not in this panel yet`
+                    : undefined} />
+
                 {decided.length > 0 && (
                   <>
                     <div style={{ margin: '28px 0 12px' }}>
@@ -4499,7 +4660,7 @@ Empty sections mean no such data exists yet.</p>
                         desc="Approved and rejected requests, newest first. Conversations stay open for follow-ups." />
                     </div>
                     <section className="sa-card" style={{ padding: '8px 18px' }}>
-                      {decided.slice(0, 30).map((t) => {
+                      {decided.slice(0, decidedShown).map((t) => {
                         const user = users.find((u) => u.id === t.user_id);
                         const id = String(t.id);
                         return (
@@ -4542,6 +4703,10 @@ Empty sections mean no such data exists yet.</p>
                       })}
                     </section>
                   </>
+                )}
+                {decided.length > 0 && (
+                  <Pager shown={decidedShown} total={decided.length}
+                    onMore={() => setDecidedShown((n) => n + PAGE_SIZE)} />
                 )}
                 {data.tickets.length === 0 && (
                   <div className="sa-card sa-empty">
@@ -5021,15 +5186,15 @@ Empty sections mean no such data exists yet.</p>
                                 <label className="sa-search">
                                   {I.search}
                                   <input autoFocus value={nlSearch}
-                                    onChange={(e) => setNlSearch(e.target.value)}
+                                    onChange={(e) => { setNlSearch(e.target.value); setSubsShown(PAGE_SIZE); }}
                                     onKeyDown={(e) => {
-                                      if (e.key === 'Escape') { setNlSearchOpen(false); setNlSearch(''); }
+                                      if (e.key === 'Escape') { setNlSearchOpen(false); setNlSearch(''); setSubsShown(PAGE_SIZE); }
                                     }}
                                     placeholder="Search email…" aria-label="Search subscribers" />
                                 </label>
                                 <button type="button" className="sa-search-close"
                                   aria-label="Close subscriber search"
-                                  onClick={() => { setNlSearchOpen(false); setNlSearch(''); }}>
+                                  onClick={() => { setNlSearchOpen(false); setNlSearch(''); setSubsShown(PAGE_SIZE); }}>
                                   {I.x}
                                 </button>
                               </span>
@@ -5049,7 +5214,7 @@ Empty sections mean no such data exists yet.</p>
                           </div>
                         ) : (
                           <div className="sa-sub-grid">
-                            {shownSubs.map((n) => (
+                            {shownSubs.slice(0, subsShown).map((n) => (
                               <article key={String(n.email)} className="sa-sub-card">
                                 <Avatar label={String(n.email)} size={44} round={22} />
                                 <div className="sa-sub-main">
@@ -5084,6 +5249,14 @@ Empty sections mean no such data exists yet.</p>
                         )}
                       </section>
                     </>
+                  )}
+
+                  {audienceTab === 'newsletter' && (
+                    <Pager shown={subsShown} total={shownSubs.length}
+                      onMore={() => setSubsShown((n) => n + PAGE_SIZE)}
+                      capNote={data.totals?.newsletter != null && data.totals.newsletter > subs.length
+                        ? `server loaded the newest ${subs.length} of ${data.totals.newsletter.toLocaleString('en-IN')} subscribers — older ones are not in this list (sends still go to everyone subscribed)`
+                        : undefined} />
                   )}
 
                   {audienceTab === 'push' && (
@@ -5178,15 +5351,15 @@ Empty sections mean no such data exists yet.</p>
                               <label className="sa-search">
                                 {I.search}
                                 <input autoFocus value={pushSearch}
-                                  onChange={(e) => setPushSearch(e.target.value)}
+                                  onChange={(e) => { setPushSearch(e.target.value); setPushShown(PAGE_SIZE); }}
                                   onKeyDown={(e) => {
-                                    if (e.key === 'Escape') { setPushSearchOpen(false); setPushSearch(''); }
+                                    if (e.key === 'Escape') { setPushSearchOpen(false); setPushSearch(''); setPushShown(PAGE_SIZE); }
                                   }}
                                   placeholder="Search service or device…" aria-label="Search push devices" />
                               </label>
                               <button type="button" className="sa-search-close"
                                 aria-label="Close device search"
-                                onClick={() => { setPushSearchOpen(false); setPushSearch(''); }}>
+                                onClick={() => { setPushSearchOpen(false); setPushSearch(''); setPushShown(PAGE_SIZE); }}>
                                 {I.x}
                               </button>
                             </span>
@@ -5203,7 +5376,7 @@ Empty sections mean no such data exists yet.</p>
                           </div>
                         ) : (
                           <div className="sa-sub-grid">
-                            {shownPush.map((p) => (
+                            {shownPush.slice(0, pushShown).map((p) => (
                               <article key={String(p.id)} className="sa-sub-card">
                                 <span className="sa-stat-ic" style={{ background: C.infoBg, color: C.infoInk, width: 44, height: 44, borderRadius: 22 }}>
                                   {I.smartphone}
@@ -5244,6 +5417,11 @@ Empty sections mean no such data exists yet.</p>
                             ))}
                           </div>
                         )}
+                        <Pager shown={pushShown} total={shownPush.length}
+                          onMore={() => setPushShown((n) => n + PAGE_SIZE)}
+                          capNote={data.totals?.pushSubscriptions != null && data.totals.pushSubscriptions > push.length
+                            ? `server loaded the newest ${push.length} of ${data.totals.pushSubscriptions.toLocaleString('en-IN')} devices — older ones are not in this list (broadcasts still go to every device)`
+                            : undefined} />
                       </section>
                     </>
                   )}
@@ -5700,14 +5878,14 @@ Empty sections mean no such data exists yet.</p>
                         <label className="sa-search">
                           {I.search}
                           <input value={logQuery}
-                            onChange={(e) => { setLogQuery(e.target.value); setLogShown(100); }}
+                            onChange={(e) => { setLogQuery(e.target.value); setLogShown(PAGE_SIZE); }}
                             placeholder="Search user email, IP, city, device…" aria-label="Search activity log" />
                         </label>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           {kinds.map(([key, label, count]) => (
                             <button key={key}
                               className={`sa-chip${logFilter === key ? ' on' : ''}`}
-                              onClick={() => { setLogFilter(key); setLogShown(100); }}>
+                              onClick={() => { setLogFilter(key); setLogShown(PAGE_SIZE); }}>
                               {label} ({count})
                             </button>
                           ))}
@@ -5751,14 +5929,9 @@ Empty sections mean no such data exists yet.</p>
                               </div>
                             </div>
                           ))}
-                          {filtered.length > visible.length && (
-                            <div style={{ textAlign: 'center', marginTop: 18 }}>
-                              <button className="sa-btn sa-btn-ghost"
-                                onClick={() => setLogShown((n) => n + 100)}>
-                                Show more ({filtered.length - visible.length} older entries)
-                              </button>
-                            </div>
-                          )}
+                          <Pager shown={visible.length} total={filtered.length}
+                            onMore={() => setLogShown((n) => n + PAGE_SIZE)}
+                            capNote="loaded entries only — server caps at the newest 500 logins, 1,000 emails, 300 campaigns and 300 tickets" />
                         </>
                       )}
                     </>
@@ -5845,9 +6018,9 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
   user: DrawerUser;
   data: Data;
   busy: string;
-  act: (body: Record<string, unknown>, key: string) => Promise<void>;
+  act: (body: Record<string, unknown>, key: string) => Promise<boolean>;
   askConfirm: (title: string, body: string, label: string, danger: boolean,
-    run: () => Promise<void> | void) => void;
+    run: () => Promise<unknown> | unknown) => void;
   askDelete: (table: string, id: unknown, label: string, extra?: string) => void;
   onClose: () => void;
 }) {
@@ -6329,6 +6502,29 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
               {I.ban} Suspend account
             </button>
           )}
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
+          <button className="sa-btn sa-btn-ghost" disabled={busy === `reset-${u.id}`}
+            onClick={() => askConfirm('Send password reset email?',
+              `A one-time password reset link will be emailed to ${u.email} from Swalekhani. ` +
+              'Their current password keeps working until they set a new one. The link is never shown here.',
+              'Send reset email', false,
+              () => act({ action: 'reset-password', userId: u.id }, `reset-${u.id}`))}>
+            {I.mail} Send password reset
+          </button>
+          <button className="sa-btn sa-btn-ghost" disabled={busy === `del-user-${u.id}`}
+            style={{ color: C.dangerInk, borderColor: '#fecaca' }}
+            onClick={() => askConfirm('Delete this user permanently?',
+              `${u.email} and ALL their data — databases, people, campaigns, sender profiles, ` +
+              'templates, tickets, team members and login history — will be permanently deleted. ' +
+              'They will no longer be able to sign in. This cannot be undone. ' +
+              'Admin accounts cannot be deleted here.',
+              'Delete user permanently', true,
+              async () => {
+                if (await act({ action: 'delete-user', userId: u.id }, `del-user-${u.id}`)) onClose();
+              })}>
+            {I.trash} Delete user
+          </button>
         </div>
 
         </section>

@@ -40,6 +40,12 @@ export interface CdProfile {
   plan_expires_at?: string | null;
   payment_due_date?: string | null;
   plan_note?: string | null;
+  // Phase 8 birthday auto-send (migration may not be run yet)
+  birthday_auto_send?: boolean | null;
+  birthday_profile_id?: string | null;
+  birthday_subject?: string | null;
+  birthday_body?: string | null;
+  birthday_lang?: string | null;
 }
 
 export interface CommProfile {
@@ -97,6 +103,8 @@ export interface PeopleDatabase {
   /** Google Sheet / CSV URL this database syncs from (batch B). */
   source_url?: string | null;
   source_synced_at?: string | null;
+  /** Phase 8: re-sync automatically on page load when >6h stale. */
+  auto_sync?: boolean | null;
   created_at: string;
   updated_at: string;
 }
@@ -119,6 +127,12 @@ export interface Campaign {
   status: string;
   recipient_count: number;
   department?: string;
+  /** Phase 8 scheduling (migration may not be run yet — tolerant).
+   *  status flow: scheduled → sending → sent | failed | ready_to_print. */
+  scheduled_at?: string | null;
+  schedule_channel?: string | null; // 'email' | 'print'
+  schedule_note?: string | null;
+  schedule_lang?: string | null;
   created_at: string;
   updated_at: string;
 }

@@ -5,7 +5,11 @@
  *  and rows, export, delete. Batch B (2026-12-16). People storage is
  *  cd_databases.columns/rows JSONB — no schema change needed for
  *  editing; only source_url (sheet re-sync) is a new column, handled
- *  tolerantly until dashboard-batch-b-schema.sql runs. */
+ *  tolerantly until dashboard-batch-b-schema.sql runs.
+ *  Phase 8 (12a): per-database auto_sync toggle — on page load, a
+ *  sheet database with auto-sync on and a last sync over 6 hours old
+ *  re-syncs silently (toast reports the result). Tolerant until
+ *  dashboard-phase8-features.sql runs. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -31,7 +35,7 @@ import {
   IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
 } from '../icons';
 import { BrandLogo } from '../logo';
-import { fmtDate, relTime } from '../format';
+import { fmtDate, fmtDateTime, relTime } from '../format';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
@@ -107,6 +111,9 @@ export default function DatabasesPage() {
   const [sheetUrl, setSheetUrl] = useState('');
   const [confirmResync, setConfirmResync] = useState('');
   const [resyncBusy, setResyncBusy] = useState('');
+  const [autoSyncBusy, setAutoSyncBusy] = useState('');
+  // Auto-sync check runs once per page load, never in a loop.
+  const autoSyncChecked = useRef(false);
 
   // Editor
   const [draft, setDraft] = useState<EditorDraft | null>(null);
@@ -124,7 +131,7 @@ export default function DatabasesPage() {
   const plan = CD_PLANS.find((p) => p.id === planId) ?? CD_PLANS[0];
   const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
 
-  async function load() {
+  async function load(): Promise<{ list: DbRow2[]; planObj: (typeof CD_PLANS)[number] } | null> {
     const supabase = getDashboardClient();
     const ws = await resolveWorkspace();
     const { data: auth } = await supabase.auth.getUser();
@@ -134,19 +141,34 @@ export default function DatabasesPage() {
       .select('*')
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
-    if (err) setError(humanError(err, 'Could not load. Please try again.'));
-    else setDatabases(((data as DbRow2[]) ?? []).filter((d) => deptAllowed(ws, (d as { department?: string }).department)));
+    if (err) {
+      setError(humanError(err, 'Could not load. Please try again.'));
+      return null;
+    }
+    const list = ((data as DbRow2[]) ?? []).filter((d) =>
+      deptAllowed(ws, (d as { department?: string }).department)
+    );
+    setDatabases(list);
+    let planObj = CD_PLANS[0];
     if (ownerId) {
       const { data: profile } = await supabase
         .from('cd_profiles')
         .select('plan')
         .eq('id', ownerId)
         .maybeSingle();
-      if (profile?.plan) setPlanId(profile.plan as string);
+      if (profile?.plan) {
+        setPlanId(profile.plan as string);
+        planObj = CD_PLANS.find((p) => p.id === profile.plan) ?? CD_PLANS[0];
+      }
     }
+    return { list, planObj };
   }
   useEffect(() => {
-    load();
+    (async () => {
+      const loaded = await load();
+      if (loaded) await maybeAutoSync(loaded.list, loaded.planObj);
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   /** Best-effort audit trail — never blocks or breaks the action. */
@@ -504,6 +526,54 @@ export default function DatabasesPage() {
     }
   }
 
+  /** Shared re-sync core (manual + auto). Replaces rows/columns from
+   *  the linked sheet and stamps source_synced_at. Department, name,
+   *  source_url and auto_sync are deliberately NOT in the update, so
+   *  they are preserved exactly as they were. */
+  async function performResync(
+    db: DbRow2,
+    planObj: (typeof CD_PLANS)[number],
+    totalPeopleNow: number
+  ): Promise<{ columns: DbColumn[]; rows: DbRow[] }> {
+    const res = await dashboardApi<{ header: string[]; rows: string[][] }>(
+      '/api/dashboard/sheet-import',
+      { method: 'POST', body: JSON.stringify({ url: db.source_url, databaseId: db.id }) }
+    );
+    const { columns, rows } = tableToDatabase(res.header, res.rows);
+    if (!rows.length) throw new Error('The sheet now has no data rows. Nothing was changed.');
+    const others = totalPeopleNow - (db.row_count || 0);
+    if (others + rows.length > planObj.people)
+      throw new Error(
+        `Re-sync would take you over your ${planObj.name} plan limit of ${planObj.people.toLocaleString('en-IN')} people. Nothing was changed.`
+      );
+    const supabase = getDashboardClient();
+    let { data: updated, error: err } = await supabase
+      .from('cd_databases')
+      .update({
+        columns,
+        rows,
+        row_count: rows.length,
+        source_synced_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', db.id)
+      .select('id');
+    if (err && isMissingColumnError(err)) {
+      ({ data: updated, error: err } = await supabase
+        .from('cd_databases')
+        .update({ columns, rows, row_count: rows.length, updated_at: new Date().toISOString() })
+        .eq('id', db.id)
+        .select('id'));
+    }
+    if (err) throw err;
+    // RLS can turn an update into a silent no-op (e.g. viewer role):
+    // never report a sync that did not actually save.
+    if (!updated?.length)
+      throw new Error('Re-sync could not save — your role may not allow editing this database. Nothing was changed.');
+    audit('database.resync', db.id, { name: db.name, people: rows.length, department: deptOf(db) });
+    return { columns, rows };
+  }
+
   async function resync(db: DbRow2) {
     if (!db.source_url) return;
     if (confirmResync !== db.id) {
@@ -515,45 +585,92 @@ export default function DatabasesPage() {
     setError('');
     setNotice('');
     try {
-      const res = await dashboardApi<{ header: string[]; rows: string[][] }>(
-        '/api/dashboard/sheet-import',
-        { method: 'POST', body: JSON.stringify({ url: db.source_url, databaseId: db.id }) }
-      );
-      const { columns, rows } = tableToDatabase(res.header, res.rows);
-      if (!rows.length) throw new Error('The sheet now has no data rows. Nothing was changed.');
-      const others = totalPeople - (db.row_count || 0);
-      if (others + rows.length > plan.people)
-        throw new Error(
-          `Re-sync would take you over your ${plan.name} plan limit of ${plan.people.toLocaleString('en-IN')} people. Nothing was changed.`
-        );
-      const supabase = getDashboardClient();
-      let { error: err } = await supabase
-        .from('cd_databases')
-        .update({
-          columns,
-          rows,
-          row_count: rows.length,
-          source_synced_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', db.id);
-      if (err && isMissingColumnError(err)) {
-        ({ error: err } = await supabase
-          .from('cd_databases')
-          .update({ columns, rows, row_count: rows.length, updated_at: new Date().toISOString() })
-          .eq('id', db.id));
-      }
-      if (err) throw err;
-      audit('database.resync', db.id, { name: db.name, people: rows.length, department: deptOf(db) });
+      const { columns, rows } = await performResync(db, plan, totalPeople);
       setNotice(`Re-synced “${db.name}”: now ${rows.length} people, ${columns.length} columns.`);
+      toast(`Re-synced “${db.name}” — ${rows.length} people`);
       if (draft?.id === db.id) setDirty(false);
       await load();
       const fresh = { ...db, columns, rows, row_count: rows.length };
       openEditor(fresh);
     } catch (err) {
       setError(humanError(err, 'Re-sync failed. Your existing data is unchanged.'));
+      toast(humanError(err, 'Re-sync failed. Your existing data is unchanged.'), true);
     } finally {
       setResyncBusy('');
+    }
+  }
+
+  /** Phase 8 (12a): on page load, silently re-sync sheet databases
+   *  whose auto-sync is on and whose last sync is over 6 hours old
+   *  (or never recorded). One toast summarises the result; a failure
+   *  leaves the existing rows untouched and says so. Runs once per
+   *  page load — the guard ref stops reload() calls re-triggering it. */
+  async function maybeAutoSync(list: DbRow2[], planObj: (typeof CD_PLANS)[number]) {
+    if (autoSyncChecked.current) return;
+    autoSyncChecked.current = true;
+    const SIX_HOURS = 6 * 60 * 60 * 1000;
+    const due = list.filter((db) => {
+      if (!db.source_url || !db.auto_sync) return false;
+      const last = db.source_synced_at ? new Date(db.source_synced_at).getTime() : NaN;
+      return Number.isNaN(last) || Date.now() - last > SIX_HOURS;
+    });
+    if (!due.length) return;
+    let total = list.reduce((n, d) => n + (d.row_count || 0), 0);
+    const done: string[] = [];
+    const failed: string[] = [];
+    for (const db of due) {
+      setResyncBusy(db.id);
+      try {
+        const { rows } = await performResync(db, planObj, total);
+        total += rows.length - (db.row_count || 0);
+        done.push(`“${db.name}” (${rows.length} people)`);
+      } catch {
+        failed.push(`“${db.name}”`);
+      } finally {
+        setResyncBusy('');
+      }
+    }
+    if (done.length) {
+      toast(`Auto-synced ${done.join(', ')} from Google Sheet.`);
+      await load();
+    }
+    if (failed.length)
+      toast(
+        `Auto-sync could not refresh ${failed.join(', ')} — existing data is unchanged. Use Re-sync sheet to see the reason.`,
+        true
+      );
+  }
+
+  /** Phase 8 (12a) toggle. Optimistic; reverts with a clear toast if
+   *  the phase-8 column does not exist yet. */
+  async function toggleAutoSync(db: DbRow2, next: boolean) {
+    if (autoSyncBusy) return;
+    setAutoSyncBusy(db.id);
+    setDatabases((cur) => cur.map((d) => (d.id === db.id ? { ...d, auto_sync: next } : d)));
+    try {
+      const { data: updated, error: err } = await getDashboardClient()
+        .from('cd_databases')
+        .update({ auto_sync: next })
+        .eq('id', db.id)
+        .select('id');
+      if (err) throw err;
+      if (!updated?.length)
+        throw new Error('Your role does not allow changing this database’s auto-sync setting.');
+      toast(
+        next
+          ? `Auto-sync on for “${db.name}” — it refreshes when you open this page and the last sync is over 6 hours old.`
+          : `Auto-sync off for “${db.name}”.`
+      );
+    } catch (err) {
+      setDatabases((cur) => cur.map((d) => (d.id === db.id ? { ...d, auto_sync: !next } : d)));
+      toast(
+        isMissingColumnError(err)
+          ? 'Auto-sync needs the one-time database update (dashboard-phase8-features.sql) — ask the admin to run it, then this toggle will save.'
+          : humanError(err, 'Could not save the auto-sync setting.'),
+        true
+      );
+    } finally {
+      setAutoSyncBusy('');
     }
   }
 
@@ -754,7 +871,9 @@ export default function DatabasesPage() {
               set <strong>“Anyone with the link”</strong> to Viewer — or use File → Share →
               Publish to web. Private sheets cannot be read. The first row must be column names.
               After importing, a <strong>Re-sync</strong> button on the database refreshes the
-              rows from the same sheet whenever you update it.
+              rows from the same sheet whenever you update it — or turn on{' '}
+              <strong>Auto-sync</strong> on its card and it refreshes by itself when you open
+              this page (if the last sync is over 6 hours old).
             </div>
             <button className={styles.btn} disabled={busy || !sheetUrl.trim()} onClick={importSheet}>
               <IconLink size={16} /> {busy ? 'Importing…' : 'Import from link'}
@@ -920,8 +1039,39 @@ export default function DatabasesPage() {
             <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 12.5 }}>
               Created {fmtDate(db.created_at)}
               {db.updated_at ? ` · Updated ${relTime(db.updated_at)}` : ''}
-              {db.source_synced_at ? ` · Synced ${relTime(db.source_synced_at)}` : ''}
             </p>
+            {db.source_url && (
+              <div style={{ margin: '0 0 12px' }}>
+                <p className={styles.muted} style={{ margin: '0 0 8px', fontSize: 12.5 }}>
+                  Last synced:{' '}
+                  {db.source_synced_at
+                    ? `${relTime(db.source_synced_at)} (${fmtDateTime(db.source_synced_at)})`
+                    : 'never recorded'}
+                </p>
+                <label
+                  style={{
+                    display: 'flex', gap: 9, alignItems: 'flex-start',
+                    fontSize: 13.5, fontWeight: 600, cursor: 'pointer',
+                  }}
+                >
+                  <input
+                    type="checkbox"
+                    checked={Boolean(db.auto_sync)}
+                    disabled={autoSyncBusy === db.id}
+                    aria-label={`Auto-sync ${db.name} from its Google Sheet`}
+                    onChange={(e) => toggleAutoSync(db, e.target.checked)}
+                    style={{ width: 18, height: 18, marginTop: 1, accentColor: '#ea580c', flexShrink: 0 }}
+                  />
+                  <span>
+                    Auto-sync from sheet
+                    <span className={styles.muted} style={{ display: 'block', fontWeight: 400, fontSize: 12.5 }}>
+                      Refreshes automatically when you open this page and the last sync is
+                      over 6 hours old. Manual edits in this database are replaced, like Re-sync.
+                    </span>
+                  </span>
+                </label>
+              </div>
+            )}
             {confirmResync === db.id && (
               <div
                 style={{
@@ -934,7 +1084,7 @@ export default function DatabasesPage() {
               </div>
             )}
             <div className={styles.cardActions} style={{ flexWrap: 'wrap' }}>
-              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} onClick={() => openEditor(db)}>
+              <button className={`${styles.btnGhost} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }} disabled={resyncBusy === db.id} onClick={() => openEditor(db)}>
                 <IconPencil size={15} /> View / edit
               </button>
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }}>

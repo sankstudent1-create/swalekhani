@@ -12,8 +12,10 @@ import { useSearchParams } from 'next/navigation';
 import {
   dashboardApi,
   getDashboardClient,
+  isMissingColumnError,
   logUsage,
   mergeFields,
+  resolveWorkspace,
   type CommProfile,
   type LetterTemplate,
   type PeopleDatabase,
@@ -29,7 +31,8 @@ import {
 } from '@/lib/dashboard/birthdays';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
-import { useMessageToasts, humanError } from '../ui';
+import { useMessageToasts, humanError, toast } from '../ui';
+import { fmtDateTime } from '../format';
 import { BrandLogo } from '../logo';
 import {
   IconCake, IconPrinter, IconDownload, IconSend, IconChat,
@@ -103,10 +106,26 @@ function BirthdaysInner() {
   useMessageToasts(error, notice);
   const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
   const runRef = useRef<{ running: boolean; stop: boolean }>({ running: false, stop: false });
+  // Phase 8 birthday auto-send (12c). Settings live on cd_profiles;
+  // the letter editor below is the template that gets saved.
+  const [autoSend, setAutoSend] = useState(false);
+  const [savedAuto, setSavedAuto] = useState<{
+    on: boolean; profileId: string; subject: string;
+  } | null>(null);
+  const [autoBusy, setAutoBusy] = useState(false);
+  const [autoMissing, setAutoMissing] = useState(false);
+  const [ownerId, setOwnerId] = useState('');
+  const [birthdayLog, setBirthdayLog] = useState<
+    { id: number; person_name: string; recipient_email: string; status: string; error: string; created_at: string }[]
+  >([]);
 
   useEffect(() => {
     (async () => {
       const supabase = getDashboardClient();
+      const ws = await resolveWorkspace().catch(() => null);
+      const { data: auth } = await supabase.auth.getUser();
+      const oid = ws?.ownerId ?? auth.user?.id ?? '';
+      setOwnerId(oid);
       const [d, p, t] = await Promise.all([
         supabase.from('cd_databases').select('*').order('created_at', { ascending: false }),
         supabase.from('cd_communication_profiles').select('*').order('created_at', { ascending: false }),
@@ -118,9 +137,89 @@ function BirthdaysInner() {
       const def = ps.find((x) => x.is_default) ?? ps[0];
       if (def) setProfileId(def.id);
       setTemplates((t.data as LetterTemplate[]) ?? []);
+      // Auto-send settings (tolerant until phase-8 migration runs).
+      if (oid) {
+        const { data: prof, error: profErr } = await supabase
+          .from('cd_profiles')
+          .select('birthday_auto_send,birthday_profile_id,birthday_subject,birthday_body,birthday_lang')
+          .eq('id', oid)
+          .maybeSingle();
+        if (profErr) {
+          if (isMissingColumnError(profErr)) setAutoMissing(true);
+        } else if (prof) {
+          const on = Boolean(prof.birthday_auto_send);
+          setAutoSend(on);
+          setSavedAuto({
+            on,
+            profileId: (prof.birthday_profile_id as string) || '',
+            subject: (prof.birthday_subject as string) || '',
+          });
+          // Show the saved auto-send letter in the editor, so what
+          // you see is what the daily check will send.
+          if (prof.birthday_subject) setSubject(prof.birthday_subject as string);
+          if (prof.birthday_body) setBody(prof.birthday_body as string);
+          if (prof.birthday_lang === 'hi' || prof.birthday_lang === 'mr' || prof.birthday_lang === 'en')
+            setLang(prof.birthday_lang);
+          if (prof.birthday_profile_id && ps.some((x) => x.id === prof.birthday_profile_id))
+            setProfileId(prof.birthday_profile_id as string);
+        }
+        // Last auto-sends (table may not exist yet — then no log shown).
+        const { data: log } = await supabase
+          .from('cd_birthday_sends')
+          .select('id,person_name,recipient_email,status,error,created_at')
+          .eq('user_id', oid)
+          .order('created_at', { ascending: false })
+          .limit(10);
+        if (log) setBirthdayLog(log as typeof birthdayLog);
+      }
       setLoading(false);
     })();
   }, []);
+
+  /** Save auto-send on/off + the current sender profile, language,
+   *  subject and letter as the auto-send template. */
+  async function saveAutoSettings() {
+    if (autoSend && (!subject.trim() || !body.trim())) {
+      toast('Write the birthday subject and letter below first, then save auto-send.', true);
+      return;
+    }
+    setAutoBusy(true);
+    try {
+      const { data, error: err } = await getDashboardClient()
+        .from('cd_profiles')
+        .update({
+          birthday_auto_send: autoSend,
+          birthday_profile_id: profileId || null,
+          birthday_subject: subject,
+          birthday_body: body,
+          birthday_lang: lang,
+        })
+        .eq('id', ownerId)
+        .select('id');
+      if (err) throw err;
+      if (!data?.length) {
+        toast('Only the account owner can change birthday auto-send settings.', true);
+        return;
+      }
+      setSavedAuto({ on: autoSend, profileId, subject });
+      setAutoMissing(false);
+      toast(
+        autoSend
+          ? 'Birthday auto-send is ON. Today’s birthdays are emailed at the daily 9:00 am IST check, once per person per year.'
+          : 'Birthday auto-send is OFF. No birthday emails will be sent automatically.'
+      );
+    } catch (err) {
+      toast(
+        isMissingColumnError(err)
+          ? 'Birthday auto-send needs the one-time database update (dashboard-phase8-features.sql) — ask the admin to run it, then save again.'
+          : humanError(err, 'Could not save birthday auto-send settings.'),
+        true
+      );
+      if (isMissingColumnError(err)) setAutoMissing(true);
+    } finally {
+      setAutoBusy(false);
+    }
+  }
 
   const all = useMemo(() => collectBirthdays(databases), [databases]);
   const profile = profiles.find((p) => p.id === profileId) ?? null;
@@ -424,6 +523,95 @@ function BirthdaysInner() {
           <div className={styles.bigStatNum}>{all.length}</div>
           <span className={styles.bigStatSub}>across {databases.length} database{databases.length === 1 ? '' : 's'}</span>
         </div>
+      </div>
+
+      <div className={styles.card} style={{ marginBottom: 18 }}>
+        <h3 style={{ margin: '0 0 4px', fontSize: 17, display: 'flex', gap: 9, alignItems: 'center' }}>
+          <IconCake size={19} /> Birthday auto-send
+          {savedAuto && (
+            <span className={`${styles.pill} ${savedAuto.on ? styles.pillSuccess : styles.pillNeutral}`}>
+              {savedAuto.on ? 'On' : 'Off'}
+            </span>
+          )}
+        </h3>
+        <p className={styles.muted} style={{ margin: '0 0 12px' }}>
+          When on, the server checks once a day at 9:00 am IST and emails that day’s
+          birthday people through your own SMTP — once per person per year, never twice.
+          It uses the sender profile, subject and letter saved from the birthday letter
+          editor on this page. Editing the letter does not change auto-send until you save here.
+          People without a valid email are skipped. Email needs a Pro/Business plan
+          and a saved SMTP credential.{' '}
+          <Link href="/dashboard/credentials">Manage Credentials</Link>
+        </p>
+        {autoMissing && (
+          <p className={styles.muted} style={{ margin: '0 0 12px' }}>
+            Auto-send needs the one-time database update
+            (dashboard-phase8-features.sql) before it can be saved.
+          </p>
+        )}
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label
+            style={{
+              display: 'flex', gap: 9, alignItems: 'center',
+              fontSize: 14, fontWeight: 600, cursor: 'pointer',
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={autoSend}
+              onChange={(e) => setAutoSend(e.target.checked)}
+              aria-label="Turn birthday auto-send on or off"
+              style={{ width: 19, height: 19, accentColor: '#ea580c' }}
+            />
+            Email birthday letters automatically
+          </label>
+          <button
+            type="button"
+            className={styles.btn}
+            disabled={autoBusy || !ownerId}
+            onClick={saveAutoSettings}
+          >
+            {autoBusy ? 'Saving…' : 'Save auto-send settings'}
+          </button>
+          {savedAuto?.on && (
+            <span className={styles.muted} style={{ fontSize: 13 }}>
+              Saved: sender{' '}
+              {profiles.find((p) => p.id === savedAuto.profileId)?.name || 'default profile'}
+              {savedAuto.subject ? ` · “${savedAuto.subject}”` : ''}
+            </span>
+          )}
+        </div>
+        {birthdayLog.length > 0 && (
+          <div style={{ marginTop: 14 }}>
+            <strong style={{ fontSize: 13.5 }}>Last auto-sends</strong>
+            <div style={{ display: 'grid', gap: 6, marginTop: 8 }}>
+              {birthdayLog.map((row) => (
+                <div
+                  key={row.id}
+                  style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', fontSize: 13 }}
+                >
+                  <span
+                    className={`${styles.pill} ${
+                      row.status === 'sent'
+                        ? styles.pillSuccess
+                        : row.status === 'failed'
+                          ? styles.pillDanger
+                          : styles.pillWarning
+                    }`}
+                  >
+                    {row.status}
+                  </span>
+                  <span style={{ overflowWrap: 'anywhere' }}>
+                    {row.person_name || row.recipient_email}
+                    {row.person_name && row.recipient_email ? ` · ${row.recipient_email}` : ''}
+                  </span>
+                  <span className={styles.muted}>{fmtDateTime(row.created_at)}</span>
+                  {row.error && <span className={styles.muted}>{row.error}</span>}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
       </div>
 
       <div className={styles.card} style={{ marginBottom: 18 }}>

@@ -94,19 +94,49 @@ async function optionalRows(
   }
 }
 
+/** Exact row count that never breaks the payload (null = unknown). */
+async function optionalCount(db: Db, table: string): Promise<number | null> {
+  try {
+    const { count, error } = await db
+      .from(table).select('*', { count: 'exact', head: true });
+    return error ? null : count ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
     const db = getSupabaseServer();
+    // Optional paging for the two biggest lists: ?limit=&offset=
+    // applies to profiles + tickets only. Omitted = the historical
+    // caps (500 profiles / 300 tickets), so the payload shape and
+    // every existing consumer are unchanged. Totals + caps are
+    // always included so the panel can say honestly when it is
+    // showing only the newest slice of a bigger table.
+    const params = new URL(req.url).searchParams;
+    const rawLimit = Number(params.get('limit'));
+    const rawOffset = Number(params.get('offset'));
+    const pageLimit = Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(1000, Math.trunc(rawLimit)) : null;
+    const pageOffset = pageLimit !== null && Number.isFinite(rawOffset) && rawOffset > 0
+      ? Math.trunc(rawOffset) : 0;
     const [profiles, campaigns, databases, tickets, emails, usage, logins, templates, commProfiles] =
       await Promise.all([
-        db.from('cd_profiles').select('*').order('created_at', { ascending: false }).limit(500),
+        pageLimit !== null
+          ? db.from('cd_profiles').select('*').order('created_at', { ascending: false })
+              .range(pageOffset, pageOffset + pageLimit - 1)
+          : db.from('cd_profiles').select('*').order('created_at', { ascending: false }).limit(500),
         db.from('cd_campaigns')
           .select('id,user_id,name,subject,status,recipient_count,comm_profile_id,database_id,created_at,updated_at')
           .order('updated_at', { ascending: false }).limit(300),
         db.from('cd_databases').select('id,user_id,name,row_count,source,created_at,updated_at')
           .order('created_at', { ascending: false }).limit(300),
-        db.from('cd_support_tickets').select('*').order('created_at', { ascending: false }).limit(300),
+        pageLimit !== null
+          ? db.from('cd_support_tickets').select('*').order('created_at', { ascending: false })
+              .range(pageOffset, pageOffset + pageLimit - 1)
+          : db.from('cd_support_tickets').select('*').order('created_at', { ascending: false }).limit(300),
         db.from('cd_email_sends')
           .select('id,user_id,campaign_id,to_email:recipient_email,to_name:recipient_name,subject,status,error,created_at')
           .order('created_at', { ascending: false }).limit(1000),
@@ -202,17 +232,38 @@ export async function GET(req: Request) {
       ),
     ]);
 
-    const [ticketMessagesRes, alertDismissalsRes] = await Promise.all([
+    const [ticketMessagesRes, alertDismissalsRes, ticketAttachmentsRes] = await Promise.all([
       db.from('cd_ticket_messages').select('*')
         .order('created_at', { ascending: true }).limit(2000),
       db.from('cd_admin_alert_dismissals').select('*').limit(500),
+      // Phase 7 attachments (base64 in-table, <=512 KB each). Newest
+      // first so the payload cap below keeps recent files downloadable.
+      db.from('cd_ticket_attachments').select('*')
+        .order('created_at', { ascending: false }).limit(200),
     ]);
+    // Cap total base64 shipped to the panel (~8 MB of chars): older
+    // attachments keep their metadata with data_omitted=true instead
+    // of bloating every Super Admin load. Service role reads bypass
+    // RLS; this route is admin-email gated (requireAdmin above).
+    let attachmentBudget = 8 * 1024 * 1024;
+    const ticketAttachments = (ticketAttachmentsRes.error
+      ? []
+      : ticketAttachmentsRes.data ?? []
+    ).map((a) => {
+      const data = typeof a.data_base64 === 'string' ? a.data_base64 : '';
+      if (data.length <= attachmentBudget) {
+        attachmentBudget -= data.length;
+        return a;
+      }
+      return { ...a, data_base64: '', data_omitted: true };
+    });
 
     return Response.json({
       profiles: profiles.data ?? [],
       campaigns: campaigns.data ?? [],
       databases: databases.data ?? [],
-      tickets: tickets.data ?? [],
+      // priority defaults to 'normal' until phase-7/overhaul migration runs
+      tickets: (tickets.data ?? []).map((t) => ({ priority: 'normal', ...t })),
       emails: emails.data ?? [],
       usage: usage.data ?? [],
       logins: logins.data ?? [],
@@ -226,12 +277,34 @@ export async function GET(req: Request) {
       smtpMeta,
       ticketMessages: ticketMessagesRes.error ? [] : ticketMessagesRes.data ?? [],
       ticketMessagesReady: !ticketMessagesRes.error,
+      ticketAttachments,
+      ticketAttachmentsReady: !ticketAttachmentsRes.error,
       alertDismissals: alertDismissalsRes.error ? [] : alertDismissalsRes.data ?? [],
       alertDismissalsReady: !alertDismissalsRes.error,
       changeRequests,
       teamMembers,
       letterLedger,
       auditLog,
+      // Additive (11b): real totals vs the loaded caps, so lists can
+      // show "Showing X of Y" honestly instead of implying the cap
+      // is the whole table. null total = count unavailable.
+      totals: await (async () => {
+        const [profilesTotal, ticketsTotal, newsletterTotal, pushTotal] = await Promise.all([
+          optionalCount(db, 'cd_profiles'),
+          optionalCount(db, 'cd_support_tickets'),
+          optionalCount(db, 'swalekhani_newsletter'),
+          optionalCount(db, 'swalekhani_push_subscriptions'),
+        ]);
+        return {
+          profiles: profilesTotal,
+          tickets: ticketsTotal,
+          newsletter: newsletterTotal,
+          pushSubscriptions: pushTotal,
+          authUsersLoaded: authUsers.length,
+        };
+      })(),
+      caps: { profiles: 500, tickets: 300, newsletter: 500, pushSubscriptions: 500, authUsers: 500 },
+      pagination: pageLimit !== null ? { limit: pageLimit, offset: pageOffset } : null,
     });
   } catch (err) {
     return adminError(err);
@@ -952,6 +1025,123 @@ export async function POST(req: Request) {
         message: body.action === 'suspend-user'
           ? 'User suspended — they can no longer sign in.'
           : 'User reactivated — they can sign in again.',
+      });
+    }
+
+    /* ── Delete user + password reset (11c) ─────────────────────────
+       Both admin-gated above like every action. Delete is audited
+       BEFORE anything is removed (login-log under the admin, which
+       survives, + cd_audit_log when that table exists). */
+
+    if (body.action === 'delete-user' && body.userId) {
+      if (body.userId === admin.userId) {
+        throw new Error('Admin accounts cannot be deleted here — this is your own signed-in account. Nothing was deleted.');
+      }
+      const { data: target } = await db.auth.admin.getUserById(body.userId);
+      if (!target?.user) throw new Error('That account was not found — nothing was deleted.');
+      const targetEmail = (target.user.email || '').toLowerCase();
+      if (isSuperAdminEmail(targetEmail)) {
+        throw new Error('Admin accounts cannot be deleted here. Nothing was deleted.');
+      }
+      await audit(db, admin.userId, req, `delete-user user=${body.userId} email=${targetEmail}`);
+      await db.from('cd_audit_log').insert({
+        owner_id: admin.userId,
+        actor_id: admin.userId,
+        actor_email: admin.email,
+        action: 'superadmin_delete_user',
+        target_type: 'user',
+        target_id: body.userId,
+        detail: { email: targetEmail },
+      }).then(() => undefined, () => undefined);
+
+      // Every cd_* table holding this user's rows. Most FK-cascade
+      // from auth.users, but the Phase 4 tables (team members,
+      // change requests, letter ledger, audit log) have no FK, so
+      // explicit deletes are the only way they are cleaned up.
+      // Children first, profile last. A missing table (migration
+      // not run) is skipped, not a failure; anything else is
+      // collected and reported — never silently swallowed.
+      const userRows: [string, string][] = [
+        ['cd_ticket_messages', 'user_id'],
+        ['cd_support_tickets', 'user_id'],
+        ['cd_email_sends', 'user_id'],
+        ['cd_campaigns', 'user_id'],
+        ['cd_people_notes', 'user_id'],
+        ['cd_databases', 'user_id'],
+        ['cd_communication_profiles', 'user_id'],
+        ['cd_smtp_credentials', 'user_id'],
+        ['cd_templates', 'owner_id'],
+        ['cd_usage_events', 'user_id'],
+        ['cd_login_logs', 'user_id'],
+        ['cd_change_requests', 'owner_id'],
+        ['cd_letter_ledger', 'owner_id'],
+        ['cd_audit_log', 'owner_id'],
+        ['cd_team_members', 'owner_id'],
+        ['cd_team_members', 'user_id'],
+        ['cd_profiles', 'id'],
+      ];
+      let removedRows = 0;
+      const failures: string[] = [];
+      for (const [table, column] of userRows) {
+        const { data: gone, error } = await db
+          .from(table).delete().eq(column, body.userId).select('id');
+        if (!error) { removedRows += gone?.length ?? 0; continue; }
+        const code = String((error as { code?: string }).code || '');
+        const msg = String((error as { message?: string }).message || '');
+        if (code === 'PGRST205' || code === '42P01' ||
+            /does not exist|could not find the table/i.test(msg)) continue;
+        failures.push(`${table} (${msg.slice(0, 120) || 'delete failed'})`);
+      }
+      const { error: authErr } = await db.auth.admin.deleteUser(body.userId);
+      if (authErr) failures.push(`auth account (${authErr.message.slice(0, 120)})`);
+      if (failures.length) {
+        return Response.json({
+          ok: false,
+          partial: true,
+          message:
+            `Partially deleted ${targetEmail || body.userId}: ${removedRows} data row(s) removed, ` +
+            `but ${failures.join('; ')} failed. ` +
+            (authErr
+              ? 'The sign-in account still exists — refresh and try again, or delete it in Supabase Auth.'
+              : 'The sign-in account is gone, but some orphan data rows remain — check the tables named above.'),
+        });
+      }
+      return Response.json({
+        ok: true,
+        message: `Deleted ${targetEmail || 'the account'} permanently — sign-in account and ${removedRows} data row(s) removed. This cannot be undone.`,
+      });
+    }
+
+    if (body.action === 'reset-password' && body.userId) {
+      const { data: target } = await db.auth.admin.getUserById(body.userId);
+      if (!target?.user) throw new Error('That account was not found — no reset email was sent.');
+      const targetEmail = (target.user.email || '').toLowerCase();
+      if (!targetEmail || !isValidEmail(targetEmail)) {
+        throw new Error('That account has no valid email address — no reset email was sent.');
+      }
+      // Supabase sends the branded recovery template (custom SMTP)
+      // itself; the link never passes through this panel, so it
+      // cannot leak into the UI, logs or a screenshot. Canonical
+      // production redirect — same Supabase project on preview, and
+      // the production URL is the one allowlisted for redirects.
+      const { error } = await db.auth.resetPasswordForEmail(targetEmail, {
+        redirectTo: 'https://swalekhani.swinfosystems.tech/dashboard/reset-password',
+      });
+      if (error) {
+        if (/rate limit|too many/i.test(error.message)) {
+          throw new Error('Please wait a minute before sending another reset email — Supabase rate-limited this one. Nothing was sent.');
+        }
+        throw new Error(`Please try again — the reset email could not be sent (${error.message.slice(0, 120)}).`);
+      }
+      await audit(db, admin.userId, req, `reset-password user=${body.userId} email=${targetEmail}`);
+      const bannedUntil = (target.user as { banned_until?: string | null }).banned_until;
+      const suspended = Boolean(bannedUntil && new Date(bannedUntil).getTime() > Date.now());
+      return Response.json({
+        ok: true,
+        message:
+          `Password reset email sent to ${targetEmail}. The link works once and expires — ` +
+          'ask them to check spam if it does not arrive in a few minutes.' +
+          (suspended ? ' Note: this account is suspended, so they still cannot sign in until you reactivate it.' : ''),
       });
     }
 

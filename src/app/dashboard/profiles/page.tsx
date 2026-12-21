@@ -12,7 +12,7 @@ import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate } from '../format';
-import { toast, humanError } from '../ui';
+import { toast, humanError, useMessageToasts } from '../ui';
 
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
@@ -135,6 +135,7 @@ export default function ProfilesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const [confirmDelete, setConfirmDelete] = useState('');
   const [dupBusy, setDupBusy] = useState('');
   const [search, setSearch] = useState('');
@@ -156,7 +157,7 @@ export default function ProfilesPage() {
       .select('*')
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
-    if (err) setError(err.message);
+    if (err) setError(humanError(err, 'Could not load. Please try again.'));
     else setProfiles(((data as ProfileRow[]) ?? []).filter((x) => deptAllowed(ws, (x as { department?: string }).department)));
     // Plan (sender-profile limit) + which profiles are locked because
     // letters were already sent with them. Both best-effort.
@@ -1271,7 +1272,7 @@ export default function ProfilesPage() {
           aria-label="Request a locked-field change"
           onClick={() => !changeBusy && setChangeReq(null)}>
           <div className={styles.modalCard} onClick={(e) => e.stopPropagation()}
-            style={{ width: 'min(520px, 100%)' }}>
+            style={{ width: 'min(520px, 100%)', marginInline: 'auto' }}>
             <h3 style={{ marginTop: 0 }}>Request change — locked profile</h3>
             <p className={styles.muted}>
               This goes to the review queue. Nothing changes until it is approved.
@@ -1315,7 +1316,7 @@ export default function ProfilesPage() {
                 onChange={(e) => setChangeReq({ ...changeReq, reason: e.target.value })}
                 placeholder="Why is this change needed?" />
             </div>
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <div className={styles.modalActions}>
               <button type="button" className={styles.btn} disabled={changeBusy}
                 onClick={submitChangeRequest}>
                 {changeBusy ? 'Sending…' : 'Send for review'}

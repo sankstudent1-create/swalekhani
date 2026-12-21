@@ -16,7 +16,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import { BrandLogo } from './logo';
-import { humanError } from './ui';
+import { humanError, useMessageToasts } from './ui';
 import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
 import styles from './dashboard.module.css';
@@ -60,6 +60,7 @@ export default function DashboardHomePage() {
   const [templateCount, setTemplateCount] = useState(0);
   const [campaignTotal, setCampaignTotal] = useState(0);
   const [loadError, setLoadError] = useState('');
+  useMessageToasts(loadError);
   const [loaded, setLoaded] = useState(false);
   const [countdown, setCountdown] = useState(10);
   const timer = useRef<ReturnType<typeof setInterval> | null>(null);

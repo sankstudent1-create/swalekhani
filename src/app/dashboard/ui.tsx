@@ -3,7 +3,7 @@
 /** Shared dashboard UI (overhaul 2026-12-20): toast feedback that
  *  stays visible on phones, one confirm dialog for destructive
  *  actions, and human error text instead of raw database messages. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './dashboard.module.css';
 import { IconCheck, IconAlert } from './icons';
 
@@ -20,9 +20,19 @@ export function ToastHost() {
   const [items, setItems] = useState<ToastItem[]>([]);
   useEffect(() => {
     pushToast = (t) => {
-      const id = ++toastSeq;
-      setItems((prev) => [...prev.slice(-2), { ...t, id }]);
-      setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== id)), 4200);
+      const norm = (x: string) => x.toLowerCase().replace(/[^a-z0-9 ]/g, '').trim();
+      setItems((prev) => {
+        // Pages often set an inline message AND toast the same event;
+        // never show the same message twice.
+        const dup = prev.some((x) => {
+          const a = norm(x.text); const b = norm(t.text);
+          return a === b || a.startsWith(b) || b.startsWith(a);
+        });
+        if (dup) return prev;
+        const id = ++toastSeq;
+        setTimeout(() => setItems((cur) => cur.filter((x) => x.id !== id)), t.error ? 7000 : 4500);
+        return [...prev.slice(-2), { ...t, id }];
+      });
     };
     return () => {
       pushToast = null;
@@ -32,13 +42,29 @@ export function ToastHost() {
   return (
     <div className={styles.toastWrap} role="status" aria-live="polite">
       {items.map((t) => (
-        <div key={t.id} className={`${styles.toast} ${t.error ? styles.toastError : ''}`}>
+        <div key={t.id} className={`${styles.toast} ${t.error ? styles.toastError : ''}`}
+          role={t.error ? 'alert' : undefined}
+          onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}>
           {t.error ? <IconAlert size={17} /> : <IconCheck size={17} />}
           <span>{t.text}</span>
         </div>
       ))}
     </div>
   );
+}
+
+/** Popup every inline error/notice: pages render messages at the top,
+ *  which users miss when scrolled down — mirror them as toasts. */
+export function useMessageToasts(error: string, notice = '') {
+  const seen = useRef({ error: '', notice: '' });
+  useEffect(() => {
+    if (error && error !== seen.current.error) toast(error, true);
+    seen.current.error = error;
+  }, [error]);
+  useEffect(() => {
+    if (notice && notice !== seen.current.notice) toast(notice);
+    seen.current.notice = notice;
+  }, [notice]);
 }
 
 export type ConfirmRequest = {
@@ -59,11 +85,16 @@ export function ConfirmDialog({
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     if (!request) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', onKey);
+    };
   }, [request, onClose]);
   if (!request) return null;
   return (
@@ -77,7 +108,7 @@ export function ConfirmDialog({
       >
         <h3>{request.title}</h3>
         <p className={styles.muted} style={{ margin: 0, lineHeight: 1.55 }}>{request.body}</p>
-        <div className={styles.confirmActions}>
+        <div className={`${styles.confirmActions} ${styles.modalActions}`}>
           <button type="button" className={styles.btnGhost} onClick={onClose} disabled={busy}>
             Cancel
           </button>
@@ -103,19 +134,41 @@ export function ConfirmDialog({
   );
 }
 
-/** Turn raw Supabase/network errors into words a user can act on. */
+/** Turn raw Supabase/network errors into words a user can act on:
+ *  what happened + what to do next, never raw database text. */
 export function humanError(err: unknown, fallback = 'Something went wrong. Please try again.'): string {
-  const raw = err instanceof Error ? err.message : typeof err === 'string' ? err : '';
+  const raw =
+    err instanceof Error ? err.message
+    : typeof err === 'string' ? err
+    : err && typeof err === 'object' && 'message' in err ? String((err as { message: unknown }).message ?? '')
+    : '';
   const m = raw.toLowerCase();
   if (!raw) return fallback;
-  if (m.includes('failed to fetch') || m.includes('network')) return 'No internet connection. Check your network and try again.';
-  if (m.includes('jwt') || m.includes('session') || m.includes('not authenticated') || m.includes('login'))
+  if (m.includes('failed to fetch') || m.includes('network') || m.includes('load failed') || m.includes('timeout') || m.includes('timed out'))
+    return 'No internet connection, or the server took too long. Check your network and try again.';
+  if (m.includes('rate limit') || m.includes('too many'))
+    return 'Too many attempts. Wait a few minutes and try again.';
+  if (m.includes('invalid login credentials') || m.includes('invalid credentials'))
+    return 'Email or password is incorrect. Check both and try again — or use Forgot password.';
+  if (m.includes('email not confirmed'))
+    return 'Your email is not confirmed yet. Open the confirmation link we sent, or resend it.';
+  if (m.includes('invalid email') || m.includes('unable to validate email') || m.includes('email address is invalid'))
+    return 'That email address does not look valid. Check it and try again.';
+  if (m.includes('password') && (m.includes('at least') || m.includes('too short') || m.includes('weak') || m.includes('characters')))
+    return 'Password is too short. Use at least 8 characters.';
+  if (m.includes('jwt') || m.includes('session') || m.includes('not authenticated') || m.includes('refresh token'))
     return 'Your session has expired. Please log in again.';
-  if (m.includes('duplicate') || m.includes('already exists')) return 'This already exists. Try a different name.';
-  if (m.includes('limit') || m.includes('quota')) return raw; // plan-limit messages are written for users
-  if (m.includes('row-level security') || m.includes('permission') || m.includes('policy'))
-    return 'You do not have permission for this action on your current plan.';
-  if (m.includes('violates') || m.includes('constraint') || m.includes('column') || m.includes('relation'))
+  if (m.includes('duplicate') || m.includes('already exists') || m.includes('already registered') || m.includes('unique'))
+    return 'This already exists. Try a different name, or open the existing one.';
+  if (m.includes('limit') || m.includes('quota') || m.includes('plan'))
+    return raw.length <= 200 ? raw : 'Your plan limit is reached. Open User Plan to upgrade or add letters.';
+  if (m.includes('row-level security') || m.includes('permission') || m.includes('policy') || m.includes('not allowed') || m.includes('forbidden'))
+    return 'You do not have permission for this. If you are a team member, ask your owner to check your department and permissions in User Management.';
+  if (m.includes('smtp') || m.includes('authentication failed') || m.includes('invalid login'))
+    return 'Email login failed. Check the SMTP email and app password in Manage Credentials, then test again.';
+  if (m.includes('file') && (m.includes('large') || m.includes('size')))
+    return 'That file is too large. Use a smaller file and try again.';
+  if (m.includes('violates') || m.includes('constraint') || m.includes('column') || m.includes('relation') || m.includes('syntax') || m.includes('invalid input'))
     return fallback;
   return raw.length <= 160 ? raw : fallback;
 }

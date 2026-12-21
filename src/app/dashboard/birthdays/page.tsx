@@ -29,6 +29,7 @@ import {
 } from '@/lib/dashboard/birthdays';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
+import { useMessageToasts, humanError } from '../ui';
 import { BrandLogo } from '../logo';
 import {
   IconCake, IconPrinter, IconDownload, IconSend, IconChat,
@@ -99,6 +100,7 @@ function BirthdaysInner() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const [emailJob, setEmailJob] = useState<EmailJob | null>(null);
   const runRef = useRef<{ running: boolean; stop: boolean }>({ running: false, stop: false });
 
@@ -253,7 +255,7 @@ function BirthdaysInner() {
       }
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create the PDF.');
+      setError(humanError(err, 'Could not create the PDF.'));
     } finally {
       setBusy('');
     }
@@ -692,7 +694,7 @@ function BirthdaysInner() {
               </>
             )}
 
-            <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 20 }}>
+            <div className={styles.modalActions}>
               {emailJob.phase === 'confirm' && (
                 <>
                   <button type="button" className={styles.btn} disabled={!emailJob.from} onClick={() => runEmailChunks(emailJob)}>

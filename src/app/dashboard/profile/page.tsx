@@ -6,6 +6,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, CD_PLANS } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { useMessageToasts, humanError } from '../ui';
 import {
   IconUser, IconCheck, IconCrown, IconSmartphone, IconMonitor,
   IconTablet, IconMapPin, IconGlobe,
@@ -48,6 +49,7 @@ export default function ProfilePage() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
 
   useEffect(() => {
     (async () => {
@@ -108,7 +110,7 @@ export default function ProfilePage() {
       await supabase.auth.updateUser({ data: { full_name: form.full_name.trim() } });
       setNotice('Profile saved.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save profile.');
+      setError(humanError(err, 'Could not save profile.'));
     } finally {
       setBusy('');
     }
@@ -125,7 +127,7 @@ export default function ProfilePage() {
       setPassword('');
       setNotice('Password changed. Use the new password next time you log in.');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not change password.');
+      setError(humanError(err, 'Could not change password.'));
     } finally {
       setBusy('');
     }

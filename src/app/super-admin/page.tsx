@@ -74,7 +74,7 @@ const MUTED = C.muted;
 const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-type Section = 'overview' | 'users' | 'approvals' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
+type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
 
 /* ── Site page catalogue (real routes: src/app + sitemap.ts) ─────────── */
 interface SitePage { name: string; path: string }
@@ -214,6 +214,12 @@ const I = {
   crown: icon(<><path d="M3.5 8 8 11.5 12 5l4 6.5L20.5 8 19 17.5H5z" /><path d="M5.5 20.5h13" /></>, 18),
   smartphone: icon(<><rect x="7" y="2.5" width="10" height="19" rx="2.5" /><path d="M11 18.5h2" /></>, 16),
   menu: icon(<path d="M4 7h16M4 12h16M4 17h10" />, 20),
+  sparkle: icon(<><path d="M12 3l1.7 4.6L18 9.3l-4.3 1.7L12 15.6l-1.7-4.6L6 9.3l4.3-1.7z" /><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" /></>, 17),
+  link: icon(<><path d="M10 14a5 5 0 0 0 7.1 0l2.4-2.4a5 5 0 0 0-7.1-7.1L11 5.9" /><path d="M14 10a5 5 0 0 0-7.1 0L4.5 12.4a5 5 0 0 0 7.1 7.1L13 18.1" /></>, 16),
+  image: icon(<><rect x="3" y="5" width="18" height="14" rx="3" /><circle cx="9" cy="10" r="1.8" /><path d="m4 17 5-4 4 3 3-2.4L20 17" /></>, 16),
+  list: icon(<><path d="M9 6h11M9 12h11M9 18h11" /><circle cx="4.5" cy="6" r="1" fill="currentColor" /><circle cx="4.5" cy="12" r="1" fill="currentColor" /><circle cx="4.5" cy="18" r="1" fill="currentColor" /></>, 16),
+  fileText: icon(<><path d="M6 2.5h8L19 7.5v14H6z" /><path d="M13.5 2.5v5.5H19" /><path d="M9 12.5h6M9 16.5h6" /></>, 18),
+  wallet: icon(<><path d="M3.5 7A2.5 2.5 0 0 1 6 4.5h12.5v3H6a2.5 2.5 0 0 0 0 5h14.5v7H6A2.5 2.5 0 0 1 3.5 17z" /><circle cx="16.5" cy="15" r="1.1" fill="currentColor" /></>, 18),
 };
 
 /* Official Swalekhani logo for empty/loading states — centred. */
@@ -356,10 +362,131 @@ function dayLabel(v: unknown) {
   return d.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 }
 
+
+/* Soft plan pill colours — light tints only, never a solid block. */
+function planPillStyle(plan: string): React.CSSProperties {
+  const map: Record<string, { background: string; color: string; border: string }> = {
+    free: { background: '#f6f1e7', color: '#5d6d84', border: '#e9e1d2' },
+    pro: { background: '#fdeadd', color: '#9a3412', border: '#fdba9b' },
+    business: { background: '#ccfbf1', color: '#115e59', border: '#99f6e4' },
+    custom: { background: '#ede9fe', color: '#5b21b6', border: '#ddd6fe' },
+  };
+  const c = map[plan] || map.free;
+  return { background: c.background, color: c.color, border: `1px solid ${c.border}`, flex: 'none' };
+}
+
+/* Email-maker preview: renders the same markdown dialect the API
+   renders server-side (**bold**, *italic*, ## heading, - list,
+   [text](url), [[Button]](url), ![alt](url), --- divider) as React
+   nodes — no raw HTML ever reaches the DOM. */
+function emailInlineNodes(text: string, keyPrefix: string): React.ReactNode[] {
+  const re = /\[\[([^\]]+)\]\]\(([^)\s]+)\)|!\[([^\]]*)\]\(([^)\s]+)\)|\[([^\]]+)\]\(([^)\s]+)\)|\*\*([^*]+)\*\*|\*([^*\n]+)\*/g;
+  const out: React.ReactNode[] = [];
+  let last = 0;
+  let m: RegExpExecArray | null;
+  let i = 0;
+  const safe = (u: string) => (/^(https?:\/\/|mailto:)/i.test(u) ? u : '');
+  while ((m = re.exec(text)) !== null) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    const key = `${keyPrefix}-${i++}`;
+    if (m[1] !== undefined) {
+      const href = safe(m[2]);
+      out.push(href
+        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-btn">{m[1]}</a>
+        : <span key={key}>{m[1]}</span>);
+    } else if (m[3] !== undefined) {
+      const src = /^https?:\/\//i.test(m[4]) ? m[4] : '';
+      out.push(src
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img key={key} src={src} alt={m[3]} className="sa-email-img" />
+        : <span key={key}>{m[3]}</span>);
+    } else if (m[5] !== undefined) {
+      const href = safe(m[6]);
+      out.push(href
+        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-link">{m[5]}</a>
+        : <span key={key}>{m[5]}</span>);
+    } else if (m[7] !== undefined) {
+      out.push(<strong key={key}>{m[7]}</strong>);
+    } else {
+      out.push(<em key={key}>{m[8]}</em>);
+    }
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return out;
+}
+
+function EmailPreviewBody({ body }: { body: string }) {
+  const lines = body.replace(/\r\n/g, '\n').split('\n');
+  const blocks: React.ReactNode[] = [];
+  let para: string[] = [];
+  let list: string[] = [];
+  const flushPara = () => {
+    if (para.length) {
+      const ls = para;
+      blocks.push(
+        <p key={`p${blocks.length}`} className="sa-email-p">
+          {ls.map((l, j) => (
+            <span key={j}>{j > 0 && <br />}{emailInlineNodes(l, `p${blocks.length}-${j}`)}</span>
+          ))}
+        </p>
+      );
+    }
+    para = [];
+  };
+  const flushList = () => {
+    if (list.length) {
+      const ls = list;
+      blocks.push(
+        <ul key={`u${blocks.length}`} className="sa-email-ul">
+          {ls.map((l, j) => <li key={j}>{emailInlineNodes(l, `u${blocks.length}-${j}`)}</li>)}
+        </ul>
+      );
+    }
+    list = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); continue; }
+    if (/^-{3,}$/.test(line)) {
+      flushPara(); flushList();
+      blocks.push(<hr key={`h${blocks.length}`} className="sa-email-hr" />);
+    } else if (/^#{1,3}\s+/.test(line)) {
+      flushPara(); flushList();
+      blocks.push(
+        <h4 key={`h${blocks.length}`} className="sa-email-h">
+          {emailInlineNodes(line.replace(/^#{1,3}\s+/, ''), `h${blocks.length}`)}
+        </h4>
+      );
+    } else if (/^[-*]\s+/.test(line)) {
+      flushPara();
+      list.push(line.replace(/^[-*]\s+/, ''));
+    } else if (/^\[\[[^\]]+\]\]\([^)\s]+\)$/.test(line) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(line)) {
+      flushPara(); flushList();
+      blocks.push(
+        <p key={`c${blocks.length}`} className="sa-email-p" style={{ textAlign: 'center', margin: '18px 0' }}>
+          {emailInlineNodes(line, `c${blocks.length}`)}
+        </p>
+      );
+    } else {
+      flushList();
+      para.push(line);
+    }
+  }
+  flushPara(); flushList();
+  if (!blocks.length) {
+    return <p className="sa-email-p" style={{ color: '#8a97ab' }}>Your email preview will appear here as you write.</p>;
+  }
+  return <>{blocks}</>;
+}
+
 const SECTION_META: Record<Section, { title: string; desc: string }> = {
   overview: { title: 'Overview', desc: 'Your whole platform at a glance — users, letters, health.' },
   users: { title: 'Users', desc: 'Every Creative Director account. Search, filter by plan, change any plan.' },
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
+  reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
+  revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
+  audit: { title: 'AI Audit', desc: 'Rule-based risk findings from usage, dues, logins and audit logs. Review manually.' },
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
   performance: { title: 'Performance', desc: 'Page speed and uptime from the live check, plus product numbers.' },
   audience: { title: 'Audience', desc: 'Newsletter subscribers and push notifications — manage and send from here.' },
@@ -854,6 +981,161 @@ const STYLES = `
 @media (min-width:901px){
   .sa-cal2-day{min-height:104px}
 }
+
+/* ── Calm-light pass: users / search / audience / email maker ───── */
+.sa-avatar{background:#fdeadd;color:var(--sa-accent-ink);border:1px solid var(--sa-accent-ring)}
+.sa-btn-outline{background:var(--sa-surface);color:var(--sa-accent-ink);
+  border:1.5px solid var(--sa-accent-ring);box-shadow:none}
+.sa-btn-outline:hover{background:#fff7ed;border-color:var(--sa-accent)}
+.sa-user-card{background:linear-gradient(180deg,#ffffff,#fffdf8);box-shadow:0 4px 18px rgba(30,41,59,.04)}
+.sa-user-stats div{background:#fbf7ee;border:1px solid var(--sa-border-soft)}
+/* Collapsed search: one round icon button until tapped */
+.sa-search-toggle{width:46px;height:46px;flex:none;display:grid;place-items:center;cursor:pointer;
+  background:var(--sa-surface);color:var(--sa-muted);border:1px solid var(--sa-border);border-radius:50%;
+  transition:color .15s ease,border-color .15s ease,background .15s ease}
+.sa-search-toggle:hover,.sa-search-toggle.on{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring);background:#fff7ed}
+.sa-search-toggle.has-dot{position:relative}
+.sa-search-toggle.has-dot::after{content:"";position:absolute;top:9px;right:9px;width:8px;height:8px;
+  border-radius:50%;background:var(--sa-accent);border:2px solid #fff}
+.sa-gsearch-bar{display:flex;align-items:center;gap:8px;flex:1 1 300px;min-width:min(300px,100%);max-width:520px;
+  animation:sa-in .22s ease both}
+.sa-gsearch-bar .sa-search{flex:1;max-width:none}
+.sa-search-close{width:42px;height:42px;flex:none;display:grid;place-items:center;cursor:pointer;
+  background:var(--sa-surface);color:var(--sa-muted);border:1px solid var(--sa-border);border-radius:50%}
+.sa-search-close:hover{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring)}
+.sa-inline-search{display:flex;align-items:center;gap:8px;flex:1 1 240px;min-width:min(240px,100%);animation:sa-in .22s ease both}
+.sa-inline-search .sa-search{flex:1;max-width:none}
+/* Drawer: light header + grouped sections */
+.sa-drawer-head{background:linear-gradient(135deg,#fff7ed,#ffffff);border:1px solid var(--sa-border-soft);
+  border-radius:20px;padding:18px;margin-bottom:16px}
+.sa-drawer-sec{background:var(--sa-surface);border:1px solid var(--sa-border-soft);border-radius:20px;
+  padding:6px 18px 18px;margin-bottom:14px;box-shadow:0 4px 18px rgba(30,41,59,.04)}
+.sa-sec-label{font-size:11px;font-weight:850;letter-spacing:.16em;text-transform:uppercase;
+  color:var(--sa-accent-ink);padding:14px 0 2px;display:flex;align-items:center;gap:8px}
+.sa-sec-label::after{content:"";flex:1;border-top:1px solid var(--sa-border-soft)}
+.sa-action-group{display:grid;gap:8px;margin-top:10px}
+.sa-action-group-label{font-size:11.5px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--sa-faint)}
+/* Audience: two clearly separate channels */
+.sa-tab.on .sa-tab-ic{background:#ffffff;color:var(--sa-accent-ink);box-shadow:inset 0 0 0 1px var(--sa-accent-ring)}
+.sa-aud-banner{display:flex;gap:13px;align-items:flex-start;border-radius:18px;padding:16px 18px;
+  border:1px solid var(--sa-border-soft);margin-bottom:16px}
+.sa-aud-banner.newsletter{background:linear-gradient(135deg,#fff7ed,#ffffff)}
+.sa-aud-banner.push{background:linear-gradient(135deg,#eff6ff,#ffffff)}
+.sa-aud-banner h3{margin:1px 0 2px;font-size:17px}
+.sa-aud-banner p{margin:0;color:var(--sa-muted);font-size:13.5px;line-height:1.55}
+.sa-sub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:12px;margin-top:6px}
+.sa-sub-card{background:linear-gradient(180deg,#ffffff,#fffdf8);border:1px solid var(--sa-border-soft);
+  border-radius:17px;padding:15px;display:flex;gap:12px;align-items:flex-start;min-width:0;
+  transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.sa-sub-card:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring);box-shadow:0 12px 28px rgba(28,36,52,.08)}
+.sa-sub-card .sa-sub-main{flex:1;min-width:0}
+.sa-sub-card strong{display:block;overflow-wrap:anywhere;font-size:14px;line-height:1.4}
+.sa-sub-card .sa-sub-meta{color:var(--sa-muted);font-size:12.5px;line-height:1.5;overflow-wrap:anywhere}
+.sa-sub-card .sa-sub-foot{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+/* Email maker */
+.sa-email-grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,.95fr);gap:18px;align-items:start}
+@media (max-width:1020px){.sa-email-grid{grid-template-columns:minmax(0,1fr)}}
+.sa-ai-box{background:linear-gradient(135deg,#fff7ed,#ffffff);border:1px solid var(--sa-accent-ring);
+  border-radius:16px;padding:14px;display:grid;gap:10px}
+.sa-ai-row{display:flex;gap:9px;flex-wrap:wrap}
+.sa-ai-row .sa-input{flex:1 1 220px;width:auto}
+.sa-toolbar{display:flex;gap:6px;flex-wrap:wrap;background:#fbf7ee;border:1px solid var(--sa-border-soft);
+  border-radius:13px;padding:7px}
+.sa-tool-btn{display:inline-flex;align-items:center;gap:6px;border:1px solid transparent;background:none;cursor:pointer;
+  padding:8px 11px;border-radius:9px;font-family:inherit;font-size:13px;font-weight:750;color:#46566c;min-height:40px;
+  transition:background .14s ease,color .14s ease,border-color .14s ease}
+.sa-tool-btn:hover{background:#ffffff;color:var(--sa-accent-ink);border-color:var(--sa-border)}
+.sa-email-preview{background:#faf8f3;border:1px solid var(--sa-border-soft);border-radius:18px;padding:20px 14px}
+.sa-email-sheet{background:#ffffff;border:1px solid #e9e1d2;border-radius:10px;padding:26px 24px;
+  max-width:560px;margin:0 auto;font-size:14.5px;line-height:1.68;color:#1c1917;overflow-wrap:anywhere}
+.sa-email-brand{text-align:center}
+.sa-email-brand img{border-radius:50%;border:2px solid #fdba74;background:#fffaf2;object-fit:contain}
+.sa-email-brand b{display:block;font-size:19px;color:#7c2d12;margin-top:5px;font-family:var(--font-sora),sans-serif}
+.sa-email-brand span{display:block;color:#57534e;font-size:11px;letter-spacing:.14em;text-transform:uppercase}
+.sa-email-rule{border-top:2.2px solid #ea580c;margin-top:13px}
+.sa-email-rule2{border-top:.7px solid #fdba74;margin:2.5px 0 16px}
+.sa-email-subject{font-size:18px;margin:0 0 14px;line-height:1.35}
+.sa-email-p{margin:0 0 14px}
+.sa-email-h{font-size:17px;margin:20px 0 10px;color:#7c2d12}
+.sa-email-ul{margin:0 0 14px;padding-left:22px}
+.sa-email-ul li{margin:0 0 6px}
+.sa-email-hr{border:none;border-top:1px solid #e9e1d2;margin:20px 0}
+.sa-email-link{color:#ea580c;font-weight:700}
+.sa-email-btn{display:inline-block;background:#ea580c;color:#fff!important;font-weight:800;text-decoration:none;
+  padding:11px 22px;border-radius:999px}
+.sa-email-img{max-width:100%;height:auto;border-radius:8px}
+.sa-email-foot{margin-top:32px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;
+  color:#78716c;font-size:11.5px;line-height:1.6}
+@media (max-width:640px){
+  .sa-drawer-sec{padding:4px 14px 16px}
+  .sa-email-sheet{padding:20px 16px}
+  .sa-gsearch-bar{flex-basis:100%;max-width:none}
+}
+
+/* ── Reports / Revenue / AI Audit pages ─────────────────────────── */
+.sa-hero{background:linear-gradient(135deg,#fff7ed,#ffffff 72%);border:1px solid var(--sa-border-soft);
+  border-radius:22px;padding:24px;box-shadow:0 6px 24px rgba(30,41,59,.05);margin-bottom:16px}
+.sa-hero-row{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.sa-hero img{border-radius:50%;border:2px solid var(--sa-accent-ring);background:#fffaf2;flex:none;object-fit:contain}
+.sa-hero h2{margin:0 0 4px;font-size:23px;line-height:1.25}
+.sa-hero p{margin:0;color:var(--sa-muted);font-size:14px;line-height:1.6;max-width:640px}
+.sa-meta-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.sa-meta-chips span{background:#ffffff;border:1px solid var(--sa-border);border-radius:999px;
+  padding:6px 13px;font-size:12.5px;font-weight:700;color:var(--sa-muted)}
+.sa-meta-chips strong{color:var(--sa-text)}
+.sa-report-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr));gap:14px}
+.sa-report-card{background:linear-gradient(180deg,#ffffff,#fffdf8);border:1px solid var(--sa-border-soft);
+  border-radius:20px;padding:20px;display:flex;flex-direction:column;gap:10px;
+  box-shadow:0 4px 18px rgba(30,41,59,.04);transition:transform .15s ease,box-shadow .15s ease,border-color .15s ease}
+.sa-report-card:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring);box-shadow:0 14px 34px rgba(28,36,52,.09)}
+.sa-report-card.featured{grid-column:1/-1;background:linear-gradient(135deg,#fff7ed,#ffffff 75%);border-color:var(--sa-accent-ring)}
+.sa-report-card h3{margin:2px 0 0;font-size:17px;line-height:1.3}
+.sa-report-card p{margin:0;color:var(--sa-muted);font-size:13.5px;line-height:1.55}
+.sa-report-card .sa-includes{font-size:12.5px;color:var(--sa-muted);background:var(--sa-soft);
+  border:1px solid var(--sa-border-soft);border-radius:12px;padding:9px 12px;line-height:1.55}
+.sa-report-card .sa-btn{margin-top:auto;align-self:flex-start}
+.sa-donut-wrap{display:flex;gap:22px;align-items:center;flex-wrap:wrap}
+.sa-donut{position:relative;width:168px;height:168px;flex:none;border-radius:50%;
+  box-shadow:inset 0 0 0 1px rgba(28,36,52,.06),0 10px 26px rgba(30,41,59,.10)}
+.sa-donut::after{content:"";position:absolute;inset:26px;border-radius:50%;background:#ffffff;
+  box-shadow:inset 0 0 0 1px var(--sa-border-soft)}
+.sa-donut-centre{position:absolute;inset:0;z-index:1;display:grid;place-content:center;text-align:center;padding:34px}
+.sa-donut-centre b{display:block;font-size:21px;line-height:1.15;font-family:var(--font-sora),var(--font-manrope),sans-serif;overflow-wrap:anywhere}
+.sa-donut-centre span{display:block;font-size:11px;font-weight:750;letter-spacing:.06em;color:var(--sa-muted);text-transform:uppercase;margin-top:2px}
+.sa-legend{display:grid;gap:9px;flex:1 1 220px;min-width:min(220px,100%)}
+.sa-legend-row{display:flex;align-items:center;gap:10px;font-size:14px}
+.sa-legend-row i{width:13px;height:13px;flex:none;border-radius:4px;display:block}
+.sa-legend-row span{color:var(--sa-muted)}
+.sa-legend-row strong{margin-left:auto;white-space:nowrap}
+.sa-insight{display:flex;gap:13px;align-items:flex-start;padding:14px 16px;border-radius:16px;
+  border:1px solid var(--sa-border-soft);background:var(--sa-soft)}
+.sa-insight+.sa-insight{margin-top:10px}
+.sa-insight .sa-stat-ic{width:38px;height:38px;border-radius:12px}
+.sa-insight strong{display:block;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
+.sa-insight p{margin:2px 0 0;color:var(--sa-muted);font-size:13.5px;line-height:1.55;overflow-wrap:anywhere}
+.sa-risk-meter{height:14px;border-radius:999px;background:#f6f1e7;overflow:hidden}
+.sa-risk-meter>span{display:block;height:100%;border-radius:999px;transition:width .6s ease}
+.sa-sev-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:20px 0 10px}
+.sa-sev-head:first-of-type{margin-top:4px}
+.sa-sev-head h3{margin:0;font-size:16px}
+.sa-finding{border:1px solid var(--sa-border-soft);border-radius:16px;padding:15px 17px;background:var(--sa-soft)}
+.sa-finding+.sa-finding{margin-top:10px}
+.sa-finding p{margin:7px 0 4px;font-size:13.5px;color:#374151;line-height:1.55;overflow-wrap:anywhere}
+.sa-finding .sa-finding-action{margin:0;font-size:13px;color:var(--sa-muted)}
+.sa-check-row{display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:14px;
+  border:1px solid var(--sa-border-soft);background:var(--sa-soft);cursor:pointer;font-size:14px;line-height:1.5}
+.sa-check-row+.sa-check-row{margin-top:9px}
+.sa-check-row input{width:20px;height:20px;flex:none;margin-top:1px;accent-color:var(--sa-accent);cursor:pointer}
+.sa-check-row.done span{text-decoration:line-through;color:var(--sa-muted)}
+.sa-audit-log-row{display:flex;gap:12px;align-items:flex-start;padding:11px 4px;border-top:1px solid var(--sa-border-soft);font-size:13.5px}
+.sa-audit-log-row:first-of-type{border-top:none}
+@media (max-width:640px){
+  .sa-hero{padding:19px 16px}
+  .sa-hero h2{font-size:20px}
+  .sa-donut{width:148px;height:148px;margin:0 auto}
+  .sa-donut-wrap{justify-content:center}
+  .sa-report-card .sa-btn{align-self:stretch;justify-content:center}
+}
 `;
 
 export default function SuperAdminPage() {
@@ -880,7 +1162,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     try {
       const fromUrl = new URL(window.location.href).searchParams.get('section');
-      const valid: Section[] = ['overview', 'users', 'approvals', 'site', 'performance', 'audience', 'calendar', 'activity'];
+      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'site', 'performance', 'audience', 'calendar', 'activity'];
       if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
     } catch {}
   }, []);
@@ -913,6 +1195,14 @@ export default function SuperAdminPage() {
   });
   const [selectedDay, setSelectedDay] = useState<string>(() => new Date().toDateString());
   const [globalQuery, setGlobalQuery] = useState('');
+  const [globalSearchOpen, setGlobalSearchOpen] = useState(false);
+  const globalSearchRef = useRef<HTMLInputElement>(null);
+  const [nlSearchOpen, setNlSearchOpen] = useState(false);
+  const [pushSearch, setPushSearch] = useState('');
+  const [pushSearchOpen, setPushSearchOpen] = useState(false);
+  const [nlAiPrompt, setNlAiPrompt] = useState('');
+  const [nlAiBusy, setNlAiBusy] = useState(false);
+  const nlBodyRef = useRef<HTMLTextAreaElement>(null);
   const [audienceTab, setAudienceTab] = useState<'newsletter' | 'push'>('newsletter');
   const [nlSearch, setNlSearch] = useState('');
   const [nlSubject, setNlSubject] = useState('');
@@ -924,9 +1214,20 @@ export default function SuperAdminPage() {
   const [openThreadId, setOpenThreadId] = useState<string | null>(null);
   const [replyDraft, setReplyDraft] = useState('');
   const [alertsExpanded, setAlertsExpanded] = useState(false);
+  const [auditChecks, setAuditChecks] = useState<Set<string>>(new Set());
   const [showDismissed, setShowDismissed] = useState(false);
   // Small screens: sidebar becomes a slide-in drawer (see STYLES ≤900px).
   const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => {
+    if (!globalSearchOpen) return;
+    globalSearchRef.current?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { setGlobalSearchOpen(false); setGlobalQuery(''); }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [globalSearchOpen]);
 
   // Switching section starts at the top (the old nav strip left the
   // page scrolled halfway down the previous section on phones).
@@ -1756,10 +2057,137 @@ export default function SuperAdminPage() {
       const last = u.lastLogin ? new Date(String(u.lastLogin)).getTime() : 0;
       return (last && now - last < 30 * day) || lettersFor(u.id, now - 30 * day) > 0;
     }).length;
+    /* Shared derivations for the Revenue / AI Audit pages + PDFs.
+       Same lettersFor() definition as the findings above — printed +
+       downloaded only, clamped at zero per event. */
+    const lettersPrevMonth = users.reduce((a, u) => a + lettersFor(u.id, prevStart, monthStart), 0);
+    const topLetterUsers = users
+      .map((u) => ({ user: u, letters: lettersFor(u.id, monthStart), prev: lettersFor(u.id, prevStart, monthStart) }))
+      .filter((x) => x.letters > 0)
+      .sort((a, b) => b.letters - a.letters)
+      .slice(0, 10);
+    const paidUsers = users.filter((u) => u.plan !== 'free').length;
+    const joinedBetween = (from: number, to = Infinity) => users.filter((u) => {
+      const t = new Date(String(u.created)).getTime();
+      return !Number.isNaN(t) && t >= from && t < to;
+    }).length;
+    const newUsersMonth = joinedBetween(monthStart);
+    const newUsersPrev = joinedBetween(prevStart, monthStart);
+    const duesTotal = dues.reduce((a, d) => a + d.amount, 0);
+    const overdueDues = dues.filter((d) => d.overdue);
+    const overdueAmount = overdueDues.reduce((a, d) => a + d.amount, 0);
+    const topShare = lettersMonth > 0 && topLetterUsers.length
+      ? Math.round((topLetterUsers[0].letters / lettersMonth) * 100) : 0;
+    const top3Share = lettersMonth > 0
+      ? Math.round((topLetterUsers.slice(0, 3).reduce((a, x) => a + x.letters, 0) / lettersMonth) * 100) : 0;
+    const dormantPaid = users.filter((u) => u.plan !== 'free' &&
+      (!u.lastLogin || now - new Date(String(u.lastLogin)).getTime() > 30 * day)).length;
+    type Insight = { tone: 'good' | 'watch' | 'act'; title: string; detail: string };
+    const insights: Insight[] = [];
+    if (lettersPrevMonth > 0) {
+      const pct = Math.round(((lettersMonth - lettersPrevMonth) / lettersPrevMonth) * 100);
+      insights.push({
+        tone: pct >= 0 ? 'good' : 'watch',
+        title: pct >= 0
+          ? `Letter volume is up ${pct}% on last month`
+          : `Letter volume is down ${Math.abs(pct)}% on last month`,
+        detail: `${lettersMonth.toLocaleString('en-IN')} letters so far this month vs ${lettersPrevMonth.toLocaleString('en-IN')} in the whole of last month.`,
+      });
+    } else if (lettersMonth > 0) {
+      insights.push({
+        tone: 'good', title: 'First letter volume on record',
+        detail: `${lettersMonth.toLocaleString('en-IN')} letters this month and none last month — usage is starting.`,
+      });
+    }
+    if (newUsersMonth > 0 || newUsersPrev > 0) {
+      insights.push({
+        tone: newUsersMonth >= newUsersPrev ? 'good' : 'watch',
+        title: `${newUsersMonth} new account${newUsersMonth === 1 ? '' : 's'} joined this month`,
+        detail: `Last month ${newUsersPrev} joined. ${paidUsers} of ${users.length} accounts are on a paid or custom plan${users.length ? ` (${Math.round((paidUsers / users.length) * 100)}% conversion)` : ''}.`,
+      });
+    }
+    if (overdueDues.length > 0) {
+      insights.push({
+        tone: 'act',
+        title: `${overdueDues.length} payment${overdueDues.length === 1 ? ' is' : 's are'} overdue — about ₹${Math.round(overdueAmount).toLocaleString('en-IN')}`,
+        detail: 'Postpaid/contract dues past their due date (estimate from letters printed). Send bills before the month closes.',
+      });
+    } else if (dues.length > 0) {
+      insights.push({
+        tone: 'good', title: 'No overdue dues',
+        detail: `${dues.length} postpaid/contract customer${dues.length === 1 ? '' : 's'}, about ₹${Math.round(duesTotal).toLocaleString('en-IN')} estimated this month, none past due.`,
+      });
+    }
+    if (dormantPaid > 0) {
+      insights.push({
+        tone: 'watch',
+        title: `${dormantPaid} paid user${dormantPaid === 1 ? ' has' : 's have'} not logged in for 30+ days`,
+        detail: 'Dormant paid accounts are the top churn risk — a call or WhatsApp usually tells you if staff changed or work stopped.',
+      });
+    }
+    if (top3Share >= 60 && topLetterUsers.length >= 3) {
+      insights.push({
+        tone: 'watch',
+        title: `Top 3 accounts print ${top3Share}% of all letters`,
+        detail: `Revenue leans on a few heavy users (top account alone: ${topShare}%). Keeping them happy matters more than adding free signups.`,
+      });
+    } else if (lettersMonth > 0 && topLetterUsers.length >= 3) {
+      insights.push({
+        tone: 'good', title: 'Letter usage is spread across accounts',
+        detail: `The top 3 accounts print ${top3Share}% of letters — no single customer carries the platform.`,
+      });
+    }
+    if (counts.free > 0 && paidUsers === 0) {
+      insights.push({
+        tone: 'watch', title: 'Everyone is still on Free',
+        detail: `${counts.free} free account${counts.free === 1 ? '' : 's'} and no paid plan yet. The upgrade candidates are in the AI Audit findings.`,
+      });
+    }
+    if (insights.length === 0) {
+      insights.push({
+        tone: 'watch', title: 'Not enough activity yet for insights',
+        detail: 'Once letters, signups and dues appear, plain-English insights will show here automatically.',
+      });
+    }
+    const severityCounts = {
+      high: findings.filter((f) => f.severity === 'high').length,
+      medium: findings.filter((f) => f.severity === 'medium').length,
+      low: findings.filter((f) => f.severity === 'low').length,
+    };
+    /* Transparent score: starts at 100, −18 high, −8 medium, −3 low. */
+    const riskScore = findings.length === 0 ? 100
+      : Math.max(5, 100 - severityCounts.high * 18 - severityCounts.medium * 8 - severityCounts.low * 3);
+    const riskLabel = riskScore >= 85 ? 'Low risk' : riskScore >= 60 ? 'Watch' : riskScore >= 35 ? 'Needs attention' : 'High risk';
+    const riskByUser = new Map<string, { userId: string; email: string; score: number; count: number; worst: 'high' | 'medium' | 'low'; top: string }>();
+    for (const f of findings) {
+      if (!f.userId) continue;
+      const u = users.find((x) => x.id === f.userId);
+      const entry = riskByUser.get(f.userId) || {
+        userId: f.userId, email: u?.email || 'unknown account', score: 0, count: 0,
+        worst: f.severity, top: f.title,
+      };
+      entry.score += f.severity === 'high' ? 18 : f.severity === 'medium' ? 8 : 3;
+      entry.count += 1;
+      if (rank[f.severity] < rank[entry.worst]) { entry.worst = f.severity; entry.top = f.title; }
+      riskByUser.set(f.userId, entry);
+    }
+    const userRisk = [...riskByUser.values()].sort((a, b) => b.score - a.score);
+    const actionMap = new Map<string, { action: string; severity: 'high' | 'medium' | 'low'; count: number }>();
+    for (const f of findings) {
+      const entry = actionMap.get(f.action) || { action: f.action, severity: f.severity, count: 0 };
+      entry.count += 1;
+      if (rank[f.severity] < rank[entry.severity]) entry.severity = f.severity;
+      actionMap.set(f.action, entry);
+    }
+    const recommendedActions = [...actionMap.values()]
+      .sort((a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count);
     return {
       findings, counts, mrr, customMrr, lettersMonth, dues,
       active, dormant: users.length - active,
       pendingChanges: (data.changeRequests ?? []).filter((r) => String(r.status) === 'pending').length,
+      lettersPrevMonth, topLetterUsers, paidUsers, newUsersMonth, newUsersPrev,
+      duesTotal, overdueDues, overdueAmount, topShare, top3Share, dormantPaid,
+      insights, severityCounts, riskScore, riskLabel, userRisk, recommendedActions,
     };
   }, [data, users]);
 
@@ -1796,8 +2224,25 @@ export default function SuperAdminPage() {
       `<div class="kpis">${items.map(([v, l]) => `<div class="kpi"><b>${esc(v)}</b><span>${esc(l)}</span></div>`).join('')}</div>`;
     const sec = (title: string, desc: string, body: string) =>
       `<section class="rsec"><h2>${esc(title)}</h2>${desc ? `<p class="sdesc">${esc(desc)}</p>` : ''}${body}</section>`;
-    const bar = (label: string, value: number, max: number, suffix = '') =>
-      `<div class="bar-row"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%"></span></span><strong>${num(value)}${esc(suffix)}</strong></div>`;
+    const bar = (label: string, value: number, max: number, suffix = '', colour = '') =>
+      `<div class="bar-row"><span class="bar-label">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="width:${max > 0 ? Math.max(2, Math.round((value / max) * 100)) : 0}%${colour ? `;background:${colour}` : ''}"></span></span><strong>${num(value)}${esc(suffix)}</strong></div>`;
+    /* CSS donut (conic-gradient) + legend. Soft calm palette only. */
+    const donut = (items: [string, number, string][], centreValue: string, centreLabel: string, money = false) => {
+      const total = items.reduce((a, [, v]) => a + Math.max(0, v), 0);
+      let acc = 0;
+      const stops = total > 0
+        ? items.filter(([, v]) => v > 0).map(([, v, colour]) => {
+            const from = (acc / total) * 360;
+            acc += Math.max(0, v);
+            return `${colour} ${from.toFixed(1)}deg ${((acc / total) * 360).toFixed(1)}deg`;
+          }).join(',')
+        : '#f3ecdd 0deg 360deg';
+      return `<div class="chart-card"><div class="donut-wrap">` +
+        `<div class="donut" style="background:conic-gradient(${stops})"><div class="donut-centre"><b>${esc(centreValue)}</b><span>${esc(centreLabel)}</span></div></div>` +
+        `<div class="legend">${items.map(([label, v, colour]) =>
+          `<div class="legend-row"><i style="background:${colour}"></i><span>${esc(label)}</span><strong>${money ? inr(v) : num(v)}${total > 0 ? ` · ${Math.round((Math.max(0, v) / total) * 100)}%` : ''}</strong></div>`).join('')}</div>` +
+        `</div></div>`;
+    };
     const pill = (text: string, cls = 'neutral') => `<span class="pill ${cls}">${esc(text)}</span>`;
     const statusPill = (s: string) =>
       pill(s, s === 'approved' || s === 'sent' || s === 'subscribed' || s === 'active' ? 'ok'
@@ -1826,7 +2271,16 @@ export default function SuperAdminPage() {
           [num(phase4.dues.length), 'Postpaid / contract customers'],
           [inr(phase4.dues.reduce((a, d) => a + d.amount, 0)), 'Estimated dues this month'],
         ]) +
+        '<h3>Plan mix — where the estimated MRR comes from</h3>' +
+        donut([
+          ['Pro (₹499/mo)', phase4.counts.pro * 499, '#f26a36'],
+          ['Business (₹1,499/mo)', phase4.counts.business * 1499, '#0f766e'],
+          ['Custom / postpaid / contract', phase4.customMrr, '#7c6aae'],
+        ], inr(phase4.mrr), 'Estimated MRR', true) +
         '<h3>Plans</h3>' + table(['Plan', 'Users', 'Monthly value (estimate)'], planRows) +
+        '<h3>Insights (rule-based, from the same numbers)</h3>' +
+        phase4.insights.map((x) =>
+          `<div class="insight"><span class="pill ${x.tone === 'good' ? 'ok' : x.tone === 'act' ? 'bad' : 'wait'}">${x.tone === 'good' ? 'good' : x.tone === 'act' ? 'act now' : 'watch'}</span><div><strong>${esc(x.title)}</strong><p>${esc(x.detail)}</p></div></div>`).join('') +
         '<h3>Postpaid / contract dues (this month, estimate)</h3>' +
         table(['Customer', 'Billing', 'Letters', 'Amount', 'Due date'],
           phase4.dues.map((d) => [esc(d.user.email), esc(d.user.billingType), num(d.letters), inr(d.amount),
@@ -1848,16 +2302,33 @@ export default function SuperAdminPage() {
       const auditRows = (data.auditLog ?? []).slice(0, 30);
       return sec('AI Audit', 'Rule-based findings from live usage, dues, logins and audit logs. Review each manually before acting.',
         kpis([
+          [`${num(phase4.riskScore)} / 100`, `Risk score — ${phase4.riskLabel}`],
           [num(phase4.findings.length), 'Total findings'],
           [num(sev('high')), 'High severity'],
-          [num(sev('medium')), 'Medium severity'],
-          [num(sev('low')), 'Low severity'],
+          [num(sev('medium') + sev('low')), 'Medium + low severity'],
         ]) +
+        '<h3>Findings by severity</h3>' +
+        donut([
+          ['High', sev('high'), '#dc2626'],
+          ['Medium', sev('medium'), '#d97706'],
+          ['Low', sev('low'), '#0369a1'],
+        ], num(phase4.findings.length), 'Findings') +
+        '<p class="sdesc">Risk score starts at 100 and loses 18 per high finding, 8 per medium, 3 per low (floor 5). It is a sorting aid, not a verdict — review each finding manually.</p>' +
         '<h3>Findings &amp; suggested actions</h3>' +
         table(['Severity', 'Finding', 'Detail', 'Suggested action'],
           phase4.findings.map((f) => [pill(f.severity, f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'),
             `<strong>${esc(f.title)}</strong>`, esc(f.detail), `<em>${esc(f.action)}</em>`]),
           'No findings. Usage, dues and logins all look normal.') +
+        '<h3>User risk table (highest first)</h3>' +
+        table(['Account', 'Risk points', 'Findings', 'Worst severity', 'Top issue'],
+          phase4.userRisk.map((r) => [esc(r.email), num(r.score), num(r.count),
+            pill(r.worst, r.worst === 'high' ? 'bad' : r.worst === 'medium' ? 'wait' : 'info'), esc(r.top)]),
+          'No account carries a finding right now.') +
+        '<h3>Recommended actions checklist</h3>' +
+        (phase4.recommendedActions.length
+          ? `<ul class="checklist">${phase4.recommendedActions.map((a) =>
+              `<li><span class="box"></span><span>${esc(a.action)}${a.count > 1 ? ` <span class="muted">(${num(a.count)} findings)</span>` : ''}</span>${pill(a.severity, a.severity === 'high' ? 'bad' : a.severity === 'medium' ? 'wait' : 'info')}</li>`).join('')}</ul>`
+          : '<p class="empty">Nothing to do — no findings, no actions.</p>') +
         '<h3>Recent audit log (who changed what)</h3>' +
         table(['When', 'Account', 'Actor', 'Action', 'Target'],
           auditRows.map((a) => [esc(fmtDateTime(a.created_at)), esc(emailOf(a.owner_id)),
@@ -1878,9 +2349,15 @@ export default function SuperAdminPage() {
           [num((data.teamMembers ?? []).length), 'Team members (all owners)'],
         ]) +
         '<h3>Users by plan</h3>' +
-        [['Free Trial', phase4.counts.free], ['Pro', phase4.counts.pro],
-         ['Business', phase4.counts.business], ['Custom', phase4.counts.custom]]
-          .map(([l, v]) => bar(String(l), Number(v), Math.max(1, users.length), ' users')).join('') +
+        donut([
+          ['Free Trial', phase4.counts.free, '#cbbfa5'],
+          ['Pro', phase4.counts.pro, '#f26a36'],
+          ['Business', phase4.counts.business, '#0f766e'],
+          ['Custom', phase4.counts.custom, '#7c6aae'],
+        ], num(users.length), 'Accounts') +
+        [['Free Trial', phase4.counts.free, '#cbbfa5'], ['Pro', phase4.counts.pro, '#f26a36'],
+         ['Business', phase4.counts.business, '#0f766e'], ['Custom', phase4.counts.custom, '#7c6aae']]
+          .map(([l, v, colour]) => bar(String(l), Number(v), Math.max(1, users.length), ' users', String(colour))).join('') +
         `<h3>All users${users.length > shown.length ? ` (showing ${shown.length} of ${num(users.length)})` : ''}</h3>` +
         table(['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
           shown.map((u) => [
@@ -2037,10 +2514,10 @@ export default function SuperAdminPage() {
 @font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Regular.ttf');font-weight:400}
 @font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-SemiBold.ttf');font-weight:600}
 @font-face{font-family:Poppins;src:url('${window.location.origin}/fonts/Poppins-Bold.ttf');font-weight:700}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
 body{font-family:Poppins,system-ui,-apple-system,'Segoe UI',sans-serif;color:#1c2434;margin:0;background:#faf8f3;line-height:1.55;font-size:14px}
 .page{max-width:920px;margin:0 auto;background:#fff;padding:42px 46px 70px;min-height:100vh}
-.cover{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#fff7ed,#fdf3e7);border:1px solid #f3ddc4;border-radius:22px;padding:24px 26px}
+.cover{display:flex;gap:18px;align-items:center;background:linear-gradient(135deg,#fff7ed,#fdf3e7);border:1px solid #f3ddc4;border-top:5px solid #f26a36;border-radius:22px;padding:24px 26px}
 .cover img{width:76px;height:76px;object-fit:contain;border-radius:50%;background:#fffaf2;border:2px solid #fdba9b;flex:none}
 .brand{font-size:12px;font-weight:700;letter-spacing:.16em;color:#9a3412;text-transform:uppercase}
 h1{margin:3px 0 4px;font-size:27px;line-height:1.2}
@@ -2055,9 +2532,33 @@ h3{font-size:15px;margin:22px 0 9px;color:#9a3412}
 table{width:100%;border-collapse:collapse;font-size:13px}
 th,td{border:1px solid #e9e1d2;padding:8px 10px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
 th{background:#fdf3e7;font-weight:600}
-tbody tr:nth-child(even){background:#fffdf8}
+thead{display:table-header-group}
+tbody tr:nth-child(even){background:#fbf7ee}
+tbody tr:hover{background:#fff7ed}
 .kpis{display:flex;gap:12px;flex-wrap:wrap;margin:6px 0 4px}
-.kpi{border:1px solid #e9e1d2;border-top:4px solid #f26a36;border-radius:16px;padding:14px 18px;min-width:158px;flex:1;background:#fffdf8}
+.kpi{border:1px solid #e9e1d2;border-top:4px solid #f26a36;border-radius:16px;padding:14px 18px;min-width:158px;flex:1;background:#fffdf8;break-inside:avoid}
+.kpi:nth-child(2){border-top-color:#0f766e;background:#f6fcfb}
+.kpi:nth-child(3){border-top-color:#0369a1;background:#f5faff}
+.kpi:nth-child(4){border-top-color:#b45309;background:#fffcf3}
+.chart-card{border:1px solid #f3ecdd;background:#fffdf8;border-radius:18px;padding:18px 20px;margin:4px 0 6px;break-inside:avoid}
+.donut-wrap{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
+.donut{position:relative;width:170px;height:170px;flex:none;border-radius:50%}
+.donut::after{content:"";position:absolute;inset:27px;border-radius:50%;background:#fff;box-shadow:inset 0 0 0 1px #f3ecdd}
+.donut-centre{position:absolute;inset:0;z-index:1;display:grid;place-content:center;text-align:center;padding:36px}
+.donut-centre b{display:block;font-size:21px;line-height:1.15;overflow-wrap:anywhere}
+.donut-centre span{display:block;font-size:10.5px;font-weight:700;letter-spacing:.06em;color:#5d6d84;text-transform:uppercase;margin-top:2px}
+.legend{display:grid;gap:9px;flex:1 1 240px}
+.legend-row{display:flex;align-items:center;gap:10px;font-size:13.5px}
+.legend-row i{width:13px;height:13px;flex:none;border-radius:4px;display:block}
+.legend-row span{color:#5d6d84}
+.legend-row strong{margin-left:auto;white-space:nowrap}
+.insight{display:flex;gap:12px;align-items:flex-start;border:1px solid #f3ecdd;background:#fbf9f4;border-radius:14px;padding:12px 15px;margin-bottom:9px;break-inside:avoid}
+.insight strong{display:block;font-size:14px}
+.insight p{margin:2px 0 0;color:#5d6d84;font-size:13px}
+.checklist{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.checklist li{display:flex;gap:11px;align-items:flex-start;border:1px solid #f3ecdd;background:#fbf9f4;border-radius:14px;padding:12px 15px;font-size:13.5px;break-inside:avoid}
+.checklist .box{width:17px;height:17px;flex:none;margin-top:1px;border:2px solid #fdba9b;border-radius:5px;background:#fff}
+.checklist .pill{margin-left:auto;flex:none}
 .kpi b{font-size:23px;display:block;line-height:1.15}
 .kpi span{color:#5d6d84;font-size:12px}
 .pill{border-radius:999px;padding:2px 10px;font-size:11px;font-weight:700;text-transform:capitalize;white-space:nowrap}
@@ -2075,8 +2576,8 @@ tbody tr:nth-child(even){background:#fffdf8}
 .foot{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #e9e1d2;color:#5d6d84;font-size:11.5px;padding:9px 46px;display:flex;justify-content:space-between;gap:14px;flex-wrap:wrap}
 .note{margin-top:28px;color:#5d6d84;font-size:12.5px;border-top:1px solid #e9e1d2;padding-top:12px}
 @page{margin:14mm 12mm 18mm}
-@media print{body{background:#fff}.page{padding:0 0 54px;max-width:none}tr{break-inside:avoid}h2,h3{break-after:avoid}}
-@media (max-width:640px){.page{padding:24px 18px 80px}.cover{flex-direction:column;text-align:center}h1{font-size:22px}.bar-label{flex-basis:130px}}
+@media print{body{background:#fff}.page{padding:0 0 54px;max-width:none}tr{break-inside:avoid}h2,h3{break-after:avoid}.kpis,.cover,.meta{break-inside:avoid}.rsec{break-inside:auto}}
+@media (max-width:640px){.page{padding:24px 18px 80px}.cover{flex-direction:column;text-align:center}h1{font-size:22px}.bar-label{flex-basis:130px}.donut{width:150px;height:150px;margin:0 auto}.donut-wrap{justify-content:center}.foot{padding:9px 18px}}
 </style></head><body><div class="page">
 <header class="cover">
 <img src="${window.location.origin}/dashboard-logo.png" alt="Swalekhani logo">
@@ -2098,7 +2599,7 @@ Revenue and dues are estimates from plan prices and letter rates — confirm aga
 Record caps in the loaded data: 500 user profiles, 300 tickets, 300 campaigns, 300 databases, 1,000 usage events, 1,000 email sends, 500 login records, 500 subscribers — totals beyond these caps are undercounted, so treat big totals as minimums.
 Empty sections mean no such data exists yet.</p>
 </div>
-<footer class="foot"><span>Swalekhani · ${esc(title)}</span><span>Swinfosystems LLP · swalekhani.swinfosystems.tech</span></footer>
+<footer class="foot"><span>Swalekhani · ${esc(title)}</span><span>Generated ${esc(stamp)}</span><span>Swinfosystems LLP · swalekhani.swinfosystems.tech</span></footer>
 <script>window.onload=function(){var done=false;function go(){if(done)return;done=true;window.print()}var img=document.querySelector('.cover img');var imgReady=!img||img.complete?Promise.resolve():new Promise(function(r){img.onload=r;img.onerror=r});Promise.all([document.fonts?document.fonts.ready:Promise.resolve(),imgReady]).then(function(){setTimeout(go,150)});setTimeout(go,3000)}<\/script>
 </body></html>`);
     win.document.close();
@@ -2248,6 +2749,10 @@ Empty sections mean no such data exists yet.</p>
             <div className="sa-group">PEOPLE</div>
             {navItem('users', 'Users', I.users)}
             {navItem('approvals', 'Approvals', I.badge, stats.openTickets.length + (phase4?.pendingChanges ?? 0))}
+            <div className="sa-group">INSIGHTS</div>
+            {navItem('reports', 'Reports', I.fileText)}
+            {navItem('revenue', 'Revenue', I.wallet, phase4?.overdueDues.length ?? 0)}
+            {navItem('audit', 'AI Audit', I.shieldStar, phase4?.findings.length ?? 0)}
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
@@ -2271,12 +2776,22 @@ Empty sections mean no such data exists yet.</p>
                 <p>{SECTION_META[section].desc}</p>
               </div>
               <div className="sa-head-tools">
-                <div className="sa-gsearch">
-                  <label className="sa-search" style={{ maxWidth: 'none' }}>
+                {!globalSearchOpen ? (
+                  <button type="button" className="sa-search-toggle"
+                    aria-label="Open global search" aria-expanded={false}
+                    title="Search users, campaigns, tickets"
+                    onClick={() => setGlobalSearchOpen(true)}>
                     {I.search}
-                    <input value={globalQuery} onChange={(e) => setGlobalQuery(e.target.value)}
-                      placeholder="Search users, campaigns, tickets…" aria-label="Global search" />
-                  </label>
+                  </button>
+                ) : (
+                  <div className="sa-gsearch-bar">
+                    <div className="sa-gsearch" style={{ flex: 1, maxWidth: 'none' }}>
+                      <label className="sa-search" style={{ maxWidth: 'none' }}>
+                        {I.search}
+                        <input ref={globalSearchRef} value={globalQuery}
+                          onChange={(e) => setGlobalQuery(e.target.value)}
+                          placeholder="Search users, campaigns, tickets…" aria-label="Global search" />
+                      </label>
                   {globalQuery.trim().length >= 2 && (() => {
                     const q = globalQuery.trim().toLowerCase();
                     const uHits = users.filter((u) =>
@@ -2292,28 +2807,28 @@ Empty sections mean no such data exists yet.</p>
                       <div className="sa-gresults">
                         {none && <p style={{ margin: 8, color: MUTED, fontSize: 13.5 }}>Nothing matches “{globalQuery}”.</p>}
                         {uHits.map((u) => (
-                          <button key={u.id} onClick={() => { setGlobalQuery(''); setSection('users'); setDrawerUserId(u.id); }}>
+                          <button key={u.id} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('users'); setDrawerUserId(u.id); }}>
                             <Avatar photo={u.photo} label={u.name || u.email} size={34} round={11} />
                             <span><strong>{u.email}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>{u.name || u.organisation || 'User'} · {u.plan} plan</span></span>
                           </button>
                         ))}
                         {cHits.map((c) => (
-                          <button key={String(c.id)} onClick={() => { setGlobalQuery(''); setSection('activity'); }}>
+                          <button key={String(c.id)} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('activity'); }}>
                             <span style={{ color: ORANGE }}>{I.rocket}</span>
                             <span><strong>{String(c.name)}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>Campaign · {users.find((u) => u.id === c.user_id)?.email || ''}</span></span>
                           </button>
                         ))}
                         {tHits.map((t) => (
-                          <button key={String(t.id)} onClick={() => { setGlobalQuery(''); setSection('approvals'); }}>
+                          <button key={String(t.id)} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('approvals'); }}>
                             <span style={{ color: ORANGE }}>{I.ticket}</span>
                             <span><strong>{String(t.subject)}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>Ticket · {String(t.status)}</span></span>
                           </button>
                         ))}
                         {nHits.map((n, i) => (
-                          <button key={i} onClick={() => { setGlobalQuery(''); setSection('audience'); setAudienceTab('newsletter'); setNlSearch(String(n.email)); }}>
+                          <button key={i} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('audience'); setAudienceTab('newsletter'); setNlSearch(String(n.email)); }}>
                             <span style={{ color: ORANGE }}>{I.mail}</span>
                             <span><strong>{String(n.email)}</strong><br />
                             <span style={{ color: MUTED, fontSize: 12.5 }}>Newsletter · {String(n.status)}</span></span>
@@ -2321,8 +2836,15 @@ Empty sections mean no such data exists yet.</p>
                         ))}
                       </div>
                     );
-                  })()}
-                </div>
+                      })()}
+                    </div>
+                    <button type="button" className="sa-search-close"
+                      aria-label="Close global search"
+                      onClick={() => { setGlobalSearchOpen(false); setGlobalQuery(''); }}>
+                      {I.x}
+                    </button>
+                  </div>
+                )}
                 {lastUpdated && (
                   <span className="sa-updated">
                     Updated {lastUpdated.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}
@@ -2488,117 +3010,73 @@ Empty sections mean no such data exists yet.</p>
 
 
                 {phase4 && (
-                  <section className="sa-card" style={{ marginTop: 16 }}>
-                    <CardHead ic={I.download} bg={C.accentSoft} color={C.accentInk}
-                      title="Report Centre — PDF reports"
-                      desc="Neatly designed, real-data reports. Each opens a print window — save as PDF from there. Estimates are labelled." />
-                    <div className="sa-report-grid" style={{ marginTop: 14 }}>
-                      {([
-                        ['full', I.chart, 'Full MDR', 'Monthly Data Report — every section separate, one PDF'],
-                        ['revenue', I.crown, 'Revenue Report', 'Plans, MRR estimate, dues, letter usage'],
-                        ['audit', I.shieldStar, 'AI Audit Report', 'Findings, actions and who-changed-what log'],
-                        ['users', I.users, 'Users Report', 'Accounts, plans, usage, churn risk'],
-                        ['requests', I.badge, 'Requests & Approvals', 'Waiting requests and recent decisions'],
-                        ['activity', I.pulse, 'Activity & Logins', 'Logins, IPs, locations, devices, events'],
-                        ['audience', I.megaphone, 'Audience Report', 'Newsletter, push devices, sending readiness'],
-                      ] as const).map(([kind, ic, label, desc]) => (
-                        <button key={kind} type="button" className="sa-report-btn"
-                          onClick={() => printReport(kind)}
-                          aria-label={`Generate ${label} PDF`}>
-                          <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, flex: 'none' }}>{ic}</span>
-                          <span>
-                            <strong>{label}</strong>
-                            <span>{desc}</span>
-                          </span>
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(290px,100%),1fr))', marginTop: 16 }}>
+                    <div className="sa-card sa-lift">
+                      <CardHead ic={I.fileText} bg={C.accentSoft} color={C.accentInk}
+                        title="Reports"
+                        desc="Full MDR + 6 focused PDF reports, real data only." />
+                      <div className="sa-stat-value" style={{ fontSize: 27 }}>7 reports</div>
+                      <p className="sa-stat-sub" style={{ margin: '4px 0 14px' }}>
+                        Revenue, AI Audit, Users, Requests, Activity and Audience — estimates labelled.
+                      </p>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="sa-btn sa-btn-outline" style={{ padding: '9px 16px' }}
+                          onClick={() => setSection('reports')}>
+                          Open Reports {I.arrowRight}
                         </button>
-                      ))}
-                    </div>
-                  </section>
-                )}
-
-                {phase4 && (
-                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginTop: 16 }}>
-                    <div className="sa-card">
-                      <CardHead ic={I.chart} bg={C.successBg} color={C.successInk}
-                        title="Revenue"
-                        desc="Estimate from plan prices + letter rates — confirm against payments received."
-                        action={(
-                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }} onClick={() => printReport('revenue')}>
-                            {I.download} Revenue PDF
-                          </button>
-                        )} />
-                      <div className="sa-kv" style={{ marginTop: 14 }}>
-                        <div><span>Estimated MRR</span><strong>₹{Math.round(phase4.mrr).toLocaleString('en-IN')}</strong></div>
-                        <div><span>Letters this month</span><strong>{phase4.lettersMonth.toLocaleString('en-IN')}</strong></div>
-                        <div><span>Free / Pro / Business / Custom</span>
-                          <strong>{phase4.counts.free} / {phase4.counts.pro} / {phase4.counts.business} / {phase4.counts.custom}</strong></div>
-                        <div><span>Active vs dormant (30d)</span><strong>{phase4.active} active · {phase4.dormant} dormant</strong></div>
+                        <button className="sa-btn sa-btn-ghost" style={{ padding: '9px 16px' }}
+                          onClick={() => printReport('full')}>
+                          {I.download} Full MDR PDF
+                        </button>
                       </div>
-                      {phase4.dues.length > 0 ? (
-                        <div style={{ marginTop: 12 }}>
-                          <div style={{ fontSize: 12, fontWeight: 800, letterSpacing: '.08em', color: MUTED }}>POSTPAID / CONTRACT DUES</div>
-                          {phase4.dues.map((d) => (
-                            <button key={d.user.id} onClick={() => setDrawerUserId(d.user.id)}
-                              style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '10px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
-                              <span style={{ flex: 1, minWidth: 0 }}>
-                                <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 13.5 }}>{d.user.email}</strong>
-                                <span style={{ color: MUTED, fontSize: 12.5 }}>
-                                  {d.user.billingType} · {d.letters.toLocaleString('en-IN')} letters
-                                  {d.user.paymentDueDate ? ` · due ${fmtDate(d.user.paymentDueDate)}` : ''}
-                                </span>
-                              </span>
-                              <strong>₹{Math.round(d.amount).toLocaleString('en-IN')}</strong>
-                              {d.overdue && <span className="sa-pill bad">overdue</span>}
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <p style={{ color: MUTED, fontSize: 13.5, margin: '12px 0 0' }}>
-                          No postpaid / contract customers yet. Set one from a user drawer → Custom plan.
-                        </p>
-                      )}
                     </div>
-                    <div className="sa-card">
+                    <div className="sa-card sa-lift">
+                      <CardHead ic={I.wallet} bg={C.successBg} color={C.successInk}
+                        title="Revenue"
+                        desc="Estimate from plan prices + letter rates — not receipts." />
+                      <div className="sa-stat-value" style={{ fontSize: 27 }}>
+                        ₹{Math.round(phase4.mrr).toLocaleString('en-IN')}
+                        <span style={{ fontSize: 14, color: MUTED, fontWeight: 700 }}> est. MRR</span>
+                      </div>
+                      <p className="sa-stat-sub" style={{ margin: '4px 0 14px' }}>
+                        {phase4.lettersMonth.toLocaleString('en-IN')} letters this month ·{' '}
+                        {phase4.overdueDues.length > 0
+                          ? <span style={{ color: C.dangerInk, fontWeight: 750 }}>{phase4.overdueDues.length} overdue due{phase4.overdueDues.length === 1 ? '' : 's'}</span>
+                          : 'no overdue dues'}
+                      </p>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="sa-btn sa-btn-outline" style={{ padding: '9px 16px' }}
+                          onClick={() => setSection('revenue')}>
+                          Open Revenue {I.arrowRight}
+                        </button>
+                        <button className="sa-btn sa-btn-ghost" style={{ padding: '9px 16px' }}
+                          onClick={() => printReport('revenue')}>
+                          {I.download} Revenue PDF
+                        </button>
+                      </div>
+                    </div>
+                    <div className="sa-card sa-lift">
                       <CardHead ic={I.shieldStar} bg={C.warningBg} color={C.warningInk}
-                        title={`AI Audit · ${phase4.findings.length} finding${phase4.findings.length === 1 ? '' : 's'}`}
-                        desc="Usage spikes, limit abuse, overdue dues, dormant paid users, login variety. Review manually."
-                        action={phase4.pendingChanges > 0 ? (
-                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
-                            onClick={() => { setSection('approvals'); setApprovalFilter('changes'); }}>
-                            {phase4.pendingChanges} change request{phase4.pendingChanges === 1 ? '' : 's'}
-                          </button>
-                        ) : undefined} />
-                      {phase4.findings.length === 0 ? (
-                        <p style={{ color: MUTED, fontSize: 14, margin: '6px 0 0' }}>
-                          No findings. Usage, dues and logins all look normal.
-                        </p>
-                      ) : (
-                        <div style={{ display: 'grid', gap: 10, marginTop: 6 }}>
-                          {phase4.findings.slice(0, 8).map((f) => (
-                            <div key={f.key} style={{ border: `1px solid ${C.borderSoft}`, borderRadius: 14, padding: '12px 14px', background: C.surfaceSoft }}>
-                              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                                <span className={`sa-pill ${f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'}`}>
-                                  {f.severity}
-                                </span>
-                                <strong style={{ fontSize: 14, overflowWrap: 'anywhere' }}>{f.title}</strong>
-                              </div>
-                              <p style={{ margin: '7px 0 4px', fontSize: 13.5, color: '#374151', lineHeight: 1.55 }}>{f.detail}</p>
-                              <p style={{ margin: 0, fontSize: 13, color: MUTED }}>{f.action}</p>
-                              {f.userId && (
-                                <button className="sa-btn sa-btn-ghost" style={{ marginTop: 9, padding: '7px 14px', fontSize: 12.5 }}
-                                  onClick={() => setDrawerUserId(f.userId!)}>
-                                  {I.eye} Review user
-                                </button>
-                              )}
-                            </div>
-                          ))}
-                          {phase4.findings.length > 8 && (
-                            <p style={{ color: MUTED, fontSize: 13, margin: 0 }}>
-                              +{phase4.findings.length - 8} more in the PDF report.
-                            </p>
-                          )}
-                        </div>
-                      )}
+                        title="AI Audit"
+                        desc="Usage spikes, dues, dormant paid users, login variety." />
+                      <div className="sa-stat-value" style={{ fontSize: 27 }}>
+                        {phase4.riskScore} / 100
+                        <span style={{ fontSize: 14, color: MUTED, fontWeight: 700 }}> risk score</span>
+                      </div>
+                      <p className="sa-stat-sub" style={{ margin: '4px 0 14px' }}>
+                        {phase4.findings.length} finding{phase4.findings.length === 1 ? '' : 's'} ·{' '}
+                        {phase4.severityCounts.high} high · {phase4.riskLabel.toLowerCase()}
+                      </p>
+                      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                        <button className="sa-btn sa-btn-outline" style={{ padding: '9px 16px' }}
+                          onClick={() => setSection('audit')}>
+                          Open AI Audit {I.arrowRight}
+                        </button>
+                        <button className="sa-btn sa-btn-ghost" style={{ padding: '9px 16px' }}
+                          onClick={() => printReport('audit')}>
+                          {I.download} Audit PDF
+                        </button>
+                      </div>
                     </div>
                   </section>
                 )}
@@ -2608,6 +3086,9 @@ Empty sections mean no such data exists yet.</p>
                   {([
                     ['users', I.users, '#f26a36', 'Manage users', 'Search accounts, change plans'],
                     ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
+                    ['reports', I.fileText, '#9a3412', 'Reports', 'Full MDR + 6 PDF reports'],
+                    ['revenue', I.wallet, '#15803d', 'Revenue', 'MRR estimate, plan mix, dues'],
+                    ['audit', I.shieldStar, '#b45309', 'AI Audit', 'Risk findings and actions'],
                     ['site', I.globe, '#0369a1', 'View the site', `${ALL_PAGES.length} pages, open or check live`],
                     ['performance', I.gauge, '#b45309', 'Site performance', 'Speed, uptime, slowest pages'],
                     ['audience', I.megaphone, '#0369a1', 'Audience', 'Newsletter + push subscribers'],
@@ -2742,6 +3223,584 @@ Empty sections mean no such data exists yet.</p>
               </>
             )}
 
+            {section === 'reports' && phase4 && (
+              <>
+                <section className="sa-hero">
+                  <div className="sa-hero-row">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/dashboard-logo.png" alt="Swalekhani" width={68} height={68} />
+                    <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                      <h2>Report Centre — PDF reports</h2>
+                      <p>
+                        Neatly designed reports from the real data loaded in Super Admin.
+                        Each opens a print window — save as PDF from there. Revenue and dues
+                        are labelled estimates, never receipts.
+                      </p>
+                    </div>
+                    <button className="sa-btn sa-btn-primary" onClick={() => printReport('full')}>
+                      {I.download} Full MDR PDF
+                    </button>
+                  </div>
+                  <div className="sa-meta-chips">
+                    <span><strong>7</strong> report types</span>
+                    <span><strong>{users.length}</strong> accounts loaded</span>
+                    <span>Estimates <strong>labelled</strong></span>
+                    <span>Empty section = <strong>no data yet</strong></span>
+                  </div>
+                </section>
+
+                <section className="sa-report-cards">
+                  {([
+                    ['full', I.chart, C.accentSoft, C.accentInk, 'Full MDR — Monthly Data Report',
+                      'Every section separate in one PDF: revenue, audit, users, requests, activity, audience.',
+                      'Best for a monthly record. Each section starts on its own page.', true],
+                    ['revenue', I.crown, C.successBg, C.successInk, 'Revenue Report',
+                      'Plans, MRR estimate, plan-mix chart, dues, top letter usage and the credit ledger.',
+                      'Includes rule-based insights from the same numbers.', false],
+                    ['audit', I.shieldStar, C.warningBg, C.warningInk, 'AI Audit Report',
+                      'Risk score, findings by severity, user risk table, action checklist and audit log.',
+                      'Review each finding manually before acting.', false],
+                    ['users', I.users, C.infoBg, C.infoInk, 'Users Report',
+                      'Accounts, plans, databases, letters, team size and dormant paid users.',
+                      'Accounts are listed separately — never merged.', false],
+                    ['requests', I.badge, C.tealBg, C.tealInk, 'Requests & Approvals',
+                      'Waiting tickets, pending change requests and recent decisions.',
+                      'Oldest waiting first, so nothing is forgotten.', false],
+                    ['activity', I.pulse, '#ede9fe', '#5b21b6', 'Activity & Logins',
+                      'Logins, IPs, locations, devices, 12-month activity and recent events.',
+                      'Only captured login data is shown — gaps stay honest.', false],
+                    ['audience', I.megaphone, C.infoBg, C.infoInk, 'Audience Report',
+                      'Newsletter subscribers, push devices and sending readiness.',
+                      'SMTP / VAPID status shown exactly as configured.', false],
+                  ] as const).map(([kind, ic, bg, color, label, desc, includes, featured]) => (
+                    <article key={kind} className={`sa-report-card${featured ? ' featured' : ''}`}>
+                      <span className="sa-stat-ic" style={{ background: bg, color }}>{ic}</span>
+                      <h3>{label}</h3>
+                      <p>{desc}</p>
+                      <div className="sa-includes">{includes}</div>
+                      <button type="button" className={featured ? 'sa-btn sa-btn-primary' : 'sa-btn sa-btn-outline'}
+                        onClick={() => printReport(kind)} aria-label={`Generate ${label} PDF`}>
+                        {I.download} Generate PDF
+                      </button>
+                    </article>
+                  ))}
+                </section>
+
+                <section className="sa-card" style={{ marginTop: 16 }}>
+                  <CardHead ic={I.shield} bg={C.tealBg} color={C.tealInk}
+                    title="How to read these reports"
+                    desc="Same numbers as the Revenue and AI Audit pages — one source, no separate maths." />
+                  <div style={{ display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.6, color: '#374151' }}>
+                    <p style={{ margin: 0 }}>
+                      <strong>Real data only.</strong> Every number comes from records loaded in Super Admin
+                      at generation time, with the generated date, time and your email printed on the cover.
+                    </p>
+                    <p style={{ margin: 0 }}>
+                      <strong>Estimates stay estimates.</strong> MRR and dues come from plan prices and letter
+                      rates — confirm against payments actually received.
+                    </p>
+                    <p style={{ margin: 0 }}>
+                      <strong>Loaded-record caps.</strong> 500 profiles, 300 tickets, 300 campaigns, 300 databases,
+                      1,000 usage events, 1,000 email sends, 500 logins, 500 subscribers. Totals beyond a cap
+                      are undercounted, so treat big totals as minimums. This note is printed in every PDF too.
+                    </p>
+                  </div>
+                </section>
+              </>
+            )}
+
+            {section === 'revenue' && phase4 && (() => {
+              const mix: [string, number, number, string][] = [
+                ['Pro · ₹499/mo', phase4.counts.pro, phase4.counts.pro * 499, '#f26a36'],
+                ['Business · ₹1,499/mo', phase4.counts.business, phase4.counts.business * 1499, '#0f766e'],
+                ['Custom / postpaid / contract', phase4.counts.custom, phase4.customMrr, '#7c6aae'],
+                ['Free Trial · ₹0', phase4.counts.free, 0, '#cbbfa5'],
+              ];
+              const mixTotal = mix.reduce((a, [, , v]) => a + Math.max(0, v), 0);
+              let mixAcc = 0;
+              const mixStops = mixTotal > 0
+                ? mix.filter(([, , v]) => v > 0).map(([, , v, colour]) => {
+                    const from = (mixAcc / mixTotal) * 360;
+                    mixAcc += Math.max(0, v);
+                    return `${colour} ${from.toFixed(1)}deg ${((mixAcc / mixTotal) * 360).toFixed(1)}deg`;
+                  }).join(',')
+                : '#f3ecdd 0deg 360deg';
+              const lettersDelta = phase4.lettersPrevMonth > 0
+                ? Math.round(((phase4.lettersMonth - phase4.lettersPrevMonth) / phase4.lettersPrevMonth) * 100)
+                : null;
+              const ledger = (data.letterLedger ?? []).slice(0, 20);
+              return (
+                <>
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(230px,100%),1fr))', marginBottom: 16 }}>
+                    <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Estimated MRR"
+                      value={`₹${Math.round(phase4.mrr).toLocaleString('en-IN')}`}
+                      sub="Plan prices + letter rates. Estimate, not receipts." />
+                    <StatCard ic={I.send} bg={C.accentSoft} color={C.accentInk} label="Letters this month"
+                      value={<CountUp value={phase4.lettersMonth} />}
+                      sub={lettersDelta === null
+                        ? `${phase4.lettersPrevMonth.toLocaleString('en-IN')} last month`
+                        : `${lettersDelta >= 0 ? 'Up' : 'Down'} ${Math.abs(lettersDelta)}% vs last month (${phase4.lettersPrevMonth.toLocaleString('en-IN')})`} />
+                    <StatCard ic={I.clock} bg={phase4.overdueDues.length ? C.dangerBg : C.tealBg}
+                      color={phase4.overdueDues.length ? C.dangerInk : C.tealInk} label="Dues this month (estimate)"
+                      value={`₹${Math.round(phase4.duesTotal).toLocaleString('en-IN')}`}
+                      sub={phase4.overdueDues.length
+                        ? `${phase4.overdueDues.length} overdue · ₹${Math.round(phase4.overdueAmount).toLocaleString('en-IN')}`
+                        : `${phase4.dues.length} postpaid / contract customer${phase4.dues.length === 1 ? '' : 's'}, none overdue`} />
+                    <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="Paid / custom accounts"
+                      value={<CountUp value={phase4.paidUsers} />}
+                      sub={`${phase4.active} active · ${phase4.dormant} dormant (30 days)`} />
+                  </section>
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', alignItems: 'start' }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.chart} bg={C.successBg} color={C.successInk}
+                        title="Plan mix"
+                        desc="Where the estimated MRR comes from, and how many accounts sit on each plan."
+                        action={(
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                            onClick={() => printReport('revenue')}>
+                            {I.download} Revenue PDF
+                          </button>
+                        )} />
+                      <div className="sa-donut-wrap">
+                        <div className="sa-donut" role="img"
+                          aria-label={`Plan mix donut. Estimated MRR ₹${Math.round(phase4.mrr).toLocaleString('en-IN')}`}
+                          style={{ background: `conic-gradient(${mixStops})` }}>
+                          <div className="sa-donut-centre">
+                            <b>₹{Math.round(phase4.mrr).toLocaleString('en-IN')}</b>
+                            <span>Estimated MRR</span>
+                          </div>
+                        </div>
+                        <div className="sa-legend">
+                          {mix.map(([label, count, value, colour]) => (
+                            <div key={label} className="sa-legend-row">
+                              <i style={{ background: colour }} />
+                              <span>{label} · {count} user{count === 1 ? '' : 's'}</span>
+                              <strong>₹{Math.round(value).toLocaleString('en-IN')}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div style={{ display: 'grid', gap: 12, marginTop: 20 }}>
+                        {mix.map(([label, count, , colour]) => (
+                          <div key={label} className="sa-bar-row">
+                            <span className="sa-bar-name">{label}</span>
+                            <span className="sa-bar-track">
+                              <span className="sa-bar-fill"
+                                style={{ width: `${users.length ? Math.max(count ? 4 : 0, (count / users.length) * 100) : 0}%`, background: colour }} />
+                            </span>
+                            <strong style={{ textAlign: 'right' }}>{count} users</strong>
+                          </div>
+                        ))}
+                      </div>
+                      {phase4.mrr === 0 && (
+                        <p style={{ color: MUTED, fontSize: 13.5, margin: '14px 0 0' }}>
+                          No paid or custom plan value yet — the donut fills in as soon as a plan is approved.
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="sa-card">
+                      <CardHead ic={I.sparkle} bg={C.accentSoft} color={C.accentInk}
+                        title="AI insights"
+                        desc="Plain-English, rule-based — growth, dormancy, dues and concentration from the numbers on this page." />
+                      <div>
+                        {phase4.insights.map((x) => (
+                          <div key={x.title} className="sa-insight">
+                            <span className="sa-stat-ic" style={{
+                              background: x.tone === 'good' ? C.successBg : x.tone === 'act' ? C.dangerBg : C.warningBg,
+                              color: x.tone === 'good' ? C.successInk : x.tone === 'act' ? C.dangerInk : C.warningInk,
+                            }}>
+                              {x.tone === 'good' ? I.checkCircle : x.tone === 'act' ? I.alert : I.eye}
+                            </span>
+                            <div style={{ minWidth: 0 }}>
+                              <strong>{x.title}</strong>
+                              <p>{x.detail}</p>
+                            </div>
+                            <span className={`sa-pill ${x.tone === 'good' ? 'ok' : x.tone === 'act' ? 'bad' : 'wait'}`}
+                              style={{ marginLeft: 'auto', flex: 'none' }}>
+                              {x.tone === 'good' ? 'good' : x.tone === 'act' ? 'act now' : 'watch'}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  </section>
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginTop: 16, alignItems: 'start' }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.clock} bg={C.warningBg} color={C.warningInk}
+                        title="Postpaid / contract dues"
+                        desc="This month's estimate from letters printed × letter rate. Tap a customer to open them." />
+                      {phase4.dues.length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                          No postpaid / contract customers yet. Set one from a user drawer → Custom plan.
+                        </p>
+                      ) : phase4.dues.map((d) => (
+                        <button key={d.user.id} onClick={() => setDrawerUserId(d.user.id)}
+                          style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '12px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
+                          <span style={{ flex: '1 1 180px', minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>{d.user.email}</strong>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>
+                              {d.user.billingType} · {d.letters.toLocaleString('en-IN')} letters
+                              {d.user.paymentDueDate ? ` · due ${fmtDate(d.user.paymentDueDate)}` : ' · no due date set'}
+                            </span>
+                          </span>
+                          <strong>₹{Math.round(d.amount).toLocaleString('en-IN')}</strong>
+                          {d.overdue
+                            ? <span className="sa-pill bad">overdue</span>
+                            : <span className="sa-pill ok">on time</span>}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="sa-card">
+                      <CardHead ic={I.send} bg={C.infoBg} color={C.infoInk}
+                        title="Top letter users this month"
+                        desc="Printed + downloaded letters, per account — accounts are never merged." />
+                      {phase4.topLetterUsers.length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>No letters printed this month yet.</p>
+                      ) : (
+                        <div style={{ display: 'grid', gap: 13 }}>
+                          {phase4.topLetterUsers.map((x, i) => {
+                            const colours = ['#b45309', '#0369a1', '#9a3412', '#0f766e', '#15803d', '#7c6aae'];
+                            return (
+                              <button key={x.user.id} onClick={() => setDrawerUserId(x.user.id)}
+                                className="sa-bar-row"
+                                style={{ border: 'none', background: 'none', cursor: 'pointer', fontFamily: 'inherit', color: INK, textAlign: 'left', padding: 0, width: '100%' }}>
+                                <span className="sa-bar-name">
+                                  <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{x.user.email}</strong>
+                                  <span style={{ color: MUTED, fontSize: 12.5, fontWeight: 550 }}>
+                                    {x.user.plan} plan · {x.prev.toLocaleString('en-IN')} last month
+                                  </span>
+                                </span>
+                                <span className="sa-bar-track">
+                                  <span className="sa-bar-fill"
+                                    style={{ width: `${Math.max(4, (x.letters / phase4.topLetterUsers[0].letters) * 100)}%`, background: colours[i % colours.length] }} />
+                                </span>
+                                <strong style={{ textAlign: 'right' }}>{x.letters.toLocaleString('en-IN')}</strong>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="sa-card" style={{ marginTop: 16 }}>
+                    <CardHead ic={I.list} bg={C.tealBg} color={C.tealInk}
+                      title="Letter-credit ledger"
+                      desc="Recent packs, grants and adjustments recorded for customers."
+                      action={(
+                        <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                          onClick={() => printReport('revenue')}>
+                          {I.download} Revenue PDF
+                        </button>
+                      )} />
+                    {ledger.length === 0 ? (
+                      <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                        No letter packs or grants recorded yet.
+                      </p>
+                    ) : (
+                      <div className="sa-table-wrap">
+                        <table className="sa-table" style={{ minWidth: 680 }}>
+                          <thead>
+                            <tr><th>Date</th><th>Customer</th><th>Kind</th><th>Letters</th><th>Amount</th><th>Note</th></tr>
+                          </thead>
+                          <tbody>
+                            {ledger.map((l, i) => (
+                              <tr key={String(l.id ?? i)}>
+                                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(l.created_at)}</td>
+                                <td style={{ overflowWrap: 'anywhere' }}>
+                                  {users.find((u) => u.id === l.owner_id)?.email || 'unknown account'}
+                                </td>
+                                <td><span className="sa-pill neutral">{String(l.kind || '—').replace(/_/g, ' ')}</span></td>
+                                <td>{Number(l.letters || 0).toLocaleString('en-IN')}</td>
+                                <td>₹{Math.round(Number(l.amount_paise || 0) / 100).toLocaleString('en-IN')}</td>
+                                <td style={{ overflowWrap: 'anywhere' }}>{String(l.note || '—')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </section>
+                </>
+              );
+            })()}
+
+            {section === 'audit' && phase4 && (() => {
+              const sevItems: [string, number, string][] = [
+                ['High', phase4.severityCounts.high, '#dc2626'],
+                ['Medium', phase4.severityCounts.medium, '#d97706'],
+                ['Low', phase4.severityCounts.low, '#0369a1'],
+              ];
+              const sevTotal = sevItems.reduce((a, [, v]) => a + v, 0);
+              let sevAcc = 0;
+              const sevStops = sevTotal > 0
+                ? sevItems.filter(([, v]) => v > 0).map(([, v, colour]) => {
+                    const from = (sevAcc / sevTotal) * 360;
+                    sevAcc += v;
+                    return `${colour} ${from.toFixed(1)}deg ${((sevAcc / sevTotal) * 360).toFixed(1)}deg`;
+                  }).join(',')
+                : '#bbf7d0 0deg 360deg';
+              const auditRows = (data.auditLog ?? []).slice(0, 15);
+              const doneCount = phase4.recommendedActions
+                .filter((a) => auditChecks.has(a.action)).length;
+              return (
+                <>
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(230px,100%),1fr))', marginBottom: 16 }}>
+                    <StatCard ic={I.shieldStar}
+                      bg={phase4.riskScore >= 85 ? C.successBg : phase4.riskScore >= 60 ? C.warningBg : C.dangerBg}
+                      color={phase4.riskScore >= 85 ? C.successInk : phase4.riskScore >= 60 ? C.warningInk : C.dangerInk}
+                      label="Risk score"
+                      value={`${phase4.riskScore} / 100`}
+                      sub={`${phase4.riskLabel} · −18 high, −8 medium, −3 low`} />
+                    <StatCard ic={I.alert} bg={C.dangerBg} color={C.dangerInk} label="High-severity findings"
+                      value={<CountUp value={phase4.severityCounts.high} />}
+                      sub={`${phase4.findings.length} findings in all`} />
+                    <StatCard ic={I.users} bg={C.infoBg} color={C.infoInk} label="Accounts with findings"
+                      value={<CountUp value={phase4.userRisk.length} />}
+                      sub={`of ${users.length} accounts loaded`} />
+                    <StatCard ic={I.badge} bg={C.tealBg} color={C.tealInk} label="Change requests waiting"
+                      value={<CountUp value={phase4.pendingChanges} />}
+                      sub="Locked-profile edits needing your OK"
+                      onOpen={phase4.pendingChanges > 0
+                        ? () => { setSection('approvals'); setApprovalFilter('changes'); }
+                        : undefined} />
+                  </section>
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', alignItems: 'start' }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.gauge} bg={C.warningBg} color={C.warningInk}
+                        title="Risk at a glance"
+                        desc="Findings by severity. The score is a sorting aid — review each finding manually."
+                        action={(
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                            onClick={() => printReport('audit')}>
+                            {I.download} Audit PDF
+                          </button>
+                        )} />
+                      <div className="sa-donut-wrap">
+                        <div className="sa-donut" role="img"
+                          aria-label={`Findings by severity: ${phase4.severityCounts.high} high, ${phase4.severityCounts.medium} medium, ${phase4.severityCounts.low} low`}
+                          style={{ background: `conic-gradient(${sevStops})` }}>
+                          <div className="sa-donut-centre">
+                            <b>{phase4.findings.length}</b>
+                            <span>Findings</span>
+                          </div>
+                        </div>
+                        <div className="sa-legend">
+                          {sevItems.map(([label, count, colour]) => (
+                            <div key={label} className="sa-legend-row">
+                              <i style={{ background: colour }} />
+                              <span>{label} severity</span>
+                              <strong>{count}</strong>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                      <div style={{ marginTop: 20 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 7 }}>
+                          <span style={{ color: MUTED, fontWeight: 700 }}>Risk score</span>
+                          <strong>{phase4.riskScore} / 100 · {phase4.riskLabel}</strong>
+                        </div>
+                        <div className="sa-risk-meter" role="img" aria-label={`Risk score ${phase4.riskScore} of 100, ${phase4.riskLabel}`}>
+                          <span style={{
+                            width: `${phase4.riskScore}%`,
+                            background: phase4.riskScore >= 85
+                              ? 'linear-gradient(90deg,#22c55e,#15803d)'
+                              : phase4.riskScore >= 60
+                                ? 'linear-gradient(90deg,#f59e0b,#d97706)'
+                                : 'linear-gradient(90deg,#f87171,#dc2626)',
+                          }} />
+                        </div>
+                        <p style={{ color: MUTED, fontSize: 12.5, margin: '9px 0 0', lineHeight: 1.55 }}>
+                          Starts at 100, loses 18 per high finding, 8 per medium, 3 per low (floor 5).
+                          Rule-based and transparent — nothing is faked.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="sa-card">
+                      <CardHead ic={I.checkCircle} bg={C.tealBg} color={C.tealInk}
+                        title="Recommended actions"
+                        desc={phase4.recommendedActions.length
+                          ? `${doneCount} of ${phase4.recommendedActions.length} ticked this session. Ticks are not saved.`
+                          : 'Nothing to do right now.'} />
+                      {phase4.recommendedActions.length === 0 ? (
+                        <div className="sa-allclear" style={{ marginTop: 0 }}>
+                          <span style={{ display: 'inline-flex' }}>{I.check}</span>
+                          <span>No findings, no actions. Usage, dues and logins all look normal.</span>
+                        </div>
+                      ) : phase4.recommendedActions.map((a) => (
+                        <label key={a.action}
+                          className={`sa-check-row${auditChecks.has(a.action) ? ' done' : ''}`}>
+                          <input type="checkbox" checked={auditChecks.has(a.action)}
+                            onChange={() => setAuditChecks((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(a.action)) next.delete(a.action);
+                              else next.add(a.action);
+                              return next;
+                            })} />
+                          <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
+                            {a.action}
+                            {a.count > 1 && (
+                              <span style={{ color: MUTED }}> ({a.count} findings)</span>
+                            )}
+                          </span>
+                          <span className={`sa-pill ${a.severity === 'high' ? 'bad' : a.severity === 'medium' ? 'wait' : 'info'}`}
+                            style={{ flex: 'none' }}>
+                            {a.severity}
+                          </span>
+                        </label>
+                      ))}
+                      {phase4.pendingChanges > 0 && (
+                        <button className="sa-btn sa-btn-outline" style={{ marginTop: 14 }}
+                          onClick={() => { setSection('approvals'); setApprovalFilter('changes'); }}>
+                          {I.badge} Review {phase4.pendingChanges} change request{phase4.pendingChanges === 1 ? '' : 's'}
+                        </button>
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="sa-card" style={{ marginTop: 16 }}>
+                    <CardHead ic={I.shieldStar} bg={C.warningBg} color={C.warningInk}
+                      title={`Findings by severity · ${phase4.findings.length}`}
+                      desc="Usage spikes, limit abuse, overdue dues, dormant paid users, login variety, outward numbers." />
+                    {phase4.findings.length === 0 ? (
+                      <div className="sa-allclear" style={{ marginTop: 0 }}>
+                        <span style={{ display: 'inline-flex' }}>{I.check}</span>
+                        <span>No findings. Usage, dues and logins all look normal.</span>
+                      </div>
+                    ) : ([
+                      ['high', 'High — act first'],
+                      ['medium', 'Medium — review soon'],
+                      ['low', 'Low — keep an eye'],
+                    ] as const).map(([sev, label]) => {
+                      const group = phase4.findings.filter((f) => f.severity === sev);
+                      if (group.length === 0) return null;
+                      return (
+                        <div key={sev}>
+                          <div className="sa-sev-head">
+                            <h3>{label}</h3>
+                            <span className={`sa-pill ${sev === 'high' ? 'bad' : sev === 'medium' ? 'wait' : 'info'}`}>
+                              {group.length}
+                            </span>
+                          </div>
+                          {group.map((f) => (
+                            <div key={f.key} className="sa-finding">
+                              <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                                <span className={`sa-pill ${f.severity === 'high' ? 'bad' : f.severity === 'medium' ? 'wait' : 'info'}`}>
+                                  {f.severity}
+                                </span>
+                                <strong style={{ fontSize: 14.5, overflowWrap: 'anywhere' }}>{f.title}</strong>
+                              </div>
+                              <p>{f.detail}</p>
+                              <p className="sa-finding-action">{f.action}</p>
+                              {f.userId && (
+                                <button className="sa-btn sa-btn-ghost" style={{ marginTop: 10, padding: '7px 14px', fontSize: 12.5 }}
+                                  onClick={() => setDrawerUserId(f.userId!)}>
+                                  {I.eye} Review user
+                                </button>
+                              )}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </section>
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginTop: 16, alignItems: 'start' }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.users} bg={C.dangerBg} color={C.dangerInk}
+                        title="User risk table"
+                        desc="Accounts carrying findings, highest risk points first." />
+                      {phase4.userRisk.length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                          No account carries a finding right now.
+                        </p>
+                      ) : (
+                        <div className="sa-table-wrap">
+                          <table className="sa-table" style={{ minWidth: 560 }}>
+                            <thead>
+                              <tr><th>Account</th><th>Risk points</th><th>Findings</th><th>Top issue</th><th /></tr>
+                            </thead>
+                            <tbody>
+                              {phase4.userRisk.map((r) => (
+                                <tr key={r.userId}>
+                                  <td style={{ overflowWrap: 'anywhere' }}>
+                                    <strong>{r.email}</strong>
+                                    <span style={{ display: 'block', marginTop: 4 }}>
+                                      <span className={`sa-pill ${r.worst === 'high' ? 'bad' : r.worst === 'medium' ? 'wait' : 'info'}`}>
+                                        worst: {r.worst}
+                                      </span>
+                                    </span>
+                                  </td>
+                                  <td>
+                                    <strong>{r.score}</strong>
+                                    <span className="sa-bar-track" style={{ display: 'block', marginTop: 6, minWidth: 70 }}>
+                                      <span className="sa-bar-fill" style={{
+                                        width: `${Math.min(100, (r.score / Math.max(1, phase4.userRisk[0].score)) * 100)}%`,
+                                        background: r.worst === 'high' ? '#dc2626' : r.worst === 'medium' ? '#d97706' : '#0369a1',
+                                      }} />
+                                    </span>
+                                  </td>
+                                  <td>{r.count}</td>
+                                  <td style={{ overflowWrap: 'anywhere' }}>{r.top}</td>
+                                  <td>
+                                    <button className="sa-btn sa-btn-ghost" style={{ padding: '7px 13px', fontSize: 12.5 }}
+                                      onClick={() => setDrawerUserId(r.userId)}>
+                                      {I.eye} Review
+                                    </button>
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="sa-card">
+                      <CardHead ic={I.history} bg={C.infoBg} color={C.infoInk}
+                        title="Recent audit log"
+                        desc="Who changed what, newest first."
+                        action={(
+                          <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                            onClick={() => printReport('audit')}>
+                            {I.download} Audit PDF
+                          </button>
+                        )} />
+                      {auditRows.length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>No audit entries recorded yet.</p>
+                      ) : auditRows.map((a, i) => (
+                        <div key={String(a.id ?? i)} className="sa-audit-log-row">
+                          <span className="sa-stat-ic" style={{ background: C.infoBg, color: C.infoInk, width: 36, height: 36, borderRadius: 11 }}>
+                            {I.history}
+                          </span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 13.5 }}>
+                              {String(a.action || 'change').replace(/_/g, ' ')}
+                              {[a.target_type, a.target_id].filter(Boolean).length
+                                ? ` · ${[a.target_type, a.target_id].filter(Boolean).join(' · ')}` : ''}
+                            </strong>
+                            <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}>
+                              {users.find((u) => u.id === a.owner_id)?.email || 'unknown account'}
+                              {a.actor_email ? ` · by ${String(a.actor_email)}` : ''}
+                            </span>
+                          </div>
+                          <span style={{ color: MUTED, fontSize: 12.5, whiteSpace: 'nowrap' }}>
+                            {fmtDateTime(a.created_at)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                </>
+              );
+            })()}
+
             {section === 'users' && (
               <>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(210px,100%),1fr))', marginBottom: 16 }}>
@@ -2787,7 +3846,7 @@ Empty sections mean no such data exists yet.</p>
                       <article key={u.id} className="sa-user-card" onClick={() => setDrawerUserId(u.id)}
                         aria-label={`Open ${u.email}`}>
                         <div style={{ display: 'flex', gap: 12, alignItems: 'center', minWidth: 0 }}>
-                          <Avatar photo={u.photo} label={u.name || u.email} size={48} round={15} />
+                          <Avatar photo={u.photo} label={u.name || u.email} size={52} round={26} />
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 15 }}>
                               {u.name || u.email}
@@ -2797,10 +3856,7 @@ Empty sections mean no such data exists yet.</p>
                               {u.organisation ? ` · ${u.organisation}` : ''}
                             </span>
                           </div>
-                          <span className="sa-plan" style={{
-                            background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
-                            color: u.plan === 'free' ? MUTED : '#9a3412', flex: 'none',
-                          }}>{u.plan}</span>
+                          <span className="sa-plan" style={planPillStyle(u.plan)}>{u.plan}</span>
                         </div>
                         {u.suspended && <span className="sa-pill bad" style={{ alignSelf: 'flex-start' }}>suspended — cannot sign in</span>}
                         <div className="sa-user-stats">
@@ -2814,7 +3870,7 @@ Empty sections mean no such data exists yet.</p>
                           {u.failed ? <> · <span style={{ color: C.dangerInk }}>{u.failed} failed emails</span></> : null}
                         </p>
                         <div className="sa-user-actions" onClick={(e) => e.stopPropagation()}>
-                          <button className="sa-btn sa-btn-primary" onClick={() => setDrawerUserId(u.id)}>
+                          <button className="sa-btn sa-btn-outline" onClick={() => setDrawerUserId(u.id)}>
                             {I.eye} Open
                           </button>
                           <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`}>{I.mail} Email</a>
@@ -3709,6 +4765,65 @@ Empty sections mean no such data exists yet.</p>
                   showToast('Copy failed — your browser blocked clipboard access.', true);
                 }
               };
+              const shownPush = push.filter((d) =>
+                !pushSearch || `${String(d.id)} ${String(d.endpoint_host || '')} ${String(d.user_agent || '')}`
+                  .toLowerCase().includes(pushSearch.toLowerCase()));
+              /* Email-maker toolbar: wraps/inserts markdown at the cursor. */
+              const insertFormat = (kind: 'bold' | 'italic' | 'heading' | 'list' | 'link' | 'button' | 'divider' | 'image') => {
+                const ta = nlBodyRef.current;
+                const start = ta?.selectionStart ?? nlBody.length;
+                const end = ta?.selectionEnd ?? nlBody.length;
+                const sel = nlBody.slice(start, end);
+                let insert = '';
+                if (kind === 'bold') insert = `**${sel || 'bold text'}**`;
+                else if (kind === 'italic') insert = `*${sel || 'italic text'}*`;
+                else if (kind === 'heading') insert = `\n\n## ${sel || 'Heading'}\n\n`;
+                else if (kind === 'list') insert = (sel || 'First point\nSecond point')
+                  .split('\n').map((l) => `- ${l.replace(/^-\s+/, '')}`).join('\n');
+                else if (kind === 'divider') insert = '\n\n---\n\n';
+                else {
+                  const label = kind === 'link' ? 'Link URL (https://…)'
+                    : kind === 'button' ? 'Button link URL (https://…)' : 'Image URL (https://…)';
+                  const url = window.prompt(label, 'https://');
+                  if (!url) return;
+                  if (!/^https?:\/\//i.test(url.trim())) {
+                    showToast('That URL must start with https:// — nothing was inserted.', true);
+                    return;
+                  }
+                  if (kind === 'link') insert = `[${sel || 'link text'}](${url.trim()})`;
+                  else if (kind === 'button') insert = `\n\n[[${sel || 'Open Swalekhani'}]](${url.trim()})\n\n`;
+                  else insert = `\n\n![${sel || 'Image'}](${url.trim()})\n\n`;
+                }
+                setNlBody(nlBody.slice(0, start) + insert + nlBody.slice(end));
+                requestAnimationFrame(() => {
+                  const el = nlBodyRef.current;
+                  if (el) { el.focus(); el.setSelectionRange(start + insert.length, start + insert.length); }
+                });
+              };
+              const generateAiEmail = async () => {
+                if (!nlAiPrompt.trim()) {
+                  showToast('Tell the AI what the email is about first.', true);
+                  return;
+                }
+                setNlAiBusy(true);
+                try {
+                  const r = await dashboardApi<{ ok?: boolean; message: string; subject?: string; body?: string }>(
+                    '/api/super-admin',
+                    { method: 'POST', body: JSON.stringify({
+                      action: 'ai-email', prompt: nlAiPrompt.trim(),
+                      subject: nlSubject, text: nlBody,
+                    }) });
+                  if (r.ok === false || !r.subject || !r.body) {
+                    showToast(r.message, true);
+                  } else {
+                    setNlSubject(r.subject);
+                    setNlBody(r.body);
+                    showToast(r.message);
+                  }
+                } catch (e) {
+                  showToast(e instanceof Error ? e.message : 'AI draft failed. Nothing was inserted.', true);
+                } finally { setNlAiBusy(false); }
+              };
               const configNote = (ok: boolean, okText: string, missing: string[], fix: string) => (
                 <div className={`sa-config ${ok ? 'ok' : 'warn'}`} role={ok ? undefined : 'alert'}>
                   <span className="sa-config-ic">{ok ? I.checkCircle : I.alert}</span>
@@ -3743,6 +4858,14 @@ Empty sections mean no such data exists yet.</p>
 
                   {audienceTab === 'newsletter' && (
                     <>
+                      <div className="sa-aud-banner newsletter">
+                        <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk }}>{I.mail}</span>
+                        <div>
+                          <h3 style={{ fontFamily: FONT_HEAD }}>Newsletter — email channel</h3>
+                          <p>One short email a month to subscribed readers. Design it in the email maker below,
+                            preview it exactly as readers see it, then dry-run, test, and send.</p>
+                        </div>
+                      </div>
                       <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
                         <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total subscribers"
                           value={<CountUp value={subs.length} />} sub="Everyone who ever signed up" />
@@ -3758,28 +4881,63 @@ Empty sections mean no such data exists yet.</p>
                             : 'Add Zoho SMTP env vars in Vercel'} />
                       </div>
 
-                      <div className="sa-aud-grid">
                       <section className="sa-card sa-compose">
                         <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
-                          title="Send newsletter"
+                          title="Email maker — send newsletter"
                           desc="Goes only to subscribed readers, each with their own one-click unsubscribe footer. Unsubscribed addresses are never mailed." />
                         {cfg && configNote(cfg.smtpConfigured,
                           `Email sender ready${cfg.smtpFrom ? ` — sending as ${cfg.smtpFrom}` : ''}.`,
                           cfg.smtpMissing,
                           'Add SMTP_HOST, SMTP_USER and SMTP_PASS (Zoho app password) in Vercel to enable sending.')}
-                        <div style={{ display: 'grid', gap: 12, marginTop: 14 }}>
+                        <div className="sa-email-grid" style={{ marginTop: 14 }}>
+                        <div style={{ display: 'grid', gap: 12, alignContent: 'start' }}>
+                          <div className="sa-ai-box">
+                            <span style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 800, fontSize: 13.5, color: C.accentInk }}>
+                              {I.sparkle} AI assistance
+                            </span>
+                            <div className="sa-ai-row">
+                              <input className="sa-input" value={nlAiPrompt} maxLength={2000}
+                                onChange={(e) => setNlAiPrompt(e.target.value)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') generateAiEmail(); }}
+                                placeholder="e.g. Announce new RTI templates, warm and short"
+                                aria-label="AI email instruction" />
+                              <button type="button" className="sa-btn sa-btn-outline" disabled={nlAiBusy}
+                                onClick={generateAiEmail}>
+                                <span className={nlAiBusy ? 'sa-spin' : ''} style={{ display: 'inline-flex' }}>{I.sparkle}</span>
+                                {nlAiBusy ? 'Writing…' : 'Write with AI'}
+                              </button>
+                            </div>
+                            <span className="sa-field-hint">
+                              Fills the subject and body below — always review in the preview before sending.
+                              {nlBody.trim() ? ' Your current draft is sent as context to improve.' : ''}
+                            </span>
+                          </div>
                           <label className="sa-field">Subject
                             <input className="sa-input" value={nlSubject} maxLength={200}
                               onChange={(e) => setNlSubject(e.target.value)}
                               placeholder="One short email a month — this month's letters" />
                             <span className="sa-field-hint">Short and clear works best · {nlSubject.length}/200 characters</span>
                           </label>
-                          <label className="sa-field">Body (plain text)
-                            <textarea className="sa-textarea" value={nlBody} maxLength={20000}
+                          <div className="sa-field">Body
+                            <div className="sa-toolbar" role="toolbar" aria-label="Email formatting">
+                              <button type="button" className="sa-tool-btn" title="Bold" onClick={() => insertFormat('bold')}><strong>B</strong> Bold</button>
+                              <button type="button" className="sa-tool-btn" title="Italic" onClick={() => insertFormat('italic')}><em>I</em> Italic</button>
+                              <button type="button" className="sa-tool-btn" title="Heading" onClick={() => insertFormat('heading')}>H Heading</button>
+                              <button type="button" className="sa-tool-btn" title="List" onClick={() => insertFormat('list')}>{I.list} List</button>
+                              <button type="button" className="sa-tool-btn" title="Link" onClick={() => insertFormat('link')}>{I.link} Link</button>
+                              <button type="button" className="sa-tool-btn" title="Button" onClick={() => insertFormat('button')}>Button</button>
+                              <button type="button" className="sa-tool-btn" title="Divider" onClick={() => insertFormat('divider')}>— Divider</button>
+                              <button type="button" className="sa-tool-btn" title="Image from URL" onClick={() => insertFormat('image')}>{I.image} Image</button>
+                            </div>
+                            <textarea ref={nlBodyRef} className="sa-textarea" value={nlBody} maxLength={20000}
+                              style={{ minHeight: 220 }}
                               onChange={(e) => setNlBody(e.target.value)}
-                              placeholder="Namaskar,&#10;&#10;This month on Swalekhani…" />
-                            <span className="sa-field-hint">Plain text, exactly as readers see it. The unsubscribe footer is added automatically.</span>
-                          </label>
+                              placeholder="Namaskar,&#10;&#10;This month on Swalekhani…" aria-label="Newsletter body" />
+                            <span className="sa-field-hint">
+                              Formatting renders in the sent email and in the live preview. A plain-text
+                              version is sent alongside for readers without HTML. Unsubscribe footer is automatic.
+                            </span>
+                          </div>
                           <label className="sa-field">Test send to one subscribed address (optional)
                             <input className="sa-input" value={nlOnly}
                               onChange={(e) => setNlOnly(e.target.value)}
@@ -3795,7 +4953,7 @@ Empty sections mean no such data exists yet.</p>
                           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             <button className="sa-btn sa-btn-ghost" disabled={busy === 'nl-dry'}
                               onClick={() => act(
-                                { action: 'newsletter-send', subject: nlSubject, text: nlBody, dryRun: true, only: nlOnly.trim() || undefined },
+                                { action: 'newsletter-send', subject: nlSubject, text: nlBody, format: 'markdown', dryRun: true, only: nlOnly.trim() || undefined },
                                 'nl-dry')}>
                               Dry run — who would get it?
                             </button>
@@ -3807,25 +4965,75 @@ Empty sections mean no such data exists yet.</p>
                                   : `“${nlSubject}” will be emailed to ${active.length} subscribed reader(s). This cannot be unsent.`,
                                 'Send now', false,
                                 () => act(
-                                  { action: 'newsletter-send', subject: nlSubject, text: nlBody, only: nlOnly.trim() || undefined },
+                                  { action: 'newsletter-send', subject: nlSubject, text: nlBody, format: 'markdown', only: nlOnly.trim() || undefined },
                                   'nl-send'))}>
                               {I.send} {nlOnly.trim() ? 'Send test' : `Send to ${active.length} readers`}
                             </button>
                           </div>
                         </div>
+                        <div>
+                          <span className="sa-field" style={{ marginBottom: 8 }}>Live preview — as readers see it</span>
+                          <div className="sa-email-preview" aria-label="Email preview">
+                            <div className="sa-email-sheet">
+                              <div className="sa-email-brand">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src="/dashboard-logo.png" alt="Swalekhani" width={56} height={56} />
+                                <b>Swalekhani</b>
+                                <span>Letters that get answers</span>
+                              </div>
+                              <div className="sa-email-rule" />
+                              <div className="sa-email-rule2" />
+                              <h3 className="sa-email-subject" style={{ fontFamily: FONT_HEAD }}>
+                                {nlSubject.trim() || 'Your subject line'}
+                              </h3>
+                              <EmailPreviewBody body={nlBody} />
+                              <div className="sa-email-foot">
+                                Swalekhani — Letters that get answers.<br />
+                                You are getting this because you asked for one short email a month from Swalekhani.<br />
+                                <span className="sa-email-link">Unsubscribe in one click</span><br />
+                                Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
+                              </div>
+                            </div>
+                          </div>
+                          <span className="sa-field-hint" style={{ display: 'block', marginTop: 8 }}>
+                            Each reader gets their own working unsubscribe link in place of the preview text.
+                          </span>
+                        </div>
+                        </div>
                       </section>
 
-                      <section className="sa-card">
+                      <section className="sa-card" style={{ marginTop: 16 }}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
                           <CardHead ic={I.users} bg={C.infoBg} color={C.infoInk}
                             title="Subscribers"
                             desc={`${shownSubs.length} of ${subs.length} shown · search, copy or export the list`} />
-                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-                            <label className="sa-search">
-                              {I.search}
-                              <input value={nlSearch} onChange={(e) => setNlSearch(e.target.value)}
-                                placeholder="Search email…" aria-label="Search subscribers" />
-                            </label>
+                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+                            {!nlSearchOpen ? (
+                              <button type="button"
+                                className={`sa-search-toggle${nlSearch ? ' has-dot' : ''}`}
+                                aria-label="Search subscribers" aria-expanded={false}
+                                title="Search subscribers"
+                                onClick={() => setNlSearchOpen(true)}>
+                                {I.search}
+                              </button>
+                            ) : (
+                              <span className="sa-inline-search">
+                                <label className="sa-search">
+                                  {I.search}
+                                  <input autoFocus value={nlSearch}
+                                    onChange={(e) => setNlSearch(e.target.value)}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Escape') { setNlSearchOpen(false); setNlSearch(''); }
+                                    }}
+                                    placeholder="Search email…" aria-label="Search subscribers" />
+                                </label>
+                                <button type="button" className="sa-search-close"
+                                  aria-label="Close subscriber search"
+                                  onClick={() => { setNlSearchOpen(false); setNlSearch(''); }}>
+                                  {I.x}
+                                </button>
+                              </span>
+                            )}
                             <button className="sa-btn sa-btn-ghost" onClick={copyActiveEmails} disabled={!active.length}>
                               {I.copy} Copy subscribed emails
                             </button>
@@ -3840,46 +5048,54 @@ Empty sections mean no such data exists yet.</p>
                             <p>{subs.length ? 'No subscriber matches that search.' : 'No newsletter subscribers yet — the signup form is live on the site.'}</p>
                           </div>
                         ) : (
-                          <div style={{ marginTop: 6 }}>
+                          <div className="sa-sub-grid">
                             {shownSubs.map((n) => (
-                              <div key={String(n.email)} className="sa-sub-row">
-                                <Avatar label={String(n.email)} size={40} round={13} />
-                                <div style={{ flex: 1, minWidth: 'min(180px,100%)' }}>
-                                  <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>
-                                    {String(n.email)}
-                                  </strong>
-                                  <span style={{ color: MUTED, fontSize: 12.5 }}>
+                              <article key={String(n.email)} className="sa-sub-card">
+                                <Avatar label={String(n.email)} size={44} round={22} />
+                                <div className="sa-sub-main">
+                                  <strong>{String(n.email)}</strong>
+                                  <span className="sa-sub-meta">
                                     {String(n.source || 'website')} · joined {fmtDate(n.consent_at || n.created_at)}
                                     {n.status !== 'subscribed' && n.unsubscribed_at
                                       ? ` · left ${fmtDate(n.unsubscribed_at)}` : ''}
                                   </span>
+                                  <div className="sa-sub-foot">
+                                    <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
+                                      {String(n.status)}
+                                    </span>
+                                    <button className="sa-icon-btn" style={{ marginLeft: 'auto' }}
+                                      aria-label={`Delete subscriber ${String(n.email)}`}
+                                      disabled={busy === `nl-del-${String(n.email)}`}
+                                      onClick={() => askConfirm(
+                                        'Delete this subscriber?',
+                                        `${String(n.email)} will be permanently removed from the newsletter list. ` +
+                                        'Note: deleting an unsubscribed record removes the do-not-email block, so they could sign up again.',
+                                        'Delete permanently', true,
+                                        () => act(
+                                          { action: 'newsletter-delete', email: String(n.email) },
+                                          `nl-del-${String(n.email)}`))}>
+                                      {I.trash}
+                                    </button>
+                                  </div>
                                 </div>
-                                <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
-                                  {String(n.status)}
-                                </span>
-                                <button className="sa-icon-btn" aria-label={`Delete subscriber ${String(n.email)}`}
-                                  disabled={busy === `nl-del-${String(n.email)}`}
-                                  onClick={() => askConfirm(
-                                    'Delete this subscriber?',
-                                    `${String(n.email)} will be permanently removed from the newsletter list. ` +
-                                    'Note: deleting an unsubscribed record removes the do-not-email block, so they could sign up again.',
-                                    'Delete permanently', true,
-                                    () => act(
-                                      { action: 'newsletter-delete', email: String(n.email) },
-                                      `nl-del-${String(n.email)}`))}>
-                                  {I.trash}
-                                </button>
-                              </div>
+                              </article>
                             ))}
                           </div>
                         )}
                       </section>
-                      </div>
                     </>
                   )}
 
                   {audienceTab === 'push' && (
                     <>
+                      <div className="sa-aud-banner push">
+                        <span className="sa-stat-ic" style={{ background: C.infoBg, color: C.infoInk }}>{I.bell}</span>
+                        <div>
+                          <h3 style={{ fontFamily: FONT_HEAD }}>Push notifications — device channel</h3>
+                          <p>Short alerts on subscribed browsers and phones. Separate from the newsletter:
+                            no email addresses here, only devices. Test one device before any broadcast.</p>
+                        </div>
+                      </div>
                       <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
                         <StatCard ic={I.bell} bg="#ffedd5" color={C.accentInk} label="Push subscriptions"
                           value={<CountUp value={push.length} />}
@@ -3893,9 +5109,8 @@ Empty sections mean no such data exists yet.</p>
                           sub={cfg?.vapidConfigured ? 'VAPID keys configured' : 'Add VAPID keys in Vercel'} />
                       </div>
 
-                      <div className="sa-aud-grid">
                       <section className="sa-card sa-compose">
-                        <CardHead ic={I.bell} bg={C.accentSoft} color={C.accentInk}
+                        <CardHead ic={I.bell} bg={C.infoBg} color={C.infoInk}
                           title="Send push broadcast"
                           desc="A notification on every subscribed browser. Tapping it opens the page you choose." />
                         {cfg && configNote(cfg.vapidConfigured,
@@ -3945,60 +5160,91 @@ Empty sections mean no such data exists yet.</p>
                         </div>
                       </section>
 
-                      <section className="sa-card">
-                        <CardHead ic={I.smartphone} bg={C.infoBg} color={C.infoInk}
-                          title="Subscriptions"
-                          desc="Endpoint addresses and keys stay on the server — only the push service and device are shown. Send a test to one device before any broadcast." />
+                      <section className="sa-card" style={{ marginTop: 16 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 12 }}>
+                          <CardHead ic={I.smartphone} bg={C.infoBg} color={C.infoInk}
+                            title="Subscribed devices"
+                            desc={`${shownPush.length} of ${push.length} shown · endpoint addresses and keys stay on the server — only the push service and device are shown.`} />
+                          {!pushSearchOpen ? (
+                            <button type="button"
+                              className={`sa-search-toggle${pushSearch ? ' has-dot' : ''}`}
+                              aria-label="Search push devices" aria-expanded={false}
+                              title="Search devices"
+                              onClick={() => setPushSearchOpen(true)}>
+                              {I.search}
+                            </button>
+                          ) : (
+                            <span className="sa-inline-search">
+                              <label className="sa-search">
+                                {I.search}
+                                <input autoFocus value={pushSearch}
+                                  onChange={(e) => setPushSearch(e.target.value)}
+                                  onKeyDown={(e) => {
+                                    if (e.key === 'Escape') { setPushSearchOpen(false); setPushSearch(''); }
+                                  }}
+                                  placeholder="Search service or device…" aria-label="Search push devices" />
+                              </label>
+                              <button type="button" className="sa-search-close"
+                                aria-label="Close device search"
+                                onClick={() => { setPushSearchOpen(false); setPushSearch(''); }}>
+                                {I.x}
+                              </button>
+                            </span>
+                          )}
+                        </div>
                         {push.length === 0 ? (
                           <div className="sa-empty">
                             <BrandLogo />
                             <p>No push subscriptions yet — visitors can enable notifications in site Settings.</p>
                           </div>
+                        ) : shownPush.length === 0 ? (
+                          <div className="sa-empty">
+                            <p>No device matches that search.</p>
+                          </div>
                         ) : (
-                          <div>
-                            {push.map((p) => (
-                              <div key={String(p.id)} className="sa-sub-row">
-                                <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, width: 40, height: 40, borderRadius: 13 }}>
+                          <div className="sa-sub-grid">
+                            {shownPush.map((p) => (
+                              <article key={String(p.id)} className="sa-sub-card">
+                                <span className="sa-stat-ic" style={{ background: C.infoBg, color: C.infoInk, width: 44, height: 44, borderRadius: 22 }}>
                                   {I.smartphone}
                                 </span>
-                                <div style={{ flex: 1, minWidth: 'min(170px,100%)' }}>
-                                  <strong style={{ display: 'block', fontSize: 14 }}>
-                                    Device {String(p.id)} · {String(p.endpoint_host || 'push service')}
-                                  </strong>
-                                  <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}
-                                    title={String(p.user_agent || '')}>
-                                    Subscribed {fmtDate(p.created_at)}
+                                <div className="sa-sub-main">
+                                  <strong>Device {String(p.id)}</strong>
+                                  <span className="sa-sub-meta" title={String(p.user_agent || '')}>
+                                    {String(p.endpoint_host || 'push service')} · subscribed {fmtDate(p.created_at)}
                                   </span>
+                                  <div className="sa-sub-foot">
+                                    <button className="sa-btn sa-btn-outline" style={{ padding: '8px 14px', minHeight: 42 }}
+                                      disabled={busy === `push-test-${String(p.id)}`}
+                                      onClick={() => act(
+                                        {
+                                          action: 'push-test', id: String(p.id),
+                                          title: pushTitle.trim() || 'Test notification from Swalekhani',
+                                          text: pushBody.trim() || 'Notifications are working.',
+                                          url: pushUrl || '/',
+                                        },
+                                        `push-test-${String(p.id)}`)}>
+                                      {I.send} Test this device
+                                    </button>
+                                    <button className="sa-icon-btn" style={{ marginLeft: 'auto' }}
+                                      aria-label={`Delete push subscription ${String(p.id)}`}
+                                      disabled={busy === `push-del-${String(p.id)}`}
+                                      onClick={() => askConfirm(
+                                        'Delete this push subscription?',
+                                        `Subscription ${String(p.id)} will be removed and that browser will stop receiving Swalekhani notifications.`,
+                                        'Delete permanently', true,
+                                        () => act(
+                                          { action: 'push-delete', id: String(p.id) },
+                                          `push-del-${String(p.id)}`))}>
+                                      {I.trash}
+                                    </button>
+                                  </div>
                                 </div>
-                                <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 13px', minHeight: 42 }}
-                                  disabled={busy === `push-test-${String(p.id)}`}
-                                  onClick={() => act(
-                                    {
-                                      action: 'push-test', id: String(p.id),
-                                      title: pushTitle.trim() || 'Test notification from Swalekhani',
-                                      text: pushBody.trim() || 'Notifications are working.',
-                                      url: pushUrl || '/',
-                                    },
-                                    `push-test-${String(p.id)}`)}>
-                                  {I.send} Test
-                                </button>
-                                <button className="sa-icon-btn" aria-label={`Delete push subscription ${String(p.id)}`}
-                                  disabled={busy === `push-del-${String(p.id)}`}
-                                  onClick={() => askConfirm(
-                                    'Delete this push subscription?',
-                                    `Subscription ${String(p.id)} will be removed and that browser will stop receiving Swalekhani notifications.`,
-                                    'Delete permanently', true,
-                                    () => act(
-                                      { action: 'push-delete', id: String(p.id) },
-                                      `push-del-${String(p.id)}`))}>
-                                  {I.trash}
-                                </button>
-                              </div>
+                              </article>
                             ))}
                           </div>
                         )}
                       </section>
-                      </div>
                     </>
                   )}
                 </>
@@ -4626,13 +5872,14 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
   const templates = data.templates.filter((t) => t.owner_id === u.id);
   const tickets = data.tickets.filter((t) => t.user_id === u.id);
   const smtp = data.smtpMeta.filter((c) => c.user_id === u.id);
+  const teamMembers = (data.teamMembers ?? []).filter((m) => m.owner_id === u.id);
   const loginHistory = data.logins.filter((l) => l.user_id === u.id).slice(0, 15);
   const recentEmails = data.emails.filter((e) => e.user_id === u.id).slice(0, 10);
   const plan = CD_PLANS.find((pl) => pl.id === u.plan) || CD_PLANS[0];
 
   const sectionTitle = (t: string, n?: number, ic?: React.ReactNode) => (
     <h3 style={{
-      margin: '26px 0 10px', fontFamily: FONT_HEAD, fontSize: 16,
+      margin: '18px 0 10px', fontFamily: FONT_HEAD, fontSize: 15,
       display: 'flex', alignItems: 'center', gap: 9,
     }}>
       {ic && (
@@ -4649,26 +5896,38 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
     <>
       <div className="sa-overlay" onClick={onClose} />
       <aside className="sa-drawer" role="dialog" aria-modal="true" aria-label={`User ${u.email}`}>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-          <Avatar photo={u.photo} label={u.name || u.email} size={54} round={16} />
+        <div className="sa-drawer-head" style={{ display: 'flex', alignItems: 'flex-start', gap: 14 }}>
+          <Avatar photo={u.photo} label={u.name || u.email} size={60} round={30} />
           <div style={{ flex: 1, minWidth: 0 }}>
             <h2 style={{ margin: 0, fontFamily: FONT_HEAD, fontSize: 20, overflowWrap: 'anywhere' }}>{u.email}</h2>
             <p style={{ margin: '3px 0 0', color: MUTED, fontSize: 13.5 }}>
               {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name / organisation set'}
             </p>
             <div style={{ display: 'flex', gap: 7, marginTop: 8, flexWrap: 'wrap' }}>
-              <span className="sa-plan" style={{
-                background: u.plan === 'free' ? '#f6f1e7' : '#fdeadd',
-                color: u.plan === 'free' ? MUTED : '#9a3412',
-              }}>{u.plan} plan</span>
+              <span className="sa-plan" style={planPillStyle(u.plan)}>{u.plan} plan</span>
               {u.suspended && <span className="sa-pill bad">suspended</span>}
               <span className="sa-pill neutral">{u.provider} sign-in</span>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <a className="sa-btn sa-btn-outline" href={`mailto:${u.email}`}
+                style={{ textDecoration: 'none', padding: '8px 14px', minHeight: 40 }}>
+                {I.mail} Email
+              </a>
+              {u.profile.phone && (
+                <a className="sa-btn sa-btn-ghost" target="_blank" rel="noreferrer"
+                  href={`https://wa.me/${(() => { const digits = u.profile.phone.replace(/\D/g, ''); return digits.length === 10 ? `91${digits}` : digits; })()}`}
+                  style={{ textDecoration: 'none', padding: '8px 14px', minHeight: 40 }}>
+                  {I.chat} WhatsApp
+                </a>
+              )}
             </div>
           </div>
           <button className="sa-icon-btn safe" onClick={onClose} aria-label="Close user details">{I.x}</button>
         </div>
 
-        <div className="sa-kv" style={{ marginTop: 20 }}>
+        <section className="sa-drawer-sec">
+        <div className="sa-sec-label">Usage</div>
+        <div className="sa-kv" style={{ marginTop: 12 }}>
           <div><span>Emails sent</span><strong>{u.sent}</strong></div>
           <div><span>Failed</span><strong>{u.failed}</strong></div>
           <div><span>Campaigns</span><strong>{u.campaigns}</strong></div>
@@ -4680,225 +5939,6 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           <div><span>Logins recorded</span><strong>{u.logins}</strong></div>
           <div><span>Tickets</span><strong>{u.tickets}</strong></div>
         </div>
-
-        {sectionTitle('Account actions', undefined, I.shieldStar)}
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
-          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`} style={{ textDecoration: 'none' }}>
-            {I.mail} Email user
-          </a>
-          {u.profile.phone && (
-            <>
-              <a className="sa-btn sa-btn-ghost" href={`tel:${u.profile.phone.replace(/[^\d+]/g, '')}`} style={{ textDecoration: 'none' }}>
-                {I.smartphone} Call {u.profile.phone}
-              </a>
-              <a
-                className="sa-btn sa-btn-ghost"
-                href={`https://wa.me/${(() => {
-                  const d = u.profile.phone.replace(/\D/g, '');
-                  return d.length === 10 ? `91${d}` : d;
-                })()}`}
-                target="_blank"
-                rel="noreferrer"
-                style={{ textDecoration: 'none' }}
-              >
-                {I.chat} WhatsApp
-              </a>
-            </>
-          )}
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: MUTED }}>
-            Plan
-            <select className="sa-select" value={u.plan} disabled={busy === u.id}
-              aria-label={`Change plan for ${u.email}`}
-              onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
-              <option value="free">Free</option>
-              <option value="pro">Pro</option>
-              <option value="business">Business</option>
-              <option value="custom">Custom</option>
-            </select>
-          </label>
-          {u.suspended ? (
-            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
-              onClick={() => askConfirm('Reactivate this account?',
-                `${u.email} will be able to sign in again immediately.`,
-                'Reactivate', false,
-                () => act({ action: 'reactivate-user', userId: u.id }, `susp-${u.id}`))}>
-              {I.check} Reactivate account
-            </button>
-          ) : (
-            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
-              style={{ color: C.dangerInk, borderColor: '#fecaca' }}
-              onClick={() => askConfirm('Suspend this account?',
-                `${u.email} will no longer be able to sign in. Their data stays untouched and you can reactivate any time.`,
-                'Suspend account', true,
-                () => act({ action: 'suspend-user', userId: u.id }, `susp-${u.id}`))}>
-              {I.ban} Suspend account
-            </button>
-          )}
-        </div>
-
-        {sectionTitle('Letter credits', undefined, I.send)}
-        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
-          Top-up balance: <strong style={{ color: INK }}>{u.letterCredits.toLocaleString('en-IN')} letters</strong>
-          {u.plan === 'custom' && u.customLettersPerMonth
-            ? <> · custom plan includes {u.customLettersPerMonth.toLocaleString('en-IN')}/month at {u.letterRatePaise}p/letter</>
-            : null}
-          {u.teamCount ? <> · {u.teamCount} team member{u.teamCount === 1 ? '' : 's'}</> : null}
-        </p>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
-          {[500, 1000].map((n) => (
-            <button key={n} className="sa-btn sa-btn-ghost" disabled={busy === `grant-${u.id}`}
-              onClick={() => askConfirm(`Grant ${n.toLocaleString('en-IN')} letters?`,
-                `${u.email} gets +${n.toLocaleString('en-IN')} top-up letters (entry pack ₹199 = 500). Recorded in the letter ledger.`,
-                `Grant ${n.toLocaleString('en-IN')}`, false,
-                () => act({ action: 'grant-letters', userId: u.id, letters: n, amountPaise: n === 500 ? 19900 : 0, note: `Pack granted by Super Admin (${n} letters)` }, `grant-${u.id}`))}>
-              {I.send} +{n.toLocaleString('en-IN')} letters
-            </button>
-          ))}
-          <input className="sa-input" type="number" inputMode="numeric" min={1}
-            style={{ width: 140, minHeight: 44 }} placeholder="Custom count"
-            aria-label="Custom letter count"
-            value={grantCustom} onChange={(e) => setGrantCustom(e.target.value)} />
-          <button className="sa-btn sa-btn-primary" disabled={busy === `grant-${u.id}` || !(Number(grantCustom) > 0)}
-            onClick={async () => {
-              const n = Math.trunc(Number(grantCustom));
-              setGrantCustom('');
-              await act({ action: 'grant-letters', userId: u.id, letters: n, note: 'Custom grant by Super Admin' }, `grant-${u.id}`);
-            }}>
-            Grant
-          </button>
-        </div>
-
-        {sectionTitle('Custom plan', undefined, I.crown)}
-        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
-          For postpaid / contract customers: set their own limits and per-letter rate.
-          Saving switches this account to the Custom plan.
-          {u.planExpiresAt ? <> Current expiry {fmtDate(u.planExpiresAt)}.</> : null}
-          {u.paymentDueDate ? <> Payment due {fmtDate(u.paymentDueDate)}.</> : null}
-        </p>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(180px,100%),1fr))', gap: 12 }}>
-          <label className="sa-field">Billing type
-            <select className="sa-select" value={customForm.billingType}
-              onChange={(e) => setCustomForm({ ...customForm, billingType: e.target.value })}>
-              <option value="prepaid">Prepaid</option>
-              <option value="postpaid">Postpaid (monthly bill)</option>
-              <option value="contract">Contract (agreement + invoice)</option>
-            </select>
-          </label>
-          {([
-            ['customDatabases', 'Databases'],
-            ['customPeoplePerDb', 'People per database'],
-            ['customLettersPerMonth', 'Letters / month'],
-            ['letterRatePaise', 'Rate (paise / letter)'],
-          ] as const).map(([key, label]) => (
-            <label key={key} className="sa-field">{label}
-              <input className="sa-input" type="number" inputMode="numeric" min={0}
-                value={customForm[key]}
-                onChange={(e) => setCustomForm({ ...customForm, [key]: e.target.value })} />
-            </label>
-          ))}
-          <label className="sa-field">Plan expiry
-            <input className="sa-input" type="date" value={customForm.planExpiresAt}
-              onChange={(e) => setCustomForm({ ...customForm, planExpiresAt: e.target.value })} />
-          </label>
-          <label className="sa-field">Payment due date
-            <input className="sa-input" type="date" value={customForm.paymentDueDate}
-              onChange={(e) => setCustomForm({ ...customForm, paymentDueDate: e.target.value })} />
-          </label>
-          <label className="sa-field">Plan note
-            <input className="sa-input" value={customForm.planNote}
-              placeholder="e.g. 12-month contract, invoice monthly"
-              onChange={(e) => setCustomForm({ ...customForm, planNote: e.target.value })} />
-          </label>
-        </div>
-        <button className="sa-btn sa-btn-primary" style={{ marginTop: 14 }} disabled={busy === `custom-${u.id}`}
-          onClick={() => askConfirm('Save custom plan?',
-            `${u.email} moves to a Custom ${customForm.billingType} plan with these limits. Their data stays untouched.`,
-            'Save custom plan', false,
-            () => act({
-              action: 'set-custom-plan', userId: u.id,
-              billingType: customForm.billingType,
-              customDatabases: Number(customForm.customDatabases) || 0,
-              customPeoplePerDb: Number(customForm.customPeoplePerDb) || 0,
-              customLettersPerMonth: Number(customForm.customLettersPerMonth) || 0,
-              letterRatePaise: Number(customForm.letterRatePaise) || 0,
-              planExpiresAt: customForm.planExpiresAt,
-              paymentDueDate: customForm.paymentDueDate,
-              planNote: customForm.planNote,
-            }, `custom-${u.id}`))}>
-          {I.check} Save custom plan
-        </button>
-
-        {sectionTitle('Edit profile', undefined, I.pencil)}
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 12 }}>
-          {([
-            ['full_name', 'Full name'], ['organisation', 'Organisation'],
-            ['phone', 'Phone'], ['role_title', 'Role / title'], ['city', 'City'],
-          ] as const).map(([key, label]) => (
-            <label key={key} className="sa-field">{label}
-              <input className="sa-input" value={form[key]}
-                onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
-            </label>
-          ))}
-        </div>
-        <button className="sa-btn sa-btn-primary" style={{ marginTop: 14 }} disabled={busy === `prof-${u.id}`}
-          onClick={() => act({ action: 'update-profile', userId: u.id, fields: form }, `prof-${u.id}`)}>
-          {I.check} Save profile
-        </button>
-
-        {sectionTitle('Sender profiles', commProfiles.length, I.mail)}
-        {commProfiles.length === 0 && empty('No sender / letterhead profiles.')}
-        {commProfiles.map((c) => (
-          <div key={String(c.id)}>
-            <div className="sa-mini-row">
-              <span style={{ flex: 1, minWidth: 0 }}>
-                <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
-                  {String(c.organisation || c.name || 'Unnamed profile')}
-                  {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
-                </strong>
-                <span style={{ color: MUTED, fontSize: 12.5 }}>
-                  {[c.name, c.designation, c.email, c.phone].filter(Boolean).join(' · ') || 'No details'}
-                </span>
-              </span>
-              <button className="sa-icon-btn safe" aria-label="Edit sender profile"
-                onClick={() => {
-                  setEditingProfile(editingProfile === String(c.id) ? null : String(c.id));
-                  setProfileForm({
-                    name: String(c.name || ''), organisation: String(c.organisation || ''),
-                    email: String(c.email || ''), phone: String(c.phone || ''),
-                  });
-                }}>{I.pencil}</button>
-              <button className="sa-icon-btn" aria-label="Delete sender profile"
-                onClick={() => askDelete('cd_communication_profiles', c.id,
-                  `sender profile “${String(c.organisation || c.name || 'Unnamed')}”`,
-                  ' Campaigns using it will keep their content but lose the letterhead link.')}>
-                {I.trash}
-              </button>
-            </div>
-            {editingProfile === String(c.id) && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(170px,100%),1fr))', gap: 10, padding: '10px 4px 14px' }}>
-                {([
-                  ['name', 'Name'], ['organisation', 'Organisation'],
-                  ['email', 'Email'], ['phone', 'Phone'],
-                ] as const).map(([key, label]) => (
-                  <label key={key} className="sa-field">{label}
-                    <input className="sa-input" value={profileForm[key]}
-                      onChange={(e) => setProfileForm({ ...profileForm, [key]: e.target.value })} />
-                  </label>
-                ))}
-                <button className="sa-btn sa-btn-primary" style={{ alignSelf: 'end', justifyContent: 'center' }}
-                  disabled={busy === `cp-${String(c.id)}`}
-                  onClick={async () => {
-                    await act({ action: 'update-row', table: 'cd_communication_profiles', id: String(c.id), fields: profileForm }, `cp-${String(c.id)}`);
-                    setEditingProfile(null);
-                  }}>
-                  Save
-                </button>
-              </div>
-            )}
-          </div>
-        ))}
 
         {sectionTitle('Databases', databases.length, I.database)}
         {databases.length === 0 && empty('No people databases uploaded.')}
@@ -4978,29 +6018,6 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
           </div>
         ))}
 
-        {sectionTitle('SMTP credentials', smtp.length, I.mail)}
-        {smtp.length === 0 && empty('No SMTP credentials saved — this user has not set up email sending.')}
-        {smtp.map((c) => (
-          <div key={String(c.id)} className="sa-mini-row">
-            <span style={{ color: ORANGE }}>{I.mail}</span>
-            <span style={{ flex: 1, minWidth: 0 }}>
-              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
-                {String(c.from_email || c.name || 'Credential')}
-                {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
-              </strong>
-              <span style={{ color: MUTED, fontSize: 12.5 }}>
-                {String(c.host || '')}
-                {c.last_tested_at
-                  ? ` · last test ${c.last_test_ok ? 'passed' : 'FAILED'} ${fmtDate(c.last_tested_at)}`
-                  : ' · never tested'}
-              </span>
-            </span>
-          </div>
-        ))}
-        <p style={{ color: MUTED, fontSize: 12.5, margin: '8px 0 0' }}>
-          Passwords are encrypted and never shown, even to Super Admin.
-        </p>
-
         {sectionTitle('Login history', undefined, I.login)}
         {loginHistory.length === 0 && empty('No logins recorded yet.')}
         {loginHistory.map((l) => (
@@ -5038,6 +6055,284 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose }
             <span className={`sa-pill ${e.status === 'sent' ? 'ok' : 'bad'}`}>{String(e.status)}</span>
           </div>
         ))}
+        </section>
+
+        <section className="sa-drawer-sec">
+          <div className="sa-sec-label">Account</div>
+        {sectionTitle('Edit profile', undefined, I.pencil)}
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(200px,100%),1fr))', gap: 12 }}>
+          {([
+            ['full_name', 'Full name'], ['organisation', 'Organisation'],
+            ['phone', 'Phone'], ['role_title', 'Role / title'], ['city', 'City'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="sa-field">{label}
+              <input className="sa-input" value={form[key]}
+                onChange={(e) => setForm({ ...form, [key]: e.target.value })} />
+            </label>
+          ))}
+        </div>
+        <button className="sa-btn sa-btn-outline" style={{ marginTop: 14 }} disabled={busy === `prof-${u.id}`}
+          onClick={() => act({ action: 'update-profile', userId: u.id, fields: form }, `prof-${u.id}`)}>
+          {I.check} Save profile
+        </button>
+
+        {sectionTitle('Sender profiles', commProfiles.length, I.mail)}
+        {commProfiles.length === 0 && empty('No sender / letterhead profiles.')}
+        {commProfiles.map((c) => (
+          <div key={String(c.id)}>
+            <div className="sa-mini-row">
+              <span style={{ flex: 1, minWidth: 0 }}>
+                <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                  {String(c.organisation || c.name || 'Unnamed profile')}
+                  {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
+                </strong>
+                <span style={{ color: MUTED, fontSize: 12.5 }}>
+                  {[c.name, c.designation, c.email, c.phone].filter(Boolean).join(' · ') || 'No details'}
+                </span>
+              </span>
+              <button className="sa-icon-btn safe" aria-label="Edit sender profile"
+                onClick={() => {
+                  setEditingProfile(editingProfile === String(c.id) ? null : String(c.id));
+                  setProfileForm({
+                    name: String(c.name || ''), organisation: String(c.organisation || ''),
+                    email: String(c.email || ''), phone: String(c.phone || ''),
+                  });
+                }}>{I.pencil}</button>
+              <button className="sa-icon-btn" aria-label="Delete sender profile"
+                onClick={() => askDelete('cd_communication_profiles', c.id,
+                  `sender profile “${String(c.organisation || c.name || 'Unnamed')}”`,
+                  ' Campaigns using it will keep their content but lose the letterhead link.')}>
+                {I.trash}
+              </button>
+            </div>
+            {editingProfile === String(c.id) && (
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(170px,100%),1fr))', gap: 10, padding: '10px 4px 14px' }}>
+                {([
+                  ['name', 'Name'], ['organisation', 'Organisation'],
+                  ['email', 'Email'], ['phone', 'Phone'],
+                ] as const).map(([key, label]) => (
+                  <label key={key} className="sa-field">{label}
+                    <input className="sa-input" value={profileForm[key]}
+                      onChange={(e) => setProfileForm({ ...profileForm, [key]: e.target.value })} />
+                  </label>
+                ))}
+                <button className="sa-btn sa-btn-outline" style={{ alignSelf: 'end', justifyContent: 'center' }}
+                  disabled={busy === `cp-${String(c.id)}`}
+                  onClick={async () => {
+                    await act({ action: 'update-row', table: 'cd_communication_profiles', id: String(c.id), fields: profileForm }, `cp-${String(c.id)}`);
+                    setEditingProfile(null);
+                  }}>
+                  Save
+                </button>
+              </div>
+            )}
+          </div>
+        ))}
+
+        {sectionTitle('SMTP credentials', smtp.length, I.mail)}
+        {smtp.length === 0 && empty('No SMTP credentials saved — this user has not set up email sending.')}
+        {smtp.map((c) => (
+          <div key={String(c.id)} className="sa-mini-row">
+            <span style={{ color: ORANGE }}>{I.mail}</span>
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>
+                {String(c.from_email || c.name || 'Credential')}
+                {Boolean(c.is_default) && <> <span className="sa-pill info">default</span></>}
+              </strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {String(c.host || '')}
+                {c.last_tested_at
+                  ? ` · last test ${c.last_test_ok ? 'passed' : 'FAILED'} ${fmtDate(c.last_tested_at)}`
+                  : ' · never tested'}
+              </span>
+            </span>
+          </div>
+        ))}
+        <p style={{ color: MUTED, fontSize: 12.5, margin: '8px 0 0' }}>
+          Passwords are encrypted and never shown, even to Super Admin.
+        </p>
+
+        </section>
+
+        <section className="sa-drawer-sec">
+          <div className="sa-sec-label">Letters</div>
+        {sectionTitle('Letter credits', undefined, I.send)}
+        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
+          Top-up balance: <strong style={{ color: INK }}>{u.letterCredits.toLocaleString('en-IN')} letters</strong>
+          {u.plan === 'custom' && u.customLettersPerMonth
+            ? <> · custom plan includes {u.customLettersPerMonth.toLocaleString('en-IN')}/month at {u.letterRatePaise}p/letter</>
+            : null}
+          {u.teamCount ? <> · {u.teamCount} team member{u.teamCount === 1 ? '' : 's'}</> : null}
+        </p>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          {[500, 1000].map((n) => (
+            <button key={n} className="sa-btn sa-btn-ghost" disabled={busy === `grant-${u.id}`}
+              onClick={() => askConfirm(`Grant ${n.toLocaleString('en-IN')} letters?`,
+                `${u.email} gets +${n.toLocaleString('en-IN')} top-up letters (entry pack ₹199 = 500). Recorded in the letter ledger.`,
+                `Grant ${n.toLocaleString('en-IN')}`, false,
+                () => act({ action: 'grant-letters', userId: u.id, letters: n, amountPaise: n === 500 ? 19900 : 0, note: `Pack granted by Super Admin (${n} letters)` }, `grant-${u.id}`))}>
+              {I.send} +{n.toLocaleString('en-IN')} letters
+            </button>
+          ))}
+          <input className="sa-input" type="number" inputMode="numeric" min={1}
+            style={{ width: 140, minHeight: 44 }} placeholder="Custom count"
+            aria-label="Custom letter count"
+            value={grantCustom} onChange={(e) => setGrantCustom(e.target.value)} />
+          <button className="sa-btn sa-btn-outline" disabled={busy === `grant-${u.id}` || !(Number(grantCustom) > 0)}
+            onClick={async () => {
+              const n = Math.trunc(Number(grantCustom));
+              setGrantCustom('');
+              await act({ action: 'grant-letters', userId: u.id, letters: n, note: 'Custom grant by Super Admin' }, `grant-${u.id}`);
+            }}>
+            Grant
+          </button>
+        </div>
+
+        {sectionTitle('Custom plan', undefined, I.crown)}
+        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px' }}>
+          For postpaid / contract customers: set their own limits and per-letter rate.
+          Saving switches this account to the Custom plan.
+          {u.planExpiresAt ? <> Current expiry {fmtDate(u.planExpiresAt)}.</> : null}
+          {u.paymentDueDate ? <> Payment due {fmtDate(u.paymentDueDate)}.</> : null}
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(180px,100%),1fr))', gap: 12 }}>
+          <label className="sa-field">Billing type
+            <select className="sa-select" value={customForm.billingType}
+              onChange={(e) => setCustomForm({ ...customForm, billingType: e.target.value })}>
+              <option value="prepaid">Prepaid</option>
+              <option value="postpaid">Postpaid (monthly bill)</option>
+              <option value="contract">Contract (agreement + invoice)</option>
+            </select>
+          </label>
+          {([
+            ['customDatabases', 'Databases'],
+            ['customPeoplePerDb', 'People per database'],
+            ['customLettersPerMonth', 'Letters / month'],
+            ['letterRatePaise', 'Rate (paise / letter)'],
+          ] as const).map(([key, label]) => (
+            <label key={key} className="sa-field">{label}
+              <input className="sa-input" type="number" inputMode="numeric" min={0}
+                value={customForm[key]}
+                onChange={(e) => setCustomForm({ ...customForm, [key]: e.target.value })} />
+            </label>
+          ))}
+          <label className="sa-field">Plan expiry
+            <input className="sa-input" type="date" value={customForm.planExpiresAt}
+              onChange={(e) => setCustomForm({ ...customForm, planExpiresAt: e.target.value })} />
+          </label>
+          <label className="sa-field">Payment due date
+            <input className="sa-input" type="date" value={customForm.paymentDueDate}
+              onChange={(e) => setCustomForm({ ...customForm, paymentDueDate: e.target.value })} />
+          </label>
+          <label className="sa-field">Plan note
+            <input className="sa-input" value={customForm.planNote}
+              placeholder="e.g. 12-month contract, invoice monthly"
+              onChange={(e) => setCustomForm({ ...customForm, planNote: e.target.value })} />
+          </label>
+        </div>
+        <button className="sa-btn sa-btn-outline" style={{ marginTop: 14 }} disabled={busy === `custom-${u.id}`}
+          onClick={() => askConfirm('Save custom plan?',
+            `${u.email} moves to a Custom ${customForm.billingType} plan with these limits. Their data stays untouched.`,
+            'Save custom plan', false,
+            () => act({
+              action: 'set-custom-plan', userId: u.id,
+              billingType: customForm.billingType,
+              customDatabases: Number(customForm.customDatabases) || 0,
+              customPeoplePerDb: Number(customForm.customPeoplePerDb) || 0,
+              customLettersPerMonth: Number(customForm.customLettersPerMonth) || 0,
+              letterRatePaise: Number(customForm.letterRatePaise) || 0,
+              planExpiresAt: customForm.planExpiresAt,
+              paymentDueDate: customForm.paymentDueDate,
+              planNote: customForm.planNote,
+            }, `custom-${u.id}`))}>
+          {I.check} Save custom plan
+        </button>
+
+        </section>
+
+        <section className="sa-drawer-sec">
+          <div className="sa-sec-label">Team</div>
+        {sectionTitle('Team members', teamMembers.length, I.users)}
+        {teamMembers.length === 0 && empty('No team members invited yet — this account works solo.')}
+        {teamMembers.map((m) => (
+          <div key={String(m.id || m.email)} className="sa-mini-row">
+            <Avatar label={String(m.email || 'T')} size={38} round={19} />
+            <span style={{ flex: 1, minWidth: 0 }}>
+              <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(m.email || 'Invited member')}</strong>
+              <span style={{ color: MUTED, fontSize: 12.5 }}>
+                {[String(m.role || '').replace(/_/g, ' '), m.department ? String(m.department) : '']
+                  .filter(Boolean).join(' · ') || 'Member'}
+                {m.invited_at ? ` · invited ${fmtDate(m.invited_at)}` : ''}
+              </span>
+            </span>
+            <span className={`sa-pill ${String(m.status) === 'active' ? 'ok' : 'wait'}`}>
+              {String(m.status || 'invited')}
+            </span>
+          </div>
+        ))}
+        </section>
+
+        <section className="sa-drawer-sec">
+          <div className="sa-sec-label">Actions</div>
+        {sectionTitle('Contact, plan & suspension', undefined, I.shieldStar)}
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
+          <a className="sa-btn sa-btn-ghost" href={`mailto:${u.email}`} style={{ textDecoration: 'none' }}>
+            {I.mail} Email user
+          </a>
+          {u.profile.phone && (
+            <>
+              <a className="sa-btn sa-btn-ghost" href={`tel:${u.profile.phone.replace(/[^\d+]/g, '')}`} style={{ textDecoration: 'none' }}>
+                {I.smartphone} Call {u.profile.phone}
+              </a>
+              <a
+                className="sa-btn sa-btn-ghost"
+                href={`https://wa.me/${(() => {
+                  const d = u.profile.phone.replace(/\D/g, '');
+                  return d.length === 10 ? `91${d}` : d;
+                })()}`}
+                target="_blank"
+                rel="noreferrer"
+                style={{ textDecoration: 'none' }}
+              >
+                {I.chat} WhatsApp
+              </a>
+            </>
+          )}
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center' }}>
+          <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 13.5, fontWeight: 700, color: MUTED }}>
+            Plan
+            <select className="sa-select" value={u.plan} disabled={busy === u.id}
+              aria-label={`Change plan for ${u.email}`}
+              onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
+              <option value="free">Free</option>
+              <option value="pro">Pro</option>
+              <option value="business">Business</option>
+              <option value="custom">Custom</option>
+            </select>
+          </label>
+          {u.suspended ? (
+            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
+              onClick={() => askConfirm('Reactivate this account?',
+                `${u.email} will be able to sign in again immediately.`,
+                'Reactivate', false,
+                () => act({ action: 'reactivate-user', userId: u.id }, `susp-${u.id}`))}>
+              {I.check} Reactivate account
+            </button>
+          ) : (
+            <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
+              style={{ color: C.dangerInk, borderColor: '#fecaca' }}
+              onClick={() => askConfirm('Suspend this account?',
+                `${u.email} will no longer be able to sign in. Their data stays untouched and you can reactivate any time.`,
+                'Suspend account', true,
+                () => act({ action: 'suspend-user', userId: u.id }, `susp-${u.id}`))}>
+              {I.ban} Suspend account
+            </button>
+          )}
+        </div>
+
+        </section>
+
       </aside>
     </>
   );

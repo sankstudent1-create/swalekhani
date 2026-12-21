@@ -11,7 +11,7 @@ import {
 } from '../icons';
 import { BrandLogo } from '../logo';
 import Link from 'next/link';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
@@ -82,6 +82,7 @@ export default function SupportPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const [myInitial, setMyInitial] = useState('Y');
   const [photoUrl, setPhotoUrl] = useState('');
   const [loadError, setLoadError] = useState('');

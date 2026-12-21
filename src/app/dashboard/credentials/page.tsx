@@ -9,7 +9,7 @@ import styles from '../dashboard.module.css';
 import { IconKey, IconSend, IconTrash, IconCheck, IconPlus } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDateTime, statusPill } from '../format';
-import { toast, humanError } from '../ui';
+import { toast, humanError, useMessageToasts } from '../ui';
 
 const EMPTY_FORM = {
   name: '',
@@ -27,6 +27,7 @@ export default function CredentialsPage() {
   const [creds, setCreds] = useState<SmtpCredential[]>([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const [busy, setBusy] = useState('');
   const [form, setForm] = useState({ ...EMPTY_FORM });
   const [hint, setHint] = useState('');

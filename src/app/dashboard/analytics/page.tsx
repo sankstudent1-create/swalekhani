@@ -14,6 +14,7 @@ import {
   IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
 } from '../icons';
 import { BrandLogo } from '../logo';
+import { humanError, useMessageToasts } from '../ui';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 interface SendRow {
@@ -77,6 +78,8 @@ const KIND_LABEL: Record<string, string> = {
 
 export default function AnalyticsPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [loadError, setLoadError] = useState('');
+  useMessageToasts(loadError);
 
   useEffect(() => {
     (async () => {
@@ -124,6 +127,8 @@ export default function AnalyticsPage() {
             .order('updated_at', { ascending: false })
             .limit(6),
         ]);
+      const firstError = [eventsRes, sendsRes, sentCount, failedCount, campsRes, dbsRes, tplRes].find((r) => r.error)?.error;
+      if (firstError) setLoadError(humanError(firstError, 'Could not load analytics. Numbers below may be incomplete — please retry.'));
       const ev = (eventsRes.data as Stats['events']) ?? [];
       const sends = (sendsRes.data as SendRow[]) ?? [];
       const sum = (kind: string) =>
@@ -500,6 +505,12 @@ export default function AnalyticsPage() {
                 </div>
               ) : (
                 <>
+      {loadError && (
+        <div className={styles.error} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: 1 }}>{loadError}</span>
+          <button type="button" className={styles.btnGhost} onClick={() => window.location.reload()}>Retry</button>
+        </div>
+      )}
                   {stats.templates.map((t) => (
                     <div key={t.id} className={styles.insightRow}>
                       <div style={{ flex: 1, minWidth: 0 }}>

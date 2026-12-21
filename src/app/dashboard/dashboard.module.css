@@ -1248,3 +1248,51 @@
 
 .orb { z-index: 0; pointer-events: none; }
 .showStats { position: relative; z-index: 2; }
+
+/* ── Popup/toast fix (2026-12-22): Request Change sheet went to one
+   side and submit hid under bottom nav on small screens; toasts
+   could sit under modals. All dashboard popups share these rules. ── */
+.modalOverlay {
+  z-index: 200; box-sizing: border-box;
+  padding: 18px;
+  overscroll-behavior: contain;
+}
+.modalCard {
+  box-sizing: border-box; margin-inline: auto;
+  width: min(520px, 100%); max-width: 100%;
+  max-height: calc(100dvh - 36px);
+  overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+}
+.modalActions {
+  position: sticky; bottom: 0; z-index: 2;
+  display: flex; gap: 10px; flex-wrap: wrap;
+  margin-top: 18px; padding: 12px 0 2px;
+  background: var(--cd-surface);
+  border-top: 1px solid var(--cd-border);
+}
+.modalActions > * { flex: 1 1 140px; min-height: 48px; }
+.convoOverlay { z-index: 210; }
+.toastWrap { z-index: 400; }
+.toast { cursor: pointer; line-height: 1.45; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  /* Bottom sheet sits ABOVE the bottom nav, never under it */
+  .modalOverlay {
+    padding: 12px 12px calc(78px + env(safe-area-inset-bottom));
+    place-items: end center;
+  }
+  .modalCard {
+    width: 100%; max-width: 560px;
+    max-height: calc(100dvh - 102px - env(safe-area-inset-bottom));
+    border-radius: 24px; border-bottom: 1px solid var(--cd-border);
+    padding: 20px 18px 14px;
+  }
+  .convoOverlay { padding: 0 0 calc(64px + env(safe-area-inset-bottom)); }
+  .convoPopup {
+    width: 100%; max-height: calc(100dvh - 76px - env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+  }
+  /* Toasts at top on phones: always noticed, never behind nav/sheet footer */
+  .toastWrap {
+    top: calc(10px + env(safe-area-inset-top)); bottom: auto;
+  }
+}

@@ -19,7 +19,7 @@ import {
 } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 
 interface PersonRef {
   db: PeopleDatabase;
@@ -69,6 +69,7 @@ export default function PeoplePage() {
   const [noteText, setNoteText] = useState('');
   const [history, setHistory] = useState<{ subject: string; status: string; created_at: string }[]>([]);
   const [error, setError] = useState('');
+  useMessageToasts(error);
   const [editingNote, setEditingNote] = useState<number | null>(null);
   const [editText, setEditText] = useState('');
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);

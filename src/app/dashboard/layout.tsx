@@ -124,6 +124,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // Small screens: sidebar becomes a slide-in drawer (see CSS ≤900px).
   const [navOpen, setNavOpen] = useState(false);
   const [member, setMember] = useState<MemberContext | null>(null);
+  // Super Admin nav item: hidden until the server proves this user
+  // is an admin (GET /api/me/is-admin). Default false = fail closed
+  // for every owner, member, and while the check is in flight.
+  const [isAdmin, setIsAdmin] = useState(false);
   const sidebarRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const isLogin = [
@@ -169,6 +173,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           (user.email ? user.email.split('@')[0] : '')
       );
       setChecking(false);
+      // Reset first so an account switch can never inherit the
+      // previous user's admin nav while the check runs.
+      setIsAdmin(false);
+      dashboardApi<{ isAdmin: boolean }>('/api/me/is-admin')
+        .then((r) => { if (alive) setIsAdmin(r?.isAdmin === true); })
+        .catch(() => { /* stays hidden — fail closed */ });
       supabase
         .from('cd_support_tickets')
         .select('id', { count: 'exact', head: true })
@@ -317,6 +327,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     );
 
   async function signOut() {
+    setIsAdmin(false);
     sessionStorage.removeItem('cd-login-logged');
     sessionStorage.removeItem('cd-welcome-shown');
     try { localStorage.removeItem('cd-effective-owner'); localStorage.removeItem('cd-member-context'); } catch {}
@@ -332,7 +343,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   };
   const visibleGroups = NAV_GROUPS.map((g) => ({
     ...g,
-    items: g.items.filter((n) => memberCan(n.href)),
+    // Super Admin only for server-proven admins. Members never see
+    // it regardless: memberCan already excludes it (not in
+    // MEMBER_NAV_PERMISSION), and isAdmin gates owners too.
+    items: g.items.filter(
+      (n) => memberCan(n.href) && (n.href !== '/super-admin' || isAdmin)
+    ),
   })).filter((g) => g.items.length > 0);
 
   const navLink = (n: (typeof NAV_GROUPS)[0]['items'][0]) => (

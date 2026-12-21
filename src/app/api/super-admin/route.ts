@@ -5,6 +5,7 @@
  * cd_login_logs (event "superadmin:…") with the admin's IP/device.
  */
 import { requireDashboardUser, USER_FACING } from '@/lib/dashboard/server';
+import { isSuperAdminEmail, superAdminGateFailure } from '@/lib/dashboard/super-admin';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { insertLoginLog } from '@/lib/dashboard/request-meta';
 import {
@@ -27,36 +28,17 @@ import { parsePlanRequest, PLAN_RANK } from '@/lib/dashboard/plan-request';
 
 export const dynamic = 'force-dynamic';
 
-const ADMIN_EMAILS = new Set([
-  'admin@swt.com',
-  'advsanket01@gmail.com',
-  'teamsanketwanve@gmail.com',
-  'sanketwanveinfosystems@gmail.com',
-]);
-
 async function requireAdmin(req: Request) {
   const { email, userId, emailConfirmedAt } = await requireDashboardUser(req);
-  // Distinct reasons (caller's own email is safe to echo back) so the
-  // panel can tell the user exactly what to fix instead of a generic
-  // "sign in with your admin account" for every failure.
-  if (!ADMIN_EMAILS.has(email.toLowerCase())) {
-    throw new Error(`FORBIDDEN_NOT_ADMIN:${email}`);
-  }
-  // The admin gate is an email allowlist, so the email must be
-  // proven owned: an unconfirmed account that merely typed an
-  // admin address at signup must not pass. (If this locks Sanket
-  // out, the admin account's email needs confirming in Supabase
-  // Auth — see the security report. Fail closed on purpose.)
-  if (!emailConfirmedAt) throw new Error(`FORBIDDEN_UNCONFIRMED:${email}`);
-  // Optional stronger gate: SUPER_ADMIN_USER_IDS (comma-separated
-  // auth user UUIDs). When set, the user ID must also be listed.
-  const allowedIds = (process.env.SUPER_ADMIN_USER_IDS || '')
-    .split(',')
-    .map((v) => v.trim().toLowerCase())
-    .filter(Boolean);
-  if (allowedIds.length && !allowedIds.includes(userId.toLowerCase())) {
-    throw new Error(`FORBIDDEN_NOT_ADMIN:${email}`);
-  }
+  // Gate logic lives in src/lib/dashboard/super-admin.ts, shared
+  // with /api/me/is-admin so sidebar visibility can never drift
+  // from this server gate. Distinct reasons (caller's own email is
+  // safe to echo back) so the panel can tell the user exactly what
+  // to fix instead of a generic "sign in with your admin account"
+  // for every failure.
+  const failure = superAdminGateFailure({ email, userId, emailConfirmedAt });
+  if (failure === 'not-admin') throw new Error(`FORBIDDEN_NOT_ADMIN:${email}`);
+  if (failure === 'unconfirmed') throw new Error(`FORBIDDEN_UNCONFIRMED:${email}`);
   return { email, userId };
 }
 
@@ -399,6 +381,245 @@ async function setTicketStatus(
   return { ticket, upgraded };
 }
 
+
+/* ── Email maker: markdown-ish body + sanitized HTML ──────────────
+   The compose editor writes a small markdown dialect (**bold**,
+   *italic*, ## heading, - list, [text](url), [[Button]](url),
+   ![alt](image-url), --- divider). It is rendered to email-safe
+   HTML here on the server — raw HTML from the client is never
+   trusted: an explicit `html` body goes through the allowlist
+   sanitizer below, and everything else is escaped first. */
+const escEmail = (t: string) =>
+  t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const safeEmailUrl = (u: string, image = false) =>
+  (image ? /^https?:\/\/[^\s"'<>]+$/i : /^(https?:\/\/|mailto:)[^\s"'<>]+$/i).test(u.trim())
+    ? u.trim() : '';
+
+function emailInline(escaped: string): string {
+  return escaped
+    .replace(/\[\[([^\]]+)\]\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
+      const href = safeEmailUrl(url.replace(/&amp;/g, '&'));
+      return href
+        ? `<a href="${escEmail(href)}" style="display:inline-block;background:#ea580c;color:#ffffff;font-weight:bold;text-decoration:none;padding:11px 22px;border-radius:999px">${label}</a>`
+        : label;
+    })
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt: string, url: string) => {
+      const src = safeEmailUrl(url.replace(/&amp;/g, '&'), true);
+      return src
+        ? `<img src="${escEmail(src)}" alt="${alt}" style="max-width:100%;height:auto;border-radius:8px">`
+        : alt;
+    })
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
+      const href = safeEmailUrl(url.replace(/&amp;/g, '&'));
+      return href
+        ? `<a href="${escEmail(href)}" style="color:#ea580c;font-weight:bold">${label}</a>`
+        : label;
+    })
+    .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+    .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+}
+
+function markdownEmailHtml(md: string): string {
+  const lines = md.replace(/\r\n/g, '\n').split('\n');
+  const out: string[] = [];
+  let para: string[] = [];
+  let list: string[] = [];
+  const flushPara = () => {
+    if (para.length) out.push(`<p style="margin:0 0 14px">${para.map((l) => emailInline(escEmail(l))).join('<br>')}</p>`);
+    para = [];
+  };
+  const flushList = () => {
+    if (list.length) out.push(`<ul style="margin:0 0 14px;padding-left:22px">${list.map((l) => `<li style="margin:0 0 6px">${emailInline(escEmail(l))}</li>`).join('')}</ul>`);
+    list = [];
+  };
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line) { flushPara(); flushList(); continue; }
+    if (/^-{3,}$/.test(line)) {
+      flushPara(); flushList();
+      out.push('<hr style="border:none;border-top:1px solid #e9e1d2;margin:20px 0">');
+    } else if (/^#{1,3}\s+/.test(line)) {
+      flushPara(); flushList();
+      out.push(`<h2 style="font-size:18px;margin:20px 0 10px;color:#7c2d12">${emailInline(escEmail(line.replace(/^#{1,3}\s+/, '')))}</h2>`);
+    } else if (/^[-*]\s+/.test(line)) {
+      flushPara();
+      list.push(line.replace(/^[-*]\s+/, ''));
+    } else if (/^\[\[[^\]]+\]\]\([^)\s]+\)$/.test(line) || /^!\[[^\]]*\]\([^)\s]+\)$/.test(line)) {
+      flushPara(); flushList();
+      out.push(`<p style="margin:18px 0;text-align:center">${emailInline(escEmail(line))}</p>`);
+    } else {
+      flushList();
+      para.push(line);
+    }
+  }
+  flushPara(); flushList();
+  return out.join('');
+}
+
+function markdownEmailText(md: string): string {
+  return md
+    .replace(/\[\[([^\]]+)\]\]\(([^)\s]+)\)/g, '$1: $2')
+    .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, '[Image: $1]')
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '$1 ($2)')
+    .replace(/^#{1,3}\s+/gm, '')
+    .replace(/\*\*([^*]+)\*\*/g, '$1')
+    .replace(/\*([^*\n]+)\*/g, '$1')
+    .trim();
+}
+
+/** Allowlist sanitizer for an explicit HTML body: known tags are
+    rebuilt with no attributes except safe href/src/alt; every other
+    tag is dropped and all text is escaped. */
+function sanitizeEmailHtml(html: string): string {
+  const allowed = new Set(['p', 'br', 'strong', 'b', 'em', 'i', 'h2', 'h3', 'h4',
+    'ul', 'ol', 'li', 'a', 'img', 'hr', 'div', 'span', 'blockquote']);
+  const withoutDangerous = html
+    .replace(/<!--[\s\S]*?-->/g, '')
+    .replace(/<(script|style|iframe|object|embed|form|textarea|select|svg|math)[\s\S]*?<\/\1\s*>/gi, '');
+  return withoutDangerous.split(/(<[^>]*>)/g).map((part) => {
+    if (!part.startsWith('<')) return escEmail(part);
+    const m = part.match(/^<\s*(\/?)\s*([a-zA-Z0-9]+)([^>]*)>$/);
+    if (!m) return '';
+    const [, closing, rawTag, attrs] = m;
+    const tag = rawTag.toLowerCase();
+    if (!allowed.has(tag)) return '';
+    if (closing) return ['br', 'img', 'hr'].includes(tag) ? '' : `</${tag}>`;
+    const attr = (name: string) => {
+      const a = attrs.match(new RegExp(`${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i'));
+      return (a?.[1] ?? a?.[2] ?? a?.[3] ?? '').replace(/&amp;/g, '&');
+    };
+    if (tag === 'a') {
+      const href = safeEmailUrl(attr('href'));
+      return href ? `<a href="${escEmail(href)}" style="color:#ea580c;font-weight:bold">` : '<a>';
+    }
+    if (tag === 'img') {
+      const src = safeEmailUrl(attr('src'), true);
+      return src
+        ? `<img src="${escEmail(src)}" alt="${escEmail(attr('alt').slice(0, 200))}" style="max-width:100%;height:auto;border-radius:8px">`
+        : '';
+    }
+    if (tag === 'p') return '<p style="margin:0 0 14px">';
+    if (tag === 'h2' || tag === 'h3' || tag === 'h4')
+      return `<${tag} style="margin:20px 0 10px;color:#7c2d12">`;
+    if (tag === 'hr') return '<hr style="border:none;border-top:1px solid #e9e1d2;margin:20px 0">';
+    return `<${tag}>`;
+  }).join('');
+}
+
+function htmlEmailText(html: string): string {
+  return html
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|h2|h3|h4|li|blockquote)>/gi, '\n')
+    .replace(/<li[^>]*>/gi, '- ')
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&amp;/g, '&')
+    .replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** Branded shell (cream/orange, logo) around maker HTML — mirrors
+    newsletterHtml in lib/newsletter-sender, which only takes text. */
+function brandedMakerHtml(subject: string, innerHtml: string, unsubscribeUrl: string): string {
+  return `<meta name="viewport" content="width=device-width,initial-scale=1">` +
+    `<style>@media only screen and (max-width:600px){.sw-news{padding:22px 18px !important}img{max-width:100% !important;height:auto}}</style>` +
+    `<div style="background:#faf8f3;padding:28px 14px">` +
+    `<div class="sw-news" style="font-family:Poppins,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">` +
+    `<div style="text-align:center"><img src="https://swalekhani.swinfosystems.tech/dashboard-logo.png" alt="Swalekhani" width="64" height="64" style="max-width:100%;object-fit:contain">` +
+    `<div style="font-weight:bold;font-size:20px;color:#7c2d12;margin-top:6px">Swalekhani</div>` +
+    `<div style="color:#57534e;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase">Letters that get answers</div></div>` +
+    `<div style="border-top:2.2px solid #ea580c;margin-top:14px"></div>` +
+    `<div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>` +
+    `<h1 style="font-size:19px;margin:0 0 16px">${escEmail(subject.trim())}</h1>` +
+    innerHtml +
+    `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">` +
+    `Swalekhani — Letters that get answers.<br>` +
+    `You are getting this because you asked for one short email a month from Swalekhani.<br>` +
+    `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>` +
+    `Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.</div>` +
+    `</div></div>`;
+}
+
+/* ── AI email draft (Groq, same pattern as generate-letter) ─────── */
+const AI_EMAIL_MODELS = [
+  'openai/gpt-oss-120b',
+  'openai/gpt-oss-20b',
+  'qwen/qwen3.6-27b',
+  'llama-3.3-70b-versatile',
+  'llama-3.1-8b-instant',
+];
+
+async function aiEmailDraft(prompt: string, subject: string, draft: string) {
+  const apiKey = process.env.GROQ_API_KEY;
+  if (!apiKey) return null; // caller reports not-configured honestly
+  const preferred = process.env.GROQ_MODEL;
+  const models = preferred
+    ? [preferred, ...AI_EMAIL_MODELS.filter((m) => m !== preferred)]
+    : AI_EMAIL_MODELS;
+  const messages = [
+    {
+      role: 'system',
+      content:
+        'You write short, warm newsletter emails for Swalekhani (swalekhani.swinfosystems.tech), ' +
+        'a free letter-writing site by Swinfosystems LLP. Reply with ONLY a JSON object: ' +
+        '{"subject": "...", "body": "..."}. Subject under 70 characters. Body 80-220 words, simple ' +
+        'clear English, greeting first, short paragraphs separated by blank lines. You may use ' +
+        '**bold**, ## for one heading, "- " list lines, and [text](url) links ONLY for URLs the ' +
+        'admin gave you — never invent links, prices, dates or offers. End with a friendly sign-off ' +
+        'from the Swalekhani team. No unsubscribe footer (added automatically).',
+    },
+    {
+      role: 'user',
+      content:
+        `Admin request: ${prompt}` +
+        (subject ? `\nCurrent subject: ${subject}` : '') +
+        (draft ? `\nCurrent draft to improve/keep in spirit:\n${draft}` : ''),
+    },
+  ];
+  const failures: string[] = [];
+  for (const model of models) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await fetch('https://api.groq.com/openai/v1/chat/completions', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ model, messages, max_tokens: 1200, temperature: 0.6, top_p: 0.95 }),
+        signal: controller.signal,
+      });
+      if (!response.ok) {
+        const errText = await response.text().catch(() => '');
+        failures.push(`${model.split('/').pop()} (HTTP ${response.status})`);
+        if (response.status === 401 || response.status === 403) {
+          throw new Error('AI returned an authentication error — check GROQ_API_KEY in Vercel. Nothing was inserted.');
+        }
+        void errText;
+        continue;
+      }
+      const data = (await response.json()) as {
+        choices?: { message?: { content?: string } }[];
+      };
+      const content = data.choices?.[0]?.message?.content || '';
+      const jsonText = content.replace(/```(?:json)?/gi, '').trim();
+      const start = jsonText.indexOf('{');
+      const end = jsonText.lastIndexOf('}');
+      if (start < 0 || end <= start) { failures.push(`${model.split('/').pop()} (no JSON)`); continue; }
+      const parsed = JSON.parse(jsonText.slice(start, end + 1)) as {
+        subject?: unknown; body?: unknown;
+      };
+      const outSubject = String(parsed.subject || '').trim().slice(0, 200);
+      const outBody = String(parsed.body || '').trim().slice(0, 20_000);
+      if (!outSubject || !outBody) { failures.push(`${model.split('/').pop()} (empty draft)`); continue; }
+      return { subject: outSubject, body: outBody, model };
+    } catch (err) {
+      if (err instanceof Error && err.message.startsWith('AI returned')) throw err;
+      failures.push(`${model.split('/').pop()} (${controller.signal.aborted ? 'timed out' : 'failed'})`);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+  throw new Error(`AI returned no usable draft — all models failed: ${failures.join('; ')}. Nothing was inserted; try again.`);
+}
+
 export async function POST(req: Request) {
   try {
     const admin = await requireAdmin(req);
@@ -437,8 +658,35 @@ export async function POST(req: Request) {
       planExpiresAt?: string;
       paymentDueDate?: string;
       planNote?: string;
+      prompt?: string;
+      html?: string;
+      format?: string;
     };
     const db = getSupabaseServer();
+
+    if (body.action === 'ai-email') {
+      const prompt = String(body.prompt || '').trim();
+      if (!prompt || prompt.length > 2000) throw new Error('Give the AI a short instruction (1–2,000 characters), e.g. “announce new RTI templates”.');
+      const draft = await aiEmailDraft(
+        prompt,
+        String(body.subject || '').trim().slice(0, 200),
+        String(body.text || '').trim().slice(0, 8000)
+      );
+      if (!draft) {
+        return Response.json({
+          ok: false,
+          notConfigured: true,
+          message: 'AI is not configured yet — GROQ_API_KEY is missing in Vercel, so no draft was generated. The editor still works fully by hand.',
+        });
+      }
+      await audit(db, admin.userId, req, `ai-email model=${draft.model} promptChars=${prompt.length}`);
+      return Response.json({
+        ok: true,
+        subject: draft.subject,
+        body: draft.body,
+        message: 'AI draft ready — review it in the preview before sending.',
+      });
+    }
 
     if (body.action === 'set-plan' && body.userId && body.plan) {
       if (!['free', 'pro', 'business', 'custom'].includes(body.plan)) throw new Error('Invalid plan');
@@ -694,7 +942,7 @@ export async function POST(req: Request) {
     if ((body.action === 'suspend-user' || body.action === 'reactivate-user') && body.userId) {
       const { data: target } = await db.auth.admin.getUserById(body.userId);
       const targetEmail = (target?.user?.email || '').toLowerCase();
-      if (ADMIN_EMAILS.has(targetEmail)) throw new Error('Admin accounts cannot be suspended.');
+      if (isSuperAdminEmail(targetEmail)) throw new Error('Admin accounts cannot be suspended.');
       const ban = body.action === 'suspend-user' ? '876000h' : 'none';
       const { error } = await db.auth.admin.updateUserById(body.userId, { ban_duration: ban });
       if (error) throw error;
@@ -745,8 +993,21 @@ export async function POST(req: Request) {
     if (body.action === 'newsletter-send') {
       const subject = String(body.subject || '').trim();
       const text = String(body.text || '').trim();
+      const rawHtml = String(body.html || '').trim();
       if (!subject || subject.length > 200) throw new Error('Give a subject of 1–200 characters.');
-      if (!text || text.length > 20_000) throw new Error('Give a body of 1–20,000 characters.');
+      if (rawHtml.length > 60_000) throw new Error('Give an HTML body under 60,000 characters.');
+      if (!text && !rawHtml) throw new Error('Give a body of 1–20,000 characters.');
+      if (text.length > 20_000) throw new Error('Give a body of 1–20,000 characters.');
+      // Email maker formats: explicit HTML is allowlist-sanitized;
+      // format:'markdown' renders the editor dialect server-side.
+      // Plain text keeps the original newsletterHtml path unchanged.
+      const makerInner = rawHtml
+        ? sanitizeEmailHtml(rawHtml)
+        : body.format === 'markdown' ? markdownEmailHtml(text) : null;
+      const textBody = rawHtml && !text
+        ? htmlEmailText(rawHtml)
+        : body.format === 'markdown' ? markdownEmailText(text) : text;
+      if (!textBody) throw new Error('Give a body with readable text — the HTML had no text in it.');
       const onlyEmail = body.only ? normalizeEmail(body.only) : undefined;
       if (onlyEmail && !isValidEmail(onlyEmail)) throw new Error('Test address is not a valid email.');
 
@@ -801,8 +1062,10 @@ export async function POST(req: Request) {
             from: smtpConfig!.from,
             to: reader.email,
             subject,
-            text: `${text}\n\n${footer}`,
-            html: newsletterHtml(subject, text, unsubscribeUrl),
+            text: `${textBody}\n\n${footer}`,
+            html: makerInner !== null
+              ? brandedMakerHtml(subject, makerInner, unsubscribeUrl)
+              : newsletterHtml(subject, text, unsubscribeUrl),
             headers: unsubscribeHeaders(oneClickUrl),
           });
           sent += 1;

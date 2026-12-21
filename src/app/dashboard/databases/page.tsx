@@ -32,7 +32,7 @@ import {
 } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
 John Smith,male,9000000001,john.smith@example.com,Example Village,50000,2025-06-15,1990-12-12
@@ -85,6 +85,7 @@ export default function DatabasesPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const fileRef = useRef<HTMLInputElement>(null);
   const [sqlText, setSqlText] = useState('');
   const [showSql, setShowSql] = useState(false);
@@ -133,7 +134,7 @@ export default function DatabasesPage() {
       .select('*')
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
-    if (err) setError(err.message);
+    if (err) setError(humanError(err, 'Could not load. Please try again.'));
     else setDatabases(((data as DbRow2[]) ?? []).filter((d) => deptAllowed(ws, (d as { department?: string }).department)));
     if (ownerId) {
       const { data: profile } = await supabase
@@ -289,7 +290,7 @@ export default function DatabasesPage() {
       }
       setName('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Import failed.');
+      setError(humanError(err, 'Import failed.'));
     } finally {
       setBusy(false);
       if (fileRef.current) fileRef.current.value = '';
@@ -309,7 +310,7 @@ export default function DatabasesPage() {
       const table = parseCsv(SAMPLE_CSV);
       await saveDatabase('Sample customers', 'sample', table[0], table.slice(1));
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not load sample.');
+      setError(humanError(err, 'Could not load sample.'));
     } finally {
       setBusy(false);
     }
@@ -423,7 +424,7 @@ export default function DatabasesPage() {
       setName('');
       setShowSql(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'SQL import failed.');
+      setError(humanError(err, 'SQL import failed.'));
     } finally {
       setBusy(false);
     }
@@ -466,7 +467,7 @@ export default function DatabasesPage() {
       await load();
       openEditor(inserted);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not create database.');
+      setError(humanError(err, 'Could not create database.'));
     } finally {
       setBusy(false);
     }
@@ -497,7 +498,7 @@ export default function DatabasesPage() {
       setName('');
       setShowSheet(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Sheet import failed.');
+      setError(humanError(err, 'Sheet import failed.'));
     } finally {
       setBusy(false);
     }
@@ -550,7 +551,7 @@ export default function DatabasesPage() {
       const fresh = { ...db, columns, rows, row_count: rows.length };
       openEditor(fresh);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Re-sync failed. Your existing data is unchanged.');
+      setError(humanError(err, 'Re-sync failed. Your existing data is unchanged.'));
     } finally {
       setResyncBusy('');
     }
@@ -622,7 +623,7 @@ export default function DatabasesPage() {
       setNotice(`Saved “${draft.name.trim()}” — ${draft.rows.length} people, ${columns.length} columns.`);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not save changes.');
+      setError(humanError(err, 'Could not save changes.'));
     } finally {
       setSaving(false);
     }

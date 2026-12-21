@@ -33,7 +33,7 @@ import {
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
   IconSearch, IconChevronDown, IconX as IconClose, IconTrash, IconLayers, IconPencil,
 } from '../icons';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 import { BrandLogo } from '../logo';
 import { fmtDate, statusPill } from '../format';
 
@@ -134,6 +134,7 @@ function CampaignBuilder() {
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  useMessageToasts(error, notice);
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const [campaignSearch, setCampaignSearch] = useState('');
   const [campaignStatus, setCampaignStatus] = useState('all');
@@ -2146,7 +2147,7 @@ function CampaignBuilder() {
                     come back and send.
                   </p>
                 )}
-                <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                <div className={styles.modalActions}>
                   <button
                     className={styles.btn}
                     disabled={!emailJob.from || !!busy}
@@ -2195,7 +2196,7 @@ function CampaignBuilder() {
                       this tab open until it finishes. Closing the popup does not stop sending;
                       use “Stop after this batch” if you want to end it.
                     </p>
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <div className={styles.modalActions}>
                       <button
                         className={styles.btnGhost}
                         onClick={() => setEmailJob((j) => (j ? { ...j, minimised: true } : j))}
@@ -2245,7 +2246,7 @@ function CampaignBuilder() {
                         )}
                       </div>
                     )}
-                    <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                    <div className={styles.modalActions}>
                       <button className={styles.btn} onClick={() => setEmailJob(null)}>
                         <IconCheck size={16} /> Done
                       </button>

@@ -4069,6 +4069,263 @@ Empty sections mean no such data exists yet.</p>
                 const msgs = threadFor(t);
                 return msgs.length ? String(msgs[msgs.length - 1].sender_type) : '';
               };
+              /* ── AI suggestion + loss analysis (rule-based, transparent) ──
+                 Per pending change / plan / custom request: recommendation,
+                 confidence, reasons, and ₹ exposure both ways, computed
+                 only from loaded plan + usage data. Never auto-acts —
+                 Approve/Reject buttons below stay the admin's decision.
+                 Loss if approved  = remaining letter-credit value
+                   + unpaid postpaid/contract dues + over-limit usage value
+                   (plan upgrade: one month price at risk until payment
+                   is confirmed, since approval is manual).
+                 Loss if rejected  = plan MRR at churn risk (Free: likely
+                   upgrade value when usage is already heavy). */
+              const analyseRequest = (
+                userId: unknown,
+                kind: 'change' | 'plan' | 'custom',
+                req?: Row,
+                wantPlan?: string | null,
+              ) => {
+                const user = users.find((u) => u.id === userId);
+                if (!user) return null;
+                const now = Date.now();
+                const day = 86400000;
+                const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+                const prevStart = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).getTime();
+                const plan = CD_PLANS.find((p) => p.id === user.plan) ?? CD_PLANS[0];
+                const ratePaise = user.letterRatePaise > 0 ? user.letterRatePaise : plan.extraLetterPaise;
+                const rate = ratePaise / 100; // ₹ per letter
+                const isLetterEv = (u: Row) => u.event_type === 'letters_printed' || u.event_type === 'letters_downloaded';
+                const myUsage = data.usage.filter((u) => u.user_id === user.id && isLetterEv(u));
+                const lettersBetween = (from: number, to = Infinity) => myUsage
+                  .filter((u) => { const t = new Date(String(u.created_at)).getTime(); return t >= from && t < to; })
+                  .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
+                const lettersMonth = lettersBetween(monthStart);
+                const lettersPrev = lettersBetween(prevStart, monthStart);
+                const lettersAll = lettersBetween(0);
+                const included = user.plan === 'custom' ? user.customLettersPerMonth : plan.lettersPerMonth;
+                const balance = included + user.letterCredits - (user.plan === 'free' ? lettersAll : lettersMonth);
+                const remainingValue = Math.max(0, balance) * rate;
+                const usedValue = lettersMonth * rate;
+                const overLetters = Math.max(0, (user.plan === 'free' ? lettersAll : lettersMonth) - included - user.letterCredits);
+                const overLetterValue = overLetters * rate;
+                const monthlyPrice = user.plan === 'custom'
+                  ? Math.round(rate * (user.customLettersPerMonth || lettersMonth))
+                  : plan.priceInr;
+                const isPostpaid = user.billingType === 'postpaid' || user.billingType === 'contract';
+                const dues = isPostpaid ? lettersMonth * rate : 0;
+                const overdue = Boolean(isPostpaid && user.paymentDueDate &&
+                  new Date(String(user.paymentDueDate)).getTime() < now);
+                const expired = Boolean(user.planExpiresAt && user.plan !== 'free' &&
+                  new Date(String(user.planExpiresAt)).getTime() < now);
+                const profileRow = data.profiles.find((p) => p.id === user.id) || {};
+                const planStart = profileRow.plan_started_at || user.created;
+                const daysOnPlan = planStart
+                  ? Math.max(0, Math.floor((now - new Date(String(planStart)).getTime()) / day)) : 0;
+                const accountAge = user.created
+                  ? Math.max(0, Math.floor((now - new Date(String(user.created)).getTime()) / day)) : 0;
+                const dbLimit = user.customDatabases > 0 ? user.customDatabases : plan.databases;
+                const peopleLimit = (user.customPeoplePerDb > 0 ? user.customPeoplePerDb : plan.peoplePerDb) * dbLimit;
+                const profilesUsed = data.commProfiles.filter((c) => c.user_id === user.id).length;
+                const profileLimit = plan.senderProfiles; // 0 = unlimited
+                const teamLimit = plan.teamUsers;
+                const overDb = Math.max(0, user.databases - dbLimit);
+                const overPeople = Math.max(0, user.people - peopleLimit);
+                const overProfiles = profileLimit > 0 ? Math.max(0, profilesUsed - profileLimit) : 0;
+                const overTeam = Math.max(0, user.teamCount - teamLimit);
+                /* Over-limit usage valued at plan price share per unit. */
+                const overLimitValue = overLetterValue
+                  + (dbLimit > 0 ? overDb * (monthlyPrice / dbLimit) : 0)
+                  + (profileLimit > 0 ? overProfiles * (monthlyPrice / profileLimit) : 0)
+                  + (teamLimit > 0 ? overTeam * (monthlyPrice / teamLimit) : 0);
+                const spike = lettersMonth >= 50 && lettersPrev > 0 && lettersMonth >= lettersPrev * 3;
+                const profileEdits = (data.auditLog ?? []).filter((a) =>
+                  a.owner_id === user.id && now - new Date(String(a.created_at)).getTime() < 30 * day &&
+                  /profile|comm|letterhead|address/i.test(`${String(a.action)} ${String(a.target_type)}`)).length;
+                const pastChanges = (data.changeRequests ?? []).filter((r) =>
+                  r.owner_id === user.id && String(r.id) !== String(req?.id ?? '')).length;
+                const outwardNums = data.campaigns
+                  .filter((c) => c.user_id === user.id)
+                  .map((c) => Number(c.outward_no ?? c.outward_number ?? c.outward_next))
+                  .filter((n) => Number.isFinite(n) && n > 0)
+                  .sort((a, b) => a - b);
+                const outwardDupes = outwardNums.filter((n, i) => i > 0 && n === outwardNums[i - 1]).length;
+                const outwardGaps = outwardNums.length > 1
+                  ? (outwardNums[outwardNums.length - 1] - outwardNums[0] + 1) - new Set(outwardNums).size : 0;
+                const identityField = kind === 'change' &&
+                  /organisation|organization|address|designation|name|header|footer|logo/i.test(String(req?.field ?? ''));
+                const requesterNotOwner = kind === 'change' && Boolean(req?.requested_by_email) &&
+                  String(req?.requested_by_email).toLowerCase() !== user.email.toLowerCase();
+
+                let lossApprove = remainingValue + (overdue ? dues : 0) + overLimitValue;
+                let approveLabel = 'Exposure if approved';
+                if (kind === 'plan' && wantPlan) {
+                  const target = CD_PLANS.find((p) => p.id === wantPlan);
+                  lossApprove = (target?.priceInr ?? 0) + (overdue ? dues : 0) + overLimitValue;
+                  approveLabel = 'At risk if approved unpaid';
+                } else if (kind === 'custom') {
+                  lossApprove = Math.max(monthlyPrice, dues) + overLimitValue;
+                  approveLabel = 'Monthly value at risk';
+                }
+                const heavyFree = user.plan === 'free' &&
+                  (lettersAll >= 20 || user.people >= 40 || user.databases >= 1 && user.campaigns >= 3);
+                const lossReject = monthlyPrice > 0 ? monthlyPrice : heavyFree ? 499 : 0;
+
+                let score = 0;
+                const reasons: { tone: 'bad' | 'warn' | 'good'; text: string }[] = [];
+                const add = (pts: number, tone: 'bad' | 'warn' | 'good', text: string) => {
+                  score += pts; reasons.push({ tone, text });
+                };
+                if (user.suspended) add(40, 'bad', 'Account is suspended — do not approve anything until that is resolved.');
+                if (overdue) add(30, 'bad', `Payment overdue — about ₹${Math.round(dues).toLocaleString('en-IN')} dues this month (${user.billingType}). Collect first.`);
+                if (expired) add(20, 'bad', `Plan expired ${fmtDate(user.planExpiresAt)} but limits still active.`);
+                if (overLetters > 0) add(25, 'bad', `${overLetters.toLocaleString('en-IN')} letters beyond plan + top-up — ₹${Math.round(overLetterValue).toLocaleString('en-IN')} of unpaid usage.`);
+                if (spike) add(15, 'warn', `Usage spike: ${lettersMonth.toLocaleString('en-IN')} letters this month vs ${lettersPrev.toLocaleString('en-IN')} last month (3x+).`);
+                if (profileEdits >= 5) add(20, 'warn', `${profileEdits} profile/address edits in 30 days — identity keeps changing.`);
+                else if (profileEdits >= 3) add(8, 'warn', `${profileEdits} profile edits in 30 days.`);
+                if (pastChanges >= 3) add(15, 'warn', `${pastChanges} earlier change requests from this account.`);
+                if (identityField) add(15, 'warn', 'This changes locked identity (organisation/address/designation/letterhead) — letters after this carry the new identity.');
+                if (requesterNotOwner) add(15, 'warn', `Requested by ${String(req?.requested_by_email)}, not the account owner.`);
+                if (accountAge < 7) add(15, 'warn', `New account — joined ${accountAge} day${accountAge === 1 ? '' : 's'} ago, little history to trust.`);
+                if (outwardDupes > 0) add(15, 'bad', `${outwardDupes} duplicate outward number${outwardDupes === 1 ? '' : 's'} in campaign register.`);
+                else if (outwardGaps > 0) add(5, 'warn', `${outwardGaps} gap${outwardGaps === 1 ? '' : 's'} in outward number sequence.`);
+                if (overDb + overProfiles + overTeam > 0) add(10, 'warn',
+                  `Over plan limits: ${[overDb && `${overDb} extra database(s)`, overProfiles && `${overProfiles} extra sender profile(s)`, overTeam && `${overTeam} extra team seat(s)`].filter(Boolean).join(', ')}.`);
+                if (monthlyPrice > 0 && !overdue && !expired) add(-10, 'good',
+                  `Paying customer — ${plan.name} ₹${monthlyPrice.toLocaleString('en-IN')}/mo${isPostpaid ? ` (${user.billingType})` : ''}, ${daysOnPlan} days on plan.`);
+                if (lettersMonth > 0 && overLetters === 0 && !spike) add(-8, 'good',
+                  `Healthy usage — ${lettersMonth.toLocaleString('en-IN')} letters this month (₹${Math.round(usedValue).toLocaleString('en-IN')} value) inside plan.`);
+                if (accountAge >= 90 && profileEdits < 3 && pastChanges === 0) add(-8, 'good',
+                  `Stable account — ${accountAge} days old, no earlier change requests.`);
+                if (kind === 'plan' && heavyFree) add(-10, 'good', 'Free usage already heavy — genuine upgrade need, not a trial jump.');
+                if (reasons.length === 0) reasons.push({ tone: 'good', text: 'No risk signals in plan, usage or audit data.' });
+
+                const recommendation = score >= 55 ? 'Reject'
+                  : score >= 28 ? 'Approve with condition' : 'Approve';
+                const condition = overdue ? 'Collect overdue dues first, then approve.'
+                  : user.suspended ? 'Resolve suspension first.'
+                  : identityField || requesterNotOwner ? 'Verify on a call with the owner, then approve.'
+                  : kind === 'plan' ? 'Confirm payment received, then approve.'
+                  : overLetters > 0 ? 'Sell a letter pack / upgrade first, then approve.'
+                  : 'Approve after a quick owner confirmation.';
+                const confidence = Math.min(95, 55
+                  + (myUsage.length ? 15 : 0)
+                  + ((data.auditLog ?? []).length ? 10 : 0)
+                  + (accountAge >= 30 ? 10 : 0)
+                  + (user.campaigns > 0 ? 5 : 0));
+                const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
+                const numbers: [string, string][] = [
+                  ['Plan', `${plan.name}${monthlyPrice ? ` · ${inr(monthlyPrice)}/mo` : ' · ₹0'}${isPostpaid ? ` · ${user.billingType}` : ''} · ${daysOnPlan} days on plan`],
+                  ['Letters this month', `${lettersMonth.toLocaleString('en-IN')} used (${inr(usedValue)} value at ${ratePaise}p) · last month ${lettersPrev.toLocaleString('en-IN')}`],
+                  ['Letter balance', `${balance.toLocaleString('en-IN')} left of ${included.toLocaleString('en-IN')} included + ${user.letterCredits.toLocaleString('en-IN')} top-up · worth ${inr(remainingValue)}`],
+                  ['Databases / people', `${user.databases} / ${dbLimit} databases · ${user.people.toLocaleString('en-IN')} / ${peopleLimit.toLocaleString('en-IN')} people`],
+                  ['Sender profiles / team', `${profilesUsed} / ${profileLimit || 'unlimited'} profiles · ${user.teamCount} / ${teamLimit} team seats`],
+                  ['Profile edits (30d)', `${profileEdits} · earlier change requests ${pastChanges}`],
+                  ...(isPostpaid ? [['Dues this month (est.)', `${inr(dues)}${overdue ? ' · OVERDUE' : ''}`] as [string, string]] : []),
+                  ...(overLimitValue > 0 ? [['Over-limit usage value', inr(overLimitValue)] as [string, string]] : []),
+                  ...(outwardNums.length ? [['Outward register', `${outwardDupes} duplicate(s), ${outwardGaps} gap(s)`] as [string, string]] : []),
+                ];
+                return {
+                  recommendation, condition, confidence, reasons: reasons.slice(0, 5),
+                  lossApprove, approveLabel, lossReject, numbers, inr, score,
+                };
+              };
+              const renderAiSuggestion = (
+                userId: unknown,
+                kind: 'change' | 'plan' | 'custom',
+                cardKey: string,
+                req?: Row,
+                wantPlan?: string | null,
+              ) => {
+                const a = analyseRequest(userId, kind, req, wantPlan);
+                if (!a) return null;
+                const open = openLogs.has(cardKey);
+                const toggle = () => setOpenLogs((prev) => {
+                  const next = new Set(prev);
+                  if (next.has(cardKey)) next.delete(cardKey); else next.add(cardKey);
+                  return next;
+                });
+                const recStyle = a.recommendation === 'Approve'
+                  ? { bg: C.successBg, ink: C.successInk }
+                  : a.recommendation === 'Reject'
+                    ? { bg: C.dangerBg, ink: C.dangerInk }
+                    : { bg: C.warningBg, ink: C.warningInk };
+                return (
+                  <div style={{
+                    background: '#f7f5ff', border: '1px solid #e3ddfb', borderRadius: 16,
+                    padding: '13px 14px', marginBottom: 12,
+                  }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ display: 'inline-flex', color: '#6d5bd0' }}>{I.sparkle}</span>
+                      <strong style={{ fontFamily: FONT_HEAD, fontSize: 14 }}>AI suggestion</strong>
+                      <span style={{
+                        background: recStyle.bg, color: recStyle.ink, borderRadius: 999,
+                        padding: '3px 10px', fontWeight: 800, fontSize: 12,
+                      }}>{a.recommendation}</span>
+                      <span style={{ color: MUTED, fontSize: 12, marginLeft: 'auto' }}>
+                        {a.confidence}% confidence
+                      </span>
+                    </div>
+                    {a.recommendation === 'Approve with condition' && (
+                      <p style={{ margin: '8px 0 0', fontSize: 13.5, color: '#374151' }}>
+                        Condition: <strong>{a.condition}</strong>
+                      </p>
+                    )}
+                    <div style={{
+                      display: 'grid', gap: 8, marginTop: 11,
+                      gridTemplateColumns: 'repeat(auto-fit,minmax(min(140px,100%),1fr))',
+                    }}>
+                      <div style={{ background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '9px 11px' }}>
+                        <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                          {a.approveLabel}
+                        </span>
+                        <strong style={{ fontSize: 17, color: a.lossApprove > 0 ? C.dangerInk : C.successInk }}>
+                          {a.inr(a.lossApprove)}
+                        </strong>
+                      </div>
+                      <div style={{ background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '9px 11px' }}>
+                        <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
+                          If rejected — churn risk
+                        </span>
+                        <strong style={{ fontSize: 17, color: a.lossReject > 0 ? C.warningInk : MUTED }}>
+                          {a.lossReject > 0 ? `${a.inr(a.lossReject)}/mo` : '₹0'}
+                        </strong>
+                      </div>
+                    </div>
+                    <ul style={{ margin: '11px 0 0', paddingLeft: 18, display: 'grid', gap: 5, fontSize: 13.5, lineHeight: 1.5, color: '#374151' }}>
+                      {a.reasons.map((r, i) => (
+                        <li key={i} style={{ overflowWrap: 'anywhere' }}>
+                          <span style={{
+                            color: r.tone === 'bad' ? C.dangerInk : r.tone === 'warn' ? C.warningInk : C.successInk,
+                            fontWeight: 800,
+                          }}>{r.tone === 'bad' ? 'Risk: ' : r.tone === 'warn' ? 'Watch: ' : 'Good: '}</span>
+                          {r.text}
+                        </li>
+                      ))}
+                    </ul>
+                    <button type="button" className="sa-btn sa-btn-ghost"
+                      style={{ width: '100%', justifyContent: 'center', minHeight: 42, marginTop: 11, background: '#fff' }}
+                      aria-expanded={open} onClick={toggle}>
+                      {open ? 'Hide numbers' : 'Show numbers behind this'}
+                    </button>
+                    {open && (
+                      <div style={{ marginTop: 10, background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '4px 12px' }}>
+                        {a.numbers.map(([l, v]) => (
+                          <div className="sa-log-row" key={l} style={{ padding: '9px 2px' }}>
+                            <span style={{ flex: '0 1 42%', color: MUTED, fontSize: 13 }}>{l}</span>
+                            <strong style={{ flex: 1, fontSize: 13.5, overflowWrap: 'anywhere' }}>{v}</strong>
+                          </div>
+                        ))}
+                        <p style={{ margin: '9px 0', color: MUTED, fontSize: 12, lineHeight: 1.55 }}>
+                          Rule-based estimate from this user&apos;s plan, letter usage, limits and audit
+                          history (risk score {a.score}). Exposure = remaining credit value + overdue dues
+                          + over-limit usage value. Suggestion only — your Approve/Reject below decides.
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                );
+              };
               /* Expandable per-user data logs on request cards, so the
                  approve/reject decision is made with the user's real
                  usage in front of the admin. All from loaded payload. */
@@ -4462,6 +4719,7 @@ Empty sections mean no such data exists yet.</p>
                               <p style={{ margin: 0, color: '#374151' }}>Reason: {String(r.reason)}</p>
                             )}
                           </div>
+                          {renderAiSuggestion(r.owner_id, 'change', `ai-cr-${rid}`, r)}
                           {renderUserLogs(r.owner_id, `cr-${rid}`)}
                           <input className="sa-input" style={{ width: '100%', minHeight: 44, marginBottom: 10 }}
                             placeholder="Review note / reason (optional, shown in record)"
@@ -4584,6 +4842,7 @@ Empty sections mean no such data exists yet.</p>
                             <> · <span className="sa-unread">client replied</span></>
                           )}
                         </p>
+                        {(want || isCustomTicket(t)) && renderAiSuggestion(t.user_id, want ? 'plan' : 'custom', `ai-t-${id}`, t, want)}
                         {renderUserLogs(t.user_id, `t-${id}`)}
                         <button className="sa-btn sa-btn-ghost" style={{ width: '100%', justifyContent: 'center', marginBottom: 10 }}
                           onClick={() => {

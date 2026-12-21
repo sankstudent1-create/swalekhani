@@ -360,6 +360,23 @@ export default function TeamPage() {
                 </label>
               ))}
             </div>
+            <p
+              role="note"
+              style={{
+                margin: '10px 0 0', padding: '10px 13px', borderRadius: 14,
+                fontSize: 13.5, lineHeight: 1.55,
+                border: permissions.campaigns
+                  ? '1.5px solid #fdba74'
+                  : '1px solid var(--cd-border, #e9e1d2)',
+                background: permissions.campaigns ? '#fff7ed' : '#fff',
+                color: permissions.campaigns ? '#9a3412' : undefined,
+                fontWeight: permissions.campaigns ? 650 : 400,
+              }}
+            >
+              Campaigns &amp; letters automatically includes read-only access to that
+              department&apos;s databases and sender profiles — tick Databases /
+              Communication Profiles only if this user should also edit them.
+            </p>
 
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 18 }}>
               <button
@@ -430,6 +447,9 @@ export default function TeamPage() {
                         </div>
                         <p className={styles.muted} style={{ fontSize: 13, margin: '8px 0 0', lineHeight: 1.55 }}>
                           Can open: {perms.length ? perms.join(', ') : 'nothing yet — edit to allot'}
+                          {m.permissions?.campaigns
+                            ? ' (Campaigns includes read-only database + sender profile access for their department)'
+                            : ''}
                         </p>
                       </div>
                     </div>

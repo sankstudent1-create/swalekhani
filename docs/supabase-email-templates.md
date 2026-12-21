@@ -71,6 +71,11 @@ Subject: `Confirm your Swalekhani account`
 
 ### 2.2 Invite user
 
+> Updated 2026-12-22 (owner controls departments/permissions line):
+> this template must be **re-pasted in Supabase** (Authentication →
+> Email Templates → Invite user) for the new line to appear in
+> invite emails. Editing this doc alone does not change live mail.
+
 Subject: `You are invited to Swalekhani — set your password`
 
 ```html
@@ -82,6 +87,7 @@ Subject: `You are invited to Swalekhani — set your password`
     <hr style="border:none;border-top:3px solid #f97316;margin:24px 0">
     <h2 style="font-size:19px;margin:0 0 12px">You are invited to a Swalekhani workspace</h2>
     <p style="font-size:15px;line-height:1.6;margin:0 0 24px">Hello, you have been added as a team member on Swalekhani. Tap the button below, <strong>set your password</strong>, and your dashboard opens — with only the departments and tools allotted to you.</p>
+    <p style="font-size:14px;line-height:1.6;margin:0 0 24px">Your workspace owner controls your departments and permissions. If a database or sender profile is not visible in Campaigns, ask your owner to check your department and permissions in User Management.</p>
     <p style="text-align:center;margin:0 0 24px"><a href="{{ .ConfirmationURL }}" style="display:inline-block;background:#ea580c;color:#ffffff;text-decoration:none;font-weight:bold;font-size:15px;padding:14px 34px;border-radius:12px">Set my password</a></p>
     <p style="font-size:13px;line-height:1.6;color:#78716c;margin:0">This invite link works once and expires. If it stops working, ask the person who invited you to resend it from User Management.<br><br>If the button does not work, copy this link into your browser:<br><a href="{{ .ConfirmationURL }}" style="color:#ea580c;word-break:break-all">{{ .ConfirmationURL }}</a></p>
     <hr style="border:none;border-top:1px solid #fed7aa;margin:24px 0">

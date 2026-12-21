@@ -156,6 +156,10 @@ function CampaignBuilder() {
   const [showWhatsApp, setShowWhatsApp] = useState(false);
   // Letter credits (Phase 4): null = unknown (never blocks work).
   const [letterBal, setLetterBal] = useState<LetterBalance | null>(null);
+  // Team member (not owner): empty database/sender lists usually mean
+  // the owner has not allotted that department — say so clearly.
+  const [isMember, setIsMember] = useState(false);
+  const [dataLoaded, setDataLoaded] = useState(false);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
     { label: string; reason: string; filter: CampaignFilter }[]
@@ -166,6 +170,7 @@ function CampaignBuilder() {
       const supabase = getDashboardClient();
       const ws = await resolveWorkspace();
       const ownerId = ws?.ownerId ?? '';
+      setIsMember(Boolean(ws?.isMember));
       const [c, p, d, t] = await Promise.all([
         supabase.from('cd_campaigns').select('*').eq('user_id', ownerId).order('updated_at', { ascending: false }),
         supabase.from('cd_communication_profiles').select('*').eq('user_id', ownerId).order('created_at', { ascending: false }),
@@ -178,6 +183,7 @@ function CampaignBuilder() {
       setCampaigns(cs);
       setProfiles(ps);
       setDatabases(((d.data as PeopleDatabase[]) ?? []).filter((x) => deptAllowed(ws, x.department)));
+      setDataLoaded(true);
       const ts = (t.data as LetterTemplate[]) ?? [];
       setTemplates(ts);
       const tpl = ts.find((x) => x.id === params.get('template'));
@@ -1422,6 +1428,24 @@ function CampaignBuilder() {
             <p>Attach your people and choose who the letter comes from.</p>
           </div>
         </div>
+        {isMember && dataLoaded && (databases.length === 0 || profiles.length === 0) && (
+          <p
+            role="note"
+            style={{
+              margin: '0 0 14px', padding: '12px 14px', borderRadius: 14,
+              border: '1.5px solid #fdba74', background: '#fff7ed',
+              color: '#9a3412', fontSize: 14, lineHeight: 1.55, fontWeight: 600,
+            }}
+          >
+            No {databases.length === 0 && profiles.length === 0
+              ? 'database/sender profile'
+              : databases.length === 0
+                ? 'database'
+                : 'sender profile'}{' '}
+            shared with your department yet — ask your owner to check your department
+            and permissions in User Management.
+          </p>
+        )}
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Database</label>
@@ -1433,7 +1457,7 @@ function CampaignBuilder() {
                 </option>
               ))}
             </select>
-            {databases.length === 0 && (
+            {databases.length === 0 && !isMember && (
               <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
                 <BrandLogo size={64} />
                 <p className={styles.muted} style={{ margin: '6px 0 0' }}>
@@ -1453,7 +1477,7 @@ function CampaignBuilder() {
                 </option>
               ))}
             </select>
-            {profiles.length === 0 && (
+            {profiles.length === 0 && !isMember && (
               <p className={styles.muted}>
                 <Link href="/dashboard/profiles">Create a sender profile</Link> for header, footer and signature.
               </p>

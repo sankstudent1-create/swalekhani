@@ -78,7 +78,7 @@
   display: grid; place-items: center; font-weight: 800; overflow: hidden;
   border: 2px solid var(--cd-accent-soft);
 }
-.avatar img { width: 100%; height: 100%; object-fit: cover; }
+.avatar img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 /* ── Layout & headings ───────────────────────────────────────── */
 .main { max-width: 1140px; margin: 0 auto; padding: 28px 20px 80px; }
@@ -337,22 +337,6 @@
   border-radius: 0 4px 4px 0; background: var(--cd-accent);
 }
 .sideNav a.active svg { color: var(--cd-accent); }
-.sidePromo {
-  margin-top: auto;
-  border-radius: 22px; padding: 20px 18px; color: #fff; position: relative; overflow: hidden;
-  background:
-    radial-gradient(220px 160px at 115% -20%, rgba(255,255,255,.28), transparent 60%),
-    linear-gradient(155deg, #9a3412, #7c2d12 80%);
-}
-.sidePromo h4 { margin: 12px 0 5px; font-family: var(--font-outfit), sans-serif; font-size: 17px; line-height: 1.3; }
-.sidePromo p { margin: 0 0 16px; font-size: 12.5px; opacity: 0.88; line-height: 1.5; }
-.sidePromo a {
-  display: block; text-align: center; background: rgba(255,255,255,.16);
-  border: 1px solid rgba(255,255,255,.35); color: #fff; text-decoration: none;
-  padding: 10px; border-radius: 12px; font-size: 13.5px; font-weight: 700;
-  backdrop-filter: blur(4px); transition: background 0.15s;
-}
-.sidePromo a:hover { background: rgba(255,255,255,.28); }
 .contentCol { min-width: 0; }
 .contentTop {
   display: flex; align-items: center; gap: 14px; margin-bottom: 6px;
@@ -500,7 +484,7 @@
   .appShell { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
   .sidebar { position: static; min-height: 0; padding: 14px; border-radius: 22px; }
   .sideBrand { padding-bottom: 10px; }
-  .sideSection, .sidePromo { display: none; }
+  .sideSection { display: none; }
   .sideNav { flex-direction: row; overflow-x: auto; scrollbar-width: none; padding-bottom: 2px; }
   .sideNav a { white-space: nowrap; padding: 8px 12px; }
   .sideNav a.active::before { display: none; }
@@ -946,7 +930,6 @@
   .sideNav a { white-space: normal; padding: 12px; min-height: 46px; box-sizing: border-box; }
   .sideNav a.active::before { display: block; left: -16px; }
   .navBadge { margin-left: auto; }
-  .sidePromo { display: block; margin-top: 18px; }
   .drawerSignOut {
     display: flex; align-items: center; gap: 9px; width: 100%;
     margin-top: 14px; padding: 13px 12px; min-height: 48px;
@@ -1309,6 +1292,5 @@
     padding-bottom: calc(22px + env(safe-area-inset-bottom));
   }
   .sideNavWrap { flex: none; overflow: visible; }
-  .sidePromo { flex: none; margin-top: 18px; }
-  .drawerSignOut { flex: none; margin-top: 14px; }
+  .drawerSignOut { flex: none; margin-top: auto; }
 }

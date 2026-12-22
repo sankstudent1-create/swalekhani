@@ -2,14 +2,14 @@
 
 /** My Profile (Phase 3): identity, contact details, plan summary,
  *  login activity, password change. */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, CD_PLANS } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { useMessageToasts, humanError } from '../ui';
+import { useMessageToasts, humanError, toast } from '../ui';
 import {
   IconUser, IconCheck, IconCrown, IconSmartphone, IconMonitor,
-  IconTablet, IconMapPin, IconGlobe,
+  IconTablet, IconMapPin, IconGlobe, IconUpload, IconTrash,
 } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, fmtDateTime, relTime } from '../format';
@@ -47,6 +47,7 @@ export default function ProfilePage() {
   const [logsRich, setLogsRich] = useState(true);
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState('');
+  const photoInputRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useMessageToasts(error, notice);
@@ -108,9 +109,114 @@ export default function ProfilePage() {
         });
       if (err) throw err;
       await supabase.auth.updateUser({ data: { full_name: form.full_name.trim() } });
+      window.dispatchEvent(
+        new CustomEvent('cd-profile-updated', {
+          detail: { photo_url: form.photo_url.trim(), full_name: form.full_name.trim() },
+        }),
+      );
       setNotice('Profile saved.');
     } catch (err) {
       setError(humanError(err, 'Could not save profile.'));
+    } finally {
+      setBusy('');
+    }
+  }
+
+  /** Centre-crop to a square, resize to max 512px, JPEG data URL.
+   *  Stored in cd_profiles.photo_url — same pattern as sender-profile
+   *  logos, so no storage bucket is needed and every avatar that
+   *  already reads photo_url (Super Admin, support) picks it up. */
+  function resizePhoto(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        URL.revokeObjectURL(url);
+        const side = Math.min(img.naturalWidth, img.naturalHeight);
+        if (!side) return reject(new Error('That image could not be read. Try another photo.'));
+        const size = Math.min(512, side);
+        const canvas = document.createElement('canvas');
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return reject(new Error('Photo resize is not supported in this browser.'));
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
+        ctx.drawImage(
+          img,
+          (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side,
+          0, 0, size, size,
+        );
+        resolve(canvas.toDataURL('image/jpeg', 0.85));
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error('That image could not be read. Try a JPG or PNG photo.'));
+      };
+      img.src = url;
+    });
+  }
+
+  async function persistPhoto(photoUrl: string) {
+    const supabase = getDashboardClient();
+    const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) throw new Error('Please log in again.');
+    const { data: updated, error: err } = await supabase
+      .from('cd_profiles')
+      .update({ photo_url: photoUrl, updated_at: new Date().toISOString() })
+      .eq('id', auth.user.id)
+      .select('id');
+    if (err) throw err;
+    if (!updated || updated.length === 0) {
+      // No profile row yet — create it with the current form values.
+      const { error: insErr } = await supabase.from('cd_profiles').upsert({
+        id: auth.user.id,
+        full_name: form.full_name.trim(),
+        photo_url: photoUrl,
+        phone: form.phone.trim(),
+        organisation: form.organisation.trim(),
+        role_title: form.role_title.trim(),
+        city: form.city.trim(),
+        updated_at: new Date().toISOString(),
+      });
+      if (insErr) throw insErr;
+    }
+    setForm((f) => ({ ...f, photo_url: photoUrl }));
+    window.dispatchEvent(
+      new CustomEvent('cd-profile-updated', { detail: { photo_url: photoUrl } }),
+    );
+  }
+
+  async function onPhotoSelected(file: File | undefined) {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) {
+      toast('Please choose an image file (JPG or PNG).', true);
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      toast('Photo is too large — please choose one under 10 MB.', true);
+      return;
+    }
+    setBusy('photo');
+    try {
+      const dataUrl = await resizePhoto(file);
+      await persistPhoto(dataUrl);
+      toast('Profile photo updated.');
+    } catch (err) {
+      toast(humanError(err, 'Could not update profile photo.'), true);
+    } finally {
+      setBusy('');
+      if (photoInputRef.current) photoInputRef.current.value = '';
+    }
+  }
+
+  async function removePhoto() {
+    setBusy('photo');
+    try {
+      await persistPhoto('');
+      toast('Profile photo removed.');
+    } catch (err) {
+      toast(humanError(err, 'Could not remove profile photo.'), true);
     } finally {
       setBusy('');
     }
@@ -171,6 +277,40 @@ export default function ProfilePage() {
             <Link href="/dashboard/plan" style={{ fontSize: 13, fontWeight: 700 }}>
               View plans
             </Link>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+              <button
+                type="button"
+                className={styles.btn}
+                style={{ minHeight: 44 }}
+                disabled={busy === 'photo'}
+                onClick={() => photoInputRef.current?.click()}
+              >
+                <IconUpload size={16} />{' '}
+                {busy === 'photo' ? 'Uploading…' : form.photo_url ? 'Change photo' : 'Upload photo'}
+              </button>
+              {form.photo_url && (
+                <button
+                  type="button"
+                  className={styles.btnGhost}
+                  style={{ minHeight: 44 }}
+                  disabled={busy === 'photo'}
+                  onClick={removePhoto}
+                >
+                  <IconTrash size={15} /> Remove photo
+                </button>
+              )}
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/*"
+                hidden
+                aria-label="Choose profile photo"
+                onChange={(e) => onPhotoSelected(e.target.files?.[0])}
+              />
+            </div>
+            <p className={styles.muted} style={{ margin: '8px 0 0', fontSize: 12.5 }}>
+              Square crop, resized automatically. Shown in the header and sidebar.
+            </p>
           </div>
         </div>
         <form onSubmit={save}>
@@ -198,10 +338,12 @@ export default function ProfilePage() {
               <input className={styles.input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Example City" />
             </div>
           </div>
-          <div className={styles.field}>
-            <label className={styles.label}>Profile photo URL (optional)</label>
-            <input className={styles.input} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…/photo.jpg" />
-          </div>
+          {!form.photo_url.startsWith('data:') && (
+            <div className={styles.field}>
+              <label className={styles.label}>Or paste a profile photo URL (optional)</label>
+              <input className={styles.input} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…/photo.jpg" />
+            </div>
+          )}
           <button className={styles.btn} disabled={busy === 'save'}>
             <IconUser size={16} /> {busy === 'save' ? 'Saving…' : 'Save profile'}
           </button>

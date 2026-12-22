@@ -42,7 +42,7 @@ interface Data {
   newsletter: Row[]; pushSubscriptions: Row[]; peopleNotes: Row[]; smtpMeta: Row[];
   ticketMessages?: Row[]; ticketMessagesReady?: boolean;
   ticketAttachments?: Row[]; ticketAttachmentsReady?: boolean;
-  changeRequests?: Row[]; teamMembers?: Row[]; marketingSends?: Row[];
+  changeRequests?: Row[]; teamMembers?: Row[]; marketingSends?: Row[]; publicNotices?: Row[];
   letterLedger?: Row[]; auditLog?: Row[];
   alertDismissals?: Row[]; alertDismissalsReady?: boolean;
   audienceConfig?: {
@@ -86,7 +86,7 @@ const MUTED = C.muted;
 const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'marketing' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
+type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'marketing' | 'notices' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
 
 /* ── List pagination (11b): load-more, 25 at a time ───────────────────
    Every long list shows "Showing X of Y" over the rows actually
@@ -522,6 +522,7 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
   reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
   revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
+  notices: { title: 'Public Notices', desc: 'Customer public notices and press releases — moderate anything that should not be public.' },
   marketing: { title: 'Marketing', desc: 'Talk to all users at once — AI-analysed segments, offers, email and push.' },
   audit: { title: 'AI Audit', desc: 'Rule-based risk findings from usage, dues, logins and audit logs. Review manually.' },
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
@@ -1307,7 +1308,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     try {
       const fromUrl = new URL(window.location.href).searchParams.get('section');
-      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'marketing', 'site', 'performance', 'audience', 'calendar', 'activity'];
+      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'marketing', 'notices', 'site', 'performance', 'audience', 'calendar', 'activity'];
       if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
     } catch {}
   }, []);
@@ -2939,6 +2940,7 @@ export default function SuperAdminPage() {
             {navItem('audit', 'AI Audit', I.shieldStar, phase4?.findings.length ?? 0)}
             <div className="sa-group">GROWTH</div>
             {navItem('marketing', 'Marketing', I.megaphone)}
+            {navItem('notices', 'Public Notices', I.megaphone, (data.publicNotices ?? []).filter((n) => n.status === 'published').length)}
             <div className="sa-group">SITE</div>
             {navItem('site', 'Site View', I.globe)}
             {navItem('performance', 'Performance', I.gauge)}
@@ -5112,6 +5114,75 @@ export default function SuperAdminPage() {
                 )}
                 {openThreadId && renderConversationPopup()}
               </>
+              );
+            })()}
+
+            {section === 'notices' && (() => {
+              const rows = data.publicNotices ?? [];
+              const published = rows.filter((n) => n.status === 'published');
+              const press = rows.filter((n) => n.type === 'press');
+              return (
+                <>
+                  <section className="sa-card" style={{ marginBottom: 16 }}>
+                    <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>
+                      {rows.length} total · {published.length} published · {press.length} press releases
+                    </h3>
+                    <p style={{ color: MUTED, margin: 0, fontSize: 13.5 }}>
+                      Published items are live at <a href="/notices" target="_blank" rel="noreferrer">/notices</a>.
+                      Unpublish or delete anything that should not be public.
+                      {rows.length === 0 && ' Nothing yet — or the phase-10 migration has not run.'}
+                    </p>
+                  </section>
+                  {rows.map((n) => {
+                    const owner = users.find((u) => u.id === String(n.user_id));
+                    return (
+                      <section key={String(n.id)} className="sa-card" style={{ marginBottom: 12 }}>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
+                          <span className="sa-badge" style={{ position: 'static' }}>
+                            {n.type === 'press' ? 'Press Release' : 'Public Notice'}
+                          </span>
+                          <span style={{ fontSize: 12.5, color: MUTED }}>{String(n.category || '')}</span>
+                          <span style={{
+                            fontSize: 12, fontWeight: 800, padding: '2px 9px', borderRadius: 999,
+                            background: n.status === 'published' ? C.successBg : C.warningBg,
+                            color: n.status === 'published' ? C.successInk : C.warningInk,
+                          }}>{n.status === 'published' ? 'Published' : 'Draft'}</span>
+                          <span style={{ fontSize: 12.5, color: MUTED }}>
+                            {String(n.notice_date || '').slice(0, 10)}
+                          </span>
+                        </div>
+                        <h3 style={{ margin: '0 0 4px', fontFamily: FONT_HEAD, fontSize: 16 }}>
+                          {String(n.title || '(untitled)')}
+                        </h3>
+                        <p style={{ color: MUTED, margin: '0 0 12px', fontSize: 13 }}>
+                          {String(n.organisation || '')}
+                          {owner ? ` · ${owner.email}` : ''}
+                        </p>
+                        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                          {n.status === 'published' && (
+                            <a className="sa-btn sa-btn-ghost" href={`/notices/${String(n.slug)}`}
+                              target="_blank" rel="noreferrer">View public page</a>
+                          )}
+                          {n.status === 'published' && (
+                            <button type="button" className="sa-btn sa-btn-ghost"
+                              disabled={busy === `notice-unpub-${String(n.id)}`}
+                              onClick={() => askConfirm(
+                                'Unpublish this item?',
+                                `“${String(n.title)}” will be hidden from the public page immediately. The customer keeps it as a draft.`,
+                                'Unpublish', false,
+                                () => act({ action: 'notice-unpublish', id: String(n.id) }, `notice-unpub-${String(n.id)}`))}>
+                              Unpublish
+                            </button>
+                          )}
+                          <button type="button" className="sa-btn sa-btn-ghost"
+                            onClick={() => askDelete('cd_public_notices', n.id, String(n.title || 'public notice'))}>
+                            Delete
+                          </button>
+                        </div>
+                      </section>
+                    );
+                  })}
+                </>
               );
             })()}
 

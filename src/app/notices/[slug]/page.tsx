@@ -1,0 +1,82 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { notFound } from 'next/navigation';
+import {
+  fetchNoticeBySlug, formatNoticeDate, noticeBodyHtml, noticeExcerpt,
+} from '@/lib/notices';
+import ShareActions from '../share-actions';
+import styles from '../notices.module.css';
+
+export const dynamic = 'force-dynamic';
+
+type Props = { params: Promise<{ slug: string }> };
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const { slug } = await params;
+  const notice = await fetchNoticeBySlug(slug);
+  if (!notice) return { title: 'Notice not found — Swalekhani' };
+  const kind = notice.type === 'press' ? 'Press Release' : 'Public Notice';
+  const description = noticeExcerpt(notice.body, 155);
+  return {
+    title: `${notice.title} — ${kind} | Swalekhani`,
+    description,
+    alternates: { canonical: `/notices/${notice.slug}` },
+    openGraph: {
+      title: notice.title,
+      description,
+      type: 'article',
+      publishedTime: notice.published_at ?? undefined,
+      images: notice.image_url && !notice.image_url.startsWith('data:')
+        ? [notice.image_url]
+        : ['/dashboard-logo.png'],
+    },
+  };
+}
+
+export default async function NoticeDetailPage({ params }: Props) {
+  const { slug } = await params;
+  const notice = await fetchNoticeBySlug(slug);
+  if (!notice) notFound();
+
+  const kind = notice.type === 'press' ? 'Press Release' : 'Public Notice';
+
+  return (
+    <main className={styles.wrap} lang={notice.lang || 'en'}>
+      <div className={styles.inner}>
+        <Link href="/" className={styles.brand}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/dashboard-logo.png" alt="Swalekhani" />
+          <span>
+            <span className={styles.brandName}>Swalekhani</span>
+            <br />
+            <span className={styles.brandTag}>LETTERS THAT GET ANSWERS</span>
+          </span>
+        </Link>
+
+        <article className={styles.sheet}>
+          <div className={styles.kicker}>{kind} · {notice.category}</div>
+          <h1 className={styles.title}>{notice.title}</h1>
+          <div className={styles.detailMeta}>
+            {notice.organisation && <strong style={{ color: '#27303a' }}>{notice.organisation}</strong>}
+            <span>{formatNoticeDate(notice.notice_date)}</span>
+          </div>
+          {notice.image_url && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={notice.image_url} alt="" className={styles.heroImg} />
+          )}
+          <div
+            className={styles.body}
+            dangerouslySetInnerHTML={{ __html: noticeBodyHtml(notice.body) }}
+          />
+          <ShareActions title={notice.title} slug={notice.slug} />
+        </article>
+
+        <p className={styles.footer}>
+          <Link href="/notices">← All public notices &amp; press releases</Link>
+          <br />
+          Published with Swalekhani · Swinfosystems LLP
+        </p>
+      </div>
+    </main>
+  );
+}

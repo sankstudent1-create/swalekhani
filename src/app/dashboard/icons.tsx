@@ -416,3 +416,23 @@ export const IconLogOut = ({ size = 18, className }: P) =>
       <path d="M4 12h11M11 7l5 5-5 5" />
     </>
   ));
+
+/** Megaphone — Public Notice mark. */
+export const IconMegaphone = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M3 10v4h3l11 5V5L6 10H3Z" />
+      <path d="M6 14l1.6 6h3.4L9.6 14.6" />
+      <path d="M20 9.5c1.2 1.4 1.2 3.6 0 5" />
+    </>
+  ));
+
+/** Newspaper — Press Release mark. */
+export const IconNewspaper = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M4 5h13v14H6a2 2 0 0 1-2-2V5Z" />
+      <path d="M17 9h3v8a2 2 0 0 1-2 2" />
+      <path d="M7 9h7M7 13h7M7 16.5h4" />
+    </>
+  ));

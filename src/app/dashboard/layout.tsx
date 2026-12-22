@@ -30,7 +30,7 @@ import {
   IconHome, IconPaperPlane, IconLayers, IconDatabase, IconMail, IconMagicPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
   IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut,
-  IconLandmark,
+  IconLandmark, IconMegaphone,
 } from './icons';
 
 const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: typeof IconHome; badge?: 'support' }[] }[] = [
@@ -53,6 +53,12 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
       { href: '/dashboard/people', label: 'Relationship Manager', Icon: IconUsers },
       { href: '/dashboard/birthdays', label: 'Birthdays', Icon: IconCake },
       { href: '/dashboard/profiles', label: 'Communication Profiles', Icon: IconMail },
+    ],
+  },
+  {
+    title: 'PUBLICITY',
+    items: [
+      { href: '/dashboard/notices', label: 'Public Notice', Icon: IconMegaphone },
     ],
   },
   {
@@ -109,6 +115,7 @@ const MEMBER_NAV_PERMISSION: Record<string, string | null> = {
   '/dashboard/birthdays': 'people',
   '/dashboard/profiles': 'profiles',
   '/dashboard/analytics': 'analytics',
+  '/dashboard/notices': 'campaigns',
   '/dashboard/support': 'support',
   '/dashboard/help': null,
   '/dashboard/profile': null,

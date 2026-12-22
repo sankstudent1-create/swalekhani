@@ -229,6 +229,12 @@ export async function GET(req: Request) {
     const marketingSends = await optionalRows(() =>
       db.from('cd_marketing_sends').select('*').order('created_at', { ascending: false }).limit(100)
     );
+    // Phase 10 public notices/press (moderation list; image data excluded).
+    const publicNotices = await optionalRows(() =>
+      db.from('cd_public_notices')
+        .select('id,user_id,type,title,category,organisation,slug,status,notice_date,published_at,created_at')
+        .order('created_at', { ascending: false }).limit(300)
+    );
     const [changeRequests, teamMembers, letterLedger, auditLog] = await Promise.all([
       optionalRows(() =>
         db.from('cd_change_requests').select('*').order('created_at', { ascending: false }).limit(300)
@@ -295,6 +301,7 @@ export async function GET(req: Request) {
       alertDismissalsReady: !alertDismissalsRes.error,
       changeRequests,
       marketingSends,
+      publicNotices,
       teamMembers,
       letterLedger,
       auditLog,
@@ -335,6 +342,7 @@ const DELETABLE: Record<string, string> = {
   cd_support_tickets: 'ticket',
   cd_templates: 'template',
   cd_communication_profiles: 'sender profile',
+  cd_public_notices: 'public notice',
 };
 
 /* Editable fields per table (whitelist — nothing else can be written). */
@@ -1151,6 +1159,16 @@ export async function POST(req: Request) {
           'ask them to check spam if it does not arrive in a few minutes.' +
           (suspended ? ' Note: this account is suspended, so they still cannot sign in until you reactivate it.' : ''),
       });
+    }
+
+    if (body.action === 'notice-unpublish' && body.id) {
+      const { data, error } = await db.from('cd_public_notices')
+        .update({ status: 'draft', published_at: null, updated_at: new Date().toISOString() })
+        .eq('id', body.id).select('id,title');
+      if (error) throw error;
+      if (!data?.length) throw new Error('Notice not found.');
+      await audit(db, admin.userId, req, `notice-unpublish id=${body.id}`);
+      return Response.json({ ok: true, message: 'Unpublished — hidden from the public page.' });
     }
 
     if (body.action === 'update-row' && body.table && body.id) {

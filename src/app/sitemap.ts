@@ -33,6 +33,7 @@ const routes: { path: string; priority: number; changeFrequency: "always" | "hou
   { path: "/guides/legal-notice-format", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
   { path: "/guides/bank-letter-format", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
   { path: "/guides/bonafide-certificate-application", priority: 0.8, changeFrequency: "weekly", lastModified: "2026-12-04" },
+  { path: "/notices", priority: 0.8, changeFrequency: "daily", lastModified: "2026-12-22" },
   { path: "/about", priority: 0.7, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly", lastModified: "2026-11-29" },
   { path: "/privacy", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },

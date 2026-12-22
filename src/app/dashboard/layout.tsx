@@ -25,7 +25,7 @@ import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
 import { ToastHost, toast } from './ui';
-import { LayoutInit, LayoutSwitcher, useCdLayout } from './layout-type';
+import { ColorSchemePicker, LayoutInit, LayoutSwitcher, useCdLayout } from './layout-type';
 import {
   IconHome, IconPaperPlane, IconLayers, IconDatabase, IconMail, IconMagicPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
@@ -419,6 +419,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </span>
         </Link>
         <div className={styles.spacer} />
+        <ColorSchemePicker />
         <LayoutSwitcher />
         <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile — change photo">
           {photoUrl ? (
@@ -507,6 +508,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <kbd>⌘ K</kbd>
             </form>
             <div className={styles.spacer} />
+            <span className={styles.layoutSwitcherWrap}><ColorSchemePicker /></span>
             <span className={styles.layoutSwitcherWrap}><LayoutSwitcher /></span>
             <Link
               href="/dashboard/help"

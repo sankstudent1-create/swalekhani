@@ -138,13 +138,17 @@ export default function RootLayout({
  document.documentElement.style.colorScheme = theme;
  var cdLayout = null;
  try { cdLayout = localStorage.getItem('swalekhani-dashboard-layout'); localStorage.removeItem('swalekhani-dashboard-theme'); } catch (e) {}
- if (cdLayout === 'top') {
+ if (cdLayout === 'top' || cdLayout === 'board') {
  cdLayout = 'classic';
  try { localStorage.setItem('swalekhani-dashboard-layout', cdLayout); } catch (e) {}
  }
- if (cdLayout === 'classic' || cdLayout === 'rail' || cdLayout === 'focus' || cdLayout === 'board' || cdLayout === 'split' || cdLayout === 'dock') {
+ if (cdLayout === 'classic' || cdLayout === 'dock' || cdLayout === 'rail' || cdLayout === 'focus' || cdLayout === 'split') {
  document.documentElement.setAttribute('data-cd-layout', cdLayout);
  }
+ var cdScheme = null;
+ try { cdScheme = localStorage.getItem('swalekhani-dashboard-color-scheme'); } catch (e) {}
+ if (cdScheme !== 'saffron' && cdScheme !== 'emerald' && cdScheme !== 'royal' && cdScheme !== 'maroon' && cdScheme !== 'slate' && cdScheme !== 'rose') cdScheme = 'saffron';
+ document.documentElement.setAttribute('data-color-scheme', cdScheme);
  } catch (e) {}
  })();
  `

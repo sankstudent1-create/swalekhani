@@ -10,16 +10,16 @@ import React from 'react';
 import {
   accentTint, formatNoticeDate, noticeBodyHtml, noticeExpired,
   noticeHeading, noticeLabels, resolveNoticeAccent, resolveNoticeStyle,
-  resolveNoticeText, NOTICE_FONT_STACK, NOTICE_SERIF_STACK,
+  resolveNoticeText, resolveNoticeTypography,
   type PublicNotice,
 } from '@/lib/notices';
 import { qrSvg } from '@/lib/qr';
 
 export const NOTICE_BODY_CSS = `
-.sw-notice-body{font-size:16.5px;line-height:1.78;overflow-wrap:anywhere}
+.sw-notice-body{font-size:var(--sw-body-size,16.5px);line-height:var(--sw-line-height,1.78);overflow-wrap:anywhere}
 .sw-notice-body p{margin:0 0 14px;text-align:justify}
-.sw-notice-body h2{font-size:21px;line-height:1.35;margin:24px 0 10px}
-.sw-notice-body h3{font-size:18px;line-height:1.4;margin:20px 0 8px}
+.sw-notice-body h2{font-size:calc(var(--sw-body-size,16.5px)*1.27);line-height:1.35;margin:24px 0 10px;font-family:var(--sw-heading-font,inherit)}
+.sw-notice-body h3{font-size:calc(var(--sw-body-size,16.5px)*1.09);line-height:1.4;margin:20px 0 8px;font-family:var(--sw-heading-font,inherit)}
 .sw-notice-body ul{margin:0 0 14px;padding-left:22px}
 .sw-notice-body ol{margin:0 0 14px;padding-left:26px}
 .sw-notice-body li{margin-bottom:8px;text-align:justify}
@@ -53,6 +53,10 @@ export default function NoticeSheet({
   const L = noticeLabels(text.lang);
   const style = resolveNoticeStyle(notice);
   const accent = resolveNoticeAccent(notice);
+  const typo = resolveNoticeTypography(notice);
+  const headingFont = typo.heading.headingStack;
+  const bodyFont = typo.preset.bodyStack;
+  const bodySize = Math.round(16.5 * typo.scale * 10) / 10;
   const isPress = notice.type === 'press';
   const isAdvisory = notice.type === 'advisory';
   const isStatement = notice.type === 'statement';
@@ -101,7 +105,8 @@ export default function NoticeSheet({
   const headingEl = centredHead ? (
     <div style={{ textAlign: 'center', margin: '4px 0 18px' }}>
       <span style={{
-        fontSize: style === 'poster-card' ? 15 : 19, fontWeight: 800,
+        fontSize: style === 'poster-card' ? 15 : 19, fontWeight: typo.headingWeight,
+        fontFamily: headingFont,
         letterSpacing: kickerSpacing, textTransform: 'uppercase', color: accent,
         textDecoration: 'underline', textUnderlineOffset: 6,
         textDecorationThickness: 2,
@@ -116,7 +121,8 @@ export default function NoticeSheet({
     </div>
   ) : (
     <div style={{
-      letterSpacing: kickerSpacing, fontSize: 12.5, fontWeight: 800,
+      letterSpacing: kickerSpacing, fontSize: 12.5, fontWeight: typo.headingWeight,
+      fontFamily: headingFont,
       color: accent, textTransform: 'uppercase', marginBottom: 12,
     }}>
       {headingText}{notice.category ? ` · ${notice.category}` : ''}
@@ -137,14 +143,14 @@ export default function NoticeSheet({
         fontSize: centredHead ? 'clamp(23px,4.4vw,32px)' : 'clamp(26px,5vw,38px)',
         lineHeight: 1.22, margin: '0 0 14px', letterSpacing: '-0.01em',
         overflowWrap: 'anywhere', textAlign: centredHead ? 'center' : 'left',
-        fontFamily: style === 'framed' ? NOTICE_SERIF_STACK : undefined,
+        fontFamily: headingFont, fontWeight: typo.headingWeight,
       }}>
         {text.title}
       </h1>
       {text.subject && (
         isPress || style === 'poster-card' ? (
           <p style={{
-            fontSize: 17.5, lineHeight: 1.55, color: '#4b5563', margin: '0 0 16px',
+            fontSize: 17.5 * typo.scale, lineHeight: 1.55, color: '#4b5563', margin: '0 0 16px',
             fontWeight: 600, textAlign: centredHead ? 'center' : 'left',
           }}>
             {text.subject}
@@ -199,7 +205,7 @@ export default function NoticeSheet({
       )}
       <div
         className="sw-notice-body"
-        style={style === 'framed' ? { fontFamily: NOTICE_SERIF_STACK } : undefined}
+        style={{ fontFamily: bodyFont }}
         dangerouslySetInnerHTML={{
           __html: noticeBodyHtml(text.body, { numbered: isAdvisory }),
         }}
@@ -329,9 +335,9 @@ export default function NoticeSheet({
     <div style={{ minWidth: 0, textAlign: align }}>
       {org && (
         <div style={{
-          fontSize: 'clamp(19px,4vw,26px)', fontWeight: 800, lineHeight: 1.2,
+          fontSize: 'clamp(19px,4vw,26px)', fontWeight: typo.headingWeight, lineHeight: 1.2,
           color: style === 'bank-classic' || style === 'framed' ? accent : ink,
-          fontFamily: style === 'framed' ? NOTICE_SERIF_STACK : undefined,
+          fontFamily: headingFont,
         }}>
           {org}
         </div>
@@ -343,9 +349,12 @@ export default function NoticeSheet({
   );
 
   const sheetBase: React.CSSProperties = {
-    color: ink, fontFamily: NOTICE_FONT_STACK, boxSizing: 'border-box',
+    color: ink, fontFamily: bodyFont, boxSizing: 'border-box',
     maxWidth: '100%', overflowWrap: 'anywhere', position: 'relative',
     ['--sw-accent' as string]: accent,
+    ['--sw-body-size' as string]: `${bodySize}px`,
+    ['--sw-line-height' as string]: String(typo.lineHeight),
+    ['--sw-heading-font' as string]: headingFont,
   };
 
   if (style === 'poster-card') {
@@ -376,7 +385,8 @@ export default function NoticeSheet({
           )}
           <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <div style={{
-              fontSize: 'clamp(22px,5vw,32px)', fontWeight: 800, lineHeight: 1.15,
+              fontSize: 'clamp(22px,5vw,32px)', fontWeight: typo.headingWeight, lineHeight: 1.15,
+              fontFamily: headingFont,
               letterSpacing: kickerSpacing, textTransform: 'uppercase',
             }}>
               {heading}

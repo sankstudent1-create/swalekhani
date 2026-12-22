@@ -15,12 +15,14 @@ import {
 import {
   categoriesFor, slugifyNotice, formatNoticeDate, noticeExcerpt,
   noticeLanguages, NOTICE_LANGS, NOTICE_TYPES, NOTICE_STYLES, NOTICE_ACCENTS,
-  type NoticeType, type NoticeStyle, type PublicNotice,
+  NOTICE_FONTS, defaultFontFor, isNoticeFont,
+  type NoticeType, type NoticeStyle, type NoticeFontPreset, type PublicNotice,
   type NoticeLetterhead, type NoticeTranslation,
 } from '@/lib/notices';
 import { templatesFor, type NoticeTemplate } from '@/lib/notice-templates';
 import {
   buildNoticeHtml, buildNoticeDocx, buildNoticePosterSvg, svgToPngBlob,
+  embedNoticePosterFonts,
   qrPngBlob, downloadBlob, noticeFileBase,
 } from '@/lib/notice-export';
 import { qrSvg } from '@/lib/qr';
@@ -290,6 +292,12 @@ interface Draft {
   /* Phase 13 design */
   designStyle: NoticeStyle;
   accentColor: string;
+  /* Phase 14 typography */
+  fontPreset: NoticeFontPreset;
+  headingFont: NoticeFontPreset | '';
+  fontScale: number;
+  lineHeight: number; // 0 = preset default
+  headingWeight: number;
   translations: Record<string, NoticeTranslation>;
 }
 
@@ -310,6 +318,8 @@ const emptyDraft = (type: NoticeType): Draft => ({
   boilerplate: '', quote: '', quoteBy: '', releaseLine: '',
   designStyle: typeMeta(type).defaultStyle,
   accentColor: typeMeta(type).defaultAccent,
+  fontPreset: defaultFontFor(typeMeta(type).defaultStyle),
+  headingFont: '', fontScale: 1, lineHeight: 0, headingWeight: 800,
   translations: {},
 });
 
@@ -317,7 +327,8 @@ const emptyDraft = (type: NoticeType): Draft => ({
  *  retried when the migration has not run yet. */
 /** Phase-13 design columns; stripped first on a schema error so a
  *  pre-migration save still keeps every Phase-12 field. */
-const DESIGN_KEYS = ['design_style', 'accent_color'] as const;
+const DESIGN_KEYS = ['design_style', 'accent_color', 'font_preset',
+  'heading_font', 'font_scale', 'line_height', 'heading_weight'] as const;
 
 const PHASE12_KEYS = [
   'notice_no', 'place', 'issuing_authority', 'subject', 'valid_till',
@@ -437,6 +448,12 @@ export default function NoticesPage() {
           }
           restored.accentColor = safeAccent(
             String(restored.accentColor || ''), typeMeta(tab).defaultAccent);
+          if (!isNoticeFont(restored.fontPreset)) {
+            restored.fontPreset = defaultFontFor(restored.designStyle);
+          }
+          if (restored.headingFont && !isNoticeFont(restored.headingFont)) {
+            restored.headingFont = '';
+          }
           setDraft(restored);
           setActiveLang(restored.lang || 'en');
           toast('Restored your autosaved draft.');
@@ -473,6 +490,15 @@ export default function NoticesPage() {
         ? n.design_style : typeMeta(n.type).defaultStyle,
       accentColor: safeAccent(
         String(n.accent_color || ''), typeMeta(n.type).defaultAccent),
+      fontPreset: isNoticeFont(n.font_preset)
+        ? n.font_preset
+        : defaultFontFor(isStyle(n.design_style)
+          ? n.design_style : typeMeta(n.type).defaultStyle),
+      headingFont: isNoticeFont(n.heading_font) ? n.heading_font : '',
+      fontScale: Number(n.font_scale) > 0 ? Number(n.font_scale) : 1,
+      lineHeight: Number(n.line_height) > 0 ? Number(n.line_height) : 0,
+      headingWeight: [600, 700, 800].includes(Number(n.heading_weight))
+        ? Number(n.heading_weight) : 800,
       translations: (n.translations && typeof n.translations === 'object')
         ? n.translations : {},
     });
@@ -549,6 +575,11 @@ export default function NoticesPage() {
       release_line: draft.releaseLine,
       design_style: draft.designStyle,
       accent_color: safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent),
+      font_preset: draft.fontPreset,
+      heading_font: draft.headingFont,
+      font_scale: draft.fontScale,
+      line_height: draft.lineHeight,
+      heading_weight: draft.headingWeight,
       translations: draft.translations,
       created_at: '', updated_at: '',
     };
@@ -668,6 +699,11 @@ export default function NoticesPage() {
       release_line: draft.releaseLine.trim(),
       design_style: draft.designStyle,
       accent_color: safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent),
+      font_preset: draft.fontPreset,
+      heading_font: draft.headingFont,
+      font_scale: draft.fontScale,
+      line_height: draft.lineHeight,
+      heading_weight: draft.headingWeight,
       translations: cleanTranslations,
       updated_at: new Date().toISOString(),
     };
@@ -896,6 +932,12 @@ export default function NoticesPage() {
         ? n.design_style : typeMeta(n.type).defaultStyle,
       accent_color: safeAccent(
         String(n.accent_color || ''), typeMeta(n.type).defaultAccent),
+      font_preset: isNoticeFont(n.font_preset) ? n.font_preset : '',
+      heading_font: isNoticeFont(n.heading_font) ? n.heading_font : '',
+      font_scale: Number(n.font_scale) > 0 ? Number(n.font_scale) : 1,
+      line_height: Number(n.line_height) > 0 ? Number(n.line_height) : 0,
+      heading_weight: [600, 700, 800].includes(Number(n.heading_weight))
+        ? Number(n.heading_weight) : 800,
       translations: n.translations ?? {},
       updated_at: new Date().toISOString(),
     };
@@ -969,7 +1011,8 @@ export default function NoticesPage() {
           type: 'text/html;charset=utf-8',
         }), `${base}.html`);
       } else if (kind === 'poster') {
-        const svg = buildNoticePosterSvg(notice, activeLang, url || undefined);
+        const svg = await embedNoticePosterFonts(
+          buildNoticePosterSvg(notice, activeLang, url || undefined), notice);
         downloadBlob(await svgToPngBlob(svg, 1080, 1350), `${base}-poster.png`);
         if (!url) toast('Poster downloaded. Save & publish to add a QR code to it.');
       } else {
@@ -1290,7 +1333,11 @@ export default function NoticesPage() {
                 return (
                   <button key={st.id} type="button" role="radio" aria-checked={on}
                     title={st.hint}
-                    onClick={() => setDraft({ ...draft, designStyle: st.id })}
+                    onClick={() => setDraft({
+                      ...draft, designStyle: st.id,
+                      fontPreset: draft.fontPreset === defaultFontFor(draft.designStyle)
+                        ? defaultFontFor(st.id) : draft.fontPreset,
+                    })}
                     style={{
                       textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
                       background: on ? '#fff8f0' : '#fff', borderRadius: 14,
@@ -1366,6 +1413,9 @@ export default function NoticesPage() {
                     ...draft,
                     designStyle: typeMeta(draft.type).defaultStyle,
                     accentColor: typeMeta(draft.type).defaultAccent,
+                    fontPreset: defaultFontFor(typeMeta(draft.type).defaultStyle),
+                    headingFont: '', fontScale: 1, lineHeight: 0,
+                    headingWeight: 800,
                   })}>
                   Reset to {typeMeta(draft.type).label} default
                 </button>
@@ -1376,6 +1426,119 @@ export default function NoticesPage() {
                   {typeMeta(draft.type).label} default colour is used.
                 </p>
               )}
+            </div>
+
+            <div style={{ marginTop: 18 }}>
+              <span className={styles.label}>Font</span>
+              <p style={{ margin: '4px 0 10px', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
+                Bank/official typefaces with matching Marathi–Hindi fonts.
+                Preview, public page, PDF and poster all use the same font.
+              </p>
+              <div role="radiogroup" aria-label="Font" style={{
+                display: 'grid', gap: 10,
+                gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))',
+              }}>
+                {NOTICE_FONTS.map((f) => {
+                  const on = draft.fontPreset === f.id;
+                  const accent = safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent);
+                  return (
+                    <button key={f.id} type="button" role="radio" aria-checked={on}
+                      title={f.desc}
+                      onClick={() => setDraft({ ...draft, fontPreset: f.id })}
+                      style={{
+                        textAlign: 'left', cursor: 'pointer',
+                        background: on ? '#fff8f0' : '#fff', borderRadius: 14,
+                        border: on ? `2px solid ${accent}` : '1.5px solid #e7dccb',
+                        padding: '12px 14px', minHeight: 44,
+                      }}>
+                      <span style={{
+                        display: 'block', fontFamily: f.headingStack,
+                        fontWeight: 700, fontSize: 18, lineHeight: 1.35,
+                        color: '#27303a',
+                      }}>{f.sample}</span>
+                      <span style={{
+                        display: 'flex', alignItems: 'center', gap: 6,
+                        fontWeight: 800, fontSize: 13, marginTop: 6,
+                      }}>
+                        {on && <IconCheck size={14} />} {f.label}
+                        {defaultFontFor(draft.designStyle) === f.id && (
+                          <span style={{
+                            fontSize: 10.5, fontWeight: 800, color: accent,
+                            border: `1px solid ${accent}`, borderRadius: 999,
+                            padding: '1px 7px', textTransform: 'uppercase',
+                            letterSpacing: '0.05em',
+                          }}>Design default</span>
+                        )}
+                      </span>
+                      <span style={{
+                        display: 'block', color: 'var(--cd-muted)',
+                        fontSize: 12, lineHeight: 1.45, marginTop: 2,
+                      }}>{f.desc}</span>
+                    </button>
+                  );
+                })}
+              </div>
+
+              <div className={styles.row} style={{ marginTop: 14 }}>
+                <div className={styles.field} style={{ marginBottom: 0 }}>
+                  <label className={styles.label} htmlFor="n-heading-font">
+                    Heading font
+                  </label>
+                  <select id="n-heading-font" className={styles.select}
+                    value={draft.headingFont}
+                    onChange={(e) => setDraft({
+                      ...draft,
+                      headingFont: e.target.value as NoticeFontPreset | '',
+                    })}>
+                    <option value="">Same as font above</option>
+                    {NOTICE_FONTS.map((f) => (
+                      <option key={f.id} value={f.id}>{f.label} headings</option>
+                    ))}
+                  </select>
+                </div>
+                <div className={styles.field} style={{ marginBottom: 0 }}>
+                  <label className={styles.label} htmlFor="n-heading-weight">
+                    Heading weight
+                  </label>
+                  <select id="n-heading-weight" className={styles.select}
+                    value={draft.headingWeight}
+                    onChange={(e) => setDraft({
+                      ...draft, headingWeight: Number(e.target.value),
+                    })}>
+                    <option value={600}>Semi-bold</option>
+                    <option value={700}>Bold</option>
+                    <option value={800}>Extra bold</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className={styles.row} style={{ marginTop: 12 }}>
+                <div className={styles.field} style={{ marginBottom: 0 }}>
+                  <label className={styles.label} htmlFor="n-font-size">
+                    Text size — {Math.round(draft.fontScale * 100)}%
+                  </label>
+                  <input id="n-font-size" type="range" min={0.9} max={1.2}
+                    step={0.05} value={draft.fontScale}
+                    onChange={(e) => setDraft({
+                      ...draft, fontScale: Number(e.target.value),
+                    })}
+                    style={{ width: '100%', minHeight: 44, accentColor: '#b3541e' }} />
+                </div>
+                <div className={styles.field} style={{ marginBottom: 0 }}>
+                  <label className={styles.label} htmlFor="n-line-height">
+                    Line spacing — {draft.lineHeight
+                      ? draft.lineHeight.toFixed(2) : 'Auto'}
+                  </label>
+                  <input id="n-line-height" type="range" min={0} max={2}
+                    step={0.05}
+                    value={draft.lineHeight || 1.5}
+                    onChange={(e) => {
+                      const v = Number(e.target.value);
+                      setDraft({ ...draft, lineHeight: v <= 1.5 ? 0 : v });
+                    }}
+                    style={{ width: '100%', minHeight: 44, accentColor: '#b3541e' }} />
+                </div>
+              </div>
             </div>
           </div>
 

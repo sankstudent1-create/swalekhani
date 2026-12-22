@@ -7,6 +7,7 @@ import {
   accentTint, formatNoticeDate, noticeBodyHtml, noticeExpired,
   noticeHeading, noticeLabels, numberedNoticeBlocks, parseNoticeBlocks,
   resolveNoticeAccent, resolveNoticeStyle, resolveNoticeText,
+  resolveNoticeTypography,
   type PublicNotice,
 } from './notices';
 import { qrMatrix, qrSvg } from './qr';
@@ -38,6 +39,10 @@ export function buildNoticeHtml(
   const L = noticeLabels(text.lang);
   const style = resolveNoticeStyle(notice);
   const accent = resolveNoticeAccent(notice);
+  const typo = resolveNoticeTypography(notice);
+  const headingFont = typo.heading.headingStack;
+  const bodyFont = typo.preset.bodyStack;
+  const bodyPx = Math.round(16.5 * typo.scale * 10) / 10;
   const isPress = notice.type === 'press';
   const isAdvisory = notice.type === 'advisory';
   const isStatement = notice.type === 'statement';
@@ -180,9 +185,10 @@ export function buildNoticeHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(text.title)} — ${esc(heading)}</title>
 <style>
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Noto+Sans:wght@400;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Source+Serif+4:wght@400;700&family=Noto+Serif+Devanagari:wght@400;700&family=Tiro+Devanagari+Marathi&family=Tiro+Devanagari+Hindi&family=Martel:wght@400;700&family=Hind:wght@400;600;700&family=Mukta:wght@400;600;700&family=Baloo+2:wght@400;600;700&family=Rajdhani:wght@400;600;700&display=swap');
 @page{size:A4;margin:14mm}
 *{box-sizing:border-box}
-body{margin:0;background:#faf6ef;color:#27303a;font-family:Poppins,'Noto Sans Devanagari','Nirmala UI',Mangal,system-ui,sans-serif}
+body{margin:0;background:#faf6ef;color:#27303a;font-family:${bodyFont}}
 .sheet{--accent:${accent};position:relative;max-width:860px;margin:24px auto;background:#fff;padding:clamp(22px,5vw,44px)}
 .sheet-bank-classic{border:1px solid ${accentTint(accent, 0.35)};border-radius:10px;overflow:hidden}
 .sheet-letterhead-press{border:1px solid #eee1cf;border-radius:20px}
@@ -200,7 +206,7 @@ body{margin:0;background:#faf6ef;color:#27303a;font-family:Poppins,'Noto Sans De
 .logo-chip{background:#fff;border-radius:12px;padding:6px;display:inline-flex}
 .logo-chip .lh-logo{width:52px;height:52px}
 .banner-main{flex:1 1 200px;min-width:0}
-.banner-heading{font-size:clamp(22px,5vw,32px);font-weight:800;line-height:1.15;letter-spacing:${spacing};text-transform:uppercase}
+.banner-heading{font-family:${headingFont};font-size:clamp(22px,5vw,32px);font-weight:${typo.headingWeight};line-height:1.15;letter-spacing:${spacing};text-transform:uppercase}
 .banner-sub{font-size:14px;font-weight:600;opacity:.92;margin-top:4px}
 .banner-side{font-size:13.5px;font-weight:700;text-align:right;white-space:pre-line}
 .card{background:#fff;border-radius:18px;margin-top:18px;padding:clamp(20px,4.5vw,38px);box-shadow:0 8px 24px rgba(60,40,10,.10)}
@@ -211,7 +217,7 @@ body{margin:0;background:#faf6ef;color:#27303a;font-family:Poppins,'Noto Sans De
 .masthead-r{display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;margin-bottom:18px}
 .lh-logo{width:72px;height:72px;object-fit:contain;flex-shrink:0}
 .lh-img{width:100%;max-height:130px;object-fit:contain}
-.lh-org{font-size:clamp(19px,4vw,26px);font-weight:800;line-height:1.2;color:${style === 'bank-classic' || style === 'framed' ? accent : '#27303a'}${style === 'framed' ? ";font-family:'Source Serif 4','Noto Serif Devanagari',Georgia,serif" : ''}}
+.lh-org{font-family:${headingFont};font-size:clamp(19px,4vw,26px);font-weight:${typo.headingWeight};line-height:1.2;color:${style === 'bank-classic' || style === 'framed' ? accent : '#27303a'}}
 .lh-line{color:#68707c;font-size:13.5px;line-height:1.55}
 .pre{white-space:pre-line}
 .rule-accent{border-bottom:3.5px solid ${accent};margin-top:16px}
@@ -220,13 +226,13 @@ body{margin:0;background:#faf6ef;color:#27303a;font-family:Poppins,'Noto Sans De
 .meta{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:13.5px;font-weight:700;color:#4b5563;margin-bottom:14px}
 .meta-top{margin-top:14px}
 .meta-r{text-align:right}
-.kicker,.release{letter-spacing:${spacing};font-size:12.5px;font-weight:800;color:${accent};text-transform:uppercase;margin-bottom:12px}
+.kicker,.release{font-family:${headingFont};letter-spacing:${spacing};font-size:12.5px;font-weight:${typo.headingWeight};color:${accent};text-transform:uppercase;margin-bottom:12px}
 .release-c{text-align:center}
 .heading-c{text-align:center;margin:4px 0 18px}
-.heading-c span{font-size:19px;font-weight:800;letter-spacing:${spacing};text-transform:uppercase;color:${accent};text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
+.heading-c span{font-family:${headingFont};font-size:19px;font-weight:${typo.headingWeight};letter-spacing:${spacing};text-transform:uppercase;color:${accent};text-decoration:underline;text-underline-offset:6px;text-decoration-thickness:2px}
 .category-c{font-size:12.5px;font-weight:700;color:#68707c;margin-top:8px;letter-spacing:.06em;text-transform:uppercase}
 .authority{font-size:14px;font-weight:700;color:#4b5563;margin-bottom:8px;text-align:${centredHead ? 'center' : 'left'}}
-h1{font-size:${centredHead ? 'clamp(23px,4.4vw,32px)' : 'clamp(26px,5vw,38px)'};line-height:1.22;margin:0 0 14px;overflow-wrap:anywhere;text-align:${centredHead ? 'center' : 'left'}${style === 'framed' ? ";font-family:'Source Serif 4','Noto Serif Devanagari',Georgia,serif" : ''}}
+h1{font-family:${headingFont};font-weight:${typo.headingWeight};font-size:${centredHead ? 'clamp(23px,4.4vw,32px)' : 'clamp(26px,5vw,38px)'};line-height:1.22;margin:0 0 14px;overflow-wrap:anywhere;text-align:${centredHead ? 'center' : 'left'}}
 .subhead{font-size:17.5px;line-height:1.55;color:#4b5563;font-weight:600;margin:0 0 16px;text-align:${centredHead ? 'center' : 'left'}}
 .subject{font-size:16px;line-height:1.6;margin:0 0 16px;text-align:${centredHead ? 'center' : 'left'}}
 .detail{display:flex;gap:10px;flex-wrap:wrap;align-items:center;color:#68707c;font-size:14px;padding-bottom:18px;border-bottom:2px solid ${accentTint(accent, 0.25)};margin-bottom:22px}
@@ -234,9 +240,9 @@ h1{font-size:${centredHead ? 'clamp(23px,4.4vw,32px)' : 'clamp(26px,5vw,38px)'};
 .pill.closed{background:#fee2e2;color:#991b1b}
 .hero{width:100%;max-height:420px;object-fit:cover;border-radius:14px;margin-bottom:22px}
 .dateline{font-weight:700;font-size:16.5px;margin:0 0 14px}
-.body{font-size:16.5px;line-height:1.78;overflow-wrap:anywhere${style === 'framed' ? ";font-family:'Source Serif 4','Noto Serif Devanagari',Georgia,serif" : ''}}
-.body p{margin:0 0 14px;text-align:justify}.body h2{font-size:21px;margin:24px 0 10px}
-.body h3{font-size:18px;margin:20px 0 8px}
+.body{font-family:${bodyFont};font-size:${bodyPx}px;line-height:${typo.lineHeight};overflow-wrap:anywhere}
+.body p{margin:0 0 14px;text-align:justify}.body h2{font-family:${headingFont};font-size:${Math.round(bodyPx*1.27)}px;margin:24px 0 10px}
+.body h3{font-family:${headingFont};font-size:${Math.round(bodyPx*1.09)}px;margin:20px 0 8px}
 .body ul{margin:0 0 14px;padding-left:22px}
 .body ol{margin:0 0 14px;padding-left:26px}
 .body li{margin-bottom:8px;text-align:justify}
@@ -338,10 +344,12 @@ interface DocxPara {
   underline?: boolean;
   caps?: boolean;
   shading?: string; // RRGGBB paragraph background (banner / date bar)
+  heading?: boolean; // use heading font instead of body font
 }
+let docxFonts = { heading: 'Calibri', body: 'Calibri', cs: 'Noto Sans Devanagari' };
 const docxPara = (p: DocxPara) => {
   const runs = p.segments.map((s) => `<w:r><w:rPr>
-    <w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Noto Sans Devanagari"/>
+    <w:rFonts w:ascii="${p.heading ? docxFonts.heading : docxFonts.body}" w:hAnsi="${p.heading ? docxFonts.heading : docxFonts.body}" w:cs="${docxFonts.cs}"/>
     ${s.bold ? '<w:b/><w:bCs/>' : ''}${s.italic ? '<w:i/><w:iCs/>' : ''}
     ${p.underline ? '<w:u w:val="single"/>' : ''}${p.caps ? '<w:caps/>' : ''}
     <w:sz w:val="${p.size ?? 24}"/><w:szCs w:val="${p.size ?? 24}"/>
@@ -366,6 +374,11 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
   const contactBits = [notice.contact_name, notice.contact_phone, notice.contact_email]
     .filter(Boolean);
   const style = resolveNoticeStyle(notice);
+  const typo = resolveNoticeTypography(notice);
+  docxFonts = {
+    heading: typo.heading.docxHeading, body: typo.preset.docxBody,
+    cs: typo.preset.docxCs,
+  };
   const accentHex = resolveNoticeAccent(notice).slice(1).toUpperCase();
   const isAdvisory = notice.type === 'advisory';
   const isStatement = notice.type === 'statement';
@@ -378,7 +391,7 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
   if (style === 'poster-card') {
     /* Accent banner, as shaded paragraphs (DOCX has no card). */
     paras.push({
-      segments: [{ text: heading, bold: true }], size: 44, align: 'center',
+      segments: [{ text: heading, bold: true }], size: 44, heading: true, align: 'center',
       color: 'FFFFFF', shading: accentHex, caps: true, spaceAfter: 20,
     });
     if (org || notice.category) {
@@ -391,7 +404,7 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
     const mastheadCentre = style === 'framed' && (isAdvisory || isStatement);
     if (org) {
       paras.push({
-        segments: [{ text: org, bold: true }], size: 36,
+        segments: [{ text: org, bold: true }], size: 36, heading: true,
         align: mastheadCentre ? 'center' : undefined,
         color: style === 'bank-classic' || style === 'framed' ? accentHex : undefined,
         spaceAfter: 40,
@@ -426,7 +439,7 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
   if (style !== 'poster-card') {
     paras.push(centredHead
       ? {
-          segments: [{ text: headingText, bold: true }], size: 30, align: 'center',
+          segments: [{ text: headingText, bold: true }], size: 30, heading: true, align: 'center',
           color: accentHex, underline: true, caps: true, spaceAfter: 60,
         }
       : {
@@ -447,7 +460,7 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
     });
   }
   paras.push({
-    segments: [{ text: text.title, bold: true }],
+    segments: [{ text: text.title, bold: true }], heading: true,
     size: centredHead ? 36 : 40, spaceAfter: 200,
     align: centredHead ? 'center' : undefined,
   });
@@ -472,8 +485,8 @@ export function buildNoticeDocx(notice: PublicNotice, lang?: string): Uint8Array
     ? numberedNoticeBlocks(text.body)
     : parseNoticeBlocks(text.body).map((block) => ({ block, number: null as number | null }));
   for (const { block, number } of blocks) {
-    if (block.type === 'h2') paras.push({ segments: block.segments.map((s) => ({ ...s, bold: true })), size: 32, spaceAfter: 120 });
-    else if (block.type === 'h3') paras.push({ segments: block.segments.map((s) => ({ ...s, bold: true })), size: 28, spaceAfter: 100 });
+    if (block.type === 'h2') paras.push({ segments: block.segments.map((s) => ({ ...s, bold: true })), size: 32, heading: true, spaceAfter: 120 });
+    else if (block.type === 'h3') paras.push({ segments: block.segments.map((s) => ({ ...s, bold: true })), size: 28, heading: true, spaceAfter: 100 });
     else if (number !== null) paras.push({ segments: [{ text: `${number}.  `, bold: true }, ...block.segments], size: 25, align: 'both' });
     else if (block.type === 'li') paras.push({ segments: [{ text: '•  ' }, ...block.segments], size: 25, align: 'both' });
     else paras.push({ segments: block.segments, size: 25, align: 'both' });
@@ -588,7 +601,9 @@ export function buildNoticePosterSvg(
   const dateStr = formatNoticeDate(notice.notice_date, text.lang);
   const validTillStr = notice.valid_till ? formatNoticeDate(notice.valid_till, text.lang) : '';
   const heading = noticeHeading(notice.type, text.lang);
-  const font = "Poppins,'Noto Sans Devanagari','Nirmala UI',sans-serif";
+  const typo = resolveNoticeTypography(notice);
+  const font = typo.preset.bodyStack.replace(/"/g, "'");
+  const headingFont = typo.heading.headingStack.replace(/"/g, "'");
   const titleLines = wrapText(text.title, 27, 3);
   const subjectLines = text.subject ? wrapText(text.subject, 44, 2) : [];
   const facts = [
@@ -642,11 +657,12 @@ export function buildNoticePosterSvg(
   const parts: string[] = [];
   const textEl = (
     content: string, size: number, weight: number, fill: string, dy: number,
+    fam: string = font,
   ) => {
     y += dy;
-    parts.push(`<text x="96" y="${y}" font-family="${font}" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(content)}</text>`);
+    parts.push(`<text x="96" y="${y}" font-family="${fam}" font-size="${size}" font-weight="${weight}" fill="${fill}">${esc(content)}</text>`);
   };
-  titleLines.forEach((l) => textEl(l, 58, 800, '#27303a', 68));
+  titleLines.forEach((l) => textEl(l, 58, typo.headingWeight, '#27303a', 68, headingFont));
   subjectLines.forEach((l) => textEl(l, 34, 600, '#4b5563', 46));
   y += 30;
   parts.push(`<rect x="96" y="${y}" width="180" height="8" rx="4" fill="${accent}"/>`);
@@ -659,13 +675,73 @@ export function buildNoticePosterSvg(
   return `<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1350" viewBox="0 0 1080 1350">
 <rect width="1080" height="1350" fill="${accentTint(accent, 0.10)}"/>
 <rect x="48" y="48" width="984" height="150" rx="24" fill="${accent}"/>
-<text x="96" y="122" font-family="${font}" font-size="54" font-weight="800" letter-spacing="3" fill="#ffffff">${esc(heading.toUpperCase())}</text>
+<text x="96" y="122" font-family="${headingFont}" font-size="54" font-weight="${typo.headingWeight}" letter-spacing="3" fill="#ffffff">${esc(heading.toUpperCase())}</text>
 ${bannerSub ? `<text x="96" y="166" font-family="${font}" font-size="29" font-weight="600" fill="#ffffff" opacity="0.92">${esc(wrapText(bannerSub, 52, 1)[0] || '')}</text>` : ''}
 <rect x="48" y="226" width="984" height="1076" rx="32" fill="#ffffff"/>
 ${parts.join('\n')}
 <text x="96" y="1252" font-family="${font}" font-size="26" font-weight="700" fill="#8a7a68">Swalekhani · Letters that get answers</text>
 ${qrGroup}
 </svg>`;
+}
+
+/** Font files to embed for a notice's typography (poster PNG:
+ *  an <img> SVG cannot see page @font-face, so the chosen faces
+ *  travel inside the SVG as data URIs). */
+const POSTER_FONT_FILES: Record<string, [string, number][]> = {
+  'bank-sans': [['Poppins-Bold.ttf', 700], ['Poppins-SemiBold.ttf', 600], ['NotoSans-Regular.ttf', 400], ['NotoSans-Bold.ttf', 700], ['NotoSansDevanagari-Regular.ttf', 400], ['NotoSansDevanagari-Bold.ttf', 700]],
+  'official-serif': [['SourceSerif4-Regular.ttf', 400], ['SourceSerif4-Bold.ttf', 700], ['NotoSerifDevanagari-Regular.ttf', 400], ['NotoSerifDevanagari-Bold.ttf', 700]],
+  'classic-times': [['LiberationSerif-Regular.ttf', 400], ['LiberationSerif-Bold.ttf', 700], ['TiroDevanagariMarathi-Regular.ttf', 400], ['NotoSerifDevanagari-Bold.ttf', 700]],
+  newspaper: [['Martel-Regular.ttf', 400], ['Martel-Bold.ttf', 700]],
+  'hind-official': [['Hind-Regular.ttf', 400], ['Hind-SemiBold.ttf', 600], ['Hind-Bold.ttf', 700]],
+  'mukta-modern': [['Mukta-Regular.ttf', 400], ['Mukta-SemiBold.ttf', 600], ['Mukta-Bold.ttf', 700]],
+  'poster-display': [['Baloo2-Bold.ttf', 700], ['Baloo2-SemiBold.ttf', 600], ['Mukta-Regular.ttf', 400], ['Mukta-Bold.ttf', 700]],
+  'rajdhani-head': [['Rajdhani-Bold.ttf', 700], ['Rajdhani-SemiBold.ttf', 600], ['Hind-Regular.ttf', 400], ['Hind-Bold.ttf', 700]],
+};
+const FONT_FAMILY_OF_FILE: Record<string, string> = {
+  'Poppins-Bold.ttf': 'Poppins', 'Poppins-SemiBold.ttf': 'Poppins',
+  'NotoSans-Regular.ttf': 'Noto Sans', 'NotoSans-Bold.ttf': 'Noto Sans',
+  'NotoSansDevanagari-Regular.ttf': 'Noto Sans Devanagari',
+  'NotoSansDevanagari-Bold.ttf': 'Noto Sans Devanagari',
+  'SourceSerif4-Regular.ttf': 'Source Serif 4', 'SourceSerif4-Bold.ttf': 'Source Serif 4',
+  'NotoSerifDevanagari-Regular.ttf': 'Noto Serif Devanagari',
+  'NotoSerifDevanagari-Bold.ttf': 'Noto Serif Devanagari',
+  'LiberationSerif-Regular.ttf': 'Liberation Serif', 'LiberationSerif-Bold.ttf': 'Liberation Serif',
+  'TiroDevanagariMarathi-Regular.ttf': 'Tiro Devanagari Marathi',
+  'Martel-Regular.ttf': 'Martel', 'Martel-Bold.ttf': 'Martel',
+  'Hind-Regular.ttf': 'Hind', 'Hind-SemiBold.ttf': 'Hind', 'Hind-Bold.ttf': 'Hind',
+  'Mukta-Regular.ttf': 'Mukta', 'Mukta-SemiBold.ttf': 'Mukta', 'Mukta-Bold.ttf': 'Mukta',
+  'Baloo2-Bold.ttf': 'Baloo 2', 'Baloo2-SemiBold.ttf': 'Baloo 2',
+  'Rajdhani-Bold.ttf': 'Rajdhani', 'Rajdhani-SemiBold.ttf': 'Rajdhani',
+};
+
+export async function embedNoticePosterFonts(
+  svg: string, notice: PublicNotice,
+): Promise<string> {
+  const typo = resolveNoticeTypography(notice);
+  const wanted = new Map<string, number>();
+  for (const id of [typo.preset.id, typo.heading.id]) {
+    for (const [file, weight] of POSTER_FONT_FILES[id] ?? []) {
+      wanted.set(file, weight);
+    }
+  }
+  const faces: string[] = [];
+  await Promise.all([...wanted.entries()].map(async ([file, weight]) => {
+    try {
+      const res = await fetch(`/fonts/${file}`);
+      if (!res.ok) return;
+      const buf = new Uint8Array(await res.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 0x8000) {
+        bin += String.fromCharCode(...buf.subarray(i, i + 0x8000));
+      }
+      faces.push(
+        `@font-face{font-family:'${FONT_FAMILY_OF_FILE[file]}';` +
+        `src:url(data:font/ttf;base64,${btoa(bin)}) format('truetype');` +
+        `font-weight:${weight};}`);
+    } catch { /* poster still renders with fallback */ }
+  }));
+  if (!faces.length) return svg;
+  return svg.replace(/(<svg[^>]*>)/, `$1<style>${faces.join('')}</style>`);
 }
 
 /** Rasterise an SVG string to PNG in the browser. */

@@ -12,7 +12,8 @@ import {
 import {
   accentTint, formatNoticeDate, noticeExpired, noticeHeading, noticeLabels,
   numberedNoticeBlocks, parseNoticeBlocks, resolveNoticeAccent,
-  resolveNoticeStyle, resolveNoticeText, type PublicNotice,
+  resolveNoticeStyle, resolveNoticeText, resolveNoticeTypography,
+  type PublicNotice,
 } from '../notices';
 import { qrMatrix } from '../qr';
 import { downloadBlob, noticeFileBase } from '../notice-export';
@@ -55,6 +56,17 @@ function registerNoticePdfFonts() {
   reg('NoticeKannada', 'NotoSansKannada-Regular.ttf', 'NotoSansKannada-Bold.ttf');
   reg('NoticeMalayalam', 'NotoSansMalayalam-Regular.ttf', 'NotoSansMalayalam-Bold.ttf');
   reg('NoticeGurmukhi', 'NotoSansGurmukhi-Regular.ttf', 'NotoSansGurmukhi-Bold.ttf');
+  /* Phase 14 typography presets — same files as the web @font-face. */
+  reg('NoticeNotoSans', 'NotoSans-Regular.ttf', 'NotoSans-Bold.ttf');
+  reg('NoticeSourceSerif', 'SourceSerif4-Regular.ttf', 'SourceSerif4-Bold.ttf');
+  reg('NoticeDevaSerif', 'NotoSerifDevanagari-Regular.ttf', 'NotoSerifDevanagari-Bold.ttf');
+  reg('NoticeLiberation', 'LiberationSerif-Regular.ttf', 'LiberationSerif-Bold.ttf');
+  reg('NoticeTiroMr', 'TiroDevanagariMarathi-Regular.ttf', 'TiroDevanagariMarathi-Regular.ttf');
+  reg('NoticeMartel', 'Martel-Regular.ttf', 'Martel-Bold.ttf');
+  reg('NoticeHind', 'Hind-Regular.ttf', 'Hind-Bold.ttf', 'Hind-SemiBold.ttf');
+  reg('NoticeMukta', 'Mukta-Regular.ttf', 'Mukta-Bold.ttf', 'Mukta-SemiBold.ttf');
+  reg('NoticeBaloo', 'Baloo2-Regular.ttf', 'Baloo2-Bold.ttf', 'Baloo2-SemiBold.ttf');
+  reg('NoticeRajdhani', 'Rajdhani-Regular.ttf', 'Rajdhani-Bold.ttf', 'Rajdhani-SemiBold.ttf');
 }
 
 const SCRIPT_FONT: Record<string, string> = {
@@ -224,16 +236,29 @@ export function NoticePdfDocument({
     dateStr ? `${L.date}: ${dateStr}` : '',
   ].filter(Boolean).join('   ·   ');
   const lhContact = [lh?.phone, lh?.email, lh?.website].filter(Boolean).join('  ·  ');
+  const typo = resolveNoticeTypography(notice);
   const script = SCRIPT_FONT[text.lang];
+  const isDeva = text.lang === 'hi' || text.lang === 'mr';
+  /* Non-Devanagari scripts keep their Noto script font first in
+     every preset (no tofu); Latin/Devanagari use the preset pair. */
+  const headingFamily = (script && !isDeva
+    ? [script, ...typo.heading.pdfHeading]
+    : [...typo.heading.pdfHeading, 'NoticeDeva']) as unknown as string;
+  const bodyFamily = (script && !isDeva
+    ? [script, ...typo.preset.pdfBody]
+    : [...typo.preset.pdfBody, 'NoticeDeva']) as unknown as string;
+  const hw = typo.headingWeight >= 700 ? 700 : 600;
+  const bs = 12 * typo.scale; // body pt
+  const lhBody = typo.lineHeight;
   const kickerStyle = {
-    ...s.kicker, color: accent, ...(script ? { letterSpacing: 0 } : {}),
+    ...s.kicker, color: accent, fontFamily: headingFamily, fontWeight: hw,
+    ...(script ? { letterSpacing: 0 } : {}),
   };
   const headingStyle = {
-    ...s.headingCentred, color: accent, ...(script ? { letterSpacing: 0 } : {}),
+    ...s.headingCentred, color: accent, fontFamily: headingFamily, fontWeight: hw,
+    ...(script ? { letterSpacing: 0 } : {}),
   };
-  const fontFamily = (script
-    ? [script, 'NoticePoppins', 'NoticeDeva']
-    : ['NoticePoppins', 'NoticeDeva']) as unknown as string;
+  const fontFamily = bodyFamily;
   const blocks = isAdvisory
     ? numberedNoticeBlocks(text.body)
     : parseNoticeBlocks(text.body).map((block) => ({ block, number: null as number | null }));
@@ -242,7 +267,7 @@ export function NoticePdfDocument({
     <View style={align === 'center' ? { alignItems: 'center' } : { flex: 1 }}>
       {org ? (
         <Text style={{
-          ...s.lhOrg, textAlign: align,
+          ...s.lhOrg, textAlign: align, fontFamily: headingFamily, fontWeight: hw,
           color: style === 'bank-classic' || style === 'framed' ? accent : '#27303a',
         }}>
           {org}
@@ -288,7 +313,11 @@ export function NoticePdfDocument({
           {notice.issuing_authority}
         </Text>
       ) : null}
-      <Text style={centredHead ? s.titleCentred : s.title}>{text.title}</Text>
+      <Text style={{
+        ...(centredHead ? s.titleCentred : s.title),
+        fontFamily: headingFamily, fontWeight: hw,
+        fontSize: (centredHead ? 19 : 23) * typo.scale,
+      }}>{text.title}</Text>
       {text.subject ? (
         isPress || style === 'poster-card'
           ? (
@@ -341,26 +370,26 @@ export function NoticePdfDocument({
             {seg.text}
           </Text>
         ));
-        if (block.type === 'h2') return <Text key={i} style={s.h2}>{inner}</Text>;
-        if (block.type === 'h3') return <Text key={i} style={s.h3}>{inner}</Text>;
+        if (block.type === 'h2') return <Text key={i} style={{ ...s.h2, fontFamily: headingFamily, fontWeight: hw, fontSize: 15 * typo.scale }}>{inner}</Text>;
+        if (block.type === 'h3') return <Text key={i} style={{ ...s.h3, fontFamily: headingFamily, fontWeight: hw, fontSize: 13 * typo.scale }}>{inner}</Text>;
         if (block.type === 'li' || number !== null) {
           return (
             <View key={i} style={s.li}>
-              <Text style={{ ...s.liBullet, color: accent }}>
+              <Text style={{ ...s.liBullet, color: accent, fontSize: bs, lineHeight: lhBody }}>
                 {number !== null ? `${number}.` : '•'}
               </Text>
-              <Text style={s.liText}>{inner}</Text>
+              <Text style={{ ...s.liText, fontSize: bs, lineHeight: lhBody }}>{inner}</Text>
             </View>
           );
         }
-        return <Text key={i} style={s.p}>{inner}</Text>;
+        return <Text key={i} style={{ ...s.p, fontSize: bs, lineHeight: lhBody }}>{inner}</Text>;
       })}
       {notice.quote ? (
         <View style={{
           ...s.quote, borderLeft: `3.5pt solid ${accent}`,
           backgroundColor: accentTint(accent, 0.07),
         }}>
-          <Text style={s.quoteText}>“{notice.quote}”</Text>
+          <Text style={{ ...s.quoteText, fontSize: 12.5 * typo.scale, lineHeight: lhBody }}>“{notice.quote}”</Text>
           {notice.quote_by ? <Text style={s.quoteBy}>— {notice.quote_by}</Text> : null}
         </View>
       ) : null}
@@ -443,7 +472,10 @@ export function NoticePdfDocument({
         <View style={{ ...s.banner, backgroundColor: accent }}>
           {logo ? <View style={s.logoChip}>{logo}</View> : null}
           <View style={{ flex: 1 }}>
-            <Text style={{ ...s.bannerHeading, ...(script ? { letterSpacing: 0 } : {}) }}>
+            <Text style={{
+              ...s.bannerHeading, fontFamily: headingFamily, fontWeight: hw,
+              ...(script ? { letterSpacing: 0 } : {}),
+            }}>
               {heading}
             </Text>
             {(org || notice.category) ? (

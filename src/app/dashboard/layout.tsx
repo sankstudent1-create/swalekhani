@@ -470,6 +470,21 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
         <div className={styles.contentCol}>
           <div className={styles.contentTop}>
+            {/* Focus / Floating Dock: sidebar is hidden on desktop,
+                so nav opens as a drawer from this header menu. */}
+            <button
+              type="button"
+              className={styles.focusMenuBtn}
+              onClick={() => setNavOpen(true)}
+              aria-label="Open dashboard menu"
+              aria-expanded={navOpen}
+            >
+              <IconMenu size={20} />
+            </button>
+            <Link href="/dashboard" className={styles.focusBrand} aria-label="Swalekhani dashboard home">
+              <CdLogoMark size={34} />
+              <span>Swalekhani</span>
+            </Link>
             <form
               className={styles.searchPill}
               onSubmit={(e) => {
@@ -567,6 +582,39 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <main key={pathname} className={`${styles.mainInner} ${styles.pageIn}`}>{children}</main>
         </div>
       </div>
+
+      {/* Floating Dock type: desktop bottom dock (CSS shows it
+          only in dock layout ≥901px; phones keep bottom nav). */}
+      <nav className={styles.dockNav} aria-label="Dock navigation">
+        {visibleGroups
+          .flatMap((g) => g.items)
+          .filter((n) =>
+            ['/dashboard', '/dashboard/campaigns', '/tools/letterpad-generator',
+             '/dashboard/databases', '/dashboard/people', '/dashboard/analytics',
+             '/dashboard/plan', '/dashboard/support'].includes(n.href))
+          .map((n) => (
+            <Link
+              key={n.href}
+              href={n.href}
+              title={n.label}
+              className={
+                pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href + '/'))
+                  ? styles.dockActive
+                  : ''
+              }
+            >
+              <n.Icon size={21} />
+              <span>{n.label.replace('Create Campaign', 'Create').replace('Relationship Manager', 'People').replace('User Plan', 'Plan').replace('Data Support', 'Support').replace('Dashboard', 'Home')}</span>
+              {n.badge === 'support' && supportBadge > 0 && (
+                <span className={styles.navBadge}>{supportBadge}</span>
+              )}
+            </Link>
+          ))}
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
+          <IconMenu size={21} />
+          <span>More</span>
+        </button>
+      </nav>
 
       {/* Phone bottom navigation: the five jobs a user does daily,
           one thumb-tap away. Full menu stays in the drawer (More). */}

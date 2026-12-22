@@ -8,6 +8,10 @@
  * every type — only the shell changes:
  *   classic — left sidebar (design baseline)
  *   rail    — Command Hub: slim icon rail + command search hero
+ *   focus   — single centred column, nav via header menu
+ *   board   — work-board columns, compact sidebar
+ *   split   — list rail + detail pane
+ *   dock    — floating bottom dock, full-width content
  *
  * The removed Top Workspace value (`top`) migrates to Classic.
  *
@@ -17,7 +21,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type CdLayout = 'classic' | 'rail';
+export type CdLayout = 'classic' | 'rail' | 'focus' | 'board' | 'split' | 'dock';
 
 export const CD_LAYOUT_KEY = 'swalekhani-dashboard-layout';
 const CD_LAYOUT_EVENT = 'swalekhani-dashboard-layout-change';
@@ -26,11 +30,17 @@ const OLD_THEME_KEY = 'swalekhani-dashboard-theme';
 export const CD_LAYOUTS: { id: CdLayout; name: string; desc: string }[] = [
   { id: 'classic', name: 'Type 1 · Classic', desc: 'Left sidebar — the familiar dashboard' },
   { id: 'rail', name: 'Type 2 · Command Hub', desc: 'Slim icon rail, command search, dense cards' },
+  { id: 'focus', name: 'Type 3 · Focus', desc: 'Single centred column, today first, nav in header menu' },
+  { id: 'board', name: 'Type 4 · Work Board', desc: 'Board columns for work, compact sidebar' },
+  { id: 'split', name: 'Type 5 · Split Workspace', desc: 'List rail beside a calm detail pane' },
+  { id: 'dock', name: 'Type 6 · Floating Dock', desc: 'Bottom dock navigation, full-width content' },
 ];
 
 function normalizeCdLayout(v: string | null): CdLayout {
   // Removed Top Workspace (`top`) and any unknown value fall back to Classic.
-  return v === 'rail' ? 'rail' : 'classic';
+  return v === 'rail' || v === 'focus' || v === 'board' || v === 'split' || v === 'dock'
+    ? v
+    : 'classic';
 }
 
 export function readCdLayout(): CdLayout {
@@ -141,13 +151,60 @@ function Wireframe({ id, accent, soft, border }: { id: CdLayout; accent: string;
           </span>
         </>
       )}
+      {id === 'focus' && (
+        <span style={{ flex: 1, padding: '5px 12px', display: 'grid', gap: 4, alignContent: 'start' }}>
+          {bar({ height: 6, width: '75%', background: accent })}
+          {bar({ height: 4, width: '55%' })}
+          {bar({ height: 13 })}
+          {bar({ height: 9 })}
+        </span>
+      )}
+      {id === 'board' && (
+        <>
+          <span style={{ width: 12, background: soft, borderRight: `1px solid ${border}`, padding: 4, display: 'grid', gap: 3, alignContent: 'start' }}>
+            {bar({ height: 4, background: accent })}{bar({ height: 3 })}{bar({ height: 3 })}
+          </span>
+          <span style={{ flex: 1, padding: 4, display: 'flex', gap: 3 }}>
+            {[0, 1, 2].map((i) => (
+              <span key={i} style={{ flex: 1, display: 'grid', gap: 3, alignContent: 'start' }}>
+                {bar({ height: 4, background: i === 0 ? accent : soft })}
+                {bar({ height: 10 })}{bar({ height: 8 })}
+              </span>
+            ))}
+          </span>
+        </>
+      )}
+      {id === 'split' && (
+        <>
+          <span style={{ width: 20, background: soft, borderRight: `1px solid ${border}`, padding: 4, display: 'grid', gap: 3, alignContent: 'start' }}>
+            {bar({ height: 5, background: accent })}{bar({ height: 5 })}{bar({ height: 5 })}{bar({ height: 5 })}
+          </span>
+          <span style={{ flex: 1, padding: 5, display: 'grid', gap: 4, alignContent: 'start' }}>
+            {bar({ height: 5, width: '65%' })}{bar({ height: 14 })}{bar({ height: 4, width: '80%' })}
+          </span>
+        </>
+      )}
+      {id === 'dock' && (
+        <span style={{ flex: 1, padding: 5, display: 'grid', gap: 4, alignContent: 'start', position: 'relative' }}>
+          {bar({ height: 5, width: '60%' })}
+          <span style={{ display: 'flex', gap: 3 }}>{bar({ height: 11, flex: 1 })}{bar({ height: 11, flex: 1 })}</span>
+          <span style={{
+            position: 'absolute', left: '50%', transform: 'translateX(-50%)', bottom: 3,
+            display: 'flex', gap: 3, padding: '3px 6px', borderRadius: 99,
+            background: soft, border: `1px solid ${border}`,
+          }}>
+            {bar({ width: 5, height: 5, borderRadius: 2, background: accent })}
+            {bar({ width: 5, height: 5, borderRadius: 2 })}{bar({ width: 5, height: 5, borderRadius: 2 })}{bar({ width: 5, height: 5, borderRadius: 2 })}
+          </span>
+        </span>
+      )}
     </span>
   );
 }
 
 /**
  * Layout switcher: round header button opening a panel with the
- * two dashboard types and wireframe previews. One tap applies
+ * six dashboard types and wireframe previews. One tap applies
  * instantly. Self-contained inline styles so it works in both
  * dashboards without either stylesheet.
  */
@@ -209,7 +266,7 @@ export function LayoutSwitcher({ label = false }: { label?: boolean }) {
           aria-label="Choose dashboard layout type"
           style={{
             position: 'absolute', top: 'calc(100% + 10px)', right: 0, zIndex: 500,
-            width: 'min(330px, calc(100vw - 24px))', boxSizing: 'border-box',
+            width: 'min(330px, calc(100vw - 24px))', boxSizing: 'border-box', maxHeight: 'min(72dvh, 580px)', overflowY: 'auto',
             background: surface, color: text, border: `1px solid ${border}`,
             borderRadius: 20, padding: 10,
             boxShadow: '0 24px 60px rgba(15, 23, 42, .22)',

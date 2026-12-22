@@ -1217,6 +1217,73 @@ const STYLES = `
   /* Room for the layout switcher in the phone top bar. */
   .sa-mobilebar-section{display:none}
 }
+
+/* Types 3-6: Focus / Work Board / Split / Floating Dock */
+.sa-focus-menu,.sa-dock{display:none}
+@media (min-width:901px){
+  html[data-cd-layout="focus"] .sa-shell,
+  html[data-cd-layout="dock"] .sa-shell{grid-template-columns:minmax(0,1fr)}
+  html[data-cd-layout="focus"] .sa-side,
+  html[data-cd-layout="dock"] .sa-side{display:none}
+  html[data-cd-layout="focus"] .sa-side.open,
+  html[data-cd-layout="dock"] .sa-side.open{
+    display:flex;position:fixed;z-index:90;left:16px;top:16px;height:calc(100dvh - 32px);
+    width:min(308px,calc(100vw - 32px));border:1px solid var(--sa-border);
+    border-radius:24px;box-shadow:0 24px 60px rgba(15,23,42,.22)}
+  html[data-cd-layout="focus"] .sa-nav-backdrop,
+  html[data-cd-layout="dock"] .sa-nav-backdrop{
+    display:block;position:fixed;inset:0;z-index:80;border:none;cursor:pointer;
+    background:rgba(28,36,52,.38);backdrop-filter:blur(2px)}
+  html[data-cd-layout="focus"] .sa-drawer-close,
+  html[data-cd-layout="dock"] .sa-drawer-close{
+    display:grid;place-items:center;margin-left:auto;width:38px;height:38px;flex:none;
+    border-radius:50%;border:1px solid var(--sa-border);background:var(--sa-soft);
+    color:var(--sa-muted);cursor:pointer}
+  html[data-cd-layout="focus"] .sa-focus-menu,
+  html[data-cd-layout="dock"] .sa-focus-menu{
+    display:grid;place-items:center;width:44px;height:44px;flex:none;border-radius:50%;
+    border:1px solid var(--sa-border);background:var(--sa-surface);
+    color:var(--sa-muted);cursor:pointer}
+  /* Focus */
+  html[data-cd-layout="focus"] .sa-inner{max-width:900px}
+  html[data-cd-layout="focus"] .sa-head h1{font-size:40px;letter-spacing:-.025em}
+  html[data-cd-layout="focus"] .sa-card{border-radius:26px;padding:26px}
+  /* Work Board */
+  html[data-cd-layout="board"] .sa-shell{grid-template-columns:216px minmax(0,1fr)}
+  html[data-cd-layout="board"] .sa-side{padding:18px 12px 14px}
+  html[data-cd-layout="board"] .sa-brand{gap:8px;padding:2px 2px 14px}
+  html[data-cd-layout="board"] .sa-brand img{width:36px;height:36px}
+  html[data-cd-layout="board"] .sa-brand b{font-size:17px}
+  html[data-cd-layout="board"] .sa-nav{padding:8px 10px;border-radius:10px;font-size:13.5px}
+  html[data-cd-layout="board"] .sa-inner{max-width:1500px}
+  html[data-cd-layout="board"] .sa-main{background:var(--sa-soft)}
+  html[data-cd-layout="board"] .sa-card{border-radius:16px;border-top:4px solid var(--sa-border)}
+  html[data-cd-layout="board"] .sa-grid{gap:14px;align-items:start}
+  /* Split Workspace */
+  html[data-cd-layout="split"] .sa-shell{grid-template-columns:320px minmax(0,1fr)}
+  html[data-cd-layout="split"] .sa-side{background:var(--sa-soft);padding:24px 14px 18px}
+  html[data-cd-layout="split"] .sa-nav{border-radius:12px;padding:12px;border-bottom:1px solid var(--sa-border)}
+  html[data-cd-layout="split"] .sa-main{background:var(--sa-surface)}
+  html[data-cd-layout="split"] .sa-inner{max-width:1020px}
+  html[data-cd-layout="split"] .sa-card{border-radius:18px;box-shadow:none}
+  /* Floating Dock */
+  html[data-cd-layout="dock"] .sa-main{padding-bottom:130px}
+  html[data-cd-layout="dock"] .sa-inner{max-width:1420px}
+  html[data-cd-layout="dock"] .sa-dock{
+    display:flex;align-items:stretch;gap:4px;position:fixed;z-index:70;
+    left:50%;transform:translateX(-50%);bottom:calc(18px + env(safe-area-inset-bottom));
+    max-width:calc(100vw - 32px);overflow-x:auto;scrollbar-width:none;
+    padding:8px;border-radius:26px;border:1px solid var(--sa-border);
+    background:rgba(255,255,255,.92);backdrop-filter:blur(14px);
+    box-shadow:0 24px 60px rgba(15,23,42,.22)}
+  html[data-cd-layout="dock"] .sa-dock button{
+    display:flex;flex-direction:column;align-items:center;gap:3px;min-width:72px;
+    padding:9px 10px;border-radius:18px;border:none;background:transparent;
+    color:var(--sa-muted);cursor:pointer;font:inherit;font-size:11px;font-weight:750;
+    transition:all .15s ease}
+  html[data-cd-layout="dock"] .sa-dock button:hover{background:var(--sa-soft);color:var(--sa-text);transform:translateY(-2px)}
+  html[data-cd-layout="dock"] .sa-dock button.on{background:var(--sa-accent-soft);color:var(--sa-accent-ink)}
+}
 `;
 
 export default function SuperAdminPage() {
@@ -2897,6 +2964,10 @@ export default function SuperAdminPage() {
                 <p>{SECTION_META[section].desc}</p>
               </div>
               <div className="sa-head-tools">
+                <button type="button" className="sa-focus-menu" onClick={() => setNavOpen(true)}
+                  aria-label="Open Super Admin menu" aria-expanded={navOpen}>
+                  {I.menu}
+                </button>
                 {!globalSearchOpen ? (
                   <button type="button" className="sa-search-toggle"
                     aria-label="Open global search" aria-expanded={false}
@@ -6352,6 +6423,30 @@ export default function SuperAdminPage() {
           </div>
         </div>
       )}
+      {/* Floating Dock type: desktop bottom dock (CSS shows it
+          only in dock layout ≥901px). */}
+      <nav className="sa-dock" aria-label="Dock navigation">
+        {([
+          ['overview', 'Overview', I.home],
+          ['users', 'Users', I.users],
+          ['approvals', 'Approvals', I.badge],
+          ['reports', 'Reports', I.fileText],
+          ['revenue', 'Revenue', I.wallet],
+          ['audit', 'AI Audit', I.shieldStar],
+          ['marketing', 'Marketing', I.megaphone],
+          ['audience', 'Audience', I.megaphone],
+        ] as [Section, string, React.ReactNode][]).map(([key, label, ic]) => (
+          <button key={key} type="button" title={label}
+            className={section === key ? 'on' : ''}
+            aria-current={section === key ? 'page' : undefined}
+            onClick={() => setSection(key)}>
+            {ic}<span>{label}</span>
+          </button>
+        ))}
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
+          {I.menu}<span>More</span>
+        </button>
+      </nav>
       {toasts.length > 0 && (
         <div className="sa-toasts" role="status" aria-live="polite">
           {toasts.map((toast) => (

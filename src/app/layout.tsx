@@ -142,7 +142,7 @@ export default function RootLayout({
  cdLayout = 'classic';
  try { localStorage.setItem('swalekhani-dashboard-layout', cdLayout); } catch (e) {}
  }
- if (cdLayout === 'classic' || cdLayout === 'rail') {
+ if (cdLayout === 'classic' || cdLayout === 'rail' || cdLayout === 'focus' || cdLayout === 'board' || cdLayout === 'split' || cdLayout === 'dock') {
  document.documentElement.setAttribute('data-cd-layout', cdLayout);
  }
  } catch (e) {}

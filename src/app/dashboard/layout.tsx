@@ -25,6 +25,7 @@ import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
 import { ToastHost, toast } from './ui';
+import { ThemeInit, ThemePicker } from './theme';
 import {
   IconHome, IconPaperPlane, IconLayers, IconDatabase, IconMail, IconMagicPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
@@ -310,10 +311,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!allowed && pathname.startsWith('/dashboard')) router.replace('/dashboard');
   }, [member, pathname, isLogin, router]);
 
-  if (isLogin) return <div className={`${styles.shell} ${fontVars}`}>{children}</div>;
+  if (isLogin) return <div className={`${styles.shell} ${fontVars}`}><ThemeInit />{children}</div>;
   if (checking)
     return (
       <div className={`${styles.shell} ${fontVars}`} aria-busy="true" aria-label="Opening your dashboard">
+        <ThemeInit />
         <main className={styles.main}>
           <div className={styles.skeleton} style={{ height: 30, width: 'min(320px, 70%)', marginBottom: 12 }} />
           <div className={styles.skeleton} style={{ height: 16, width: 'min(460px, 90%)', marginBottom: 26 }} />
@@ -370,6 +372,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={`${styles.shell} ${fontVars}`}>
+      <ThemeInit />
       {/* Small-screen top bar: menu button + brand + account. The sidebar
           below becomes a slide-in drawer at the same breakpoint. */}
       <header className={styles.mobileBar}>
@@ -390,6 +393,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </span>
         </Link>
         <div className={styles.spacer} />
+        <ThemePicker />
         <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile">
           {(name || email || '?').charAt(0).toUpperCase()}
         </Link>
@@ -468,6 +472,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <kbd>⌘ K</kbd>
             </form>
             <div className={styles.spacer} />
+            <span className={styles.themePickerWrap}><ThemePicker /></span>
             <Link
               href="/dashboard/help"
               className={styles.topIconBtn}

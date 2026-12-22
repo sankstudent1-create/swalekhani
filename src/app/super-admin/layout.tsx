@@ -1,4 +1,5 @@
 import { Sora, Manrope } from 'next/font/google';
+import { ThemeInit } from '../dashboard/theme';
 
 /**
  * Super Admin fonts — same pairing as the Creative Director dashboard
@@ -21,5 +22,11 @@ const manrope = Manrope({
 });
 
 export default function SuperAdminLayout({ children }: { children: React.ReactNode }) {
-  return <div className={`${sora.variable} ${manrope.variable}`}>{children}</div>;
+  return (
+    <div className={`${sora.variable} ${manrope.variable}`}>
+      {/* Applies the saved dashboard theme (html[data-cd-theme]) on mount. */}
+      <ThemeInit />
+      {children}
+    </div>
+  );
 }

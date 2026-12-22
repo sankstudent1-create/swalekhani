@@ -32,6 +32,7 @@ import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 import type { ReportSection } from './report-pdf';
 import { EmailComposerModal } from './email-composer';
 import { MarketingSection, type MarketingUser } from './marketing';
+import { ThemePicker } from '../dashboard/theme';
 
 interface Row { [k: string]: unknown }
 interface Data {
@@ -1178,6 +1179,196 @@ const STYLES = `
   .sa-donut-wrap{justify-content:center}
   .sa-report-card .sa-btn{align-self:stretch;justify-content:center}
 }
+
+/* ── Dashboard themes (2026-12-22, branch redesign-themes) ─────────
+   Shared picker: src/app/dashboard/theme.tsx (ThemePicker in the
+   header tools, ThemeInit in layout.tsx). Choice lives on
+   html[data-cd-theme]; "current" has NO rules here, so the baseline
+   design is untouched until another theme is picked. All three
+   alternatives are calm light themes: they re-point the --sa-*
+   variables and override the hardcoded warm/orange treatments that
+   CSS can reach. Inline-style orange in JSX (stat icon tiles, chart
+   strokes, plan chips…) cannot be overridden from here. */
+/* Picker slot (all themes incl. current): last in .sa-head-tools and
+   pushed to the right edge, so when the tools row wraps on a phone
+   the picker's right-aligned 318px panel opens inside the viewport
+   instead of clipping off the left edge. */
+.sa-theme-slot{margin-left:auto;flex:none;display:flex}
+
+/* A · Apple-like — frosted sidebar, blue accent, grouped soft cards */
+html[data-cd-theme="apple"] .sa-root{
+  --sa-bg:#f5f5f7;--sa-surface:#ffffff;--sa-soft:#f2f2f5;
+  --sa-border:#e3e3e8;--sa-border-soft:#ececf0;
+  --sa-text:#1d1d1f;--sa-muted:#6e6e73;--sa-faint:#86868b;
+  --sa-accent:#0071e3;--sa-accent-deep:#0060c9;
+  --sa-accent-ink:#004a99;--sa-accent-soft:#e8f1fd;--sa-accent-ring:#b9d6f8;
+  --sa-hover:#ececf0;--sa-warm:#e8e8ed;--sa-table-head:#fbfbfd;
+  --sa-focus-ring:rgba(0,113,227,.18);
+  --sa-shadow-tint:rgba(0,113,227,.28);--sa-shadow-tint-soft:rgba(0,113,227,.14);
+  --sa-card-radius:22px;--sa-card-border:#ececf0;
+  --sa-card-shadow:0 8px 30px rgba(0,0,0,.06);
+  --sa-btn-radius:999px;--sa-nav-radius:12px;--sa-field-radius:12px;
+  --sa-group:#86868b;
+  --sa-side-bg:rgba(251,251,253,.72);--sa-side-filter:blur(18px) saturate(1.6);
+  background:var(--sa-bg);
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",system-ui,sans-serif}
+html[data-cd-theme="apple"] :is(.sa-root h1,.sa-root h2,.sa-root h3,.sa-brand b,.sa-num,.sa-stat-value,.sa-donut-centre b){
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif;
+  letter-spacing:-.03em;font-weight:700}
+html[data-cd-theme="apple"] .sa-wordmark{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI",system-ui,sans-serif!important;
+  letter-spacing:-.03em}
+html[data-cd-theme="apple"] .sa-head h1{font-size:36px;letter-spacing:-.035em}
+html[data-cd-theme="apple"] .sa-stat-value{font-variant-numeric:tabular-nums}
+@media (max-width:900px){html[data-cd-theme="apple"] .sa-head h1{font-size:28px}}
+@media (max-width:640px){html[data-cd-theme="apple"] .sa-head h1{font-size:26px}}
+
+/* B · Fintech organised — warm paper, sage & teal, structured data */
+html[data-cd-theme="fintech"] .sa-root{
+  --sa-bg:#f2efe6;--sa-surface:#fffdf8;--sa-soft:#ece7d8;
+  --sa-border:#ddd5c0;--sa-border-soft:#e6dec9;
+  --sa-text:#22302b;--sa-muted:#5c6b62;--sa-faint:#7e8c80;
+  --sa-accent:#0f766e;--sa-accent-deep:#115e59;
+  --sa-accent-ink:#115e59;--sa-accent-soft:#d9ece5;--sa-accent-ring:#a7d3c5;
+  --sa-hover:#e6eee0;--sa-warm:#e7dfcb;--sa-table-head:#e0ebdb;
+  --sa-focus-ring:rgba(15,118,110,.16);
+  --sa-shadow-tint:rgba(15,118,110,.25);--sa-shadow-tint-soft:rgba(15,118,110,.13);
+  --sa-card-radius:14px;--sa-card-border:#ddd5c0;
+  --sa-card-shadow:0 2px 10px rgba(34,48,43,.05);
+  --sa-btn-radius:12px;--sa-nav-radius:10px;--sa-field-radius:10px;
+  --sa-group:#6d7f6a;
+  --sa-side-bg:#f8f5ec;--sa-side-filter:none;
+  background:radial-gradient(900px 420px at 88% -10%,rgba(15,118,110,.06),transparent 60%),var(--sa-bg);
+  font-variant-numeric:tabular-nums}
+html[data-cd-theme="fintech"] .sa-table thead th{color:var(--sa-accent-ink)}
+
+/* C · Warm editorial — paper dots, serif headings, maroon & gold */
+html[data-cd-theme="editorial"] .sa-root{
+  --sa-bg:#faf3e7;--sa-surface:#fffdf7;--sa-soft:#f5ead6;
+  --sa-border:#e3d3b8;--sa-border-soft:#eee0c8;
+  --sa-text:#36281e;--sa-muted:#756355;--sa-faint:#9a8875;
+  --sa-accent:#8c3b2e;--sa-accent-deep:#74301f;
+  --sa-accent-ink:#74301f;--sa-accent-soft:#f3e2d3;--sa-accent-ring:#dfbfa8;
+  --sa-gold:#a97c2f;
+  --sa-hover:#f3e8d5;--sa-warm:#efe0c6;--sa-table-head:#f5ead6;
+  --sa-focus-ring:rgba(140,59,46,.16);
+  --sa-shadow-tint:rgba(140,59,46,.24);--sa-shadow-tint-soft:rgba(140,59,46,.12);
+  --sa-card-radius:10px;--sa-card-border:#e3d3b8;
+  --sa-card-shadow:0 1px 4px rgba(54,40,30,.05);
+  --sa-btn-radius:10px;--sa-nav-radius:10px;--sa-field-radius:10px;
+  --sa-group:#a97c2f;
+  --sa-side-bg:#fdf8ec;--sa-side-filter:none;
+  background-image:radial-gradient(circle,rgba(169,124,47,.15) 1px,transparent 1.15px);
+  background-size:22px 22px;background-color:var(--sa-bg)}
+html[data-cd-theme="editorial"] :is(.sa-root h1,.sa-root h2,.sa-root h3,.sa-brand b,.sa-num,.sa-stat-value,.sa-donut-centre b){
+  font-family:Georgia,"Times New Roman",Times,serif;letter-spacing:-.01em;font-weight:700}
+html[data-cd-theme="editorial"] .sa-wordmark{
+  font-family:Georgia,"Times New Roman",Times,serif!important;letter-spacing:-.01em}
+html[data-cd-theme="editorial"] .sa-head h1{font-size:34px}
+@media (max-width:900px){html[data-cd-theme="editorial"] .sa-head h1{font-size:27px}}
+@media (max-width:640px){html[data-cd-theme="editorial"] .sa-head h1{font-size:25px}}
+html[data-cd-theme="editorial"] .sa-group{letter-spacing:.2em}
+html[data-cd-theme="editorial"] .sa-wordmark-pill{border-color:#c9a45c}
+html[data-cd-theme="editorial"] .sa-sec-label::after{border-top-color:#d9bc8a}
+html[data-cd-theme="editorial"] .sa-table thead th{box-shadow:inset 0 -2px 0 #d9bc8a}
+html[data-cd-theme="editorial"] :is(.sa-drawer,.sa-convo){
+  background-image:radial-gradient(circle,rgba(169,124,47,.13) 1px,transparent 1.15px);
+  background-size:22px 22px}
+
+/* Shared treatments for the three alternative themes. Selectors are
+   keyed off the html attribute, so they outrank the base rules and
+   the small-screen media queries above without !important. */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-root ::selection{
+  background:var(--sa-accent-soft)}
+/* Sidebar / phone top bar (also the slide-in drawer at ≤900px) */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-side,.sa-mobilebar){
+  background:var(--sa-side-bg);
+  backdrop-filter:var(--sa-side-filter);-webkit-backdrop-filter:var(--sa-side-filter)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-brand img,.sa-mobilebar img,.sa-hero img){
+  background:var(--sa-surface);border-color:var(--sa-accent-ring);
+  box-shadow:0 6px 16px var(--sa-shadow-tint-soft)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-group{
+  color:var(--sa-group)}
+/* Nav: soft active pill, never a full-accent gradient block */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-nav,.sa-side-foot a,.sa-chip,.sa-tool-btn){
+  color:var(--sa-muted)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-nav{
+  border-radius:var(--sa-nav-radius)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-nav:hover,.sa-side-foot a:hover,.sa-menu-btn:active){
+  background:var(--sa-hover);color:var(--sa-text)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-nav.on{
+  background:var(--sa-accent-soft);color:var(--sa-accent-ink);box-shadow:none}
+html[data-cd-theme="fintech"] .sa-nav.on{box-shadow:inset 3px 0 0 var(--sa-accent)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-nav.on .sa-badge{
+  background:var(--sa-accent);color:#fff}
+/* Buttons: solid accent, themed radius, tinted shadow */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-btn{
+  border-radius:var(--sa-btn-radius)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-btn-primary{
+  background:var(--sa-accent);color:#fff;box-shadow:0 8px 20px var(--sa-shadow-tint)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-btn-primary:hover{
+  background:var(--sa-accent-deep);box-shadow:0 12px 26px var(--sa-shadow-tint)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-btn-outline:hover,.sa-search-toggle:hover,.sa-search-toggle.on,.sa-cal2-day.sel){
+  background:var(--sa-accent-soft)}
+/* Cards and card-like surfaces */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-card,.sa-log-list,.sa-tabs,.sa-user-card,.sa-sub-card,.sa-report-card,.sa-drawer-sec,.sa-hero,.sa-modal-card){
+  background:var(--sa-surface);border:1px solid var(--sa-card-border);
+  border-radius:var(--sa-card-radius);box-shadow:var(--sa-card-shadow)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-lift:hover,.sa-user-card:hover,.sa-sub-card:hover,.sa-report-card:hover){
+  border-color:var(--sa-accent-ring)}
+/* Warm-gradient panels → accent-soft tint */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-drawer-head,.sa-hero,.sa-report-card.featured,.sa-ai-box,.sa-aud-banner.newsletter,.sa-bulkbar){
+  background:linear-gradient(135deg,var(--sa-accent-soft),var(--sa-surface) 78%)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-bulkbar{
+  box-shadow:0 12px 28px var(--sa-shadow-tint-soft)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-bulkbar .sa-bulk-count,.sa-bubble.admin){
+  background:var(--sa-accent)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-avatar{
+  background:var(--sa-accent-soft);color:var(--sa-accent-ink);border-color:var(--sa-accent-ring)}
+/* Chips, tabs, open links */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-chip.on{
+  background:var(--sa-accent-soft);border-color:var(--sa-accent-ring);color:var(--sa-accent-ink)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-tab .sa-tab-ic{
+  background:var(--sa-warm)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-tab.on{
+  background:var(--sa-accent-soft);color:var(--sa-accent-ink);
+  box-shadow:inset 0 0 0 1px var(--sa-accent-ring)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-tab.on .sa-tab-ic{
+  background:var(--sa-surface);color:var(--sa-accent-ink);
+  box-shadow:inset 0 0 0 1px var(--sa-accent-ring)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-open{
+  color:var(--sa-accent-ink);background:var(--sa-accent-soft)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-open:hover{
+  background:var(--sa-accent-ring)}
+/* Fields and focus rings */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-search,.sa-input,.sa-textarea,.sa-select){
+  border-radius:var(--sa-field-radius)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-search:focus-within,.sa-input:focus,.sa-textarea:focus,.sa-reply:focus-within){
+  border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px var(--sa-focus-ring)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-search:focus-within{
+  color:var(--sa-accent)}
+/* Tables and row hovers */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-table thead th{
+  background:var(--sa-table-head)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-table tbody tr:hover,.sa-page-row:hover,.sa-log-row:hover,.sa-gresults button:hover,.sa-tab:hover){
+  background:var(--sa-hover)}
+/* Tracks, progress, neutral fills */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) :is(.sa-progress,.sa-bar-track,.sa-risk-meter,.sa-pill.neutral,.sa-user-stats div,.sa-toolbar){
+  background:var(--sa-warm)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-progress>span{
+  background:var(--sa-accent)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-logs{
+  background:var(--sa-surface)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-quick .sa-quick-go{
+  color:var(--sa-faint)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-quick:hover .sa-quick-go{
+  color:var(--sa-accent)}
+/* Toasts stay light in every theme */
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-toast{
+  background:var(--sa-surface);color:var(--sa-text);
+  border:1px solid var(--sa-border);box-shadow:0 16px 40px rgba(15,23,42,.16)}
+html:is([data-cd-theme="apple"],[data-cd-theme="fintech"],[data-cd-theme="editorial"]) .sa-toast.err{
+  background:var(--sa-danger-bg);color:var(--sa-danger-ink);border-color:#fecaca}
 `;
 
 export default function SuperAdminPage() {
@@ -2935,6 +3126,13 @@ export default function SuperAdminPage() {
                   <span className={refreshing ? 'sa-spin' : ''} style={{ display: 'inline-flex' }}>{I.refresh}</span>
                   Refresh
                 </button>
+                {/* Last in the tools row + margin-left:auto (.sa-theme-slot):
+                    stays at the right edge even when the row wraps on a
+                    phone, so the picker's right-aligned panel (318px)
+                    always opens inside the viewport. */}
+                <div className="sa-theme-slot">
+                  <ThemePicker />
+                </div>
               </div>
             </header>
 

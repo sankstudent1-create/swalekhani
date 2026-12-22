@@ -2,6 +2,7 @@
  *  sender address, and record the result on the credential. */
 import { requireDashboardUser, makeTransporter, apiError, serviceClient, type SmtpRow } from '@/lib/dashboard/server';
 import { assertSmtpHost } from '@/lib/security/ssrf';
+import { brandedEmailHtml, emailButton, emailParagraphs } from '@/lib/email-design';
 
 export const maxDuration = 60;
 
@@ -29,7 +30,20 @@ export async function POST(req: Request) {
         subject: 'Swalekhani Creative Director — SMTP test successful',
         text:
           'Namaskar,\n\nYour SMTP credential works. Campaign letters can now be emailed ' +
-          'directly from your Swalekhani Creative Director dashboard.\n\n— Swalekhani by SWInfoSystems',
+          'directly from your Swalekhani Creative Director dashboard.\n\n' +
+          'Open Create Campaign: https://swalekhani.swinfosystems.tech/dashboard/campaigns\n\n' +
+          'Swalekhani — Letters that get answers.\nSwinfosystems LLP',
+        html: brandedEmailHtml({
+          subject: 'SMTP test successful',
+          preheader: 'Your SMTP credential works — campaign letters can now be emailed from your dashboard.',
+          innerHtml:
+            emailParagraphs(
+              'Namaskar,\n\nYour SMTP credential works. Campaign letters can now be emailed ' +
+                'directly from your Swalekhani Creative Director dashboard.',
+            ) +
+            emailButton('Open Create Campaign', 'https://swalekhani.swinfosystems.tech/dashboard/campaigns'),
+          reasonHtml: 'You are getting this because you tested an SMTP credential in your Swalekhani dashboard.',
+        }),
       });
       await supabase
         .from('cd_smtp_credentials')

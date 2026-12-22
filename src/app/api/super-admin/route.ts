@@ -26,6 +26,14 @@ import {
 import { pushConfigStatus, sendPush } from '@/lib/push-send';
 import { assertSmtpHost } from '@/lib/security/ssrf';
 import { parsePlanRequest, PLAN_RANK } from '@/lib/dashboard/plan-request';
+import {
+  brandedEmailHtml,
+  emailButton,
+  emailParagraphs,
+  emailStatusPill,
+  escEmailAttr,
+  EMAIL,
+} from '@/lib/email-design';
 
 export const dynamic = 'force-dynamic';
 
@@ -432,25 +440,24 @@ async function setTicketStatus(
         const to = authUser?.user?.email || '';
         if (to && isValidEmail(to)) {
           await assertSmtpHost(smtp.host, smtp.port);
-          const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
           const subjectLine = String(before.subject || 'your request');
           await createNewsletterTransport(smtp).sendMail({
             from: smtp.from,
             to,
             subject: `Swalekhani: ${status} — ${subjectLine}`.slice(0, 200),
             text: `${lines[status]}\n\nOpen your dashboard to reply: https://swalekhani.swinfosystems.tech/dashboard/support\n\nSwalekhani — Letters that get answers.\nSwinfosystems LLP`,
-            html:
-              `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-              `<div style="background:#faf8f3;padding:28px 14px"><div style="font-family:Poppins,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">` +
-              `<div style="text-align:center"><img src="https://swalekhani.swinfosystems.tech/dashboard-logo.png" alt="Swalekhani" width="64" height="64" style="max-width:100%;object-fit:contain">` +
-              `<div style="font-weight:bold;font-size:20px;color:#7c2d12;margin-top:6px">Swalekhani</div>` +
-              `<div style="color:#57534e;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase">Letters that get answers</div></div>` +
-              `<div style="border-top:2.2px solid #ea580c;margin-top:14px"></div>` +
-              `<div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>` +
-              `<p style="margin:0 0 14px">${esc(lines[status])}</p>` +
-              `<p style="margin:0 0 14px"><a href="https://swalekhani.swinfosystems.tech/dashboard/support" style="color:#ea580c;font-weight:bold">Open Support in your dashboard to reply</a></p>` +
-              `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">Swalekhani — Letters that get answers.<br>Swinfosystems LLP</div>` +
-              `</div></div>`,
+            html: brandedEmailHtml({
+              subject: subjectLine,
+              preheader: lines[status],
+              pillHtml: emailStatusPill(
+                status,
+                status === 'approved' ? 'good' : status === 'rejected' ? 'bad' : 'neutral',
+              ),
+              innerHtml:
+                emailParagraphs(lines[status]) +
+                emailButton('Open Support to reply', 'https://swalekhani.swinfosystems.tech/dashboard/support'),
+              reasonHtml: 'You are getting this because you raised a request in your Swalekhani dashboard.',
+            }),
           });
         }
       }
@@ -478,19 +485,19 @@ function emailInline(escaped: string): string {
     .replace(/\[\[([^\]]+)\]\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
       const href = safeEmailUrl(url.replace(/&amp;/g, '&'));
       return href
-        ? `<a href="${escEmail(href)}" style="display:inline-block;background:#ea580c;color:#ffffff;font-weight:bold;text-decoration:none;padding:11px 22px;border-radius:999px">${label}</a>`
+        ? `<a href="${escEmail(href)}" style="display:inline-block;background:#bc4309;color:#ffffff;font-weight:bold;text-decoration:none;padding:13px 30px;border-radius:999px">${label}</a>`
         : label;
     })
     .replace(/!\[([^\]]*)\]\(([^)\s]+)\)/g, (_m, alt: string, url: string) => {
       const src = safeEmailUrl(url.replace(/&amp;/g, '&'), true);
       return src
-        ? `<img src="${escEmail(src)}" alt="${alt}" style="max-width:100%;height:auto;border-radius:8px">`
+        ? `<img src="${escEmail(src)}" alt="${alt}" style="max-width:100%;height:auto;border-radius:12px">`
         : alt;
     })
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_m, label: string, url: string) => {
       const href = safeEmailUrl(url.replace(/&amp;/g, '&'));
       return href
-        ? `<a href="${escEmail(href)}" style="color:#ea580c;font-weight:bold">${label}</a>`
+        ? `<a href="${escEmail(href)}" style="color:#bc4309;font-weight:bold">${label}</a>`
         : label;
     })
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
@@ -515,10 +522,10 @@ function markdownEmailHtml(md: string): string {
     if (!line) { flushPara(); flushList(); continue; }
     if (/^-{3,}$/.test(line)) {
       flushPara(); flushList();
-      out.push('<hr style="border:none;border-top:1px solid #e9e1d2;margin:20px 0">');
+      out.push('<hr style="border:none;border-top:1px solid #e7d9bf;margin:22px 0">');
     } else if (/^#{1,3}\s+/.test(line)) {
       flushPara(); flushList();
-      out.push(`<h2 style="font-size:18px;margin:20px 0 10px;color:#7c2d12">${emailInline(escEmail(line.replace(/^#{1,3}\s+/, '')))}</h2>`);
+      out.push(`<h2 style="font-family:Georgia,'Times New Roman',serif;font-size:20px;line-height:1.35;margin:24px 0 10px;color:#2b2118">${emailInline(escEmail(line.replace(/^#{1,3}\s+/, '')))}</h2>`);
     } else if (/^[-*]\s+/.test(line)) {
       flushPara();
       list.push(line.replace(/^[-*]\s+/, ''));
@@ -568,18 +575,18 @@ function sanitizeEmailHtml(html: string): string {
     };
     if (tag === 'a') {
       const href = safeEmailUrl(attr('href'));
-      return href ? `<a href="${escEmail(href)}" style="color:#ea580c;font-weight:bold">` : '<a>';
+      return href ? `<a href="${escEmail(href)}" style="color:#bc4309;font-weight:bold">` : '<a>';
     }
     if (tag === 'img') {
       const src = safeEmailUrl(attr('src'), true);
       return src
-        ? `<img src="${escEmail(src)}" alt="${escEmail(attr('alt').slice(0, 200))}" style="max-width:100%;height:auto;border-radius:8px">`
+        ? `<img src="${escEmail(src)}" alt="${escEmail(attr('alt').slice(0, 200))}" style="max-width:100%;height:auto;border-radius:12px">`
         : '';
     }
     if (tag === 'p') return '<p style="margin:0 0 14px">';
     if (tag === 'h2' || tag === 'h3' || tag === 'h4')
-      return `<${tag} style="margin:20px 0 10px;color:#7c2d12">`;
-    if (tag === 'hr') return '<hr style="border:none;border-top:1px solid #e9e1d2;margin:20px 0">';
+      return `<${tag} style="font-family:Georgia,'Times New Roman',serif;margin:24px 0 10px;color:#2b2118">`;
+    if (tag === 'hr') return '<hr style="border:none;border-top:1px solid #e7d9bf;margin:22px 0">';
     return `<${tag}>`;
   }).join('');
 }
@@ -595,33 +602,20 @@ function htmlEmailText(html: string): string {
     .replace(/\n{3,}/g, '\n\n').trim();
 }
 
-/** Branded shell (cream/orange, logo) around maker HTML — mirrors
-    newsletterHtml in lib/newsletter-sender, which only takes text. */
+/** Branded shell around maker HTML — shared email design system
+    (lib/email-design), same sheet as newsletterHtml. */
 function brandedMakerHtml(subject: string, innerHtml: string, unsubscribeUrl: string, footerKind: 'newsletter' | 'direct' | 'marketing' = 'newsletter'): string {
-  return `<meta name="viewport" content="width=device-width,initial-scale=1">` +
-    `<style>@media only screen and (max-width:600px){.sw-news{padding:22px 18px !important}img{max-width:100% !important;height:auto}}</style>` +
-    `<div style="background:#faf8f3;padding:28px 14px">` +
-    `<div class="sw-news" style="font-family:Poppins,'Segoe UI',system-ui,sans-serif;font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">` +
-    `<div style="text-align:center"><img src="https://swalekhani.swinfosystems.tech/dashboard-logo.png" alt="Swalekhani" width="64" height="64" style="max-width:100%;object-fit:contain">` +
-    `<div style="font-weight:bold;font-size:20px;color:#7c2d12;margin-top:6px">Swalekhani</div>` +
-    `<div style="color:#57534e;font-size:12.5px;letter-spacing:.14em;text-transform:uppercase">Letters that get answers</div></div>` +
-    `<div style="border-top:2.2px solid #ea580c;margin-top:14px"></div>` +
-    `<div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>` +
-    `<h1 style="font-size:19px;margin:0 0 16px">${escEmail(subject.trim())}</h1>` +
-    innerHtml +
-    `<div style="margin-top:36px;padding-top:12px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11.5px">` +
-    `Swalekhani — Letters that get answers.<br>` +
-    (footerKind === 'direct'
-      ? `You are getting this because you have a Swalekhani account.<br>`
+  const reasonHtml =
+    footerKind === 'direct'
+      ? 'You are getting this because you have a Swalekhani account.'
       : footerKind === 'marketing'
-        ? `You are getting this because you have a Swalekhani account. ` +
+        ? 'You are getting this because you have a Swalekhani account.<br>' +
           (unsubscribeUrl
-            ? `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>`
-            : `Reply STOP or write to advsanket01@gmail.com to stop marketing emails.<br>`)
-        : `You are getting this because you asked for one short email a month from Swalekhani.<br>` +
-          `<a href="${escEmail(unsubscribeUrl)}" style="color:#ea580c">Unsubscribe in one click</a><br>`) +
-    `Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.</div>` +
-    `</div></div>`;
+            ? `<a href="${escEmailAttr(unsubscribeUrl)}" style="color:${EMAIL.accent}">Unsubscribe in one click</a>`
+            : 'Reply STOP or write to advsanket01@gmail.com to stop marketing emails.')
+        : 'You are getting this because you asked for one short email a month from Swalekhani.<br>' +
+          `<a href="${escEmailAttr(unsubscribeUrl)}" style="color:${EMAIL.accent}">Unsubscribe in one click</a>`;
+  return brandedEmailHtml({ subject: subject.trim(), innerHtml, reasonHtml });
 }
 
 /* ── AI email draft (Groq, same pattern as generate-letter) ─────── */

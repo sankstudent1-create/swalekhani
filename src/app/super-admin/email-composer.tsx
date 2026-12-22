@@ -61,18 +61,18 @@ function emailInlineNodes(text: string, keyPrefix: string): ReactNode[] {
     if (m[1] !== undefined) {
       const href = safe(m[2]);
       out.push(href
-        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-btn">{m[1]}</a>
+        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-btn" style={{ background: '#bc4309', padding: '13px 30px', borderRadius: 999 }}>{m[1]}</a>
         : <span key={key}>{m[1]}</span>);
     } else if (m[3] !== undefined) {
       const src = /^https?:\/\//i.test(m[4]) ? m[4] : '';
       out.push(src
         // eslint-disable-next-line @next/next/no-img-element
-        ? <img key={key} src={src} alt={m[3]} className="sa-email-img" />
+        ? <img key={key} src={src} alt={m[3]} className="sa-email-img" style={{ borderRadius: 12 }} />
         : <span key={key}>{m[3]}</span>);
     } else if (m[5] !== undefined) {
       const href = safe(m[6]);
       out.push(href
-        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-link">{m[5]}</a>
+        ? <a key={key} href={href} target="_blank" rel="noreferrer" className="sa-email-link" style={{ color: '#bc4309' }}>{m[5]}</a>
         : <span key={key}>{m[5]}</span>);
     } else if (m[7] !== undefined) {
       out.push(<strong key={key}>{m[7]}</strong>);
@@ -119,11 +119,11 @@ export function EmailPreviewBody({ body }: { body: string }) {
     if (!line) { flushPara(); flushList(); continue; }
     if (/^-{3,}$/.test(line)) {
       flushPara(); flushList();
-      blocks.push(<hr key={`h${blocks.length}`} className="sa-email-hr" />);
+      blocks.push(<hr key={`h${blocks.length}`} className="sa-email-hr" style={{ borderTop: '1px solid #e7d9bf', margin: '22px 0' }} />);
     } else if (/^#{1,3}\s+/.test(line)) {
       flushPara(); flushList();
       blocks.push(
-        <h4 key={`h${blocks.length}`} className="sa-email-h">
+        <h4 key={`h${blocks.length}`} className="sa-email-h" style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 20, color: '#2b2118', margin: '24px 0 10px' }}>
           {emailInlineNodes(line.replace(/^#{1,3}\s+/, ''), `h${blocks.length}`)}
         </h4>
       );
@@ -161,28 +161,35 @@ export interface BrandedEmailPreviewProps {
 }
 
 export function BrandedEmailPreview({ subject, body, footerNote }: BrandedEmailPreviewProps) {
+  // Inline styles mirror lib/email-design (the sent-email system):
+  // cream page, white sheet, Georgia wordmark/heading, one deep-
+  // saffron accent, hairline rule with diamond. Keep in sync.
   return (
-    <div className="sa-email-preview" aria-label="Email preview">
-      <div className="sa-email-sheet">
-        <div className="sa-email-brand">
+    <div className="sa-email-preview" aria-label="Email preview" style={{ background: '#f4eee1', borderRadius: 18, padding: '22px 14px' }}>
+      <div className="sa-email-sheet" style={{ background: '#fffdf8', border: '1px solid #e7d9bf', borderRadius: 18, padding: '34px 36px', color: '#3f362c', fontSize: 15.5, lineHeight: 1.68 }}>
+        <div className="sa-email-brand" style={{ textAlign: 'center' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={56} height={56} />
-          <b>Swalekhani</b>
-          <span>Letters that get answers</span>
+          <img src="/dashboard-logo.png" alt="Swalekhani" width={58} height={58} style={{ border: 'none', background: 'transparent', objectFit: 'contain' }} />
+          <b style={{ display: 'block', fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 27, color: '#2b2118', marginTop: 10 }}>Swalekhani</b>
+          <span style={{ display: 'block', color: '#7c6f60', fontSize: 10.5, letterSpacing: '.32em', textTransform: 'uppercase', marginTop: 5 }}>Letters that get answers</span>
         </div>
-        <div className="sa-email-rule" />
-        <div className="sa-email-rule2" />
-        <h3 className="sa-email-subject" style={{ fontFamily: FONT_HEAD }}>
+        <div aria-hidden="true" style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '22px 0' }}>
+          <span style={{ flex: 1, borderTop: '1px solid #e7d9bf' }} />
+          <span style={{ color: '#b98a2f', fontSize: 9 }}>◆</span>
+          <span style={{ flex: 1, borderTop: '1px solid #e7d9bf' }} />
+        </div>
+        <h3 className="sa-email-subject" style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 25, lineHeight: 1.3, color: '#2b2118', margin: '0 0 16px' }}>
           {subject.trim() || 'Your subject line'}
         </h3>
         <EmailPreviewBody body={body} />
         {footerNote === undefined ? (
-          <div className="sa-email-foot">
-            Swalekhani — Letters that get answers.<br />
-            Questions? Write to advsanket01@gmail.com — Swinfosystems LLP.
+          <div className="sa-email-foot" style={{ borderTop: '1px solid #e7d9bf', color: '#7c6f60', fontSize: 12, lineHeight: 1.75 }}>
+            <b style={{ fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 14, color: '#2b2118' }}>Swalekhani</b> · Letters that get answers<br />
+            Questions? Write to advsanket01@gmail.com · swalekhani.swinfosystems.tech<br />
+            Swinfosystems LLP
           </div>
         ) : footerNote ? (
-          <div className="sa-email-foot" style={{ whiteSpace: 'pre-line' }}>{footerNote}</div>
+          <div className="sa-email-foot" style={{ whiteSpace: 'pre-line', borderTop: '1px solid #e7d9bf', color: '#7c6f60', fontSize: 12, lineHeight: 1.75 }}>{footerNote}</div>
         ) : null}
       </div>
     </div>

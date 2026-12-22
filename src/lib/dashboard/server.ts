@@ -11,6 +11,7 @@ import nodemailer from 'nodemailer';
 import { sanitizeLetterHtml } from '@/lib/security/sanitize-html';
 import { getSupabaseServer } from '@/lib/supabase-server';
 import { CD_PLANS, type CdPlan } from './client';
+import { emailDocument, EMAIL } from '@/lib/email-design';
 
 export async function requireDashboardUser(req: Request): Promise<{
   supabase: SupabaseClient;
@@ -187,13 +188,13 @@ export function letterHtml(
   const dateStr = new Date().toLocaleDateString('en-IN', {
     day: 'numeric', month: 'long', year: 'numeric',
   });
-  const metaHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:13px;color:#44403c;margin-bottom:16px"><tr><td>${meta?.outwardNo ? `${L.outward}: ${escHtml(meta.outwardNo)}` : ''}</td><td align="right" style="text-align:right">${L.date}: ${dateStr}</td></tr></table>${
+  const metaHtml = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="font-size:12.5px;color:#7c6f60;margin-bottom:18px"><tr><td>${meta?.outwardNo ? `${L.outward}: ${escHtml(meta.outwardNo)}` : ''}</td><td align="right" style="text-align:right">${L.date}: ${dateStr}</td></tr></table>${
     meta?.toName || meta?.toAddress
       ? `<div style="margin-bottom:14px"><div>${L.to}</div>${meta.toName ? `<div style="font-weight:bold">${escHtml(meta.toName)}</div>` : ''}${meta.toAddress ? `<div>${escHtml(meta.toAddress)}</div>` : ''}</div>`
       : ''
   }`;
   const subjectHtml = subject
-    ? `<p style="font-weight:bold;font-size:15px;margin:0 0 16px;text-decoration:underline;text-decoration-color:#fdba74">${L.subject}: ${escHtml(subject)}</p>`
+    ? `<p class="sw-ink" style="font-weight:bold;font-size:15.5px;color:#2b2118;margin:0 0 18px;text-decoration:underline;text-decoration-color:#d9a05b;text-underline-offset:4px">${L.subject}: ${escHtml(subject)}</p>`
     : '';
   const contact = profile
     ? [profile.address, profile.phone, profile.email].filter(Boolean).join(' · ')
@@ -201,15 +202,15 @@ export function letterHtml(
   const manualHeader = profile
     ? profile.header_layout && profile.header_layout !== 'stacked'
       ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr>${profile.header_layout === 'logo-right-data-left' ? '' : `<td valign="middle" style="padding-right:16px">${profile.header_layout !== 'data-only' && safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain">` : ''}</td>`}<td valign="middle" style="text-align:${profile.header_layout === 'logo-left-data-centre' ? 'center' : profile.header_layout === 'logo-left-data-right' ? 'right' : 'left'}">
-            ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
-            ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
-            ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
+            ${profile.organisation ? `<div style="font-family:Georgia,'Times New Roman',serif;font-weight:bold;font-size:21px;letter-spacing:.02em;color:#2b2118">${escHtml(profile.organisation)}</div>` : ''}
+            ${profile.header_text ? `<div style="color:#7c6f60;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
+            ${contact ? `<div style="color:#7c6f60;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
           </td>${profile.header_layout === 'logo-right-data-left' ? `<td valign="middle" align="right" style="padding-left:16px">${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain">` : ''}</td>` : ''}</tr></table>`
       : `<div style="text-align:${profile.logo_position === 'left' ? 'left' : profile.logo_position === 'right' ? 'right' : 'center'}">
         ${safeImgSrc(profile.logo_url) ? `<img src="${safeImgSrc(profile.logo_url)}" alt="" style="height:${profile.logo_size === 'small' ? 38 : profile.logo_size === 'large' ? 80 : 56}px;max-width:100%;object-fit:contain;margin-bottom:6px">` : ''}
-        ${profile.organisation ? `<div style="font-weight:bold;font-size:20px;letter-spacing:.4px;color:#7c2d12">${escHtml(profile.organisation)}</div>` : ''}
-        ${profile.header_text ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
-        ${contact ? `<div style="color:#57534e;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
+        ${profile.organisation ? `<div style="font-family:Georgia,'Times New Roman',serif;font-weight:bold;font-size:21px;letter-spacing:.02em;color:#2b2118">${escHtml(profile.organisation)}</div>` : ''}
+        ${profile.header_text ? `<div style="color:#7c6f60;font-size:12.5px;margin-top:2px">${escHtml(profile.header_text)}</div>` : ''}
+        ${contact ? `<div style="color:#7c6f60;font-size:12.5px;margin-top:2px">${escHtml(contact)}</div>` : ''}
       </div>`
     : '';
   const header = profile
@@ -220,8 +221,8 @@ export function letterHtml(
             ? cleanLetterHtmlServer(profile.header_html)
             : manualHeader
       }
-      <div style="border-top:2.2px solid #ea580c;margin-top:12px"></div>
-      <div style="border-top:.7px solid #fdba74;margin-top:2.5px;margin-bottom:18px"></div>`
+      <div style="border-top:2px solid #bc4309;margin-top:14px"></div>
+      <div style="border-top:1px solid #e7d9bf;margin-top:3px;margin-bottom:20px"></div>`
     : '';
   const sign = safeImgSrc(profile?.signature_url)
     ? `<img src="${safeImgSrc(profile?.signature_url)}" alt="" style="height:52px;max-width:100%;object-fit:contain;display:block;margin:8px auto 2px">`
@@ -232,7 +233,7 @@ export function letterHtml(
       : profile?.footer_mode === 'html' && profile.footer_html
         ? `<div style="margin-top:40px">${cleanLetterHtmlServer(profile.footer_html)}</div>`
         : profile?.footer_text
-          ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7e5e4;text-align:center;color:#78716c;font-size:11px">${escHtml(profile.footer_text)}</div>`
+          ? `<div style="margin-top:40px;padding-top:8px;border-top:1px solid #e7d9bf;text-align:center;color:#7c6f60;font-size:11.5px">${escHtml(profile.footer_text)}</div>`
           : '';
   // Closing block (batch B): right side of the letter, lines
   // centre-aligned inside the block's own 45% width — same as the
@@ -272,7 +273,17 @@ export function letterHtml(
     meta?.lang === 'hi' || meta?.lang === 'mr'
       ? "'Poppins','Noto Sans Devanagari',sans-serif"
       : "Georgia,'Times New Roman',serif";
-  return `<meta name="viewport" content="width=device-width,initial-scale=1"><style>@media only screen and (max-width:600px){.sw-letter{padding:22px 18px !important}.sw-wrap{padding:14px 6px !important}img{max-width:100% !important;height:auto}}</style><div class="sw-wrap" style="background:#faf8f3;padding:28px 14px"><div class="sw-letter" style="font-family:${fontStack};font-size:15px;line-height:1.68;color:#1c1917;max-width:640px;margin:0 auto;background:#ffffff;padding:34px 36px;border:1px solid #e9e1d2;border-radius:8px">${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div></div>`;
+  // Shared email design system frame (cream page, letter sheet,
+  // dark-mode + mobile rules); the sender's own letterhead, closing
+  // and footer stay exactly as their profile defines them.
+  return emailDocument({
+    title: subject || profile?.organisation || 'Letter',
+    preheader: subject || body.replace(/\s+/g, ' ').trim().slice(0, 110),
+    sheetClass: 'sw-letter',
+    bodyHtml:
+      `<div class="sw-body" style="font-family:${fontStack};font-size:15.5px;line-height:1.72;color:${EMAIL.body}">` +
+      `${header}${metaHtml}${subjectHtml}${bodyWithSign}${closingHtml}${footer}</div>`,
+  });
 }
 
 /**

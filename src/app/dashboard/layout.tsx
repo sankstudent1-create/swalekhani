@@ -119,6 +119,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   const router = useRouter();
   const [email, setEmail] = useState<string | null>(null);
   const [name, setName] = useState('');
+  const [photoUrl, setPhotoUrl] = useState('');
   const [checking, setChecking] = useState(true);
   const [search, setSearch] = useState('');
   const [supportBadge, setSupportBadge] = useState(0);
@@ -174,6 +175,16 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           (user.email ? user.email.split('@')[0] : '')
       );
       setChecking(false);
+      supabase
+        .from('cd_profiles')
+        .select('photo_url, full_name')
+        .eq('id', user.id)
+        .maybeSingle()
+        .then(({ data: own }) => {
+          if (!alive) return;
+          if (own?.photo_url) setPhotoUrl(String(own.photo_url));
+          if (own?.full_name) setName(String(own.full_name));
+        });
       // Reset first so an account switch can never inherit the
       // previous user's admin nav while the check runs.
       setIsAdmin(false);
@@ -263,6 +274,19 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       alive = false;
     };
   }, [isLogin, router]);
+
+  // Profile page broadcasts photo/name changes so the header and
+  // mobile-bar avatars update immediately, without a reload.
+  useEffect(() => {
+    const onProfile = (e: Event) => {
+      const d = (e as CustomEvent).detail as { photo_url?: string; full_name?: string } | undefined;
+      if (!d) return;
+      if (typeof d.photo_url === 'string') setPhotoUrl(d.photo_url);
+      if (d.full_name) setName(d.full_name);
+    };
+    window.addEventListener('cd-profile-updated', onProfile);
+    return () => window.removeEventListener('cd-profile-updated', onProfile);
+  }, []);
 
   // Drawer: close on navigation (state adjusted during render, per
   // React docs), lock body scroll while open, Esc closes, and the
@@ -394,8 +418,13 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         </Link>
         <div className={styles.spacer} />
         <ThemePicker />
-        <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile">
-          {(name || email || '?').charAt(0).toUpperCase()}
+        <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile — change photo">
+          {photoUrl ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={photoUrl} alt="" />
+          ) : (
+            (name || email || '?').charAt(0).toUpperCase()
+          )}
         </Link>
       </header>
       {navOpen && (
@@ -431,17 +460,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <nav className={styles.sideNav}>{g.items.map(navLink)}</nav>
               </div>
             ))}
-          </div>
-          <div className={styles.sidePromo}>
-            <span
-              className={styles.brandMark}
-              style={{ background: 'rgba(255,255,255,.18)', boxShadow: 'none' }}
-            >
-              <IconMagicPen size={18} />
-            </span>
-            <h4>Swalekhani Studio</h4>
-            <p>Write once. Reach everyone. Letters that get answers, in 25 languages.</p>
-            <Link href="/tools/letterpad-generator">Open studio</Link>
           </div>
           <button type="button" className={styles.drawerSignOut} onClick={signOut}>
             <IconLogOut size={17} /> Sign out{name || email ? ` · ${name || email}` : ''}
@@ -484,10 +502,17 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data support">
               <IconLifeBuoy size={18} />
             </Link>
-            <div className={styles.topUser}>
-              <span className={styles.avatar}>{(name || email || '?').charAt(0).toUpperCase()}</span>
+            <Link href="/dashboard/profile" className={styles.topUser} title="My profile — change photo" style={{ textDecoration: 'none', color: 'inherit' }}>
+              <span className={styles.avatar}>
+                {photoUrl ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={photoUrl} alt="" />
+                ) : (
+                  (name || email || '?').charAt(0).toUpperCase()
+                )}
+              </span>
               <span className={styles.userEmail}>{name || email}</span>
-            </div>
+            </Link>
             <button className={`${styles.btnGhost} ${styles.btnSmall} ${styles.signOutBtn}`} onClick={signOut}>
               Sign out
             </button>

@@ -524,10 +524,19 @@ function CampaignBuilder() {
     setBusy('ai');
     setError('');
     try {
-      const fields = db ? db.columns.map((c) => `{${c.key}}`).join(', ') : '{name}';
-      const profileCtx = profile
-        ? ` Sender profile: ${profile.organisation || profile.name}${profile.designation ? `, sender is ${profile.name} (${profile.designation})` : ''}. Write as this organisation writing to its own customers.`
+      // Recipient contact columns are NOT offered as merge fields:
+      // the model copied a recipient phone as the sender contact
+      // (2026-12-22). Sender contact comes only from the profile.
+      const CONTACT_COL = /^(phone|mobile|email|e_mail|address|city|pin|pincode)$/i;
+      const fields = db
+        ? db.columns.filter((c) => !CONTACT_COL.test(c.key)).map((c) => `{${c.key}}`).join(', ')
+        : '{name}';
+      const senderContact = profile
+        ? [profile.phone && `phone ${profile.phone}`, profile.email && `email ${profile.email}`].filter(Boolean).join(', ')
         : '';
+      const profileCtx = profile
+        ? ` Sender profile (ONLY source for sender details): organisation ${profile.organisation || profile.name}${profile.designation ? `, designation ${profile.designation}` : ''}${senderContact ? `, sender contact ${senderContact}` : ', no sender phone/email on profile — do not state any phone or email'}. Signatory name stays blank for the sender to fill; the system adds letterhead, outward number, date, To, Subject and closing.`
+        : ' No sender profile selected: do not state any sender phone, email or signatory name.';
       const statusCol = db?.columns.find((c) => /status|type|category/i.test(c.key));
       const statusCounts = statusCol
         ? Object.entries(
@@ -547,7 +556,7 @@ function CampaignBuilder() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          description: `${aiPrompt.trim()}.${profileCtx}${dbCtx} This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. Start the body with a salutation using {name} if available.`,
+          description: `${aiPrompt.trim()}.${profileCtx}${dbCtx} This is a bulk campaign letter sent to many people. Use these merge fields exactly as written where personal data belongs: ${fields}. STRICT FORMAT: return subject separately and BODY PARAGRAPHS ONLY — never include letterhead, Outward No., Date, To, Subject, salutation, closing, sign-off or signatory in the body; the system renders letterhead -> Outward No. + Date -> To -> Subject -> salutation -> body -> closing (right side). NEVER use ______ blanks or incomplete sentences: if a fact (date, price, phone) is not given, omit that clause completely. Pricing: include prices ONLY if the request above states them, exactly as stated; never invent or drop stated pricing. Contact: state ONLY the sender contact from the sender profile; never use a recipient phone/email/address as sender contact.`,
           language: letterLang,
           generationMode: 'content',
         }),
@@ -555,23 +564,29 @@ function CampaignBuilder() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || 'AI generation failed.');
       const data = json.data ?? json;
-      if (data.subject || data.sub) setSubject(data.subject || data.sub);
-      // Campaign paper adds salutation + closing itself, so strip any
-      // the AI included (duplicates seen 2026-12-13) and blank lines.
+      if (data.subject || data.sub) setSubject(String(data.subject || data.sub).replace(/^(subject|विषय)\s*:\s*/i, ''));
+      // Campaign paper adds letterhead/outward/date/To/subject/
+      // salutation/closing itself, so strip any structure the AI
+      // still put in the body (Subject-before-To seen 2026-12-22).
+      const STRUCT_LINE = /^(subject|विषय|to|प्रति|outward( no\.?)?|जावक( क्र\.?)?|date|दिनांक|reference|संदर्भ)\s*[:,]/i;
       const cleaned = String(data.body || '')
         .split(/\n{2,}/)
         .map((para) => para.trim())
+        .map((para) => para.split('\n').filter((line) => !STRUCT_LINE.test(line.trim())).join('\n').trim())
         .filter((para) => {
           if (!para) return false;
-          if (/^(dear|respected|sir|madam)\b[^.]{0,60},?$/i.test(para)) return false;
-          if (/^(yours (faithfully|sincerely|truly)|regards|with regards),?$/i.test(para)) return false;
-          if (/^reference\s*:/i.test(para)) return false;
+          if (/^(dear|respected|sir|madam|माननीय|आदरणीय|महोदय)\b[^.]{0,80},?$/i.test(para)) return false;
+          if (/^(yours (faithfully|sincerely|truly)|regards|with regards|आपला विश्वासू|भवदीय),?$/i.test(para)) return false;
+          if (/^for\s+.+(llp|ltd\.?|limited|society|bank)\.?$/i.test(para)) return false;
           return true;
         })
         .map((para) =>
           para
-            .replace(/\s*_{3,}\s*/g, ' ')
-            // Empty reference placeholders the AI still leaves behind
+            // Drop any sentence still carrying a ______ blank instead
+            // of deleting the blank and leaving "operational from ,".
+            .split(/(?<=[.!?])\s+/)
+            .filter((sentence) => !/_{3,}/.test(sentence))
+            .join(' ')
             .replace(/\(\s*reference\s*(no\.?|number)?\s*[:.]?\s*\)/gi, '')
             .replace(/\bdated\s+(concerning|regarding|about)\b/gi, '$1')
             .replace(/\bearlier communication\s+(concerning|regarding)\b/gi, 'loan account communication $1')
@@ -581,11 +596,26 @@ function CampaignBuilder() {
             .replace(/\s{2,}/g, ' ')
             .trim()
         )
-        .filter(Boolean)
-        .join('\n\n');
+        .filter(Boolean);
+      // Drop leading recipient name/address lines the AI copied into
+      // the body (short lines with no sentence) — system renders To.
+      while (cleaned.length > 1 && cleaned[0].length < 90 && !/[.!?]/.test(cleaned[0])) cleaned.shift();
+      const cleanedBody = cleaned.join('\n\n');
+      // Salutation from recipient role/name columns, generic only as
+      // last fallback.
+      const roleCol = db?.columns.find((c) => /^(designation|role|title|post|chairman|manager)$/i.test(c.key));
       const hasName = db?.columns.some((c) => c.key === 'name');
-      setBody([hasName ? 'Dear {name},' : 'Dear Sir/Madam,', cleaned].filter(Boolean).join('\n\n'));
-      setNotice('AI letter ready — check the merge fields, then preview.');
+      const salutation =
+        letterLang === 'mr'
+          ? roleCol ? `माननीय {${roleCol.key}} साहेब,` : hasName ? 'माननीय {name},' : 'माननीय महोदय,'
+          : letterLang === 'hi'
+            ? roleCol ? `माननीय {${roleCol.key}},` : hasName ? 'माननीय {name},' : 'माननीय महोदय,'
+            : roleCol ? `Respected {${roleCol.key}},` : hasName ? 'Dear {name},' : 'Dear Sir/Madam,';
+      setBody([salutation, cleanedBody].filter(Boolean).join('\n\n'));
+      // Pricing guard: warn if the brief stated a price the AI dropped.
+      const briefPrices = aiPrompt.match(/₹\s?[\d,]+/g) || [];
+      const droppedPrice = briefPrices.some((price) => !cleanedBody.includes(price.replace(/\s/g, '')) && !cleanedBody.includes(price));
+      setNotice(droppedPrice ? 'AI letter ready — a price from your brief is missing in the letter, please add it before sending.' : 'AI letter ready — check the merge fields, then preview.');
       toast('AI letter ready');
     } catch (err) {
       setError(humanError(err, 'AI generation failed. Please try again.'));

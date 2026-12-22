@@ -3,8 +3,8 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
-  categoriesFor, formatNoticeDate, noticeExcerpt,
-  type NoticeType, type PublicNotice,
+  categoriesFor, formatNoticeDate, noticeExcerpt, noticeExpired,
+  noticeLanguages, type NoticeType, type PublicNotice,
 } from '@/lib/notices';
 import styles from './notices.module.css';
 
@@ -77,10 +77,25 @@ export default function NoticesList({ items }: { items: PublicNotice[] }) {
                 </span>
                 <span className={styles.pill}>{n.category}</span>
                 <span>{formatNoticeDate(n.notice_date)}</span>
+                {n.valid_till && (
+                  <span className={styles.pill} style={noticeExpired(n.valid_till)
+                    ? { background: '#fee2e2', color: '#991b1b' } : undefined}>
+                    {noticeExpired(n.valid_till)
+                      ? 'Closed'
+                      : `Last date ${formatNoticeDate(n.valid_till)}`}
+                  </span>
+                )}
+                {noticeLanguages(n).length > 1 && (
+                  <span className={styles.pill}>
+                    {noticeLanguages(n).map((l) => l.toUpperCase()).join(' · ')}
+                  </span>
+                )}
               </div>
               <h2 className={styles.cardTitle}>{n.title}</h2>
               {n.organisation && <div className={styles.org}>{n.organisation}</div>}
-              <p className={styles.excerpt}>{noticeExcerpt(n.body)}</p>
+              <p className={styles.excerpt}>
+                {n.subject?.trim() || noticeExcerpt(n.body)}
+              </p>
               <span style={{ fontWeight: 700, color: '#b3541e', fontSize: 14 }}>
                 Read full {n.type === 'press' ? 'release' : 'notice'} →
               </span>

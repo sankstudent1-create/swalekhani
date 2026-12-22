@@ -1,11 +1,15 @@
 'use client';
 
 import { useState } from 'react';
+import type { PublicNotice } from '@/lib/notices';
 import styles from './notices.module.css';
 
-export default function ShareActions({ title, slug }: { title: string; slug: string }) {
+export default function ShareActions({
+  notice, lang,
+}: { notice: PublicNotice; lang: string }) {
   const [copied, setCopied] = useState(false);
-  const url = () => `${window.location.origin}/notices/${slug}`;
+  const [busy, setBusy] = useState('');
+  const url = () => `${window.location.origin}/notices/${notice.slug}`;
 
   async function copy() {
     try {
@@ -17,11 +21,34 @@ export default function ShareActions({ title, slug }: { title: string; slug: str
     }
   }
 
+  async function downloadPdf() {
+    setBusy('pdf');
+    try {
+      const { downloadNoticePdf } = await import('@/lib/dashboard/notice-pdf');
+      await downloadNoticePdf(notice, lang, url());
+    } catch {
+      window.print();
+    } finally {
+      setBusy('');
+    }
+  }
+
+  async function downloadQr() {
+    setBusy('qr');
+    try {
+      const { qrPngBlob, downloadBlob, noticeFileBase } =
+        await import('@/lib/notice-export');
+      downloadBlob(await qrPngBlob(url()), `${noticeFileBase(notice)}-qr.png`);
+    } finally {
+      setBusy('');
+    }
+  }
+
   return (
-    <div className={styles.actions}>
+    <div className={`${styles.actions} sw-notice-actions`}>
       <a
         className={`${styles.btn} ${styles.btnWa}`}
-        href={`https://wa.me/?text=${encodeURIComponent(`${title}\n${typeof window !== 'undefined' ? window.location.origin : 'https://swalekhani.swinfosystems.tech'}/notices/${slug}`)}`}
+        href={`https://wa.me/?text=${encodeURIComponent(`${notice.title}\n${typeof window !== 'undefined' ? window.location.origin : 'https://swalekhani.swinfosystems.tech'}/notices/${notice.slug}`)}`}
         target="_blank" rel="noreferrer"
       >
         Share on WhatsApp
@@ -30,8 +57,16 @@ export default function ShareActions({ title, slug }: { title: string; slug: str
         {copied ? 'Link copied ✓' : 'Copy link'}
       </button>
       <button type="button" className={`${styles.btn} ${styles.btnPrimary}`}
+        disabled={busy === 'pdf'} onClick={downloadPdf}>
+        {busy === 'pdf' ? 'Preparing PDF…' : 'Download PDF'}
+      </button>
+      <button type="button" className={styles.btn}
+        disabled={busy === 'qr'} onClick={downloadQr}>
+        {busy === 'qr' ? 'Preparing…' : 'QR code'}
+      </button>
+      <button type="button" className={styles.btn}
         onClick={() => window.print()}>
-        Print on letterhead / PDF
+        Print on letterhead
       </button>
     </div>
   );

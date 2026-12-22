@@ -29,11 +29,18 @@ export async function POST(req: Request) {
     }
     const b = (await req.json()) as {
       prompt?: string; mode?: string; type?: string; category?: string;
-      lang?: string; organisation?: string; title?: string; body?: string; date?: string;
+      lang?: string; targetLang?: string; organisation?: string;
+      title?: string; subject?: string; body?: string; date?: string;
     };
     const prompt = String(b.prompt || '').slice(0, 2000).trim();
     const title = String(b.title || '').slice(0, 300).trim();
+    const subject = String(b.subject || '').slice(0, 400).trim();
     const body = String(b.body || '').slice(0, 8000).trim();
+    const mode = b.mode === 'improve' ? 'improve'
+      : b.mode === 'translate' ? 'translate' : 'generate';
+    if (mode === 'translate' && !body && !title) {
+      throw new Error('Write the notice in one language first, then translate it.');
+    }
     if (!prompt && !body && !title) {
       throw new Error('Tell AI what the notice is about, or write a rough draft first.');
     }
@@ -41,9 +48,20 @@ export async function POST(req: Request) {
     if (!apiKey) throw new Error('AI writing is not available right now. Please try again later.');
     const kind = b.type === 'press' ? 'press release' : 'public notice';
     const lang = LANG_NAMES[String(b.lang || 'en')] || 'English';
-    const mode = b.mode === 'improve' ? 'improve' : 'generate';
+    const targetLang = LANG_NAMES[String(b.targetLang || 'en')] || 'English';
 
-    const instruction = [
+    const instruction = mode === 'translate' ? [
+      `You translate ${kind}s for Indian cooperative banks, credit societies, schools and businesses.`,
+      `Translate the title, subject and body below from ${lang} into ${targetLang}, ENTIRELY in ${targetLang} (proper names, numbers, dates, amounts, phone numbers and ______ blanks stay exactly as they are).`,
+      'Faithful translation only: do not add, remove or change any fact. Keep the same light markdown (## heading, **bold**, - list points) and paragraph breaks.',
+      '',
+      title ? `Title: ${title}` : '',
+      subject ? `Subject: ${subject}` : '',
+      body ? `Body:\n${body}` : '',
+      '',
+      'Reply with ONLY valid JSON, no markdown fences:',
+      '{"title":"translated title","subject":"translated subject","body":"translated body with \\n\\n between paragraphs"}',
+    ].filter(Boolean).join('\n') : [
       `You write ${kind}s for Indian cooperative banks, credit societies, schools and businesses.`,
       `Write ENTIRELY in ${lang}. Category: ${String(b.category || 'General').slice(0, 60)}.`,
       b.organisation ? `Organisation: ${String(b.organisation).slice(0, 160)}.` : '',
@@ -54,15 +72,16 @@ export async function POST(req: Request) {
       'NEVER invent names, dates, amounts, account numbers, venues or phone numbers. Use ______ for unknown details.',
       'Format body with light markdown only: ## heading, **bold**, - list points. Short paragraphs.',
       kind === 'press release'
-        ? 'Press style: strong headline, first paragraph answers what/when/where, quote placeholder only if brief gives one, end with contact line placeholder.'
-        : 'Notice style: clear subject heading, who it applies to, what to do, last date, where to contact. Respectful official tone.',
+        ? 'Press style: headline of 8-15 words, one-line sub-headline in "subject", lead paragraph answers who/what/when/where/why (dateline is added by the layout, do not repeat it), then details in inverted-pyramid order. Put a quote ONLY if the brief gives one, in "quote" with the named person in "quote_by"; otherwise leave both empty. "boilerplate" is a 2-3 line About-the-organisation paragraph using only given facts, else empty. Do not add FOR IMMEDIATE RELEASE, media contact or ### — the layout adds them.'
+        : 'Notice style: clear subject line in "subject", legal basis or "whereas" recital only where relevant (auction/tender), who it applies to, what to do, action/deadline/venue/EMD/reserve price where relevant, terms and conditions, where to contact. Respectful official tone. Leave "quote", "quote_by" and "boilerplate" empty.',
       '',
       prompt ? `Brief from user: ${prompt}` : '',
       title ? `Current title: ${title}` : '',
+      subject ? `Current subject: ${subject}` : '',
       body ? `Current draft:\n${body}` : '',
       '',
       'Reply with ONLY valid JSON, no markdown fences:',
-      '{"title":"clear title in the same language","body":"full text with \\n\\n between paragraphs"}',
+      '{"title":"clear title in the same language","subject":"subject line or sub-headline","body":"full text with \\n\\n between paragraphs","quote":"","quote_by":"","boilerplate":""}',
     ].filter(Boolean).join('\n');
 
     let content = '';
@@ -104,12 +123,20 @@ export async function POST(req: Request) {
     if (!content) throw lastError || new Error('AI writing failed. Please try again.');
     const t = content.replace(/```json|```/g, '').trim();
     const parsed = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)) as {
-      title?: unknown; body?: unknown;
+      title?: unknown; subject?: unknown; body?: unknown;
+      quote?: unknown; quote_by?: unknown; boilerplate?: unknown;
     };
     const outTitle = String(parsed.title || '').trim().slice(0, 300);
     const outBody = String(parsed.body || '').trim().slice(0, 12000);
-    if (!outBody) throw new Error('AI returned empty text. Please try again.');
-    return Response.json({ title: outTitle, body: outBody });
+    if (!outBody && !outTitle) throw new Error('AI returned empty text. Please try again.');
+    return Response.json({
+      title: outTitle,
+      subject: String(parsed.subject || '').trim().slice(0, 400),
+      body: outBody,
+      quote: String(parsed.quote || '').trim().slice(0, 800),
+      quoteBy: String(parsed.quote_by || '').trim().slice(0, 200),
+      boilerplate: String(parsed.boilerplate || '').trim().slice(0, 1200),
+    });
   } catch (err) {
     return apiError(err);
   }

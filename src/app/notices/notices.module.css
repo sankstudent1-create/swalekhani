@@ -54,7 +54,7 @@
 @media print {
   @page { size: A4; margin: 14mm; }
   .wrap { background: #fff; }
-  .actions, .brand, .footer { display: none !important; }
+  .actions, .brand, .footer, .tabs { display: none !important; }
   .inner { padding: 0; max-width: none; }
   .sheet { border: none; box-shadow: none; border-radius: 0; padding: 0; }
   .heroImg { max-height: 70mm; }

@@ -3,7 +3,20 @@
  *  in the dashboard page via the dashboard client + RLS. */
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-export type NoticeType = 'notice' | 'press';
+export type NoticeType =
+  | 'notice' | 'press' | 'advisory' | 'statement' | 'circular' | 'announcement';
+
+/** Sheet designs, modelled on Indian bank / official formats:
+ *  bank-classic — SBI-style public notice (logo top-left, centred
+ *    underlined heading, corner accent, justified body);
+ *  letterhead-press — Bank of Baroda press release on letterhead
+ *    (logo + website/email, Place/Date, bold headline, dateline);
+ *  poster-card — BOB poster notice (accent banner, white rounded
+ *    card on a soft tinted background);
+ *  framed — HDFC press / MEA statement / embassy advisory
+ *    (ruled frame, centred heading, statement date bar). */
+export type NoticeStyle =
+  | 'bank-classic' | 'letterhead-press' | 'poster-card' | 'framed';
 
 /** One language variant of the reader-facing text. The primary
  *  language lives in title/subject/body columns; other languages
@@ -51,6 +64,11 @@ export interface PublicNotice {
   quote_by?: string;
   /** Press release line, e.g. FOR IMMEDIATE RELEASE. */
   release_line?: string;
+  /* Phase 13 design fields (optional until the migration runs;
+     '' / absent = default style for the type, style accent). */
+  design_style?: NoticeStyle | '' | null;
+  /** Accent colour as #rrggbb, '' / absent = style default. */
+  accent_color?: string | null;
   translations?: Record<string, NoticeTranslation> | null;
   created_at: string;
   updated_at: string;
@@ -70,6 +88,7 @@ export interface NoticeLetterhead {
   address?: string;
   phone?: string;
   email?: string;
+  website?: string;
   logo_url?: string;
   header_text?: string;
   footer_text?: string;
@@ -86,8 +105,117 @@ export const PRESS_CATEGORIES = [
   'Announcement', 'Achievement', 'Event', 'Statement',
 ] as const;
 
+export const ADVISORY_CATEGORIES = [
+  'Travel', 'Safety', 'Health', 'Weather', 'Urgent', 'General',
+] as const;
+
+export const STATEMENT_CATEGORIES = [
+  'Official Statement', 'Clarification', 'Condolence', 'Policy', 'General',
+] as const;
+
+export const CIRCULAR_CATEGORIES = [
+  'Office Order', 'Policy', 'HR / Staff', 'Rates & Charges', 'Holiday', 'General',
+] as const;
+
+export const ANNOUNCEMENT_CATEGORIES = [
+  'Launch', 'Event', 'Result', 'Holiday', 'General',
+] as const;
+
+const CATEGORIES: Record<NoticeType, readonly string[]> = {
+  notice: NOTICE_CATEGORIES,
+  press: PRESS_CATEGORIES,
+  advisory: ADVISORY_CATEGORIES,
+  statement: STATEMENT_CATEGORIES,
+  circular: CIRCULAR_CATEGORIES,
+  announcement: ANNOUNCEMENT_CATEGORIES,
+};
+
 export const categoriesFor = (type: NoticeType): readonly string[] =>
-  type === 'press' ? PRESS_CATEGORIES : NOTICE_CATEGORIES;
+  CATEGORIES[type] ?? NOTICE_CATEGORIES;
+
+/** The six document types. `heading` is the English sheet heading
+ *  (localised headings come from noticeLabels); `defaultStyle` is
+ *  used when the notice carries no design_style of its own. */
+export const NOTICE_TYPES: {
+  id: NoticeType; label: string; heading: string; defaultStyle: NoticeStyle;
+}[] = [
+  { id: 'notice', label: 'Public Notice', heading: 'PUBLIC NOTICE', defaultStyle: 'bank-classic' },
+  { id: 'press', label: 'Press Release', heading: 'PRESS RELEASE', defaultStyle: 'letterhead-press' },
+  { id: 'advisory', label: 'Advisory', heading: 'ADVISORY', defaultStyle: 'framed' },
+  { id: 'statement', label: 'Statement', heading: 'STATEMENT', defaultStyle: 'framed' },
+  { id: 'circular', label: 'Circular', heading: 'CIRCULAR', defaultStyle: 'bank-classic' },
+  { id: 'announcement', label: 'Announcement', heading: 'ANNOUNCEMENT', defaultStyle: 'poster-card' },
+];
+
+export const NOTICE_STYLES: { id: NoticeStyle; label: string; desc: string }[] = [
+  {
+    id: 'bank-classic', label: 'Bank Classic',
+    desc: 'Bank public-notice format — logo top-left, centred underlined heading, justified text.',
+  },
+  {
+    id: 'letterhead-press', label: 'Letterhead Press',
+    desc: 'Press release on letterhead — website/email, Place & Date, bold headline and dateline.',
+  },
+  {
+    id: 'poster-card', label: 'Poster Card',
+    desc: 'Colour banner with a white rounded card on a soft background — made for sharing.',
+  },
+  {
+    id: 'framed', label: 'Framed Official',
+    desc: 'Ruled frame with centred heading — statements, advisories and official releases.',
+  },
+];
+
+export const defaultStyleFor = (type: NoticeType): NoticeStyle =>
+  NOTICE_TYPES.find((t) => t.id === type)?.defaultStyle ?? 'bank-classic';
+
+/** The style a notice actually renders in: its saved design_style
+ *  when valid, else the default for its type. */
+export function resolveNoticeStyle(
+  n: Pick<PublicNotice, 'type' | 'design_style'>,
+): NoticeStyle {
+  const s = n.design_style;
+  return s && NOTICE_STYLES.some((x) => x.id === s) ? s : defaultStyleFor(n.type);
+}
+
+/** Accent presets offered in the editor (bank / official colours). */
+export const NOTICE_ACCENTS: { id: string; label: string; value: string }[] = [
+  { id: 'bank-blue', label: 'Bank Blue', value: '#1d4e9e' },
+  { id: 'bob-orange', label: 'Baroda Orange', value: '#e86a17' },
+  { id: 'deep-navy', label: 'Deep Navy', value: '#1f3a5f' },
+  { id: 'maroon', label: 'Maroon', value: '#7f1d2d' },
+  { id: 'teal', label: 'Teal', value: '#0f766e' },
+  { id: 'forest', label: 'Forest Green', value: '#166534' },
+  { id: 'royal-purple', label: 'Royal Purple', value: '#5b21b6' },
+  { id: 'charcoal', label: 'Charcoal', value: '#27303a' },
+];
+
+/** Style-default accents, used when accent_color is unset. */
+const STYLE_ACCENTS: Record<NoticeStyle, string> = {
+  'bank-classic': '#1d4e9e',
+  'letterhead-press': '#e86a17',
+  'poster-card': '#e86a17',
+  framed: '#1f3a5f',
+};
+
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+
+/** The accent a notice renders with: its saved #rrggbb when valid,
+ *  else the default for its resolved style. Always #rrggbb. */
+export function resolveNoticeAccent(
+  n: Pick<PublicNotice, 'type' | 'design_style' | 'accent_color'>,
+): string {
+  const c = (n.accent_color || '').trim();
+  return HEX_RE.test(c) ? c.toLowerCase() : STYLE_ACCENTS[resolveNoticeStyle(n)];
+}
+
+/** #rrggbb + alpha → rgba() string, for soft tints of the accent. */
+export function accentTint(hex: string, alpha: number): string {
+  const m = /^#([0-9a-fA-F]{6})$/.exec(hex.trim());
+  if (!m) return hex;
+  const v = parseInt(m[1], 16);
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${alpha})`;
+}
 
 export const NOTICE_LANGS: { id: string; label: string }[] = [
   { id: 'en', label: 'English' },
@@ -152,7 +280,9 @@ export function resolveNoticeText(
 }
 
 export interface NoticeLabels {
-  notice: string; press: string; noticeNo: string; outwardNo: string;
+  notice: string; press: string; advisory: string; statement: string;
+  circular: string; announcement: string;
+  noticeNo: string; outwardNo: string;
   date: string; place: string; subject: string; validTill: string;
   closed: string; contact: string; mediaContact: string; about: string;
   authorisedSignatory: string; forImmediateRelease: string;
@@ -160,7 +290,9 @@ export interface NoticeLabels {
 
 const LABELS: Record<string, NoticeLabels> = {
   en: {
-    notice: 'Public Notice', press: 'Press Release', noticeNo: 'Notice No.',
+    notice: 'Public Notice', press: 'Press Release', advisory: 'Advisory',
+    statement: 'Statement', circular: 'Circular', announcement: 'Announcement',
+    noticeNo: 'Notice No.',
     outwardNo: 'Outward No.', date: 'Date', place: 'Place', subject: 'Subject',
     validTill: 'Last date', closed: 'Closed — last date has passed',
     contact: 'For details, contact', mediaContact: 'Media contact',
@@ -168,7 +300,9 @@ const LABELS: Record<string, NoticeLabels> = {
     forImmediateRelease: 'FOR IMMEDIATE RELEASE',
   },
   hi: {
-    notice: 'सार्वजनिक सूचना', press: 'प्रेस विज्ञप्ति', noticeNo: 'सूचना क्र.',
+    notice: 'सार्वजनिक सूचना', press: 'प्रेस विज्ञप्ति', advisory: 'परामर्श सूचना',
+    statement: 'वक्तव्य', circular: 'परिपत्र', announcement: 'घोषणा',
+    noticeNo: 'सूचना क्र.',
     outwardNo: 'जावक क्र.', date: 'दिनांक', place: 'स्थान', subject: 'विषय',
     validTill: 'अंतिम तिथि', closed: 'समाप्त — अंतिम तिथि बीत चुकी है',
     contact: 'विवरण हेतु संपर्क करें', mediaContact: 'मीडिया संपर्क',
@@ -176,7 +310,9 @@ const LABELS: Record<string, NoticeLabels> = {
     forImmediateRelease: 'तत्काल प्रकाशनार्थ',
   },
   mr: {
-    notice: 'जाहीर सूचना', press: 'प्रसिद्धीपत्रक', noticeNo: 'सूचना क्र.',
+    notice: 'जाहीर सूचना', press: 'प्रसिद्धीपत्रक', advisory: 'मार्गदर्शक सूचना',
+    statement: 'निवेदन', circular: 'परिपत्रक', announcement: 'घोषणा',
+    noticeNo: 'सूचना क्र.',
     outwardNo: 'जावक क्र.', date: 'दिनांक', place: 'ठिकाण', subject: 'विषय',
     validTill: 'शेवटची तारीख', closed: 'बंद — शेवटची तारीख उलटून गेली आहे',
     contact: 'अधिक माहितीसाठी संपर्क', mediaContact: 'माध्यम संपर्क',
@@ -188,6 +324,11 @@ const LABELS: Record<string, NoticeLabels> = {
 /** Chrome labels for a language; languages without a full label set
  *  yet fall back to English labels around their translated text. */
 export const noticeLabels = (lang: string): NoticeLabels => LABELS[lang] ?? LABELS.en;
+
+/** Sheet heading for a type in a language, e.g. PUBLIC NOTICE /
+ *  जाहीर सूचना. Renderers uppercase it for Latin scripts. */
+export const noticeHeading = (type: NoticeType, lang = 'en'): string =>
+  noticeLabels(lang)[type] ?? noticeLabels(lang).notice;
 
 /** True when valid_till is a real date before today (local). */
 export function noticeExpired(validTill: string | null | undefined): boolean {
@@ -212,8 +353,11 @@ export function formatNoticeDate(iso: string | null | undefined, lang = 'en'): s
 }
 
 /** Body is stored as light markdown (**bold**, ## heading, - list).
- *  Render to safe HTML: escape first, then apply the few marks. */
-export function noticeBodyHtml(body: string): string {
+ *  Render to safe HTML: escape first, then apply the few marks.
+ *  With `numbered` (advisories), every paragraph/list line becomes
+ *  a numbered point in one <ol>; headings stay unnumbered and
+ *  restart the sequence after them. */
+export function noticeBodyHtml(body: string, opts?: { numbered?: boolean }): string {
   const esc = (s: string) =>
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const inline = (s: string) =>
@@ -224,18 +368,25 @@ export function noticeBodyHtml(body: string): string {
   let list: string[] = [];
   const flush = () => {
     if (list.length) {
-      out.push(`<ul>${list.map((li) => `<li>${inline(li)}</li>`).join('')}</ul>`);
+      const tag = opts?.numbered ? 'ol' : 'ul';
+      out.push(`<${tag}>${list.map((li) => `<li>${inline(li)}</li>`).join('')}</${tag}>`);
       list = [];
     }
   };
   for (const raw of String(body || '').split(/\r?\n/)) {
     const line = raw.trim();
-    if (!line) { flush(); continue; }
+    if (!line) { if (!opts?.numbered) flush(); continue; }
     if (line.startsWith('- ') || line.startsWith('• ')) { list.push(line.slice(2)); continue; }
-    flush();
-    if (line.startsWith('## ')) out.push(`<h3>${inline(line.slice(3))}</h3>`);
-    else if (line.startsWith('# ')) out.push(`<h2>${inline(line.slice(2))}</h2>`);
-    else out.push(`<p>${inline(line)}</p>`);
+    if (line.startsWith('## ') || line.startsWith('# ')) {
+      flush();
+      const level = line.startsWith('## ') ? 3 : 2;
+      out.push(`<h${level}>${inline(line.slice(level))}</h${level}>`);
+    } else if (opts?.numbered) {
+      list.push(line);
+    } else {
+      flush();
+      out.push(`<p>${inline(line)}</p>`);
+    }
   }
   flush();
   return out.join('');
@@ -279,6 +430,20 @@ export function parseNoticeBlocks(body: string): NoticeBlock[] {
     }
   }
   return blocks;
+}
+
+/** Blocks with advisory numbering: paragraph/list blocks get a
+ *  running number (restarting after each heading), headings get
+ *  null. PDF/DOCX renderers use this for advisory points. */
+export function numberedNoticeBlocks(
+  body: string,
+): { block: NoticeBlock; number: number | null }[] {
+  let n = 0;
+  return parseNoticeBlocks(body).map((block) => {
+    if (block.type === 'h2' || block.type === 'h3') { n = 0; return { block, number: null }; }
+    n += 1;
+    return { block, number: n };
+  });
 }
 
 export const noticePlainText = (body: string): string =>

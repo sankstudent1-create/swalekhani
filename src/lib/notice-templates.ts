@@ -1,14 +1,17 @@
-/** Guided category templates for Public Notices / Press Releases.
+/** Guided category templates for notices, press releases,
+ *  advisories, statements, circulars and announcements.
  *  Each template inserts a title, subject/sub-headline and a body
  *  skeleton with ______ blanks, and lists the field prompts the
  *  writer must fill (shown as a checklist in the editor). Shapes
  *  follow Indian bank/co-operative public-notice practice and
  *  standard press-release structure. */
-import type { NoticeType } from './notices';
+import type { NoticeStyle, NoticeType } from './notices';
 
 export interface NoticeTemplate {
   id: string;
   type: NoticeType;
+  /** Suggested design; absent = default style for the type. */
+  style?: NoticeStyle;
   category: string;
   label: string;
   hint: string;
@@ -244,7 +247,7 @@ export const NOTICE_TEMPLATES: NoticeTemplate[] = [
     ],
   },
   {
-    id: 'press-statement', type: 'press', category: 'Statement',
+    id: 'press-statement', type: 'press', style: 'framed', category: 'Statement',
     label: 'Press: statement / clarification',
     hint: 'Official position or clarification on an issue in the news.',
     title: '______ clarifies ______',
@@ -261,6 +264,182 @@ export const NOTICE_TEMPLATES: NoticeTemplate[] = [
       'Verified facts only — point by point',
       'Quote from an authorised named person',
       'Media contact for follow-up questions',
+    ],
+  },
+  {
+    id: 'advisory-travel', type: 'advisory', style: 'framed', category: 'Travel',
+    label: 'Advisory: travel / safety',
+    hint: 'Each body line becomes a numbered point — one instruction per line.',
+    title: 'Advisory for ______ travelling to ______',
+    subject: 'Please read before you travel / visit',
+    body: [
+      'All ______ are advised to ______ before travelling to ______.',
+      'Carry ______ (documents / identity proof) at all times and keep copies with a family member.',
+      'Avoid ______ during ______ hours; use only ______ (authorised transport / routes).',
+      'In case of any difficulty, contact ______ on ______ immediately.',
+      'This advisory is effective from ______ until further notice.',
+    ].join('\n'),
+    prompts: [
+      'Who the advisory is for and where it applies',
+      'One clear instruction per line (they are numbered automatically)',
+      'Emergency / help contact name and phone',
+      'Effective date; place and issuing authority',
+    ],
+  },
+  {
+    id: 'advisory-weather-health', type: 'advisory', style: 'poster-card', category: 'Weather',
+    label: 'Advisory: weather / health alert',
+    hint: 'Heat, rain, flood or health alert with do’s and don’ts as numbered points.',
+    title: '______ alert: precautions for ______',
+    subject: '______ expected from ______ to ______',
+    body: [
+      '______ (heavy rain / heat wave / outbreak) is expected in ______ from ______ to ______.',
+      'Do: ______.',
+      'Do: ______.',
+      'Do not: ______.',
+      'Members / customers needing help may contact ______ on ______.',
+      'Branch / office services will ______ (remain open / work with reduced staff) during this period.',
+    ].join('\n'),
+    prompts: [
+      'Alert type, area and period (also set Valid till)',
+      'Do’s and don’ts, one per line',
+      'Help contact and office-service status',
+      'Place, date and signatory',
+    ],
+  },
+  {
+    id: 'statement-official', type: 'statement', style: 'framed', category: 'Official Statement',
+    label: 'Statement: official position',
+    hint: 'MEA-style framed statement; the black bar at the bottom carries place and date.',
+    title: 'Statement on ______',
+    subject: 'Official statement of ______',
+    body: [
+      '______ has taken note of ______ (reports / developments regarding ______).',
+      '',
+      'The position of ______ is clear: ______. ______ (facts and the stand taken, in order).',
+      '',
+      '______ remains committed to ______ and will ______ (next step). All concerned are requested to ______.',
+    ].join('\n'),
+    prompts: [
+      'Issue the statement responds to, with dates',
+      'The official position in one clear sentence first',
+      'Verified facts only; next step / assurance',
+      'Place and date (shown in the bottom bar); signatory',
+    ],
+  },
+  {
+    id: 'statement-condolence', type: 'statement', style: 'framed', category: 'Condolence',
+    label: 'Statement: condolence / tribute',
+    hint: 'Respectful tribute with programme details, if any.',
+    title: 'Condolence on the passing of ______',
+    subject: '______ expresses deep sorrow',
+    body: [
+      '______ expresses deep sorrow at the passing of ______ (name, position) on ______ at ______.',
+      '',
+      '______ (contribution / service remembered in two or three lines). The ______ family stands with the bereaved family in this hour of grief.',
+      '',
+      'A condolence meeting will be held on ______ at ______ at ______. Offices / branches will remain closed on ______ as a mark of respect.',
+    ].join('\n'),
+    prompts: [
+      'Name, position, date and place of passing',
+      'Contribution to remember, in brief',
+      'Condolence meeting / closure details if any',
+      'Place, date and signatory',
+    ],
+  },
+  {
+    id: 'circular-policy', type: 'circular', style: 'bank-classic', category: 'Policy',
+    label: 'Circular: policy / rates change',
+    hint: 'Internal or customer circular: what changes, from when, whom it applies to.',
+    title: 'Circular: ______ with effect from ______',
+    subject: 'Revision of ______',
+    body: [
+      'All branches / departments / members are informed that ______ has been revised as under, with effect from ______:',
+      '',
+      '## Revised position',
+      '- **Earlier:** ______',
+      '- **Revised:** ______',
+      '- **Applicable to:** ______',
+      '',
+      'Branches / staff are requested to ______ (display on notice board / inform customers / update records) and ensure compliance. For clarification, contact ______.',
+      '',
+      'This circular supersedes circular No. ______ dated ______.',
+    ].join('\n'),
+    prompts: [
+      'What changes — earlier vs revised, with figures',
+      'Effective date and whom it applies to',
+      'Action required from branches / staff / members',
+      'Circular (Notice) No., place, date and signatory',
+    ],
+  },
+  {
+    id: 'circular-holiday', type: 'circular', style: 'bank-classic', category: 'Holiday',
+    label: 'Circular: holiday / office timing',
+    hint: 'Holiday list, closure days or changed working hours.',
+    title: 'Circular: holidays / office timings for ______',
+    subject: 'Office will remain closed / work as under',
+    body: [
+      'All members / customers / staff are informed that the office / branches will remain closed on the following day(s):',
+      '',
+      '- **______:** ______ (occasion)',
+      '- **______:** ______ (occasion)',
+      '',
+      'On ______ the office will work from ______ to ______ (changed timing, if any). Essential services ______ (ATM / online / emergency contact ______) will remain available.',
+      '',
+      'Normal working will resume on ______. Inconvenience, if any, is regretted.',
+    ].join('\n'),
+    prompts: [
+      'Holiday dates with occasions',
+      'Changed timings, if any, and resumption date',
+      'Services that stay available + emergency contact',
+      'Circular (Notice) No., place and signatory',
+    ],
+  },
+  {
+    id: 'announcement-launch', type: 'announcement', style: 'poster-card', category: 'Launch',
+    label: 'Announcement: launch / new facility',
+    hint: 'Poster-card announcement for sharing — what is new, who benefits, how to avail.',
+    title: 'Now open / launched: ______',
+    subject: '______ for ______ from ______',
+    body: [
+      'We are happy to announce ______ (new branch / service / scheme) at ______ from ______.',
+      '',
+      '## Highlights',
+      '- ______',
+      '- ______',
+      '- ______',
+      '',
+      'Visit us at ______ or call ______ to avail. ______ (inaugural offer / last date, if any).',
+    ].join('\n'),
+    prompts: [
+      'What is launching, where and from when',
+      'Three highlights / benefits',
+      'Address, phone and any offer with last date',
+      'Place, date and contact',
+    ],
+  },
+  {
+    id: 'announcement-result', type: 'announcement', style: 'poster-card', category: 'Result',
+    label: 'Announcement: result / selection list',
+    hint: 'Exam, recruitment or scheme result with where to check and next step.',
+    title: 'Result declared: ______',
+    subject: 'List of selected / successful ______',
+    body: [
+      'The result of ______ held on ______ is declared. The following candidates / members have been selected:',
+      '',
+      '- ______',
+      '- ______',
+      '- ______',
+      '',
+      'Selected candidates are requested to report at ______ on ______ at ______ with ______ (documents). The full list is available at ______ (notice board / website / office).',
+      '',
+      'For queries, contact ______ on ______.',
+    ].join('\n'),
+    prompts: [
+      'Exam / process name and date held',
+      'Selected names or where the full list is displayed',
+      'Reporting date, venue and documents to carry',
+      'Contact name and phone; place and signatory',
     ],
   },
 ];

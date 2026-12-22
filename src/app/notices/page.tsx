@@ -7,13 +7,13 @@ import styles from './notices.module.css';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'Public Notices & Press Releases — Swalekhani',
+  title: 'Notices, Press Releases, Advisories & Announcements — Swalekhani',
   description:
-    'Public notices and press releases published by credit societies, schools and businesses on Swalekhani — auctions, tenders, AGM meetings, announcements and more.',
+    'Public notices, press releases, advisories, statements, circulars and announcements published by credit societies, schools and businesses on Swalekhani — auctions, tenders, AGM meetings and more.',
   alternates: { canonical: '/notices' },
   openGraph: {
-    title: 'Public Notices & Press Releases — Swalekhani',
-    description: 'Auctions, tenders, AGM notices, announcements and press releases from Swalekhani customers.',
+    title: 'Notices, Press Releases, Advisories & Announcements — Swalekhani',
+    description: 'Auctions, tenders, AGM notices, advisories, statements, circulars and announcements from Swalekhani customers.',
     type: 'website',
   },
 };
@@ -32,9 +32,10 @@ export default async function NoticesPage() {
             <span className={styles.brandTag}>LETTERS THAT GET ANSWERS</span>
           </span>
         </Link>
-        <h1 className={styles.h1}>Public Notices &amp; Press Releases</h1>
+        <h1 className={styles.h1}>Notices &amp; Announcements</h1>
         <p className={styles.sub}>
-          Official notices and announcements published by credit societies,
+          Official public notices, press releases, advisories, statements,
+          circulars and announcements published by credit societies,
           schools and businesses using Swalekhani.
         </p>
         <NoticesList items={items} />

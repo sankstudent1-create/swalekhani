@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import type { PublicNotice } from '@/lib/notices';
+import { NOTICE_TYPES, type PublicNotice } from '@/lib/notices';
 import styles from './notices.module.css';
 
 export default function ShareActions({
@@ -10,6 +10,7 @@ export default function ShareActions({
   const [copied, setCopied] = useState(false);
   const [busy, setBusy] = useState('');
   const url = () => `${window.location.origin}/notices/${notice.slug}`;
+  const kind = NOTICE_TYPES.find((t) => t.id === notice.type)?.label ?? 'Public Notice';
 
   async function copy() {
     try {
@@ -48,7 +49,7 @@ export default function ShareActions({
     <div className={`${styles.actions} sw-notice-actions`}>
       <a
         className={`${styles.btn} ${styles.btnWa}`}
-        href={`https://wa.me/?text=${encodeURIComponent(`${notice.title}\n${typeof window !== 'undefined' ? window.location.origin : 'https://swalekhani.swinfosystems.tech'}/notices/${notice.slug}`)}`}
+        href={`https://wa.me/?text=${encodeURIComponent(`${kind}: ${notice.title}\n${typeof window !== 'undefined' ? window.location.origin : 'https://swalekhani.swinfosystems.tech'}/notices/${notice.slug}`)}`}
         target="_blank" rel="noreferrer"
       >
         Share on WhatsApp

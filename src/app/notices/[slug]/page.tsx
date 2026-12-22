@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import {
-  fetchNoticeBySlug, noticeExcerpt, noticeLanguages,
+  fetchNoticeBySlug, noticeExcerpt, noticeLanguages, NOTICE_TYPES,
 } from '@/lib/notices';
 import NoticeDetailClient from '../notice-detail-client';
 import styles from '../notices.module.css';
@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const notice = await fetchNoticeBySlug(slug);
   if (!notice) return { title: 'Notice not found — Swalekhani' };
-  const kind = notice.type === 'press' ? 'Press Release' : 'Public Notice';
+  const kind = NOTICE_TYPES.find((t) => t.id === notice.type)?.label ?? 'Public Notice';
   const description = notice.subject?.trim() || noticeExcerpt(notice.body, 155);
   return {
     title: `${notice.title} — ${kind} | Swalekhani`,
@@ -58,7 +58,7 @@ export default async function NoticeDetailPage({ params }: Props) {
         <NoticeDetailClient notice={notice} />
 
         <p className={styles.footer}>
-          <Link href="/notices">← All public notices &amp; press releases</Link>
+          <Link href="/notices">← All notices &amp; announcements</Link>
           <br />
           Published with Swalekhani · Swinfosystems LLP
         </p>

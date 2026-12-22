@@ -522,7 +522,7 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
   reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
   revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
-  notices: { title: 'Public Notices', desc: 'Customer public notices and press releases — moderate anything that should not be public.' },
+  notices: { title: 'Notices & Announcements', desc: 'Customer notices, press releases, advisories, statements, circulars and announcements — moderate anything that should not be public.' },
   marketing: { title: 'Marketing', desc: 'Talk to all users at once — AI-analysed segments, offers, email and push.' },
   audit: { title: 'AI Audit', desc: 'Rule-based risk findings from usage, dues, logins and audit logs. Review manually.' },
   site: { title: 'Site View', desc: 'Every page of swalekhani.swinfosystems.tech — open any page, or check them all live.' },
@@ -5120,12 +5120,29 @@ export default function SuperAdminPage() {
             {section === 'notices' && (() => {
               const rows = data.publicNotices ?? [];
               const published = rows.filter((n) => n.status === 'published');
-              const press = rows.filter((n) => n.type === 'press');
+              const TYPE_LABELS: Record<string, string> = {
+                notice: 'Public Notice', press: 'Press Release',
+                advisory: 'Advisory', statement: 'Statement',
+                circular: 'Circular', announcement: 'Announcement',
+              };
+              const STYLE_LABELS: Record<string, string> = {
+                'bank-classic': 'Bank Classic',
+                'letterhead-press': 'Letterhead Press',
+                'poster-card': 'Poster Card', framed: 'Framed Official',
+              };
+              const typeBreakdown = Object.entries(TYPE_LABELS)
+                .map(([id, label]) => ({
+                  label, count: rows.filter((n) => n.type === id).length,
+                }))
+                .filter((t) => t.count > 0)
+                .map((t) => `${t.count} ${t.label.toLowerCase()}${t.count === 1 ? '' : 's'}`)
+                .join(' · ');
               return (
                 <>
                   <section className="sa-card" style={{ marginBottom: 16 }}>
                     <h3 style={{ margin: '0 0 6px', fontFamily: FONT_HEAD }}>
-                      {rows.length} total · {published.length} published · {press.length} press releases
+                      {rows.length} total · {published.length} published
+                      {typeBreakdown ? ` · ${typeBreakdown}` : ''}
                     </h3>
                     <p style={{ color: MUTED, margin: 0, fontSize: 13.5 }}>
                       Published items are live at <a href="/notices" target="_blank" rel="noreferrer">/notices</a>.
@@ -5138,9 +5155,19 @@ export default function SuperAdminPage() {
                     return (
                       <section key={String(n.id)} className="sa-card" style={{ marginBottom: 12 }}>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
-                          <span className="sa-badge" style={{ position: 'static' }}>
-                            {n.type === 'press' ? 'Press Release' : 'Public Notice'}
+                          <span className="sa-badge" style={{
+                            position: 'static',
+                            ...(/^#[0-9a-fA-F]{6}$/.test(String(n.accent_color || ''))
+                              ? { background: String(n.accent_color), color: '#fff' }
+                              : {}),
+                          }}>
+                            {TYPE_LABELS[String(n.type)] ?? 'Public Notice'}
                           </span>
+                          {STYLE_LABELS[String(n.design_style)] && (
+                            <span style={{ fontSize: 12.5, color: MUTED }}>
+                              {STYLE_LABELS[String(n.design_style)]}
+                            </span>
+                          )}
                           <span style={{ fontSize: 12.5, color: MUTED }}>{String(n.category || '')}</span>
                           <span style={{
                             fontSize: 12, fontWeight: 800, padding: '2px 9px', borderRadius: 999,

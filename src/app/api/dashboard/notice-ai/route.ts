@@ -1,6 +1,8 @@
-/** AI writing for Public Notices / Press Releases. Signed-in
- *  dashboard users only (same auth as campaigns AI). Generates or
- *  improves title+body in the selected language/category.
+/** AI writing for the six publication types (public notice, press
+ *  release, advisory, statement, circular, announcement). Signed-in
+ *  dashboard users only (same auth as campaigns AI). Each type gets
+ *  its official structure (bank / MEA patterns); generates,
+ *  improves or translates title+subject+body.
  *  Never invents facts: unknown details become ______ blanks. */
 import { requireDashboardUser, apiError } from '@/lib/dashboard/server';
 import { rateLimit } from '@/lib/security/rate-limit';
@@ -14,6 +16,34 @@ const MODELS = [
   'llama-3.3-70b-versatile',
   'llama-3.1-8b-instant',
 ];
+
+type AiNoticeType =
+  'notice' | 'press' | 'advisory' | 'statement' | 'circular' | 'announcement';
+
+const KIND_NAMES: Record<AiNoticeType, string> = {
+  notice: 'public notice', press: 'press release', advisory: 'advisory',
+  statement: 'official statement', circular: 'circular',
+  announcement: 'announcement',
+};
+
+/** Per-type structure. The layout (NoticeSheet) adds letterhead,
+ *  heading, number/date/place, signatory and contact block — the
+ *  model writes only title, subject and body (plus quote/boilerplate
+ *  where the type uses them), so it must not repeat that chrome. */
+const STRUCTURE: Record<AiNoticeType, string> = {
+  notice:
+    'Notice style (Indian bank public notice): clear subject line in "subject", legal basis or "whereas" recital only where relevant (auction/tender), who it applies to, what to do, action/deadline/venue/EMD/reserve price where relevant, terms and conditions as - list points, where to contact. Respectful official tone. Leave "quote", "quote_by" and "boilerplate" empty.',
+  press:
+    'Press style (bank press release): headline of 8-15 words, one-line sub-headline in "subject", lead paragraph answers who/what/when/where/why (dateline is added by the layout, do not repeat it), then details in inverted-pyramid order. Put a quote ONLY if the brief gives one, in "quote" with the named person in "quote_by"; otherwise leave both empty. "boilerplate" is a 2-3 line About-the-organisation paragraph using only given facts, else empty. Do not add FOR IMMEDIATE RELEASE, media contact or ### — the layout adds them.',
+  advisory:
+    'Advisory style (bank / MEA advisory): subject in "subject" says who it applies to. IMPORTANT RENDERING RULE: the layout auto-numbers every body line as a numbered point (headings stay unnumbered and restart the numbering), so write ONE instruction per line and NEVER write your own numbers or "- " bullets. Structure: a "## What to do" heading, then one clear instruction per line in order; a "## Please do not" heading with one point per line only if the brief supports it; one line stating the period the advisory applies to (given date or ______); finally a "## For help, contact" heading with contact lines ONLY from given details, otherwise "**Helpline:** ______" and "**Email:** ______" blank lines — never invent a number. No introductory paragraph (it would become point 1). Clear, reassuring, non-alarmist tone; no blame. Leave "quote", "quote_by" and "boilerplate" empty.',
+  statement:
+    'Statement style (MEA official statement): subject in "subject" is a one-line summary of the position. First paragraph states the organisation\'s position plainly and completely, so it can be quoted alone. Then the verified facts in chronological order, what the organisation is doing about it, and the next step or assurance. Measured, dignified tone: no blame, no speculation, no comment on matters not in the brief, no legal conclusions. A quote only if the brief gives one ("quote" + named person in "quote_by"); "boilerplate" only from given facts, else empty. Do not add a release line or contact block — the layout adds them.',
+  circular:
+    'Circular style (bank head-office circular): short title, subject in "subject" naming the change and who must act. Body MUST start with two lines: "**To:** ______" (all branches / departments / members — use the brief\'s audience, else ______ blank) and "**Effective from:** ______" (given date, else ______). Then a brief background paragraph, the instructions as NUMBERED points "- **1.** ...", "- **2.** ..." in order of action, who must do what by when, and what happens to the previous practice/form. Mention a previous circular being superseded ONLY if the brief gives its reference. Formal internal tone, no marketing language. End with one line naming the issuing office/department to contact for clarification (given, else ______). Leave "quote", "quote_by" and "boilerplate" empty.',
+  announcement:
+    'Announcement style: benefit-first headline of 8-15 words, one-line sub-headline in "subject". First paragraph: what is new, for whom, from when. Then "## Who can avail" / eligibility, "## How to avail" with simple steps as - list points, timings/venue/last date where given (else ______). Warm, clear tone — no hype, no superlatives, and never invent rates, offers, discounts or benefits not in the brief. End with where to contact (given details, else ______). Leave "quote", "quote_by" and "boilerplate" empty.',
+};
 
 const LANG_NAMES: Record<string, string> = {
   en: 'English', hi: 'Hindi (हिंदी, Devanagari)', mr: 'Marathi (मराठी, Devanagari)',
@@ -46,7 +76,10 @@ export async function POST(req: Request) {
     }
     const apiKey = process.env.GROQ_API_KEY;
     if (!apiKey) throw new Error('AI writing is not available right now. Please try again later.');
-    const kind = b.type === 'press' ? 'press release' : 'public notice';
+    const type: AiNoticeType =
+      (Object.keys(KIND_NAMES) as AiNoticeType[]).includes(b.type as AiNoticeType)
+        ? (b.type as AiNoticeType) : 'notice';
+    const kind = KIND_NAMES[type];
     const lang = LANG_NAMES[String(b.lang || 'en')] || 'English';
     const targetLang = LANG_NAMES[String(b.targetLang || 'en')] || 'English';
 
@@ -71,9 +104,8 @@ export async function POST(req: Request) {
         : 'Write a complete, formal, publish-ready text from the brief below.',
       'NEVER invent names, dates, amounts, account numbers, venues or phone numbers. Use ______ for unknown details.',
       'Format body with light markdown only: ## heading, **bold**, - list points. Short paragraphs.',
-      kind === 'press release'
-        ? 'Press style: headline of 8-15 words, one-line sub-headline in "subject", lead paragraph answers who/what/when/where/why (dateline is added by the layout, do not repeat it), then details in inverted-pyramid order. Put a quote ONLY if the brief gives one, in "quote" with the named person in "quote_by"; otherwise leave both empty. "boilerplate" is a 2-3 line About-the-organisation paragraph using only given facts, else empty. Do not add FOR IMMEDIATE RELEASE, media contact or ### — the layout adds them.'
-        : 'Notice style: clear subject line in "subject", legal basis or "whereas" recital only where relevant (auction/tender), who it applies to, what to do, action/deadline/venue/EMD/reserve price where relevant, terms and conditions, where to contact. Respectful official tone. Leave "quote", "quote_by" and "boilerplate" empty.',
+      STRUCTURE[type],
+      'Do not repeat the organisation letterhead, document heading (PUBLIC NOTICE / ADVISORY / etc.), notice number, date, place or signatory block in the body — the layout adds all of them.',
       '',
       prompt ? `Brief from user: ${prompt}` : '',
       title ? `Current title: ${title}` : '',

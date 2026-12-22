@@ -2,9 +2,11 @@
 
 /** Public Notices + Press Releases (Phase 10): customers publish
  *  notices/releases to a public page (/notices/[slug]) they can
- *  share on WhatsApp. Free plan: 2 published at a time; Pro and
+ *  share on WhatsApp. Six types (notice / press / advisory /
+ *  statement / circular / announcement), four sheet designs with an
+ *  accent colour. Free plan: 2 published at a time; Pro and
  *  Business unlimited. No letter credits are charged. */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {
   getDashboardClient, resolveWorkspace, planById, dashboardApi,
@@ -12,8 +14,9 @@ import {
 } from '@/lib/dashboard/client';
 import {
   categoriesFor, slugifyNotice, formatNoticeDate, noticeExcerpt,
-  noticeLanguages, NOTICE_LANGS,
-  type NoticeType, type PublicNotice, type NoticeLetterhead, type NoticeTranslation,
+  noticeLanguages, NOTICE_LANGS, NOTICE_TYPES, NOTICE_STYLES, NOTICE_ACCENTS,
+  type NoticeType, type NoticeStyle, type PublicNotice,
+  type NoticeLetterhead, type NoticeTranslation,
 } from '@/lib/notices';
 import { templatesFor, type NoticeTemplate } from '@/lib/notice-templates';
 import {
@@ -26,10 +29,235 @@ import styles from '../dashboard.module.css';
 import {
   IconMegaphone, IconNewspaper, IconSearch, IconTrash, IconPencil,
   IconGlobe, IconCheck, IconX, IconSparkles, IconPrinter, IconLayers,
+  IconAlert, IconShieldStar, IconMail, IconRocket,
 } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 
 const FREE_PUBLISHED_LIMIT = 2;
+
+/* ── Six publication types + four sheet designs (Phase 13) ──────
+   Canonical order/defaults live here so the UI is complete even
+   before the core NOTICE_TYPES / NOTICE_STYLES lists land; labels
+   and descriptions from those exports overlay these defaults. */
+interface TypeMeta {
+  id: NoticeType; label: string; plural: string; hint: string;
+  defaultStyle: NoticeStyle; defaultAccent: string;
+  titleLabel: string; subjectLabel: string; detailsLabel: string;
+  noLabel: string; contactLabel: string; aiPlaceholder: string;
+  emptyHint: string; templateCategory: string;
+}
+const TYPE_META: TypeMeta[] = [
+  {
+    id: 'notice', label: 'Public Notice', plural: 'Public Notices',
+    hint: 'Auction, tender, AGM, recruitment — the SBI-style bank notice.',
+    defaultStyle: 'bank-classic', defaultAccent: '#22409a',
+    titleLabel: 'Title', subjectLabel: 'Subject',
+    detailsLabel: 'Notice details', noLabel: 'Notice No.',
+    contactLabel: 'Contact name', templateCategory: 'Public Notice',
+    aiPlaceholder: 'e.g. Gold auction notice, last date 30 Dec, contact loan department',
+    emptyHint: 'Auction, tender, AGM, recruitment — publish once and share the link with everyone.',
+  },
+  {
+    id: 'press', label: 'Press Release', plural: 'Press Releases',
+    hint: 'Achievement, event or launch for newspapers and media.',
+    defaultStyle: 'letterhead-press', defaultAccent: '#c2410c',
+    titleLabel: 'Headline', subjectLabel: 'Sub-headline',
+    detailsLabel: 'Release details', noLabel: 'Release No.',
+    contactLabel: 'Media contact name', templateCategory: 'Press Release',
+    aiPlaceholder: 'e.g. Our society completed 25 years, 5,000 members, programme on Sunday',
+    emptyHint: 'Announce an achievement, event or launch — publish once, share everywhere.',
+  },
+  {
+    id: 'advisory', label: 'Advisory', plural: 'Advisories',
+    hint: 'Safety / fraud / service advisory with numbered instructions.',
+    defaultStyle: 'framed', defaultAccent: '#b91c1c',
+    titleLabel: 'Advisory title', subjectLabel: 'Subject — who it applies to',
+    detailsLabel: 'Advisory details', noLabel: 'Advisory No.',
+    contactLabel: 'Helpline contact name', templateCategory: 'Advisory',
+    aiPlaceholder: 'e.g. Fraud calls asking OTP — bank never asks OTP, report on helpline',
+    emptyHint: 'Warn customers about fraud, branch closure or service changes — clear numbered steps and a helpline.',
+  },
+  {
+    id: 'statement', label: 'Statement', plural: 'Statements',
+    hint: 'Official position on an issue — the MEA-style statement.',
+    defaultStyle: 'framed', defaultAccent: '#0b2c4a',
+    titleLabel: 'Statement title', subjectLabel: 'Subject — one-line summary',
+    detailsLabel: 'Statement details', noLabel: 'Statement No.',
+    contactLabel: 'Contact name', templateCategory: 'Statement',
+    aiPlaceholder: 'e.g. Clarify rumour about branch shifting — branch stays, services normal',
+    emptyHint: 'State your official position clearly when rumours or questions need one calm answer.',
+  },
+  {
+    id: 'circular', label: 'Circular', plural: 'Circulars',
+    hint: 'Internal instructions to branches, staff or members.',
+    defaultStyle: 'bank-classic', defaultAccent: '#004c8f',
+    titleLabel: 'Circular title', subjectLabel: 'Subject',
+    detailsLabel: 'Circular details', noLabel: 'Circular / Ref. No.',
+    contactLabel: 'Issuing office contact', templateCategory: 'Circular',
+    aiPlaceholder: 'e.g. New KYC form from 1 Jan for all branches, old form stops',
+    emptyHint: 'Send one clear instruction — reference number, who it is to, effective date, action required.',
+  },
+  {
+    id: 'announcement', label: 'Announcement', plural: 'Announcements',
+    hint: 'New scheme, branch, timings or offer for customers.',
+    defaultStyle: 'poster-card', defaultAccent: '#0f766e',
+    titleLabel: 'Headline', subjectLabel: 'Sub-headline',
+    detailsLabel: 'Announcement details', noLabel: 'Announcement No.',
+    contactLabel: 'Contact name', templateCategory: 'Announcement',
+    aiPlaceholder: 'e.g. New evening counter 4-7 pm from Monday for senior citizens',
+    emptyHint: 'Announce a new scheme, counter, branch or timing — headline first, steps to avail.',
+  },
+];
+
+interface StyleMeta { id: NoticeStyle; label: string; hint: string }
+const STYLE_META: StyleMeta[] = [
+  { id: 'bank-classic', label: 'Bank Classic', hint: 'SBI-style notice — centred heading, formal rules' },
+  { id: 'letterhead-press', label: 'Letterhead Press', hint: 'BOB-style release on your letterhead' },
+  { id: 'poster-card', label: 'Poster Card', hint: 'Accent banner card — notice-board / WhatsApp' },
+  { id: 'framed', label: 'Framed Official', hint: 'HDFC / MEA-style ruled frame, statement date bar' },
+];
+
+/** Overlay label/description from a core export list, whatever its
+ *  entry shape (string, {id|value|type|style,label|name,...} or a
+ *  record keyed by id). Unknown shapes simply keep local defaults. */
+function overlayLabels<T extends { id: string; label: string; hint: string }>(
+  base: T[], raw: unknown,
+): T[] {
+  const found = new Map<string, { label?: string; hint?: string }>();
+  const take = (id: unknown, v: unknown) => {
+    if (typeof id !== 'string') return;
+    if (typeof v === 'string') { found.set(id, { label: v }); return; }
+    if (v && typeof v === 'object') {
+      const o = v as Record<string, unknown>;
+      const label = [o.label, o.name, o.title].find((x) => typeof x === 'string');
+      const hint = [o.description, o.hint, o.desc].find((x) => typeof x === 'string');
+      found.set(id, { label: label as string | undefined, hint: hint as string | undefined });
+    }
+  };
+  if (Array.isArray(raw)) {
+    raw.forEach((e) => {
+      if (typeof e === 'string') take(e, e);
+      else if (e && typeof e === 'object') {
+        const o = e as Record<string, unknown>;
+        take(o.id ?? o.value ?? o.type ?? o.style ?? o.key, o);
+      }
+    });
+  } else if (raw && typeof raw === 'object') {
+    Object.entries(raw as Record<string, unknown>).forEach(([k, v]) => take(k, v));
+  }
+  return base.map((m) => {
+    const o = found.get(m.id);
+    return o ? { ...m, label: o.label || m.label, hint: o.hint || m.hint } : m;
+  });
+}
+
+const TYPES = overlayLabels(TYPE_META, NOTICE_TYPES as unknown);
+const STYLES = overlayLabels(STYLE_META, NOTICE_STYLES as unknown);
+const typeMeta = (t: NoticeType): TypeMeta =>
+  TYPES.find((m) => m.id === t) ?? TYPES[0];
+const styleMeta = (st: string): StyleMeta =>
+  STYLES.find((m) => m.id === st) ?? STYLES[0];
+const isStyle = (v: unknown): v is NoticeStyle =>
+  STYLES.some((m) => m.id === v);
+const safeAccent = (v: string, fallback: string) =>
+  (/^#[0-9a-fA-F]{6}$/.test(v.trim()) ? v.trim().toLowerCase() : fallback);
+
+const ACCENT_PRESETS: { name: string; value: string }[] = [
+  ...NOTICE_ACCENTS.map((a) => ({ name: a.label, value: a.value })),
+  { name: 'SBI Blue', value: '#22409a' },
+  { name: 'HDFC Blue', value: '#004c8f' },
+  { name: 'MEA Navy', value: '#0b2c4a' },
+  { name: 'Alert Red', value: '#b91c1c' },
+].filter((preset, i, all) =>
+  all.findIndex((x) => x.value === preset.value) === i);
+
+const TYPE_ICONS: Record<NoticeType, typeof IconMegaphone> = {
+  notice: IconMegaphone, press: IconNewspaper, advisory: IconAlert,
+  statement: IconShieldStar, circular: IconMail, announcement: IconRocket,
+};
+
+/** Tiny sheet mock for the design picker — same accent the real
+ *  NoticeSheet preview (right) will use, so the choice is honest. */
+function StyleMiniPreview({ style, accent }: { style: NoticeStyle; accent: string }) {
+  const line = (w: string, h = 5, bg = '#d8dee6', margin = '0 auto 5px') => (
+    <div style={{ width: w, height: h, borderRadius: 3, background: bg, margin }} />
+  );
+  const sheet: CSSProperties = {
+    height: 92, borderRadius: 8, background: '#fff', overflow: 'hidden',
+    border: '1px solid #e5e0d5', boxSizing: 'border-box', position: 'relative',
+  };
+  if (style === 'poster-card') {
+    return (
+      <div style={{ ...sheet, background: '#f6f3ec', padding: 7 }}>
+        <div style={{
+          background: accent, borderRadius: 6, padding: '7px 8px', marginBottom: 6,
+        }}>
+          {line('72%', 7, 'rgba(255,255,255,0.95)', '0 auto 4px')}
+          {line('48%', 5, 'rgba(255,255,255,0.65)', '0 auto')}
+        </div>
+        <div style={{ background: '#fff', borderRadius: 6, padding: '7px 8px' }}>
+          {line('100%')}{line('88%')}{line('60%', 5, '#d8dee6', '0 auto 0')}
+        </div>
+      </div>
+    );
+  }
+  if (style === 'framed') {
+    return (
+      <div style={{ ...sheet, padding: 5 }}>
+        <div style={{
+          border: `2px solid ${accent}`, outline: `1px solid ${accent}`,
+          outlineOffset: 2, height: '100%', boxSizing: 'border-box',
+          padding: '8px 8px 4px',
+        }}>
+          {line('58%', 7, accent, '0 auto 5px')}
+          <div style={{
+            background: accent, opacity: 0.16, height: 9, borderRadius: 3,
+            margin: '0 0 6px',
+          }} />
+          {line('100%')}{line('86%')}{line('64%', 5, '#d8dee6', '0 auto 0')}
+        </div>
+      </div>
+    );
+  }
+  if (style === 'letterhead-press') {
+    return (
+      <div style={{ ...sheet, padding: '9px 10px' }}>
+        <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 6 }}>
+          <div style={{
+            width: 16, height: 16, borderRadius: '50%', background: accent, flexShrink: 0,
+          }} />
+          <div style={{ flex: 1 }}>
+            {line('78%', 6, '#9aa5b1', '0 0 4px')}
+            {line('52%', 4, '#ccd3dc', '0')}
+          </div>
+        </div>
+        <div style={{ height: 2.5, background: accent, borderRadius: 2, marginBottom: 7 }} />
+        {line('84%', 8, '#4b5563', '0 0 6px')}
+        {line('100%', 5, '#d8dee6', '0 0 5px')}
+        {line('92%', 5, '#d8dee6', '0 0 5px')}
+        {line('58%', 5, '#d8dee6', '0')}
+      </div>
+    );
+  }
+  /* bank-classic */
+  return (
+    <div style={{ ...sheet, padding: '9px 10px' }}>
+      <div style={{
+        position: 'absolute', top: 0, right: 0, width: 26, height: 26,
+        background: accent, borderBottomLeftRadius: 26, opacity: 0.9,
+      }} />
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 7 }}>
+        <div style={{
+          width: 15, height: 15, borderRadius: 4, background: accent, flexShrink: 0,
+        }} />
+        {line('56%', 6, '#9aa5b1', '0')}
+      </div>
+      {line('52%', 8, accent, '0 auto 4px')}
+      <div style={{ borderTop: `2px solid ${accent}`, borderBottom: `1px solid ${accent}`, height: 2, margin: '0 0 7px' }} />
+      {line('100%')}{line('94%')}{line('70%', 5, '#d8dee6', '0 auto 0')}
+    </div>
+  );
+}
 
 interface Draft {
   id: string | null;
@@ -59,12 +287,20 @@ interface Draft {
   quote: string;
   quoteBy: string;
   releaseLine: string;
+  /* Phase 13 design */
+  designStyle: NoticeStyle;
+  accentColor: string;
   translations: Record<string, NoticeTranslation>;
 }
 
+const defaultCategory = (type: NoticeType): string => {
+  const cats = categoriesFor(type);
+  return (type === 'notice' ? cats[5] : cats[0]) ?? cats[0] ?? 'General';
+};
+
 const emptyDraft = (type: NoticeType): Draft => ({
   id: null, type, title: '', subject: '',
-  category: categoriesFor(type)[type === 'notice' ? 5 : 0],
+  category: defaultCategory(type),
   body: '', organisation: '', profileId: '', imageUrl: '',
   lang: 'en', date: new Date().toISOString().slice(0, 10),
   slug: '', status: 'draft',
@@ -72,11 +308,17 @@ const emptyDraft = (type: NoticeType): Draft => ({
   signatoryName: '', signatoryDesignation: '',
   contactName: '', contactPhone: '', contactEmail: '',
   boilerplate: '', quote: '', quoteBy: '', releaseLine: '',
+  designStyle: typeMeta(type).defaultStyle,
+  accentColor: typeMeta(type).defaultAccent,
   translations: {},
 });
 
 /** Columns added by dashboard-phase12-notices-pro.sql; stripped and
  *  retried when the migration has not run yet. */
+/** Phase-13 design columns; stripped first on a schema error so a
+ *  pre-migration save still keeps every Phase-12 field. */
+const DESIGN_KEYS = ['design_style', 'accent_color'] as const;
+
 const PHASE12_KEYS = [
   'notice_no', 'place', 'issuing_authority', 'subject', 'valid_till',
   'signatory_name', 'signatory_designation', 'contact_name',
@@ -143,7 +385,7 @@ export default function NoticesPage() {
       setProfiles((profs.data as CommProfile[]) ?? []);
       const tpl = await supabase.from('cd_templates').select('*')
         .eq('owner_id', ws.ownerId)
-        .in('category', ['Public Notice', 'Press Release'])
+        .in('category', TYPES.map((t) => t.templateCategory))
         .order('updated_at', { ascending: false });
       setTemplates((tpl.data as LetterTemplate[]) ?? []);
       setPlan(String(account.data?.plan || 'free'));
@@ -176,13 +418,12 @@ export default function NoticesPage() {
       i.type === tab &&
       (statusFilter === 'all' || i.status === statusFilter) &&
       (categoryFilter === 'all' || i.category === categoryFilter) &&
-      (!q || `${i.title} ${i.category} ${i.organisation} ${i.body}`.toLowerCase().includes(q)));
+      (!q || `${i.title} ${i.category} ${i.organisation} ${typeMeta(i.type).label} ${styleMeta(String(i.design_style || '')).label} ${i.body}`.toLowerCase().includes(q)));
   }, [items, tab, search, statusFilter, categoryFilter]);
 
-  const counts = useMemo(() => ({
-    notice: items.filter((i) => i.type === 'notice').length,
-    press: items.filter((i) => i.type === 'press').length,
-  }), [items]);
+  const counts = useMemo(() => Object.fromEntries(
+    TYPES.map((t) => [t.id, items.filter((i) => i.type === t.id).length]),
+  ) as Record<NoticeType, number>, [items]);
 
   function startNew() {
     try {
@@ -191,6 +432,11 @@ export default function NoticesPage() {
         const d = JSON.parse(saved) as Draft;
         if (d && d.type === tab && (d.title.trim() || d.body.trim())) {
           const restored = { ...emptyDraft(tab), ...d };
+          if (!isStyle(restored.designStyle)) {
+            restored.designStyle = typeMeta(tab).defaultStyle;
+          }
+          restored.accentColor = safeAccent(
+            String(restored.accentColor || ''), typeMeta(tab).defaultAccent);
           setDraft(restored);
           setActiveLang(restored.lang || 'en');
           toast('Restored your autosaved draft.');
@@ -223,6 +469,10 @@ export default function NoticesPage() {
       contactEmail: n.contact_email || '', boilerplate: n.boilerplate || '',
       quote: n.quote || '', quoteBy: n.quote_by || '',
       releaseLine: n.release_line || '',
+      designStyle: isStyle(n.design_style)
+        ? n.design_style : typeMeta(n.type).defaultStyle,
+      accentColor: safeAccent(
+        String(n.accent_color || ''), typeMeta(n.type).defaultAccent),
       translations: (n.translations && typeof n.translations === 'object')
         ? n.translations : {},
     });
@@ -296,7 +546,10 @@ export default function NoticesPage() {
       contact_name: draft.contactName, contact_phone: draft.contactPhone,
       contact_email: draft.contactEmail, boilerplate: draft.boilerplate,
       quote: draft.quote, quote_by: draft.quoteBy,
-      release_line: draft.releaseLine, translations: draft.translations,
+      release_line: draft.releaseLine,
+      design_style: draft.designStyle,
+      accent_color: safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent),
+      translations: draft.translations,
       created_at: '', updated_at: '',
     };
   }
@@ -307,9 +560,18 @@ export default function NoticesPage() {
   function applyGuided(t: NoticeTemplate) {
     if (!draft) return;
     const apply = () => {
+      const tplDesign = t as NoticeTemplate & {
+        design_style?: string; designStyle?: string;
+        accent_color?: string; accentColor?: string;
+      };
+      const tplStyle = t.style ?? tplDesign.design_style ?? tplDesign.designStyle;
+      const tplAccent = tplDesign.accent_color ?? tplDesign.accentColor;
       setDraft((d) => (d ? {
         ...d, category: t.category, title: t.title,
         subject: t.subject, body: t.body,
+        designStyle: isStyle(tplStyle) ? tplStyle : d.designStyle,
+        accentColor: tplAccent
+          ? safeAccent(tplAccent, d.accentColor) : d.accentColor,
       } : d));
       setActiveLang(draft.lang);
       setGuided(t);
@@ -404,6 +666,8 @@ export default function NoticesPage() {
       quote: draft.quote.trim(),
       quote_by: draft.quoteBy.trim(),
       release_line: draft.releaseLine.trim(),
+      design_style: draft.designStyle,
+      accent_color: safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent),
       translations: cleanTranslations,
       updated_at: new Date().toISOString(),
     };
@@ -414,35 +678,48 @@ export default function NoticesPage() {
             .update(data).eq('id', draft.id).eq('user_id', ownerRef.current)
         : supabase.from('cd_public_notices').insert(data);
       ({ error } = await write(payload));
-      // Phase-12/11 columns may not exist yet: strip and retry so
-      // saving never breaks before the migrations run.
+      // Newer columns may not exist yet: strip in stages (design
+      // first, then Phase-12, then letterhead) and retry, so saving
+      // never breaks before the migrations run and each stage keeps
+      // everything the server can already store.
+      let strippedDesign = false;
       let stripped = false;
       const schemaErr = () => error && /column|schema cache|does not exist/i.test(
         String((error as { message?: string }).message ?? error));
       if (schemaErr()) {
         const rest = { ...payload };
-        PHASE12_KEYS.forEach((k) => { delete rest[k]; });
-        stripped = true;
+        DESIGN_KEYS.forEach((k) => { delete rest[k]; });
+        strippedDesign = true;
         ({ error } = await write(rest));
         if (schemaErr()) {
-          delete rest.letterhead;
-          delete rest.outward_no;
+          PHASE12_KEYS.forEach((k) => { delete rest[k]; });
+          stripped = true;
           ({ error } = await write(rest));
+          if (schemaErr()) {
+            delete rest.letterhead;
+            delete rest.outward_no;
+            ({ error } = await write(rest));
+          }
         }
       }
       if (error) {
         if (isMissingTable(error)) {
           setNotReady(true);
           toast('Public Notice is being set up — please try again shortly.', true);
+        } else if (/check constraint|violates.*check/i.test(
+          String((error as { message?: string }).message ?? error))) {
+          toast(`"${typeMeta(draft.type).label}" needs the server update (phase 13) before it can be saved. Your text is autosaved on this device.`, true);
         } else toast(humanError(error, 'Could not save. Please try again.'), true);
         return;
       }
       toast((publish
-        ? `${draft.type === 'press' ? 'Press release' : 'Notice'} published — share link is ready.`
+        ? `${typeMeta(draft.type).label} published — share link is ready.`
         : 'Saved as draft.')
         + (stripped
           ? ' Note: structured fields/translations are not stored until the server update (phase 12) runs.'
-          : ''), stripped);
+          : strippedDesign
+            ? ' Note: design style/colour are not stored until the server update (phase 13) runs.'
+            : ''), stripped || strippedDesign);
       try { localStorage.removeItem('cd-notice-autosave'); } catch { /* ignore */ }
       setAutosavedAt('');
       setDraft(null);
@@ -540,12 +817,19 @@ export default function NoticesPage() {
       return;
     }
     setBusy('template');
+    // cd_templates has no design columns: the style/accent ride in a
+    // trailing marker comment, stripped again on loadTemplate, so a
+    // template reopens with the exact design it was saved with.
+    const designMarker = `\n\n<!--sw-notice-design:${JSON.stringify({
+      style: draft.designStyle,
+      accent: safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent),
+    })}-->`;
     const { data, error } = await getDashboardClient().from('cd_templates').insert({
       owner_id: ownerRef.current,
       name: draft.title.trim().slice(0, 90),
-      category: draft.type === 'press' ? 'Press Release' : 'Public Notice',
+      category: typeMeta(draft.type).templateCategory,
       subject: draft.title.trim(),
-      body: draft.body.trim(),
+      body: draft.body.trim() + designMarker,
       lang: draft.lang,
       updated_at: new Date().toISOString(),
     }).select('*').single();
@@ -556,13 +840,23 @@ export default function NoticesPage() {
   }
 
   function loadTemplate(t: LetterTemplate) {
-    const type: NoticeType = t.category === 'Press Release' ? 'press' : 'notice';
+    const type: NoticeType =
+      TYPES.find((m) => m.templateCategory === t.category)?.id ?? 'notice';
     setTab(type);
     const d = emptyDraft(type);
     const def = profiles.find((p) => p.is_default) ?? profiles[0];
     if (def) { d.profileId = def.id; d.organisation = def.organisation || def.name || ''; }
     d.title = t.subject || t.name;
     d.body = t.body || '';
+    const marker = d.body.match(/<!--sw-notice-design:(\{[^}]*\})-->\s*$/);
+    if (marker) {
+      d.body = d.body.slice(0, marker.index).trimEnd();
+      try {
+        const saved = JSON.parse(marker[1]) as { style?: string; accent?: string };
+        if (isStyle(saved.style)) d.designStyle = saved.style;
+        d.accentColor = safeAccent(String(saved.accent || ''), d.accentColor);
+      } catch { /* marker unreadable: type defaults stay */ }
+    }
     d.lang = t.lang || 'en';
     setDraft(d);
     setActiveLang(d.lang);
@@ -598,24 +892,37 @@ export default function NoticesPage() {
       contact_email: n.contact_email ?? '',
       boilerplate: n.boilerplate ?? '', quote: n.quote ?? '',
       quote_by: n.quote_by ?? '', release_line: n.release_line ?? '',
+      design_style: isStyle(n.design_style)
+        ? n.design_style : typeMeta(n.type).defaultStyle,
+      accent_color: safeAccent(
+        String(n.accent_color || ''), typeMeta(n.type).defaultAccent),
       translations: n.translations ?? {},
       updated_at: new Date().toISOString(),
     };
-    let { error } = await getDashboardClient()
-      .from('cd_public_notices').insert(payload);
-    if (error && /column|schema cache|does not exist/i.test(
-      String((error as { message?: string }).message ?? error))) {
+    const insert = (data: Record<string, unknown>) =>
+      getDashboardClient().from('cd_public_notices').insert(data);
+    const schemaErr = (e: unknown) => Boolean(e) &&
+      /column|schema cache|does not exist/i.test(
+        String((e as { message?: string }).message ?? e));
+    let { error } = await insert(payload);
+    if (schemaErr(error)) {
       const rest = { ...payload };
-      PHASE12_KEYS.forEach((k) => { delete rest[k]; });
-      delete rest.letterhead;
-      delete rest.outward_no;
-      ({ error } = await getDashboardClient()
-        .from('cd_public_notices').insert(rest));
+      DESIGN_KEYS.forEach((k) => { delete rest[k]; });
+      ({ error } = await insert(rest));
+      if (schemaErr(error)) {
+        PHASE12_KEYS.forEach((k) => { delete rest[k]; });
+        delete rest.letterhead;
+        delete rest.outward_no;
+        ({ error } = await insert(rest));
+      }
     }
     setBusy('');
     if (error) {
       if (isMissingTable(error)) setNotReady(true);
-      toast(humanError(error, 'Could not duplicate.'), true);
+      toast(/check constraint|violates.*check/i.test(
+        String((error as { message?: string }).message ?? error))
+        ? `"${typeMeta(n.type).label}" needs the server update (phase 13) before it can be duplicated.`
+        : humanError(error, 'Could not duplicate.'), true);
       return;
     }
     toast('Duplicated as draft.');
@@ -699,7 +1006,7 @@ export default function NoticesPage() {
 
   function remove(n: PublicNotice) {
     setConfirmReq({
-      title: `Delete this ${n.type === 'press' ? 'press release' : 'notice'}?`,
+      title: `Delete this ${typeMeta(n.type).label.toLowerCase()}?`,
       body: `“${n.title}” will be deleted permanently and its public link will stop working.`,
       confirmLabel: 'Delete',
       danger: true,
@@ -724,25 +1031,32 @@ export default function NoticesPage() {
     }
   }
 
-  const tabBtn = (type: NoticeType, label: string, Icon: typeof IconMegaphone) => (
-    <button
-      type="button"
-      role="tab"
-      aria-selected={tab === type}
-      onClick={() => { setTab(type); setCategoryFilter('all'); }}
-      className={tab === type ? styles.btn : styles.btnGhost}
-      style={{ flex: '1 1 160px', minHeight: 48 }}
-    >
-      <Icon size={17} /> {label} ({counts[type]})
-    </button>
-  );
+  const tabBtn = (meta: TypeMeta) => {
+    const Icon = TYPE_ICONS[meta.id];
+    return (
+      <button
+        key={meta.id}
+        type="button"
+        role="tab"
+        aria-selected={tab === meta.id}
+        title={meta.hint}
+        onClick={() => { setTab(meta.id); setCategoryFilter('all'); }}
+        className={tab === meta.id ? styles.btn : styles.btnGhost}
+        style={{ flex: '1 1 150px', minHeight: 48 }}
+      >
+        <Icon size={17} /> {meta.plural} ({counts[meta.id]})
+      </button>
+    );
+  };
 
   return (
     <div>
-      <h1 className={styles.h1}>Public Notice</h1>
+      <h1 className={styles.h1}>Notices &amp; Announcements</h1>
       <p className={styles.sub}>
-        Publish public notices and press releases on your own shareable page.
-        Send the link on WhatsApp or print it — no letter credits are charged.
+        Publish public notices, press releases, advisories, statements,
+        circulars and announcements on your own shareable page — pick a
+        bank-style design and colour, send the link on WhatsApp or print
+        it. No letter credits are charged.
         {isFree && <> Free plan: {publishedCount}/{FREE_PUBLISHED_LIMIT} published.</>}
       </p>
 
@@ -761,8 +1075,7 @@ export default function NoticesPage() {
 
       <div role="tablist" aria-label="Notice type"
         style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 16 }}>
-        {tabBtn('notice', 'Public Notices', IconMegaphone)}
-        {tabBtn('press', 'Press Releases', IconNewspaper)}
+        {TYPES.map((meta) => tabBtn(meta))}
       </div>
 
       {!draft && (
@@ -784,7 +1097,10 @@ export default function NoticesPage() {
               <select id="notice-cat" className={styles.select} value={categoryFilter}
                 onChange={(e) => setCategoryFilter(e.target.value)}>
                 <option value="all">All categories</option>
-                {categoriesFor(tab).map((c) => <option key={c} value={c}>{c}</option>)}
+                {Array.from(new Set([
+                  ...categoriesFor(tab),
+                  ...items.filter((i) => i.type === tab).map((i) => i.category),
+                ])).filter(Boolean).map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className={styles.field} style={{ flex: '1 1 130px', marginBottom: 0 }}>
@@ -798,8 +1114,8 @@ export default function NoticesPage() {
             </div>
             <button type="button" className={styles.btn} onClick={startNew}
               style={{ alignSelf: 'end', minHeight: 48, flex: '1 1 180px' }}>
-              {tab === 'press' ? <IconNewspaper size={16} /> : <IconMegaphone size={16} />}
-              New {tab === 'press' ? 'press release' : 'notice'}
+              {(() => { const Icon = TYPE_ICONS[tab]; return <Icon size={16} />; })()}
+              New {typeMeta(tab).label.toLowerCase()}
             </button>
           </div>
 
@@ -824,22 +1140,21 @@ export default function NoticesPage() {
           ) : visible.length === 0 ? (
             <div className={`${styles.card} ${styles.emptyState}`}>
               <div className={`${styles.iconBadge} ${styles.iconOrange}`}>
-                {tab === 'press' ? <IconNewspaper size={24} /> : <IconMegaphone size={24} />}
+                {(() => { const Icon = TYPE_ICONS[tab]; return <Icon size={24} />; })()}
               </div>
               <h3 style={{ margin: '0 0 6px' }}>
-                No {tab === 'press' ? 'press releases' : 'public notices'} yet
+                No {typeMeta(tab).plural.toLowerCase()} yet
               </h3>
-              <p style={{ margin: 0 }}>
-                {tab === 'press'
-                  ? 'Announce an achievement, event or statement — publish once, share everywhere.'
-                  : 'Auction, tender, AGM, recruitment — publish once and share the link with everyone.'}
-              </p>
+              <p style={{ margin: 0 }}>{typeMeta(tab).emptyHint}</p>
             </div>
           ) : (
             <div className={styles.grid}>
               {visible.map((n) => (
                 <article key={n.id} className={styles.card}
-                  style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  style={{
+                    display: 'flex', flexDirection: 'column', gap: 8,
+                    borderTop: `4px solid ${safeAccent(String(n.accent_color || ''), typeMeta(n.type).defaultAccent)}`,
+                  }}>
                   {n.image_url && (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img src={n.image_url} alt="" style={{
@@ -847,7 +1162,14 @@ export default function NoticesPage() {
                     }} />
                   )}
                   <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                    <span className={styles.badge} style={{
+                      background: safeAccent(String(n.accent_color || ''), typeMeta(n.type).defaultAccent),
+                      color: '#fff',
+                    }}>{typeMeta(n.type).label}</span>
                     <span className={styles.badge}>{n.category}</span>
+                    <span className={styles.badge}>
+                      {styleMeta(isStyle(n.design_style) ? n.design_style : typeMeta(n.type).defaultStyle).label}
+                    </span>
                     <span className={styles.badge} style={n.status === 'published'
                       ? { background: '#dcfce7', color: '#166534' }
                       : { background: '#fef3c7', color: '#92400e' }}>
@@ -919,13 +1241,143 @@ export default function NoticesPage() {
         <div style={{ display: 'flex', gap: 18, flexWrap: 'wrap', alignItems: 'flex-start' }}>
         <div className={styles.card} style={{ flex: '2 1 460px', minWidth: 'min(460px, 100%)' }}>
           <h2 style={{ margin: '0 0 4px', fontSize: 20 }}>
-            {draft.id ? 'Edit' : 'New'} {draft.type === 'press' ? 'press release' : 'public notice'}
+            {draft.id ? 'Edit' : 'New'} {typeMeta(draft.type).label.toLowerCase()}
           </h2>
           <p style={{ margin: '0 0 18px', color: 'var(--cd-muted)', fontSize: 13.5 }}>
             {draft.status === 'published'
               ? 'This is live on the public page. Saving updates it instantly.'
               : 'Save as draft first, or publish straight away to get your share link.'}
           </p>
+
+          <div style={{
+            border: '1.5px solid #eee1cf', borderRadius: 16,
+            padding: 16, marginBottom: 18, background: '#fffdf8',
+          }}>
+            <div className={styles.row} style={{ marginBottom: 4 }}>
+              <div className={styles.field} style={{ marginBottom: 0 }}>
+                <label className={styles.label} htmlFor="n-type">Type</label>
+                <select id="n-type" className={styles.select} value={draft.type}
+                  onChange={(e) => {
+                    const type = e.target.value as NoticeType;
+                    setTab(type);
+                    setDraft({
+                      ...draft, type,
+                      category: categoriesFor(type).includes(draft.category)
+                        ? draft.category : defaultCategory(type),
+                    });
+                  }}>
+                  {TYPES.map((t) => (
+                    <option key={t.id} value={t.id}>{t.label}</option>
+                  ))}
+                </select>
+              </div>
+              <div className={styles.field} style={{ marginBottom: 0 }}>
+                <span className={styles.label}>Design</span>
+                <p style={{ margin: '10px 0 0', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
+                  {typeMeta(draft.type).hint} The preview updates exactly as
+                  readers, print and PDF will see it.
+                </p>
+              </div>
+            </div>
+
+            <div role="radiogroup" aria-label="Design style" style={{
+              display: 'grid', gap: 10, marginTop: 12,
+              gridTemplateColumns: 'repeat(auto-fill, minmax(min(150px, 100%), 1fr))',
+            }}>
+              {STYLES.map((st) => {
+                const on = draft.designStyle === st.id;
+                const accent = safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent);
+                return (
+                  <button key={st.id} type="button" role="radio" aria-checked={on}
+                    title={st.hint}
+                    onClick={() => setDraft({ ...draft, designStyle: st.id })}
+                    style={{
+                      textAlign: 'left', cursor: 'pointer', fontFamily: 'inherit',
+                      background: on ? '#fff8f0' : '#fff', borderRadius: 14,
+                      border: on ? `2px solid ${accent}` : '1.5px solid #e7dccb',
+                      padding: 10, minHeight: 44,
+                    }}>
+                    <StyleMiniPreview style={st.id} accent={accent} />
+                    <span style={{
+                      display: 'flex', alignItems: 'center', gap: 6,
+                      fontWeight: 800, fontSize: 13.5, marginTop: 8,
+                    }}>
+                      {on && <IconCheck size={14} />} {st.label}
+                    </span>
+                    <span style={{
+                      display: 'block', color: 'var(--cd-muted)',
+                      fontSize: 12, lineHeight: 1.45, marginTop: 2,
+                    }}>{st.hint}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <span className={styles.label}>Accent colour</span>
+              <div style={{
+                display: 'flex', gap: 8, flexWrap: 'wrap',
+                alignItems: 'center', marginTop: 8,
+              }}>
+                {ACCENT_PRESETS.map((preset) => {
+                  const on = safeAccent(draft.accentColor, '') === preset.value;
+                  return (
+                    <button key={preset.value} type="button" title={preset.name}
+                      aria-label={`Accent ${preset.name}`}
+                      aria-pressed={on}
+                      onClick={() => setDraft({ ...draft, accentColor: preset.value })}
+                      style={{
+                        width: 40, height: 40, borderRadius: '50%', cursor: 'pointer',
+                        background: preset.value, color: '#fff',
+                        border: on ? '3px solid #27303a' : '2px solid #fff',
+                        boxShadow: '0 1px 5px rgba(39,48,58,0.25)',
+                        display: 'inline-flex', alignItems: 'center',
+                        justifyContent: 'center', padding: 0,
+                      }}>
+                      {on && <IconCheck size={16} />}
+                    </button>
+                  );
+                })}
+                <label style={{
+                  display: 'inline-flex', alignItems: 'center', gap: 8,
+                  fontSize: 13, fontWeight: 700, cursor: 'pointer',
+                }}>
+                  <input type="color" aria-label="Custom accent colour"
+                    value={safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent)}
+                    onChange={(e) => setDraft({ ...draft, accentColor: e.target.value })}
+                    style={{
+                      width: 44, height: 40, padding: 2, cursor: 'pointer',
+                      border: '1.5px solid #e7dccb', borderRadius: 10, background: '#fff',
+                    }} />
+                  Custom
+                </label>
+                <input className={styles.input} aria-label="Accent colour hex"
+                  value={draft.accentColor} spellCheck={false}
+                  placeholder="#22409a"
+                  onChange={(e) => setDraft({
+                    ...draft,
+                    accentColor: e.target.value.startsWith('#')
+                      ? e.target.value : `#${e.target.value}`,
+                  })}
+                  style={{ flex: '0 1 120px', minHeight: 44, textTransform: 'lowercase' }} />
+                <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`}
+                  style={{ minHeight: 44 }}
+                  onClick={() => setDraft({
+                    ...draft,
+                    designStyle: typeMeta(draft.type).defaultStyle,
+                    accentColor: typeMeta(draft.type).defaultAccent,
+                  })}>
+                  Reset to {typeMeta(draft.type).label} default
+                </button>
+              </div>
+              {!/^#[0-9a-fA-F]{6}$/.test(draft.accentColor.trim()) && (
+                <p role="alert" style={{ margin: '8px 0 0', fontSize: 12.5, color: '#b91c1c' }}>
+                  Enter a colour like #22409a — until then the{' '}
+                  {typeMeta(draft.type).label} default colour is used.
+                </p>
+              )}
+            </div>
+          </div>
 
           <div style={{
             border: '1.5px solid #f0ddca', background: '#fff8f0',
@@ -940,9 +1392,7 @@ export default function NoticesPage() {
             </p>
             <textarea className={styles.textarea} rows={2} value={aiPrompt}
               aria-label="Tell AI what this is about"
-              placeholder={draft.type === 'press'
-                ? 'e.g. Our society completed 25 years, 5,000 members, programme on Sunday'
-                : 'e.g. Gold auction notice, last date 30 Dec, contact loan department'}
+              placeholder={typeMeta(draft.type).aiPlaceholder}
               onChange={(e) => setAiPrompt(e.target.value)} />
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
               <button type="button" className={styles.btn} disabled={Boolean(aiBusy)}
@@ -957,6 +1407,7 @@ export default function NoticesPage() {
             </div>
           </div>
 
+          {templatesFor(draft.type).length > 0 && (
           <div style={{ marginBottom: 18 }}>
             <strong style={{ fontSize: 14.5 }}>Guided templates</strong>
             <p style={{ margin: '4px 0 10px', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
@@ -986,6 +1437,7 @@ export default function NoticesPage() {
               </div>
             )}
           </div>
+          )}
 
           <div style={{ marginBottom: 16 }}>
             <strong style={{ fontSize: 14.5 }}>Language versions</strong>
@@ -1035,25 +1487,35 @@ export default function NoticesPage() {
 
           <div className={styles.field}>
             <label className={styles.label} htmlFor="n-title">
-              {draft.type === 'press' ? 'Headline *' : 'Title *'}
+              {typeMeta(draft.type).titleLabel} *
               {activeLang !== draft.lang ? ` — ${langLabel(activeLang)}` : ''}
             </label>
             <input id="n-title" className={styles.input} value={variant.title}
-              placeholder={draft.type === 'press'
+              placeholder={draft.type === 'press' || draft.type === 'announcement'
                 ? '8–15 words, e.g. Our society crosses 5,000 members'
-                : 'e.g. Public auction of pledged gold ornaments'}
+                : draft.type === 'advisory'
+                  ? 'e.g. Advisory: fraud calls asking for OTP'
+                  : draft.type === 'statement'
+                    ? 'e.g. Statement on branch services'
+                    : draft.type === 'circular'
+                      ? 'e.g. Circular: new KYC form from 1 January'
+                      : 'e.g. Public auction of pledged gold ornaments'}
               onChange={(e) => setVariant({ title: e.target.value })} />
           </div>
 
           <div className={styles.field}>
             <label className={styles.label} htmlFor="n-subject">
-              {draft.type === 'press' ? 'Sub-headline' : 'Subject'}
+              {typeMeta(draft.type).subjectLabel}
               {activeLang !== draft.lang ? ` — ${langLabel(activeLang)}` : ''}
             </label>
             <input id="n-subject" className={styles.input} value={variant.subject}
-              placeholder={draft.type === 'press'
+              placeholder={draft.type === 'press' || draft.type === 'announcement'
                 ? 'One line that expands the headline'
-                : 'e.g. Auction of pledged gold ornaments of defaulting borrowers'}
+                : draft.type === 'circular'
+                  ? 'e.g. Adoption of new KYC form — all branches'
+                  : draft.type === 'advisory'
+                    ? 'e.g. For all account holders — please read'
+                    : 'e.g. Auction of pledged gold ornaments of defaulting borrowers'}
               onChange={(e) => setVariant({ subject: e.target.value })} />
           </div>
 
@@ -1062,7 +1524,9 @@ export default function NoticesPage() {
               <label className={styles.label} htmlFor="n-cat">Category</label>
               <select id="n-cat" className={styles.select} value={draft.category}
                 onChange={(e) => setDraft({ ...draft, category: e.target.value })}>
-                {categoriesFor(draft.type).map((c) => <option key={c} value={c}>{c}</option>)}
+                {Array.from(new Set([draft.category, ...categoriesFor(draft.type)]))
+                  .filter(Boolean)
+                  .map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
             </div>
             <div className={styles.field}>
@@ -1118,28 +1582,40 @@ export default function NoticesPage() {
             padding: 16, marginBottom: 18, background: '#fffdf8',
           }}>
             <strong style={{ fontSize: 14.5 }}>
-              {draft.type === 'press' ? 'Release details' : 'Notice details'}
+              {typeMeta(draft.type).detailsLabel}
             </strong>
             <p style={{ margin: '4px 0 14px', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
               {draft.type === 'press'
                 ? 'Release line, dateline place, quote, About boilerplate and media contact — shown on the public page, PDF and poster.'
-                : 'Notice number, place, issuing authority, last date, signatory and contact — shown on the letterhead, public page, PDF and poster.'}
+                : draft.type === 'advisory'
+                  ? 'Advisory number, validity, issuing authority and helpline — shown on the public page, PDF and poster. Keep the helpline number correct.'
+                  : draft.type === 'statement'
+                    ? 'Statement number, place, issuing authority and contact — shown on the public page, PDF and poster.'
+                    : draft.type === 'circular'
+                      ? 'Circular / reference number, place, issuing authority and contact. Write “To: …” and the effective date at the top of the text (AI does this for you).'
+                      : draft.type === 'announcement'
+                        ? 'Announcement number, place, last date and contact — shown on the public page, PDF and poster.'
+                        : 'Notice number, place, issuing authority, last date, signatory and contact — shown on the letterhead, public page, PDF and poster.'}
             </p>
             <div className={styles.row}>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-noticeno">Notice No.</label>
+                <label className={styles.label} htmlFor="n-noticeno">{typeMeta(draft.type).noLabel}</label>
                 <input id="n-noticeno" type="text" className={styles.input}
                   value={draft.noticeNo} placeholder="e.g. HO/2026/114"
                   onChange={(e) => setDraft({ ...draft, noticeNo: e.target.value })} />
               </div>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-place">{draft.type === 'press' ? 'Place (dateline city)' : 'Place'}</label>
+                <label className={styles.label} htmlFor="n-place">{draft.type === 'press' || draft.type === 'statement' ? 'Place (dateline city)' : 'Place'}</label>
                 <input id="n-place" type="text" className={styles.input}
                   value={draft.place} placeholder="e.g. Gangamasla"
                   onChange={(e) => setDraft({ ...draft, place: e.target.value })} />
               </div>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-validtill">Last date / valid till</label>
+                <label className={styles.label} htmlFor="n-validtill">
+                  {draft.type === 'advisory' ? 'Valid till / review date'
+                    : draft.type === 'circular' ? 'Valid till (if time-bound)'
+                    : 'Last date / valid till'}
+                </label>
                 <input id="n-validtill" type="date" className={styles.input}
                   value={draft.validTill} placeholder=""
                   onChange={(e) => setDraft({ ...draft, validTill: e.target.value })} />
@@ -1147,12 +1623,17 @@ export default function NoticesPage() {
             </div>
             <div className={styles.row}>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-authority">Issuing authority</label>
+                <label className={styles.label} htmlFor="n-authority">
+                  {draft.type === 'circular' ? 'Issued by (authority)' : 'Issuing authority'}
+                </label>
                 <input id="n-authority" type="text" className={styles.input}
-                  value={draft.issuingAuthority} placeholder="e.g. Office of the Branch Manager"
+                  value={draft.issuingAuthority}
+                  placeholder={draft.type === 'circular'
+                    ? 'e.g. Head Office — Operations Department'
+                    : 'e.g. Office of the Branch Manager'}
                   onChange={(e) => setDraft({ ...draft, issuingAuthority: e.target.value })} />
               </div>
-              {draft.type === 'press' && (
+              {(draft.type === 'press' || draft.type === 'statement') && (
                 <div className={styles.field}>
                   <label className={styles.label} htmlFor="n-release">Release line</label>
                   <input id="n-release" className={styles.input} value={draft.releaseLine}
@@ -1177,13 +1658,15 @@ export default function NoticesPage() {
             </div>
             <div className={styles.row}>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-contactname">{draft.type === 'press' ? 'Media contact name' : 'Contact name'}</label>
+                <label className={styles.label} htmlFor="n-contactname">{typeMeta(draft.type).contactLabel}</label>
                 <input id="n-contactname" type="text" className={styles.input}
                   value={draft.contactName} placeholder="Person to contact"
                   onChange={(e) => setDraft({ ...draft, contactName: e.target.value })} />
               </div>
               <div className={styles.field}>
-                <label className={styles.label} htmlFor="n-contactphone">Contact phone</label>
+                <label className={styles.label} htmlFor="n-contactphone">
+                  {draft.type === 'advisory' ? 'Helpline number' : 'Contact phone'}
+                </label>
                 <input id="n-contactphone" type="tel" className={styles.input}
                   value={draft.contactPhone} placeholder="e.g. 98XXXXXXXX"
                   onChange={(e) => setDraft({ ...draft, contactPhone: e.target.value })} />
@@ -1195,7 +1678,7 @@ export default function NoticesPage() {
                   onChange={(e) => setDraft({ ...draft, contactEmail: e.target.value })} />
               </div>
             </div>
-            {draft.type === 'press' && (
+            {(draft.type === 'press' || draft.type === 'statement') && (
               <>
                 <div className={styles.field}>
                   <label className={styles.label} htmlFor="n-quote">Quote</label>
@@ -1239,7 +1722,7 @@ export default function NoticesPage() {
             </div>
             <textarea id="n-body" ref={bodyRef} className={styles.textarea} rows={10}
               value={variant.body}
-              placeholder={'Write the full notice here.\n\nUse **bold** for important lines, ## for headings and - for list points.'}
+              placeholder={`Write the full ${typeMeta(draft.type).label.toLowerCase()} here.\n\nUse **bold** for important lines, ## for headings and - for list points.`}
               onChange={(e) => setVariant({ body: e.target.value })} />
           </div>
 
@@ -1366,7 +1849,8 @@ export default function NoticesPage() {
           <div className={styles.modalCard}>
             <h2>Free plan limit reached</h2>
             <p style={{ color: 'var(--cd-muted)', lineHeight: 1.6 }}>
-              The Free plan keeps {FREE_PUBLISHED_LIMIT} notices / press releases
+              The Free plan keeps {FREE_PUBLISHED_LIMIT} items (notices, releases,
+              advisories, statements, circulars, announcements)
               published at a time. Unpublish an older one, or upgrade to Pro for
               unlimited publishing.
             </p>

@@ -40,9 +40,22 @@
 .btnPrimary { background: #e86a17; border-color: #e86a17; color: #fff; }
 .footer { margin-top: 34px; text-align: center; color: #8a7a68; font-size: 13px; line-height: 1.7; }
 .footer a { color: #b3541e; font-weight: 700; text-decoration: none; }
+.letterhead { border-bottom: 3px double #d8c3a5; padding-bottom: 16px; margin-bottom: 22px; }
+.lhRow { display: flex; gap: 16px; align-items: center; }
+.lhLogo { width: 72px; height: 72px; object-fit: contain; flex-shrink: 0; }
+.lhOrg { font-size: clamp(20px, 4vw, 27px); font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; }
+.lhLine { color: #68707c; font-size: 13.5px; line-height: 1.55; white-space: pre-line; }
+.lhHeaderImg { width: 100%; max-height: 130px; object-fit: contain; }
+.lhMeta { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-top: 14px; font-size: 13.5px; font-weight: 700; color: #4b5563; }
+.lhFooter { margin-top: 34px; }
+.lhSign { text-align: right; margin-bottom: 22px; font-weight: 700; line-height: 1.6; }
+.lhFooterImg { width: 100%; max-height: 70px; object-fit: contain; }
+.lhFooterText { border-top: 1.5px solid #e7dccb; padding-top: 10px; text-align: center; color: #68707c; font-size: 12.5px; line-height: 1.6; white-space: pre-line; }
 @media print {
+  @page { size: A4; margin: 14mm; }
   .wrap { background: #fff; }
   .actions, .brand, .footer { display: none !important; }
   .inner { padding: 0; max-width: none; }
-  .sheet { border: none; box-shadow: none; border-radius: 0; padding: 12mm; }
+  .sheet { border: none; box-shadow: none; border-radius: 0; padding: 0; }
+  .heroImg { max-height: 70mm; }
 }

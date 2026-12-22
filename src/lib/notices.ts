@@ -20,8 +20,25 @@ export interface PublicNotice {
   status: 'draft' | 'published';
   notice_date: string;
   published_at: string | null;
+  letterhead?: NoticeLetterhead | null;
+  outward_no?: string;
   created_at: string;
   updated_at: string;
+}
+
+export interface NoticeLetterhead {
+  organisation?: string;
+  name?: string;
+  designation?: string;
+  address?: string;
+  phone?: string;
+  email?: string;
+  logo_url?: string;
+  header_text?: string;
+  footer_text?: string;
+  header_image_url?: string;
+  footer_image_url?: string;
+  signature_name?: string;
 }
 
 export const NOTICE_CATEGORIES = [

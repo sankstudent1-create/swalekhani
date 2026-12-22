@@ -31,7 +31,7 @@ export default function ShareActions({ title, slug }: { title: string; slug: str
       </button>
       <button type="button" className={`${styles.btn} ${styles.btnPrimary}`}
         onClick={() => window.print()}>
-        Print / Save PDF
+        Print on letterhead / PDF
       </button>
     </div>
   );

@@ -7,17 +7,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
-  getDashboardClient, resolveWorkspace, planById,
-  type CommProfile,
+  getDashboardClient, resolveWorkspace, planById, dashboardApi,
+  type CommProfile, type LetterTemplate,
 } from '@/lib/dashboard/client';
 import {
-  categoriesFor, slugifyNotice, formatNoticeDate, noticeExcerpt,
-  NOTICE_LANGS, type NoticeType, type PublicNotice,
+  categoriesFor, slugifyNotice, formatNoticeDate, noticeExcerpt, noticeBodyHtml,
+  NOTICE_LANGS, type NoticeType, type PublicNotice, type NoticeLetterhead,
 } from '@/lib/notices';
 import styles from '../dashboard.module.css';
 import {
   IconMegaphone, IconNewspaper, IconSearch, IconTrash, IconPencil,
-  IconGlobe, IconCheck, IconX,
+  IconGlobe, IconCheck, IconX, IconSparkles, IconPrinter, IconLayers,
 } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 
@@ -65,6 +65,10 @@ export default function NoticesPage() {
   const [busy, setBusy] = useState('');
   const [confirmReq, setConfirmReq] = useState<ConfirmRequest | null>(null);
   const [limitPopup, setLimitPopup] = useState(false);
+  const [templates, setTemplates] = useState<LetterTemplate[]>([]);
+  const [aiPrompt, setAiPrompt] = useState('');
+  const [aiBusy, setAiBusy] = useState('');
+  const [autosavedAt, setAutosavedAt] = useState('');
   const bodyRef = useRef<HTMLTextAreaElement>(null);
   const ownerRef = useRef<string>('');
 
@@ -92,6 +96,11 @@ export default function NoticesPage() {
         setItems((notices.data as PublicNotice[]) ?? []);
       }
       setProfiles((profs.data as CommProfile[]) ?? []);
+      const tpl = await supabase.from('cd_templates').select('*')
+        .eq('owner_id', ws.ownerId)
+        .in('category', ['Public Notice', 'Press Release'])
+        .order('updated_at', { ascending: false });
+      setTemplates((tpl.data as LetterTemplate[]) ?? []);
       setPlan(String(account.data?.plan || 'free'));
     } catch (err) {
       setLoadError(humanError(err, 'Could not load your notices.'));
@@ -100,6 +109,18 @@ export default function NoticesPage() {
   }, []);
 
   useEffect(() => { load(); }, [load]);
+
+  // Autosave the open draft on this device (indicator below editor).
+  useEffect(() => {
+    if (!draft || (!draft.title.trim() && !draft.body.trim())) return;
+    const t = setTimeout(() => {
+      try {
+        localStorage.setItem('cd-notice-autosave', JSON.stringify(draft));
+        setAutosavedAt(new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' }));
+      } catch { /* storage full/blocked: manual save still works */ }
+    }, 1200);
+    return () => clearTimeout(t);
+  }, [draft]);
 
   const publishedCount = items.filter((i) => i.status === 'published').length;
   const isFree = planById(plan).id === 'free';
@@ -119,6 +140,17 @@ export default function NoticesPage() {
   }), [items]);
 
   function startNew() {
+    try {
+      const saved = localStorage.getItem('cd-notice-autosave');
+      if (saved) {
+        const d = JSON.parse(saved) as Draft;
+        if (d && d.type === tab && (d.title.trim() || d.body.trim())) {
+          setDraft(d);
+          toast('Restored your autosaved draft.');
+          return;
+        }
+      }
+    } catch { /* ignore */ }
     const d = emptyDraft(tab);
     const def = profiles.find((p) => p.is_default) ?? profiles[0];
     if (def) { d.profileId = def.id; d.organisation = def.organisation || def.name || ''; }
@@ -178,6 +210,18 @@ export default function NoticesPage() {
     }
     setBusy('save');
     const supabase = getDashboardClient();
+    const prof = profiles.find((x) => x.id === draft.profileId);
+    const letterhead: NoticeLetterhead = prof ? {
+      organisation: prof.organisation || draft.organisation,
+      name: prof.name, designation: prof.designation, address: prof.address,
+      phone: prof.phone, email: prof.email, logo_url: prof.logo_url || '',
+      header_text: prof.header_text, footer_text: prof.footer_text,
+      header_image_url: prof.header_image_url || '',
+      footer_image_url: prof.footer_image_url || '',
+      signature_name: prof.signature_name,
+    } : { organisation: draft.organisation };
+    const outwardNo = prof?.outward_prefix
+      ? `${prof.outward_prefix}${prof.outward_next ?? ''}` : '';
     const payload = {
       user_id: ownerRef.current,
       type: draft.type,
@@ -192,15 +236,22 @@ export default function NoticesPage() {
       slug: draft.slug || slugifyNotice(draft.title),
       status: publish ? 'published' : 'draft',
       published_at: publish ? new Date().toISOString() : null,
+      letterhead,
+      outward_no: outwardNo,
       updated_at: new Date().toISOString(),
     };
     try {
       let error: unknown = null;
-      if (draft.id) {
-        ({ error } = await supabase.from('cd_public_notices')
-          .update(payload).eq('id', draft.id).eq('user_id', ownerRef.current));
-      } else {
-        ({ error } = await supabase.from('cd_public_notices').insert(payload));
+      const write = async (data: Record<string, unknown>) => draft.id
+        ? supabase.from('cd_public_notices')
+            .update(data).eq('id', draft.id).eq('user_id', ownerRef.current)
+        : supabase.from('cd_public_notices').insert(data);
+      ({ error } = await write(payload));
+      // Phase-11 columns may not exist yet: retry without them.
+      if (error && /letterhead|outward_no|schema cache/i.test(
+        String((error as { message?: string }).message ?? error))) {
+        const { letterhead: _lh, outward_no: _on, ...rest } = payload;
+        ({ error } = await write(rest));
       }
       if (error) {
         if (isMissingTable(error)) {
@@ -212,11 +263,162 @@ export default function NoticesPage() {
       toast(publish
         ? `${draft.type === 'press' ? 'Press release' : 'Notice'} published — share link is ready.`
         : 'Saved as draft.');
+      try { localStorage.removeItem('cd-notice-autosave'); } catch { /* ignore */ }
+      setAutosavedAt('');
       setDraft(null);
       await load();
     } finally {
       setBusy('');
     }
+  }
+
+  async function aiWrite(mode: 'generate' | 'improve') {
+    if (!draft) return;
+    if (mode === 'generate' && !aiPrompt.trim() && !draft.title.trim()) {
+      toast('Tell AI what this is about first — one line is enough.', true);
+      return;
+    }
+    if (mode === 'improve' && !draft.body.trim()) {
+      toast('Write a rough draft first, then AI will improve it.', true);
+      return;
+    }
+    setAiBusy(mode);
+    try {
+      const r = await dashboardApi<{ title: string; body: string }>(
+        '/api/dashboard/notice-ai', {
+          method: 'POST',
+          body: JSON.stringify({
+            prompt: aiPrompt, mode, type: draft.type, category: draft.category,
+            lang: draft.lang, organisation: draft.organisation,
+            title: draft.title, body: draft.body, date: draft.date,
+          }),
+        });
+      setDraft((d) => (d ? {
+        ...d,
+        title: r.title || d.title,
+        body: r.body || d.body,
+      } : d));
+      toast('AI draft ready — read it, fix blanks (______), then save.');
+    } catch (err) {
+      toast(humanError(err, 'AI writing failed. Please try again.'), true);
+    } finally {
+      setAiBusy('');
+    }
+  }
+
+  async function saveAsTemplate() {
+    if (!draft) return;
+    if (!draft.title.trim() || !draft.body.trim()) {
+      toast('Write title and text first, then save as template.', true);
+      return;
+    }
+    setBusy('template');
+    const { data, error } = await getDashboardClient().from('cd_templates').insert({
+      owner_id: ownerRef.current,
+      name: draft.title.trim().slice(0, 90),
+      category: draft.type === 'press' ? 'Press Release' : 'Public Notice',
+      subject: draft.title.trim(),
+      body: draft.body.trim(),
+      lang: draft.lang,
+      updated_at: new Date().toISOString(),
+    }).select('*').single();
+    setBusy('');
+    if (error) { toast(humanError(error, 'Could not save template.'), true); return; }
+    setTemplates((cur) => [data as LetterTemplate, ...cur]);
+    toast('Saved as template — reuse it any time from Templates below.');
+  }
+
+  function loadTemplate(t: LetterTemplate) {
+    const type: NoticeType = t.category === 'Press Release' ? 'press' : 'notice';
+    setTab(type);
+    const d = emptyDraft(type);
+    const def = profiles.find((p) => p.is_default) ?? profiles[0];
+    if (def) { d.profileId = def.id; d.organisation = def.organisation || def.name || ''; }
+    d.title = t.subject || t.name;
+    d.body = t.body || '';
+    d.lang = t.lang || 'en';
+    setDraft(d);
+    toast(`Template “${t.name}” loaded — edit and publish.`);
+  }
+
+  async function duplicate(n: PublicNotice) {
+    setBusy(`dup-${n.id}`);
+    const { error } = await getDashboardClient().from('cd_public_notices').insert({
+      user_id: ownerRef.current,
+      type: n.type,
+      title: `${n.title} (copy)`,
+      category: n.category,
+      body: n.body,
+      organisation: n.organisation,
+      profile_id: n.profile_id,
+      image_url: n.image_url,
+      lang: n.lang,
+      notice_date: new Date().toISOString().slice(0, 10),
+      slug: slugifyNotice(n.title),
+      status: 'draft',
+      published_at: null,
+      updated_at: new Date().toISOString(),
+    });
+    setBusy('');
+    if (error) {
+      if (isMissingTable(error)) setNotReady(true);
+      toast(humanError(error, 'Could not duplicate.'), true);
+      return;
+    }
+    toast('Duplicated as draft.');
+    await load();
+  }
+
+  function printLetterhead() {
+    if (!draft) return;
+    if (!draft.title.trim() || !draft.body.trim()) {
+      toast('Write title and text first, then print.', true);
+      return;
+    }
+    const prof = profiles.find((x) => x.id === draft.profileId);
+    const esc = (v: string) => v.replace(/&/g, '&amp;').replace(/</g, '&lt;');
+    const kind = draft.type === 'press' ? 'PRESS RELEASE' : 'PUBLIC NOTICE';
+    const outward = prof?.outward_prefix ? `${prof.outward_prefix}${prof.outward_next ?? ''}` : '';
+    const header = prof?.header_image_url
+      ? `<img src="${prof.header_image_url}" style="width:100%;max-height:32mm;object-fit:contain">`
+      : `<div style="display:flex;gap:14px;align-items:center">
+          ${prof?.logo_url ? `<img src="${prof.logo_url}" style="width:18mm;height:18mm;object-fit:contain">` : ''}
+          <div><div style="font-size:22px;font-weight:800">${esc(prof?.organisation || draft.organisation || '')}</div>
+          ${prof?.address ? `<div style="color:#555;font-size:12.5px;white-space:pre-line">${esc(prof.address)}</div>` : ''}
+          ${(prof?.phone || prof?.email) ? `<div style="color:#555;font-size:12.5px">${esc([prof?.phone, prof?.email].filter(Boolean).join('  ·  '))}</div>` : ''}
+          ${prof?.header_text ? `<div style="color:#555;font-size:12.5px;white-space:pre-line">${esc(prof.header_text)}</div>` : ''}
+          </div></div>`;
+    const footer = prof?.footer_image_url
+      ? `<img src="${prof.footer_image_url}" style="width:100%;max-height:18mm;object-fit:contain;margin-top:10mm">`
+      : prof?.footer_text
+        ? `<div style="border-top:1.5px solid #ddd;margin-top:10mm;padding-top:8px;text-align:center;color:#666;font-size:11.5px;white-space:pre-line">${esc(prof.footer_text)}</div>`
+        : '';
+    const sign = (prof?.signature_name || prof?.name)
+      ? `<div style="text-align:right;margin-top:12mm;font-weight:700;line-height:1.6">
+          ${esc(prof.signature_name || prof.name)}
+          ${prof.designation ? `<div style="font-weight:400;color:#555">${esc(prof.designation)}</div>` : ''}
+          ${prof.organisation ? `<div style="font-weight:400;color:#555">${esc(prof.organisation)}</div>` : ''}
+        </div>` : '';
+    const w = window.open('', '_blank');
+    if (!w) { toast('Print popup was blocked — allow popups and try again.', true); return; }
+    w.document.write(`<!doctype html><html lang="${draft.lang}"><head><meta charset="utf-8">
+      <title>${esc(draft.title)}</title>
+      <style>@page{size:A4;margin:14mm}body{font-family:Poppins,Arial,sans-serif;color:#27303a;margin:0}
+      .kicker{letter-spacing:.22em;font-size:11px;font-weight:800;color:#b3541e;margin:18px 0 8px}
+      h1{font-size:26px;line-height:1.25;margin:0 0 12px}.body{font-size:15px;line-height:1.75}
+      .body p{margin:0 0 12px}.meta{display:flex;justify-content:space-between;font-size:13px;font-weight:700;color:#4b5563;margin-top:12px}</style>
+      </head><body>
+      <header style="border-bottom:3px double #d8c3a5;padding-bottom:14px">${header}
+      <div class="meta"><span>${outward ? `Outward No.: ${esc(outward)}` : ''}</span>
+      <span>Date: ${esc(formatNoticeDate(draft.date))}</span></div></header>
+      <div class="kicker">${kind} · ${esc(draft.category).toUpperCase()}</div>
+      <h1>${esc(draft.title)}</h1>
+      ${draft.imageUrl ? `<img src="${draft.imageUrl}" style="width:100%;max-height:70mm;object-fit:cover;border-radius:8px;margin-bottom:14px">` : ''}
+      <div class="body">${noticeBodyHtml(draft.body)}</div>
+      ${sign}${footer}
+      <script>window.onload=()=>setTimeout(()=>window.print(),350)<\/script>
+      </body></html>`);
+    w.document.close();
   }
 
   async function togglePublish(n: PublicNotice) {
@@ -346,6 +548,22 @@ export default function NoticesPage() {
             </button>
           </div>
 
+          {templates.length > 0 && (
+            <div className={styles.card} style={{ marginBottom: 14, padding: 16 }}>
+              <strong style={{ fontSize: 14 }}>Templates — tap to reuse</strong>
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+                {templates.map((t) => (
+                  <button key={t.id} type="button"
+                    className={`${styles.btnGhost} ${styles.btnSmall}`}
+                    onClick={() => loadTemplate(t)}>
+                    <IconLayers size={14} /> {t.name}
+                    <span style={{ color: 'var(--cd-muted)', fontWeight: 600 }}>· {t.category}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           {loading ? (
             <div className={styles.card} aria-busy="true">Loading…</div>
           ) : visible.length === 0 ? (
@@ -416,6 +634,10 @@ export default function NoticesPage() {
                       {n.status === 'published' ? 'Unpublish' : 'Publish'}
                     </button>
                     <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`}
+                      disabled={busy === `dup-${n.id}`} onClick={() => duplicate(n)}>
+                      <IconLayers size={14} /> Duplicate
+                    </button>
+                    <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`}
                       onClick={() => remove(n)} aria-label={`Delete ${n.title}`}>
                       <IconTrash size={14} /> Delete
                     </button>
@@ -437,6 +659,36 @@ export default function NoticesPage() {
               ? 'This is live on the public page. Saving updates it instantly.'
               : 'Save as draft first, or publish straight away to get your share link.'}
           </p>
+
+          <div style={{
+            border: '1.5px solid #f0ddca', background: '#fff8f0',
+            borderRadius: 16, padding: 16, marginBottom: 18,
+          }}>
+            <strong style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15 }}>
+              <IconSparkles size={17} /> AI writing
+            </strong>
+            <p style={{ margin: '6px 0 10px', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
+              One line is enough. AI writes in your selected language and category —
+              you review and edit before saving. Unknown details stay as ______ blanks.
+            </p>
+            <textarea className={styles.textarea} rows={2} value={aiPrompt}
+              aria-label="Tell AI what this is about"
+              placeholder={draft.type === 'press'
+                ? 'e.g. Our society completed 25 years, 5,000 members, programme on Sunday'
+                : 'e.g. Gold auction notice, last date 30 Dec, contact loan department'}
+              onChange={(e) => setAiPrompt(e.target.value)} />
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
+              <button type="button" className={styles.btn} disabled={Boolean(aiBusy)}
+                onClick={() => aiWrite('generate')} style={{ flex: '1 1 170px', minHeight: 46 }}>
+                <IconSparkles size={15} />
+                {aiBusy === 'generate' ? 'AI is writing…' : 'Generate with AI'}
+              </button>
+              <button type="button" className={styles.btnGhost} disabled={Boolean(aiBusy)}
+                onClick={() => aiWrite('improve')} style={{ flex: '1 1 170px', minHeight: 46 }}>
+                {aiBusy === 'improve' ? 'Improving…' : 'Improve my draft'}
+              </button>
+            </div>
+          </div>
 
           <div className={styles.field}>
             <label className={styles.label} htmlFor="n-title">Title *</label>
@@ -537,14 +789,27 @@ export default function NoticesPage() {
             </p>
           )}
 
-          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 8 }}>
+          {autosavedAt && (
+            <p style={{ fontSize: 12.5, color: 'var(--cd-muted)', margin: '4px 0 0' }}>
+              ✓ Autosaved on this device at {autosavedAt}
+            </p>
+          )}
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 10 }}>
             <button type="button" className={styles.btn} disabled={busy === 'save'}
               onClick={() => save(true)} style={{ flex: '1 1 180px', minHeight: 48 }}>
-              <IconCheck size={16} /> {draft.status === 'published' ? 'Save & keep published' : 'Publish now'}
+              <IconCheck size={16} /> {draft.status === 'published' ? 'Save & keep published' : 'Save & publish'}
             </button>
             <button type="button" className={styles.btnGhost} disabled={busy === 'save'}
-              onClick={() => save(false)} style={{ flex: '1 1 150px', minHeight: 48 }}>
-              Save as draft
+              onClick={() => save(false)} style={{ flex: '1 1 140px', minHeight: 48 }}>
+              Save draft
+            </button>
+            <button type="button" className={styles.btnGhost} disabled={busy === 'template'}
+              onClick={saveAsTemplate} style={{ flex: '1 1 160px', minHeight: 48 }}>
+              <IconLayers size={15} /> Save as template
+            </button>
+            <button type="button" className={styles.btnGhost}
+              onClick={printLetterhead} style={{ flex: '1 1 180px', minHeight: 48 }}>
+              <IconPrinter size={15} /> Print on letterhead
             </button>
             <button type="button" className={styles.btnGhost} disabled={busy === 'save'}
               onClick={() => setDraft(null)} style={{ flex: '1 1 110px', minHeight: 48 }}>

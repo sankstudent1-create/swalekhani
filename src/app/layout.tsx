@@ -136,10 +136,10 @@ export default function RootLayout({
  : (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
  if (theme === 'dark') document.documentElement.classList.add('dark');
  document.documentElement.style.colorScheme = theme;
- var cdTheme = null;
- try { cdTheme = localStorage.getItem('swalekhani-dashboard-theme'); } catch (e) {}
- if (cdTheme === 'apple' || cdTheme === 'fintech' || cdTheme === 'editorial' || cdTheme === 'current') {
- document.documentElement.setAttribute('data-cd-theme', cdTheme);
+ var cdLayout = null;
+ try { cdLayout = localStorage.getItem('swalekhani-dashboard-layout'); localStorage.removeItem('swalekhani-dashboard-theme'); } catch (e) {}
+ if (cdLayout === 'classic' || cdLayout === 'top' || cdLayout === 'rail') {
+ document.documentElement.setAttribute('data-cd-layout', cdLayout);
  }
  } catch (e) {}
  })();

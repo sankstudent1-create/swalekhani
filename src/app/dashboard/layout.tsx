@@ -25,7 +25,7 @@ import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
 import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
 import { ToastHost, toast } from './ui';
-import { ThemeInit, ThemePicker } from './theme';
+import { LayoutInit, LayoutSwitcher, useCdLayout } from './layout-type';
 import {
   IconHome, IconPaperPlane, IconLayers, IconDatabase, IconMail, IconMagicPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
@@ -130,6 +130,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   // is an admin (GET /api/me/is-admin). Default false = fail closed
   // for every owner, member, and while the check is in flight.
   const [isAdmin, setIsAdmin] = useState(false);
+  const [layoutType] = useCdLayout();
   const sidebarRef = useRef<HTMLElement | null>(null);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const isLogin = [
@@ -335,11 +336,11 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     if (!allowed && pathname.startsWith('/dashboard')) router.replace('/dashboard');
   }, [member, pathname, isLogin, router]);
 
-  if (isLogin) return <div className={`${styles.shell} ${fontVars}`}><ThemeInit />{children}</div>;
+  if (isLogin) return <div className={`${styles.shell} ${fontVars}`}><LayoutInit />{children}</div>;
   if (checking)
     return (
       <div className={`${styles.shell} ${fontVars}`} aria-busy="true" aria-label="Opening your dashboard">
-        <ThemeInit />
+        <LayoutInit />
         <main className={styles.main}>
           <div className={styles.skeleton} style={{ height: 30, width: 'min(320px, 70%)', marginBottom: 12 }} />
           <div className={styles.skeleton} style={{ height: 16, width: 'min(460px, 90%)', marginBottom: 26 }} />
@@ -381,13 +382,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
     <Link
       key={n.href}
       href={n.href}
+      title={n.label}
       className={
         pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href + '/'))
           ? styles.active
           : ''
       }
     >
-      <n.Icon size={18} /> {n.label}
+      <n.Icon size={18} /> <span className={styles.navLabel}>{n.label}</span>
       {n.badge === 'support' && supportBadge > 0 && (
         <span className={styles.navBadge} title="Team replied — waiting for you">{supportBadge}</span>
       )}
@@ -396,7 +398,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
   return (
     <div className={`${styles.shell} ${fontVars}`}>
-      <ThemeInit />
+      <LayoutInit />
       {/* Small-screen top bar: menu button + brand + account. The sidebar
           below becomes a slide-in drawer at the same breakpoint. */}
       <header className={styles.mobileBar}>
@@ -417,7 +419,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </span>
         </Link>
         <div className={styles.spacer} />
-        <ThemePicker />
+        <LayoutSwitcher />
         <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile — change photo">
           {photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
@@ -490,7 +492,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               <kbd>⌘ K</kbd>
             </form>
             <div className={styles.spacer} />
-            <span className={styles.themePickerWrap}><ThemePicker /></span>
+            <span className={styles.layoutSwitcherWrap}><LayoutSwitcher /></span>
             <Link
               href="/dashboard/help"
               className={styles.topIconBtn}
@@ -517,6 +519,47 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Sign out
             </button>
           </div>
+          {layoutType === 'top' && (
+            <nav className={styles.topNav} aria-label="Dashboard menu">
+              <Link href="/dashboard" className={styles.topNavBrand} aria-label="Swalekhani dashboard home">
+                <CdLogoMark size={34} />
+                <span>Swalekhani<small>CREATIVE DIRECTOR</small></span>
+              </Link>
+              {visibleGroups.map((g) => (
+                <span key={g.title} className={styles.topNavGroup}>
+                  <span className={styles.topNavGroupTitle}>{g.title}</span>
+                  {g.items.map(navLink)}
+                </span>
+              ))}
+            </nav>
+          )}
+          {layoutType === 'rail' && pathname === '/dashboard' && (
+            <section className={styles.commandHero} aria-label="Command search">
+              <h2>What do you want to do?</h2>
+              <form
+                className={styles.commandSearch}
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  if (search.trim())
+                    router.push(`/dashboard/people?q=${encodeURIComponent(search.trim())}`);
+                }}
+              >
+                <IconSearch size={19} />
+                <input
+                  type="search" enterKeyHint="search" autoComplete="off"
+                  value={search} onChange={(e) => setSearch(e.target.value)}
+                  placeholder="Search people & databases…" aria-label="Command search people"
+                />
+                <kbd>⌘ K</kbd>
+              </form>
+              <div className={styles.commandActions}>
+                <Link href="/dashboard/campaigns"><IconPaperPlane size={16} /> Create Campaign</Link>
+                <Link href="/tools/letterpad-generator"><IconMagicPen size={16} /> Letter Studio</Link>
+                <Link href="/dashboard/databases"><IconDatabase size={16} /> Databases</Link>
+                <Link href="/dashboard/support"><IconLifeBuoy size={16} /> Data Support</Link>
+              </div>
+            </section>
+          )}
           {member && (
             <div
               role="status"

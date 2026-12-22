@@ -5,7 +5,7 @@
 import Link from 'next/link';
 import styles from './dashboard.module.css';
 import { CdLogo } from './logo';
-import { IconRocket, IconDatabase, IconCake, IconSend } from './icons';
+import { IconPaperPlane, IconDatabase, IconCake, IconSend } from './icons';
 
 export function AuthShell({
   title,
@@ -32,7 +32,7 @@ export function AuthShell({
           <p>{artText}</p>
           <div className={styles.showcase}>
             <div className={styles.showChips}>
-              <span><IconRocket size={13} /> Bulk campaigns</span>
+              <span><IconPaperPlane size={13} /> Bulk campaigns</span>
               <span><IconDatabase size={13} /> CSV · Excel · SQL</span>
               <span><IconSend size={13} /> Your own SMTP email</span>
               <span><IconCake size={13} /> Birthday letters</span>

@@ -5,22 +5,22 @@
 import Link from 'next/link';
 import styles from '../dashboard.module.css';
 import {
-  IconRocket, IconDatabase, IconMail, IconKey, IconUsers, IconChart,
-  IconCake, IconUser, IconCrown, IconLifeBuoy, IconPen, IconSend, IconChat, IconArrowRight,
+  IconPaperPlane, IconDatabase, IconMail, IconKey, IconUsers, IconChart,
+  IconCake, IconUser, IconCrown, IconLifeBuoy, IconMagicPen, IconSend, IconChat, IconArrowRight,
   IconSparkles,
 } from '../icons';
 
 const SECTIONS: {
   id: string;
   title: string;
-  Icon: typeof IconRocket;
+  Icon: typeof IconPaperPlane;
   href: string;
   intro: string;
   steps: string[];
   tips?: string[];
 }[] = [
   {
-    id: 'start', title: 'Start here — the full flow in 4 steps', Icon: IconRocket,
+    id: 'start', title: 'Start here — the full flow in 4 steps', Icon: IconPaperPlane,
     href: '/dashboard/campaigns',
     intro: 'Write once, reach everyone. The whole dashboard works in this order:',
     steps: [
@@ -60,7 +60,7 @@ const SECTIONS: {
     ],
   },
   {
-    id: 'campaigns', title: 'Create Campaign — personalised bulk letters', Icon: IconRocket,
+    id: 'campaigns', title: 'Create Campaign — personalised bulk letters', Icon: IconPaperPlane,
     href: '/dashboard/campaigns',
     intro: 'The heart of Creative Director: one letter, personalised for everyone.',
     steps: [
@@ -165,7 +165,7 @@ const SECTIONS: {
     ],
   },
   {
-    id: 'studio', title: 'Letter Studio — single letters in 25 languages', Icon: IconPen,
+    id: 'studio', title: 'Letter Studio — single letters in 25 languages', Icon: IconMagicPen,
     href: '/tools/letterpad-generator',
     intro: 'For one-off letters: corporate, complaint, RTI, invitation and more — free, no login needed.',
     steps: [

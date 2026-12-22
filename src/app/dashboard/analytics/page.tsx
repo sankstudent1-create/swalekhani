@@ -10,7 +10,7 @@ import Link from 'next/link';
 import { getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
-  IconChart, IconPrinter, IconSend, IconRocket, IconUsers,
+  IconChart, IconPrinter, IconSend, IconPaperPlane, IconUsers,
   IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
 } from '../icons';
 import { BrandLogo } from '../logo';
@@ -216,7 +216,7 @@ export default function AnalyticsPage() {
     });
   if (campaignBars.length)
     insights.push({
-      icon: IconRocket,
+      icon: IconPaperPlane,
       text: `Most-emailed campaign: “${campaignBars[0].campaign.name}” (${campaignBars[0].sent} sent${campaignBars[0].failed ? `, ${campaignBars[0].failed} failed` : ''}).`,
     });
   if (stats.databases.length)
@@ -249,7 +249,7 @@ export default function AnalyticsPage() {
     {
       label: 'campaigns', value: stats.campaigns.length,
       sub: `${thisMonth} created this month`,
-      Icon: IconRocket, tile: styles.iconIndigo,
+      Icon: IconPaperPlane, tile: styles.iconIndigo,
     },
     {
       label: `people in ${stats.databases.length} databases`, value: stats.people,
@@ -396,7 +396,7 @@ export default function AnalyticsPage() {
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(300px,100%),1fr))', gap: 16, marginTop: 16 }}>
             <div className={styles.card}>
               <h3 style={{ marginTop: 0 }}>
-                <IconRocket size={17} /> Emails per campaign
+                <IconPaperPlane size={17} /> Emails per campaign
               </h3>
               {campaignBars.length === 0 ? (
                 <div className={styles.emptyState} style={{ padding: '14px 10px' }}>

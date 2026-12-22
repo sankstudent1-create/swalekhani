@@ -14,7 +14,7 @@ import {
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
-  IconSearch, IconRocket, IconPlus, IconPencil, IconTrash,
+  IconSearch, IconPaperPlane, IconPlus, IconPencil, IconTrash,
   IconSmartphone, IconMail, IconChat,
 } from '../icons';
 import { BrandLogo } from '../logo';
@@ -348,7 +348,7 @@ export default function PeoplePage() {
                   className={`${styles.btn} ${styles.btnSmall}`}
                   style={{ marginBottom: 18 }}
                 >
-                  <IconRocket size={14} /> Campaign for this database
+                  <IconPaperPlane size={14} /> Campaign for this database
                 </Link>
 
                 <h4 style={{ margin: '14px 0 8px' }}>Notes</h4>

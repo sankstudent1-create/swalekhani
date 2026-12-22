@@ -31,7 +31,7 @@ import {
 import styles from '../dashboard.module.css';
 import { csvCell } from '@/lib/security/csv';
 import {
-  IconUpload, IconSparkles, IconEye, IconRocket, IconTrash, IconSearch,
+  IconUpload, IconSparkles, IconEye, IconPaperPlane, IconTrash, IconSearch,
   IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
 } from '../icons';
 import { BrandLogo } from '../logo';
@@ -1088,7 +1088,7 @@ export default function DatabasesPage() {
                 <IconPencil size={15} /> View / edit
               </button>
               <Link href={`/dashboard/campaigns?db=${db.id}`} className={`${styles.btn} ${styles.btnSmall}`} style={{ flex: '1 1 110px' }}>
-                <IconRocket size={15} /> Campaign
+                <IconPaperPlane size={15} /> Campaign
               </Link>
               {db.source_url && (
                 <button

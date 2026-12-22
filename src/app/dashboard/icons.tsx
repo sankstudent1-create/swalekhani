@@ -39,6 +39,15 @@ export const IconRocket = ({ size = 18, className }: P) =>
     </>
   ));
 
+/** Paper plane — Create Campaign mark (owner pick 2026-12-22). */
+export const IconPaperPlane = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M3 11.5 21 3l-6.2 18-3.6-7.2L3 11.5Z" />
+      <path d="M11.2 13.8 21 3" />
+    </>
+  ));
+
 export const IconDatabase = ({ size = 18, className }: P) =>
   base(size, className, (
     <>
@@ -150,6 +159,18 @@ export const IconPen = ({ size = 18, className }: P) =>
       <path d="M12 2.8c3.2 3.4 5 7.2 5 11.2L12 21l-5-6.9c0-4 1.8-7.9 5-11.3z" />
       <circle cx="12" cy="10" r="1.9" />
       <path d="M12 11.9V21" />
+    </>
+  ));
+
+/** AI magic pen — Letter Studio mark (owner pick 2026-12-22):
+    diagonal pen + sparkle star + underline stroke. */
+export const IconMagicPen = ({ size = 18, className }: P) =>
+  base(size, className, (
+    <>
+      <path d="M15 3.5l5 5-8.5 8.5L6 18.5 7.5 13z" />
+      <path d="M13.2 5.3l5 5" />
+      <path d="M5 2l.9 2.6 2.6.9-2.6.9L5 9l-.9-2.6L1.5 5.5l2.6-.9L5 2z" />
+      <path d="M3 21.8c4.5-1.3 9-1.3 13.5 0" />
     </>
   ));
 

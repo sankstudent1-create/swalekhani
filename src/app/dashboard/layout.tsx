@@ -26,9 +26,9 @@ import styles from './dashboard.module.css';
 import { CdLogo, CdLogoMark } from './logo';
 import { ToastHost, toast } from './ui';
 import {
-  IconHome, IconRocket, IconLayers, IconDatabase, IconMail, IconPen,
+  IconHome, IconPaperPlane, IconLayers, IconDatabase, IconMail, IconMagicPen,
   IconKey, IconUsers, IconUser, IconChart, IconCrown, IconLifeBuoy,
-  IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut, IconPlus,
+  IconHelp, IconShieldStar, IconSearch, IconCake, IconMenu, IconX, IconLogOut,
   IconLandmark,
 } from './icons';
 
@@ -40,9 +40,9 @@ const NAV_GROUPS: { title: string; items: { href: string; label: string; Icon: t
   {
     title: 'LETTERS',
     items: [
-      { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconRocket },
+      { href: '/dashboard/campaigns', label: 'Create Campaign', Icon: IconPaperPlane },
       { href: '/dashboard/templates', label: 'My Templates', Icon: IconLayers },
-      { href: '/tools/letterpad-generator', label: 'Letter Studio', Icon: IconPen },
+      { href: '/tools/letterpad-generator', label: 'Letter Studio', Icon: IconMagicPen },
     ],
   },
   {
@@ -433,7 +433,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               className={styles.brandMark}
               style={{ background: 'rgba(255,255,255,.18)', boxShadow: 'none' }}
             >
-              <IconPen size={18} />
+              <IconMagicPen size={18} />
             </span>
             <h4>Swalekhani Studio</h4>
             <p>Write once. Reach everyone. Letters that get answers, in 25 languages.</p>
@@ -528,7 +528,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {memberCan('/dashboard/campaigns') && (
           <Link href="/dashboard/campaigns" className={styles.bottomCreate} aria-label="Create campaign">
             <span className={styles.bottomCreateBtn}>
-              <IconPlus size={24} />
+              <IconPaperPlane size={23} />
             </span>
             <span>Create</span>
           </Link>

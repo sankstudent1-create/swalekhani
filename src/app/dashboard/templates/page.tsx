@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, type LetterTemplate } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconRocket, IconTrash, IconSearch, IconLayers, IconPencil, IconRefresh } from '../icons';
+import { IconPaperPlane, IconTrash, IconSearch, IconLayers, IconPencil, IconRefresh } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate, relTime } from '../format';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
@@ -286,7 +286,7 @@ export default function TemplatesPage() {
                       href={`/dashboard/campaigns?template=${t.id}`}
                       className={`${styles.btn} ${styles.btnSmall}`}
                     >
-                      <IconRocket size={15} /> Use template
+                      <IconPaperPlane size={15} /> Use template
                     </Link>
                     <button className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={() => startEdit(t)}>
                       <IconPencil size={14} /> Edit
@@ -314,7 +314,7 @@ export default function TemplatesPage() {
                 template” — it will appear here for reuse.
               </p>
               <Link href="/dashboard/campaigns" className={styles.btn}>
-                <IconRocket size={15} /> Create a campaign
+                <IconPaperPlane size={15} /> Create a campaign
               </Link>
             </div>
           )}

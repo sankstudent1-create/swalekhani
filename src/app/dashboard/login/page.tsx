@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUser, IconMail, IconKey, IconCheck, IconPen, IconRocket, IconDatabase, IconCake, IconSend } from '../icons';
+import { IconUser, IconMail, IconKey, IconCheck, IconMagicPen, IconPaperPlane, IconDatabase, IconCake, IconSend } from '../icons';
 import { CdLogo } from '../logo';
 import { friendlyAuthError } from '../auth-shell';
 
@@ -126,7 +126,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           </p>
         </div>
         <div className={styles.showChips}>
-          <span><IconRocket size={13} /> Bulk campaigns</span>
+          <span><IconPaperPlane size={13} /> Bulk campaigns</span>
           <span><IconDatabase size={13} /> CSV · Excel · SQL</span>
           <span><IconSend size={13} /> Your own SMTP email</span>
           <span><IconCake size={13} /> Birthday letters</span>
@@ -251,7 +251,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
         className={styles.btnGhost}
         style={{ width: '100%', boxSizing: 'border-box', padding: '14px 20px', borderRadius: 14 }}
       >
-        <IconPen size={16} /> Continue to free Letter Studio
+        <IconMagicPen size={16} /> Continue to free Letter Studio
       </a>
 
       {!(pendingEmail && mode === 'signup') && (

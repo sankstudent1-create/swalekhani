@@ -21,7 +21,7 @@ import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
 import styles from './dashboard.module.css';
 import {
-  IconRocket, IconDatabase, IconMail, IconChart, IconCake,
+  IconPaperPlane, IconDatabase, IconMail, IconChart, IconCake,
   IconX, IconArrowRight, IconUsers, IconSparkles, IconKey, IconCrown, IconLifeBuoy,
 } from './icons';
 
@@ -258,7 +258,7 @@ export default function DashboardHomePage() {
           </p>
         </div>
         <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
-          <IconRocket size={16} /> New Campaign
+          <IconPaperPlane size={16} /> New Campaign
         </Link>
         <Link href="/dashboard/databases" className={styles.btnGhost} style={{ borderRadius: 999 }}>
           <IconDatabase size={16} /> Import Data
@@ -403,7 +403,7 @@ export default function DashboardHomePage() {
                   className={styles.recentDot}
                   style={{ background: ['#f26a36', '#0f766e', '#6366f1', '#e11d63', '#ea7c28'][i % 5] }}
                 >
-                  <IconRocket size={16} />
+                  <IconPaperPlane size={16} />
                 </span>
                 <span style={{ minWidth: 0 }}>
                   <strong style={{ display: 'block', fontSize: 14, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -484,7 +484,7 @@ export default function DashboardHomePage() {
               <h3 style={{ margin: '8px 0 4px', fontSize: 16 }}>Write once. Reach everyone.</h3>
               <p className={styles.muted} style={{ margin: '0 0 14px' }}>One letter, personalised for every person in your list.</p>
               <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
-                <IconRocket size={15} /> Start a campaign
+                <IconPaperPlane size={15} /> Start a campaign
               </Link>
             </div>
           </div>
@@ -497,7 +497,7 @@ export default function DashboardHomePage() {
       <h2 className={styles.sectionTitle} style={{ marginTop: 8 }}>Modules</h2>
       <div className={styles.grid}>
         <Link href="/dashboard/campaigns" className={`${styles.card} ${styles.tile}`}>
-          <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconRocket size={24} /></div>
+          <div className={`${styles.iconBadge} ${styles.iconOrange}`}><IconPaperPlane size={24} /></div>
           <h3>Create Campaign</h3>
           <p>Write or AI-write a letter, attach your data, filter people, print or email all personalised letters.</p>
           <span className={styles.tileGo}>Start campaign <IconArrowRight size={14} /></span>

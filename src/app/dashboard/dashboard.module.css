@@ -1296,3 +1296,19 @@
     top: calc(10px + env(safe-area-inset-top)); bottom: auto;
   }
 }
+
+/* ── Drawer overlap fix (2026-12-22) ─────────────────────────────
+   Flex column + fixed height shrank the nav wrapper below its
+   content, so the Studio promo card painted over the last nav
+   items. Children never shrink; the drawer scrolls instead. */
+.sidebar > * { flex-shrink: 0; }
+@media (max-width: 900px) {
+  .sidebar {
+    display: flex; flex-direction: column;
+    overflow-y: auto; overscroll-behavior: contain;
+    padding-bottom: calc(22px + env(safe-area-inset-bottom));
+  }
+  .sideNavWrap { flex: none; overflow: visible; }
+  .sidePromo { flex: none; margin-top: 18px; }
+  .drawerSignOut { flex: none; margin-top: 14px; }
+}

@@ -15,7 +15,7 @@ import {
 import {
   categoriesFor, slugifyNotice, formatNoticeDate, noticeExcerpt,
   noticeLanguages, NOTICE_LANGS, NOTICE_TYPES, NOTICE_STYLES, NOTICE_ACCENTS,
-  NOTICE_FONTS, defaultFontFor, isNoticeFont,
+  defaultFontFor, isNoticeFont,
   type NoticeType, type NoticeStyle, type NoticeFontPreset, type PublicNotice,
   type NoticeLetterhead, type NoticeTranslation,
 } from '@/lib/notices';
@@ -1431,71 +1431,26 @@ export default function NoticesPage() {
             <div style={{ marginTop: 18 }}>
               <span className={styles.label}>Font</span>
               <p style={{ margin: '4px 0 10px', color: 'var(--cd-muted)', fontSize: 13, lineHeight: 1.55 }}>
-                Bank/official typefaces with matching Marathi–Hindi fonts.
-                Preview, public page, PDF and poster all use the same font.
+                Poppins is used for headings and body in every design —
+                preview, public page, print, PDF, poster, Word and HTML.
+                Marathi/Hindi text uses Noto Sans Devanagari only for
+                Devanagari letters.
               </p>
-              <div role="radiogroup" aria-label="Font" style={{
-                display: 'grid', gap: 10,
-                gridTemplateColumns: 'repeat(auto-fill, minmax(min(210px, 100%), 1fr))',
+              <div aria-label="Font: Poppins" style={{
+                display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
+                background: '#fff8f0', borderRadius: 14,
+                border: `2px solid ${safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent)}`,
+                padding: '12px 14px', minHeight: 44,
               }}>
-                {NOTICE_FONTS.map((f) => {
-                  const on = draft.fontPreset === f.id;
-                  const accent = safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent);
-                  return (
-                    <button key={f.id} type="button" role="radio" aria-checked={on}
-                      title={f.desc}
-                      onClick={() => setDraft({ ...draft, fontPreset: f.id })}
-                      style={{
-                        textAlign: 'left', cursor: 'pointer',
-                        background: on ? '#fff8f0' : '#fff', borderRadius: 14,
-                        border: on ? `2px solid ${accent}` : '1.5px solid #e7dccb',
-                        padding: '12px 14px', minHeight: 44,
-                      }}>
-                      <span style={{
-                        display: 'block', fontFamily: f.headingStack,
-                        fontWeight: 700, fontSize: 18, lineHeight: 1.35,
-                        color: '#27303a',
-                      }}>{f.sample}</span>
-                      <span style={{
-                        display: 'flex', alignItems: 'center', gap: 6,
-                        fontWeight: 800, fontSize: 13, marginTop: 6,
-                      }}>
-                        {on && <IconCheck size={14} />} {f.label}
-                        {defaultFontFor(draft.designStyle) === f.id && (
-                          <span style={{
-                            fontSize: 10.5, fontWeight: 800, color: accent,
-                            border: `1px solid ${accent}`, borderRadius: 999,
-                            padding: '1px 7px', textTransform: 'uppercase',
-                            letterSpacing: '0.05em',
-                          }}>Design default</span>
-                        )}
-                      </span>
-                      <span style={{
-                        display: 'block', color: 'var(--cd-muted)',
-                        fontSize: 12, lineHeight: 1.45, marginTop: 2,
-                      }}>{f.desc}</span>
-                    </button>
-                  );
-                })}
+                <IconCheck size={16} />
+                <span style={{
+                  fontFamily: "'Poppins','Noto Sans Devanagari',sans-serif",
+                  fontWeight: 700, fontSize: 18, lineHeight: 1.35, color: '#27303a',
+                }}>जाहीर सूचना · Public Notice</span>
+                <span style={{ fontWeight: 800, fontSize: 13 }}>Poppins</span>
               </div>
 
               <div className={styles.row} style={{ marginTop: 14 }}>
-                <div className={styles.field} style={{ marginBottom: 0 }}>
-                  <label className={styles.label} htmlFor="n-heading-font">
-                    Heading font
-                  </label>
-                  <select id="n-heading-font" className={styles.select}
-                    value={draft.headingFont}
-                    onChange={(e) => setDraft({
-                      ...draft,
-                      headingFont: e.target.value as NoticeFontPreset | '',
-                    })}>
-                    <option value="">Same as font above</option>
-                    {NOTICE_FONTS.map((f) => (
-                      <option key={f.id} value={f.id}>{f.label} headings</option>
-                    ))}
-                  </select>
-                </div>
                 <div className={styles.field} style={{ marginBottom: 0 }}>
                   <label className={styles.label} htmlFor="n-heading-weight">
                     Heading weight
@@ -1511,7 +1466,6 @@ export default function NoticesPage() {
                   </select>
                 </div>
               </div>
-
               <div className={styles.row} style={{ marginTop: 12 }}>
                 <div className={styles.field} style={{ marginBottom: 0 }}>
                   <label className={styles.label} htmlFor="n-font-size">

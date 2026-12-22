@@ -70,9 +70,9 @@ export interface PublicNotice {
   /** Accent colour as #rrggbb, '' / absent = style default. */
   accent_color?: string | null;
   /* Phase 14 typography (optional until migration; '' / absent =
-     default font for the design style, scale 1, line-height auto). */
+     Poppins locked, scale 1, line-height auto). */
   font_preset?: NoticeFontPreset | '' | null;
-  /** Heading-only preset override; '' = same as font_preset. */
+  /** Legacy heading override; ignored — headings are Poppins. */
   heading_font?: NoticeFontPreset | '' | null;
   /** Body size scale 0.9–1.2 (1 = standard). */
   font_scale?: number | null;
@@ -85,18 +85,13 @@ export interface PublicNotice {
   updated_at: string;
 }
 
-/** Devanagari-first stack so Marathi/Hindi never falls back to a
- *  phone default font (standing design rule). */
-/** Font presets (Phase 14), modelled on Indian bank / official
- *  typography: SBI/BOB/HDFC notices are clean sans (Poppins/Noto
- *  Sans), MEA statements and newspaper press releases are serif
- *  (Source Serif / Times-like Liberation Serif), Marathi/Hindi
- *  official text reads best in Noto/Tiro/Martel Devanagari, Hind
- *  and Mukta are the screen-official Devanagari sans faces, Baloo 2
- *  and Rajdhani are display faces for posters/announcements.
- *  Every preset pairs a Latin face with a Devanagari face of the
- *  same character so EN/MR/HI never fall back to a phone default;
- *  other scripts keep their Noto script font in every renderer. */
+/** Poppins in all notice types and designs (owner direction).
+ *  Poppins carries Latin/numbers; it has no Devanagari, so
+ *  Noto Sans Devanagari is fallback only for Marathi/Hindi glyphs.
+ *  Other notice scripts keep their Noto script fallback after
+ *  Poppins so they never render as tofu. Legacy font_preset /
+ *  heading_font values saved before this change are accepted in
+ *  the type but always resolve to Poppins. */
 export type NoticeFontPreset =
   | 'bank-sans' | 'official-serif' | 'classic-times' | 'newspaper'
   | 'hind-official' | 'mukta-modern' | 'poster-display' | 'rajdhani-head';
@@ -109,115 +104,41 @@ export interface NoticeFontMeta {
   pdfHeading: string[]; pdfBody: string[];
   /** DOCX font names (Latin / complex-script). */
   docxHeading: string; docxBody: string; docxCs: string;
-  /** Default body line-height for this preset. */
+  /** Default body line-height. */
   lineHeight: number;
-  /** Live specimen shown in the picker. */
+  /** Live specimen shown in the editor. */
   sample: string;
 }
 
-const DEVA_SANS = "'Noto Sans Devanagari','Nirmala UI','Mangal'";
-const DEVA_SERIF = "'Noto Serif Devanagari','Tiro Devanagari Hindi','Mangal'";
+const POPPINS_STACK =
+  "'Poppins','Noto Sans Devanagari','Noto Sans Bengali'," +
+  "'Noto Sans Gujarati','Noto Sans Tamil','Noto Sans Telugu'," +
+  "'Noto Sans Kannada','Noto Sans Malayalam','Noto Sans Gurmukhi'," +
+  "'Nirmala UI','Mangal',system-ui,sans-serif";
 
-export const NOTICE_FONTS: NoticeFontMeta[] = [
-  {
-    id: 'bank-sans', label: 'Bank Sans',
-    desc: 'SBI / BOB notice style — Poppins headings, clean Noto body. Best all-round bank look.',
-    headingStack: `'Poppins',${DEVA_SANS},system-ui,sans-serif`,
-    bodyStack: `'Noto Sans',${DEVA_SANS},system-ui,sans-serif`,
-    pdfHeading: ['NoticePoppins', 'NoticeDeva'],
-    pdfBody: ['NoticeNotoSans', 'NoticeDeva'],
-    docxHeading: 'Poppins', docxBody: 'Calibri', docxCs: 'Noto Sans Devanagari',
-    lineHeight: 1.78, sample: 'जाहीर सूचना · Public Notice',
-  },
-  {
-    id: 'official-serif', label: 'Official Serif',
-    desc: 'MEA statement style — Source Serif with Noto Serif Devanagari. Formal and calm.',
-    headingStack: `'Source Serif 4',${DEVA_SERIF},Georgia,serif`,
-    bodyStack: `'Source Serif 4',${DEVA_SERIF},Georgia,serif`,
-    pdfHeading: ['NoticeSourceSerif', 'NoticeDevaSerif'],
-    pdfBody: ['NoticeSourceSerif', 'NoticeDevaSerif'],
-    docxHeading: 'Georgia', docxBody: 'Georgia', docxCs: 'Noto Serif Devanagari',
-    lineHeight: 1.82, sample: 'निवेदन · Official Statement',
-  },
-  {
-    id: 'classic-times', label: 'Classic Times',
-    desc: 'Newspaper / court-notice serif — Times-like Latin, Tiro Devanagari for Marathi/Hindi.',
-    headingStack: `'Liberation Serif','Tiro Devanagari Marathi','Tiro Devanagari Hindi',${DEVA_SERIF},'Times New Roman',serif`,
-    bodyStack: `'Liberation Serif','Tiro Devanagari Marathi','Tiro Devanagari Hindi',${DEVA_SERIF},'Times New Roman',serif`,
-    pdfHeading: ['NoticeLiberation', 'NoticeTiroMr', 'NoticeDevaSerif'],
-    pdfBody: ['NoticeLiberation', 'NoticeTiroMr', 'NoticeDevaSerif'],
-    docxHeading: 'Times New Roman', docxBody: 'Times New Roman',
-    docxCs: 'Tiro Devanagari Marathi',
-    lineHeight: 1.75, sample: 'प्रसिद्धीपत्रक · Press Release',
-  },
-  {
-    id: 'newspaper', label: 'Newspaper',
-    desc: 'Martel — sturdy Devanagari-first serif made for Hindi/Marathi newsprint.',
-    headingStack: `'Martel',${DEVA_SERIF},Georgia,serif`,
-    bodyStack: `'Martel',${DEVA_SERIF},Georgia,serif`,
-    pdfHeading: ['NoticeMartel', 'NoticeDevaSerif'],
-    pdfBody: ['NoticeMartel', 'NoticeDevaSerif'],
-    docxHeading: 'Martel', docxBody: 'Martel', docxCs: 'Martel',
-    lineHeight: 1.85, sample: 'परिपत्रक · Circular',
-  },
-  {
-    id: 'hind-official', label: 'Hind Official',
-    desc: 'Hind — the government/screen Devanagari sans. Very readable at small sizes.',
-    headingStack: `'Hind',${DEVA_SANS},system-ui,sans-serif`,
-    bodyStack: `'Hind',${DEVA_SANS},system-ui,sans-serif`,
-    pdfHeading: ['NoticeHind', 'NoticeDeva'],
-    pdfBody: ['NoticeHind', 'NoticeDeva'],
-    docxHeading: 'Hind', docxBody: 'Hind', docxCs: 'Hind',
-    lineHeight: 1.8, sample: 'मार्गदर्शक सूचना · Advisory',
-  },
-  {
-    id: 'mukta-modern', label: 'Mukta Modern',
-    desc: 'Mukta — friendly humanist sans, great for customer-facing notices and posters.',
-    headingStack: `'Mukta',${DEVA_SANS},system-ui,sans-serif`,
-    bodyStack: `'Mukta',${DEVA_SANS},system-ui,sans-serif`,
-    pdfHeading: ['NoticeMukta', 'NoticeDeva'],
-    pdfBody: ['NoticeMukta', 'NoticeDeva'],
-    docxHeading: 'Mukta', docxBody: 'Mukta', docxCs: 'Mukta',
-    lineHeight: 1.78, sample: 'घोषणा · Announcement',
-  },
-  {
-    id: 'poster-display', label: 'Poster Display',
-    desc: 'Baloo 2 display headings with Mukta body — notice-board and WhatsApp posters.',
-    headingStack: `'Baloo 2',${DEVA_SANS},system-ui,sans-serif`,
-    bodyStack: `'Mukta',${DEVA_SANS},system-ui,sans-serif`,
-    pdfHeading: ['NoticeBaloo', 'NoticeDeva'],
-    pdfBody: ['NoticeMukta', 'NoticeDeva'],
-    docxHeading: 'Baloo 2', docxBody: 'Mukta', docxCs: 'Mukta',
-    lineHeight: 1.75, sample: 'जाहीर सूचना · PUBLIC NOTICE',
-  },
-  {
-    id: 'rajdhani-head', label: 'Rajdhani Head',
-    desc: 'Rajdhani condensed headings with Hind body — modern bank / fintech feel.',
-    headingStack: `'Rajdhani',${DEVA_SANS},system-ui,sans-serif`,
-    bodyStack: `'Hind',${DEVA_SANS},system-ui,sans-serif`,
-    pdfHeading: ['NoticeRajdhani', 'NoticeDeva'],
-    pdfBody: ['NoticeHind', 'NoticeDeva'],
-    docxHeading: 'Rajdhani', docxBody: 'Hind', docxCs: 'Hind',
-    lineHeight: 1.78, sample: 'सार्वजनिक सूचना · Public Notice',
-  },
-];
-
-/** Default font preset per sheet design. */
-const STYLE_FONTS: Record<NoticeStyle, NoticeFontPreset> = {
-  'bank-classic': 'bank-sans',
-  'letterhead-press': 'bank-sans',
-  'poster-card': 'poster-display',
-  framed: 'official-serif',
+export const NOTICE_POPPINS_FONT: NoticeFontMeta = {
+  id: 'bank-sans', label: 'Poppins',
+  desc: 'Poppins for headings and body in every notice design. Marathi/Hindi glyphs use Noto Sans Devanagari fallback.',
+  headingStack: POPPINS_STACK,
+  bodyStack: POPPINS_STACK,
+  pdfHeading: ['NoticePoppins', 'NoticeDeva'],
+  pdfBody: ['NoticePoppins', 'NoticeDeva'],
+  docxHeading: 'Poppins', docxBody: 'Poppins', docxCs: 'Noto Sans Devanagari',
+  lineHeight: 1.78, sample: 'जाहीर सूचना · Public Notice',
 };
 
-export const defaultFontFor = (style: NoticeStyle): NoticeFontPreset =>
-  STYLE_FONTS[style] ?? 'bank-sans';
+/** Single locked font — no preset picker. */
+export const NOTICE_FONTS: NoticeFontMeta[] = [NOTICE_POPPINS_FONT];
 
-export const isNoticeFont = (v: unknown): v is NoticeFontPreset =>
-  NOTICE_FONTS.some((f) => f.id === v);
+/** Every design style uses Poppins. */
+export const defaultFontFor = (_style: NoticeStyle): NoticeFontPreset => 'bank-sans';
 
-export const noticeFontMeta = (id: NoticeFontPreset): NoticeFontMeta =>
-  NOTICE_FONTS.find((f) => f.id === id) ?? NOTICE_FONTS[0];
+/** Only the locked Poppins preset is selectable; legacy saved
+ *  preset ids normalise to it on load/save. */
+export const isNoticeFont = (v: unknown): v is NoticeFontPreset => v === 'bank-sans';
+
+export const noticeFontMeta = (_id?: NoticeFontPreset): NoticeFontMeta =>
+  NOTICE_POPPINS_FONT;
 
 export interface NoticeTypography {
   preset: NoticeFontMeta;
@@ -230,18 +151,14 @@ export interface NoticeTypography {
   headingWeight: number;
 }
 
-/** The typography a notice actually renders with: saved preset /
- *  heading override / size / line-height / weight, else the
- *  design-style defaults. Every renderer uses this one resolver. */
+/** The typography a notice actually renders with: always Poppins
+ *  (headings + body), with saved size / line-height / heading
+ *  weight. Every renderer uses this one resolver. */
 export function resolveNoticeTypography(
   n: Pick<PublicNotice, 'type' | 'design_style' | 'font_preset' |
     'heading_font' | 'font_scale' | 'line_height' | 'heading_weight'>,
 ): NoticeTypography {
-  const preset = noticeFontMeta(
-    isNoticeFont(n.font_preset) ? n.font_preset
-      : defaultFontFor(resolveNoticeStyle(n)));
-  const heading = isNoticeFont(n.heading_font)
-    ? noticeFontMeta(n.heading_font) : preset;
+  const preset = NOTICE_POPPINS_FONT;
   const scaleRaw = Number(n.font_scale);
   const scale = Number.isFinite(scaleRaw) && scaleRaw > 0
     ? Math.min(1.2, Math.max(0.9, scaleRaw)) : 1;
@@ -250,13 +167,12 @@ export function resolveNoticeTypography(
     ? Math.min(2, Math.max(1.5, lhRaw)) : preset.lineHeight;
   const w = Number(n.heading_weight);
   const headingWeight = w === 600 || w === 700 ? w : 800;
-  return { preset, heading, scale, lineHeight, headingWeight };
+  return { preset, heading: preset, scale, lineHeight, headingWeight };
 }
 
-export const NOTICE_FONT_STACK =
-  "'Poppins','Noto Sans Devanagari','Nirmala UI','Mangal',system-ui,sans-serif";
-export const NOTICE_SERIF_STACK =
-  "'Source Serif 4','Noto Serif Devanagari','Tiro Devanagari Hindi',Georgia,serif";
+export const NOTICE_FONT_STACK = POPPINS_STACK;
+/** Kept for compatibility; notices no longer use a serif stack. */
+export const NOTICE_SERIF_STACK = POPPINS_STACK;
 
 export interface NoticeLetterhead {
   organisation?: string;

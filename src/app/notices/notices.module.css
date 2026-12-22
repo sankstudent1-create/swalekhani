@@ -1,4 +1,4 @@
-.wrap { min-height: 100dvh; background: #faf6ef; color: #27303a; font-family: var(--font-manrope), system-ui, sans-serif; }
+.wrap { min-height: 100dvh; background: #faf6ef; color: #27303a; font-family: 'Poppins', 'Noto Sans Devanagari', 'Noto Sans Bengali', 'Noto Sans Gujarati', 'Noto Sans Tamil', 'Noto Sans Telugu', 'Noto Sans Kannada', 'Noto Sans Malayalam', 'Noto Sans Gurmukhi', system-ui, sans-serif; }
 .inner { max-width: 980px; margin: 0 auto; padding: 28px 18px 70px; }
 .brand { display: flex; align-items: center; gap: 12px; text-decoration: none; color: inherit; margin-bottom: 26px; }
 .brand img { width: 44px; height: 44px; border-radius: 12px; object-fit: cover; }

@@ -185,7 +185,7 @@ export function buildNoticeHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(text.title)} — ${esc(heading)}</title>
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700&family=Noto+Sans:wght@400;700&family=Noto+Sans+Devanagari:wght@400;600;700&family=Source+Serif+4:wght@400;700&family=Noto+Serif+Devanagari:wght@400;700&family=Tiro+Devanagari+Marathi&family=Tiro+Devanagari+Hindi&family=Martel:wght@400;700&family=Hind:wght@400;600;700&family=Mukta:wght@400;600;700&family=Baloo+2:wght@400;600;700&family=Rajdhani:wght@400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;600;700;800&family=Noto+Sans+Devanagari:wght@400;600;700;800&family=Noto+Sans+Bengali:wght@400;700&family=Noto+Sans+Gujarati:wght@400;700&family=Noto+Sans+Tamil:wght@400;700&family=Noto+Sans+Telugu:wght@400;700&family=Noto+Sans+Kannada:wght@400;700&family=Noto+Sans+Malayalam:wght@400;700&family=Noto+Sans+Gurmukhi:wght@400;700&display=swap');
 @page{size:A4;margin:14mm}
 *{box-sizing:border-box}
 body{margin:0;background:#faf6ef;color:#27303a;font-family:${bodyFont}}
@@ -346,7 +346,7 @@ interface DocxPara {
   shading?: string; // RRGGBB paragraph background (banner / date bar)
   heading?: boolean; // use heading font instead of body font
 }
-let docxFonts = { heading: 'Calibri', body: 'Calibri', cs: 'Noto Sans Devanagari' };
+let docxFonts = { heading: 'Poppins', body: 'Poppins', cs: 'Noto Sans Devanagari' };
 const docxPara = (p: DocxPara) => {
   const runs = p.segments.map((s) => `<w:r><w:rPr>
     <w:rFonts w:ascii="${p.heading ? docxFonts.heading : docxFonts.body}" w:hAnsi="${p.heading ? docxFonts.heading : docxFonts.body}" w:cs="${docxFonts.cs}"/>
@@ -688,44 +688,36 @@ ${qrGroup}
  *  an <img> SVG cannot see page @font-face, so the chosen faces
  *  travel inside the SVG as data URIs). */
 const POSTER_FONT_FILES: Record<string, [string, number][]> = {
-  'bank-sans': [['Poppins-Bold.ttf', 700], ['Poppins-SemiBold.ttf', 600], ['NotoSans-Regular.ttf', 400], ['NotoSans-Bold.ttf', 700], ['NotoSansDevanagari-Regular.ttf', 400], ['NotoSansDevanagari-Bold.ttf', 700]],
-  'official-serif': [['SourceSerif4-Regular.ttf', 400], ['SourceSerif4-Bold.ttf', 700], ['NotoSerifDevanagari-Regular.ttf', 400], ['NotoSerifDevanagari-Bold.ttf', 700]],
-  'classic-times': [['LiberationSerif-Regular.ttf', 400], ['LiberationSerif-Bold.ttf', 700], ['TiroDevanagariMarathi-Regular.ttf', 400], ['NotoSerifDevanagari-Bold.ttf', 700]],
-  newspaper: [['Martel-Regular.ttf', 400], ['Martel-Bold.ttf', 700]],
-  'hind-official': [['Hind-Regular.ttf', 400], ['Hind-SemiBold.ttf', 600], ['Hind-Bold.ttf', 700]],
-  'mukta-modern': [['Mukta-Regular.ttf', 400], ['Mukta-SemiBold.ttf', 600], ['Mukta-Bold.ttf', 700]],
-  'poster-display': [['Baloo2-Bold.ttf', 700], ['Baloo2-SemiBold.ttf', 600], ['Mukta-Regular.ttf', 400], ['Mukta-Bold.ttf', 700]],
-  'rajdhani-head': [['Rajdhani-Bold.ttf', 700], ['Rajdhani-SemiBold.ttf', 600], ['Hind-Regular.ttf', 400], ['Hind-Bold.ttf', 700]],
+  /* Poppins in all: Latin/numbers Poppins, Devanagari fallback. */
+  'bank-sans': [
+    ['Poppins-Regular.ttf', 400], ['Poppins-SemiBold.ttf', 600],
+    ['Poppins-Bold.ttf', 700], ['Poppins-Bold.ttf', 800],
+    ['NotoSansDevanagari-Regular.ttf', 400],
+    ['NotoSansDevanagari-SemiBold.ttf', 600],
+    ['NotoSansDevanagari-Bold.ttf', 700],
+    ['NotoSansDevanagari-Bold.ttf', 800],
+  ],
 };
 const FONT_FAMILY_OF_FILE: Record<string, string> = {
-  'Poppins-Bold.ttf': 'Poppins', 'Poppins-SemiBold.ttf': 'Poppins',
-  'NotoSans-Regular.ttf': 'Noto Sans', 'NotoSans-Bold.ttf': 'Noto Sans',
+  'Poppins-Regular.ttf': 'Poppins', 'Poppins-SemiBold.ttf': 'Poppins',
+  'Poppins-Bold.ttf': 'Poppins',
   'NotoSansDevanagari-Regular.ttf': 'Noto Sans Devanagari',
+  'NotoSansDevanagari-SemiBold.ttf': 'Noto Sans Devanagari',
   'NotoSansDevanagari-Bold.ttf': 'Noto Sans Devanagari',
-  'SourceSerif4-Regular.ttf': 'Source Serif 4', 'SourceSerif4-Bold.ttf': 'Source Serif 4',
-  'NotoSerifDevanagari-Regular.ttf': 'Noto Serif Devanagari',
-  'NotoSerifDevanagari-Bold.ttf': 'Noto Serif Devanagari',
-  'LiberationSerif-Regular.ttf': 'Liberation Serif', 'LiberationSerif-Bold.ttf': 'Liberation Serif',
-  'TiroDevanagariMarathi-Regular.ttf': 'Tiro Devanagari Marathi',
-  'Martel-Regular.ttf': 'Martel', 'Martel-Bold.ttf': 'Martel',
-  'Hind-Regular.ttf': 'Hind', 'Hind-SemiBold.ttf': 'Hind', 'Hind-Bold.ttf': 'Hind',
-  'Mukta-Regular.ttf': 'Mukta', 'Mukta-SemiBold.ttf': 'Mukta', 'Mukta-Bold.ttf': 'Mukta',
-  'Baloo2-Bold.ttf': 'Baloo 2', 'Baloo2-SemiBold.ttf': 'Baloo 2',
-  'Rajdhani-Bold.ttf': 'Rajdhani', 'Rajdhani-SemiBold.ttf': 'Rajdhani',
 };
 
 export async function embedNoticePosterFonts(
   svg: string, notice: PublicNotice,
 ): Promise<string> {
   const typo = resolveNoticeTypography(notice);
-  const wanted = new Map<string, number>();
+  const wanted = new Map<string, [string, number]>();
   for (const id of [typo.preset.id, typo.heading.id]) {
     for (const [file, weight] of POSTER_FONT_FILES[id] ?? []) {
-      wanted.set(file, weight);
+      wanted.set(`${file}:${weight}`, [file, weight]);
     }
   }
   const faces: string[] = [];
-  await Promise.all([...wanted.entries()].map(async ([file, weight]) => {
+  await Promise.all([...wanted.values()].map(async ([file, weight]) => {
     try {
       const res = await fetch(`/fonts/${file}`);
       if (!res.ok) return;

@@ -56,17 +56,6 @@ function registerNoticePdfFonts() {
   reg('NoticeKannada', 'NotoSansKannada-Regular.ttf', 'NotoSansKannada-Bold.ttf');
   reg('NoticeMalayalam', 'NotoSansMalayalam-Regular.ttf', 'NotoSansMalayalam-Bold.ttf');
   reg('NoticeGurmukhi', 'NotoSansGurmukhi-Regular.ttf', 'NotoSansGurmukhi-Bold.ttf');
-  /* Phase 14 typography presets — same files as the web @font-face. */
-  reg('NoticeNotoSans', 'NotoSans-Regular.ttf', 'NotoSans-Bold.ttf');
-  reg('NoticeSourceSerif', 'SourceSerif4-Regular.ttf', 'SourceSerif4-Bold.ttf');
-  reg('NoticeDevaSerif', 'NotoSerifDevanagari-Regular.ttf', 'NotoSerifDevanagari-Bold.ttf');
-  reg('NoticeLiberation', 'LiberationSerif-Regular.ttf', 'LiberationSerif-Bold.ttf');
-  reg('NoticeTiroMr', 'TiroDevanagariMarathi-Regular.ttf', 'TiroDevanagariMarathi-Regular.ttf');
-  reg('NoticeMartel', 'Martel-Regular.ttf', 'Martel-Bold.ttf');
-  reg('NoticeHind', 'Hind-Regular.ttf', 'Hind-Bold.ttf', 'Hind-SemiBold.ttf');
-  reg('NoticeMukta', 'Mukta-Regular.ttf', 'Mukta-Bold.ttf', 'Mukta-SemiBold.ttf');
-  reg('NoticeBaloo', 'Baloo2-Regular.ttf', 'Baloo2-Bold.ttf', 'Baloo2-SemiBold.ttf');
-  reg('NoticeRajdhani', 'Rajdhani-Regular.ttf', 'Rajdhani-Bold.ttf', 'Rajdhani-SemiBold.ttf');
 }
 
 const SCRIPT_FONT: Record<string, string> = {
@@ -239,8 +228,8 @@ export function NoticePdfDocument({
   const typo = resolveNoticeTypography(notice);
   const script = SCRIPT_FONT[text.lang];
   const isDeva = text.lang === 'hi' || text.lang === 'mr';
-  /* Non-Devanagari scripts keep their Noto script font first in
-     every preset (no tofu); Latin/Devanagari use the preset pair. */
+  /* Poppins in all: Latin/numbers Poppins, Devanagari glyphs
+     Noto Sans Devanagari, other scripts their Noto font (no tofu). */
   const headingFamily = (script && !isDeva
     ? [script, ...typo.heading.pdfHeading]
     : [...typo.heading.pdfHeading, 'NoticeDeva']) as unknown as string;

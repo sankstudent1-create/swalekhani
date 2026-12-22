@@ -1297,57 +1297,15 @@
 
 /* ── Dashboard layout types (2026-12-22) ─────────────────────────
    Owner picks a full shell type in the header (layout-type.tsx):
-   classic = sidebar baseline, top = Top Workspace (top bar +
-   horizontal nav, wide content), rail = Command Hub (slim icon
+   classic = sidebar baseline, rail = Command Hub (slim icon
    rail + command hero). Same pages/function/data; calm light.
    Structural rules are desktop-only (≥901px) — phones keep the
    drawer + bottom nav in every type. */
 .layoutSwitcherWrap { display: inline-flex; flex-shrink: 0; }
-.topNav, .commandHero { display: none; }
+.commandHero { display: none; }
 
 @media (min-width: 901px) {
-  /* Type 2 · Top Workspace */
-  :global(html[data-cd-layout="top"]) .appShell {
-    grid-template-columns: minmax(0, 1fr);
-    max-width: 1640px; padding-top: 14px;
-  }
-  :global(html[data-cd-layout="top"]) .sidebar { display: none; }
-  :global(html[data-cd-layout="top"]) .contentTop {
-    position: sticky; top: 12px; z-index: 55;
-    background: color-mix(in srgb, var(--cd-surface) 92%, transparent);
-    backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
-    border: 1px solid var(--cd-border); border-radius: 20px;
-    padding: 10px 14px; box-shadow: var(--cd-shadow);
-  }
-  :global(html[data-cd-layout="top"]) .topNav {
-    display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
-    margin: 12px 0 4px; padding: 8px 12px;
-    background: var(--cd-surface); border: 1px solid var(--cd-border);
-    border-radius: 20px; box-shadow: var(--cd-shadow);
-  }
-  .topNavBrand {
-    display: flex; align-items: center; gap: 9px; margin-right: 10px;
-    font-weight: 800; font-size: 16px; color: var(--cd-text); text-decoration: none; line-height: 1.1;
-  }
-  .topNavBrand small { display: block; font-size: 8px; font-weight: 800; letter-spacing: .15em; color: var(--cd-faint); }
-  .topNavGroup { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; }
-  .topNavGroup + .topNavGroup { border-left: 1px solid var(--cd-border); padding-left: 10px; margin-left: 4px; }
-  .topNavGroupTitle { font-size: 9.5px; font-weight: 800; letter-spacing: .14em; color: var(--cd-faint); margin-right: 2px; }
-  .topNav a:not(.topNavBrand) {
-    position: relative; display: inline-flex; align-items: center; gap: 7px;
-    padding: 7px 10px; border-radius: 999px; font-size: 13px; font-weight: 650;
-    color: var(--cd-muted); text-decoration: none; white-space: nowrap; transition: all .15s;
-  }
-  .topNav a:not(.topNavBrand):hover { background: var(--cd-surface-2); color: var(--cd-text); }
-  .topNav a.active { background: var(--cd-accent-soft); color: var(--cd-text); font-weight: 750; }
-  .topNav a.active svg { color: var(--cd-accent); }
-  .topNav .navBadge { position: static; }
-  :global(html[data-cd-layout="top"]) .mainInner { padding-top: 16px; }
-  :global(html[data-cd-layout="top"]) .grid {
-    grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
-  }
-
-  /* Type 3 · Command Hub */
+  /* Type 2 · Command Hub */
   :global(html[data-cd-layout="rail"]) .appShell {
     grid-template-columns: 88px minmax(0, 1fr);
     max-width: 1600px; gap: 14px;

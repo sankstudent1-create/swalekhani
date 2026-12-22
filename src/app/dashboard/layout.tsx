@@ -519,20 +519,6 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               Sign out
             </button>
           </div>
-          {layoutType === 'top' && (
-            <nav className={styles.topNav} aria-label="Dashboard menu">
-              <Link href="/dashboard" className={styles.topNavBrand} aria-label="Swalekhani dashboard home">
-                <CdLogoMark size={34} />
-                <span>Swalekhani<small>CREATIVE DIRECTOR</small></span>
-              </Link>
-              {visibleGroups.map((g) => (
-                <span key={g.title} className={styles.topNavGroup}>
-                  <span className={styles.topNavGroupTitle}>{g.title}</span>
-                  {g.items.map(navLink)}
-                </span>
-              ))}
-            </nav>
-          )}
           {layoutType === 'rail' && pathname === '/dashboard' && (
             <section className={styles.commandHero} aria-label="Command search">
               <h2>What do you want to do?</h2>

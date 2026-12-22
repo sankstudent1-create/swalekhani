@@ -1182,31 +1182,12 @@ const STYLES = `
 
 /* ── Dashboard layout types (2026-12-22) ─────────────────────────
    Shared header switcher: src/app/dashboard/layout-type.tsx.
-   classic = sidebar baseline; top = Top Workspace (top bar +
-   horizontal nav, wide content); rail = Command Hub (slim icon
+   classic = sidebar baseline; rail = Command Hub (slim icon
    rail). Structural rules desktop-only (≥901px); phones keep the
    drawer + mobile bar in every type. */
 .sa-layout-slot{margin-left:auto;flex:none;display:flex}
 @media (min-width:901px){
-  /* Type 2 · Top Workspace */
-  html[data-cd-layout="top"] .sa-shell{grid-template-columns:minmax(0,1fr)}
-  html[data-cd-layout="top"] .sa-side{
-    position:sticky;top:0;z-index:50;height:auto;overflow:visible;
-    flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px 14px;
-    padding:12px 22px;border-right:none;border-bottom:1px solid var(--sa-border)}
-  html[data-cd-layout="top"] .sa-brand{padding:0}
-  html[data-cd-layout="top"] .sa-brand img{width:38px;height:38px}
-  html[data-cd-layout="top"] .sa-navrow{
-    display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:1;min-width:0}
-  html[data-cd-layout="top"] .sa-group{display:none}
-  html[data-cd-layout="top"] .sa-nav{width:auto;padding:8px 13px;border-radius:999px;font-size:13.5px}
-  html[data-cd-layout="top"] .sa-nav:hover{transform:none}
-  html[data-cd-layout="top"] .sa-nav .sa-badge{margin-left:2px}
-  html[data-cd-layout="top"] .sa-side-foot{
-    margin:0 0 0 auto;padding:0;border-top:none;display:flex;gap:4px}
-  html[data-cd-layout="top"] .sa-main{padding:26px 36px 56px}
-  html[data-cd-layout="top"] .sa-inner{max-width:1440px}
-  /* Type 3 · Command Hub */
+  /* Type 2 · Command Hub */
   html[data-cd-layout="rail"] .sa-shell{grid-template-columns:88px minmax(0,1fr)}
   html[data-cd-layout="rail"] .sa-side{padding:18px 8px 14px;align-items:center}
   html[data-cd-layout="rail"] .sa-brand{padding:0 0 12px;justify-content:center}

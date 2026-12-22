@@ -7,8 +7,9 @@
  * dashboard type, not a palette. Same pages, function and data in
  * every type — only the shell changes:
  *   classic — left sidebar (design baseline)
- *   top     — Top Workspace: top bar + horizontal nav, wide content
  *   rail    — Command Hub: slim icon rail + command search hero
+ *
+ * The removed Top Workspace value (`top`) migrates to Classic.
  *
  * Choice is stored in localStorage and applied as
  * `data-cd-layout` on <html>; the root-layout inline script restores
@@ -16,7 +17,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 
-export type CdLayout = 'classic' | 'top' | 'rail';
+export type CdLayout = 'classic' | 'rail';
 
 export const CD_LAYOUT_KEY = 'swalekhani-dashboard-layout';
 const CD_LAYOUT_EVENT = 'swalekhani-dashboard-layout-change';
@@ -24,18 +25,20 @@ const OLD_THEME_KEY = 'swalekhani-dashboard-theme';
 
 export const CD_LAYOUTS: { id: CdLayout; name: string; desc: string }[] = [
   { id: 'classic', name: 'Type 1 · Classic', desc: 'Left sidebar — the familiar dashboard' },
-  { id: 'top', name: 'Type 2 · Top Workspace', desc: 'Top bar, horizontal menu, wide content' },
-  { id: 'rail', name: 'Type 3 · Command Hub', desc: 'Slim icon rail, command search, dense cards' },
+  { id: 'rail', name: 'Type 2 · Command Hub', desc: 'Slim icon rail, command search, dense cards' },
 ];
 
-function isCdLayout(v: string | null): v is CdLayout {
-  return v === 'classic' || v === 'top' || v === 'rail';
+function normalizeCdLayout(v: string | null): CdLayout {
+  // Removed Top Workspace (`top`) and any unknown value fall back to Classic.
+  return v === 'rail' ? 'rail' : 'classic';
 }
 
 export function readCdLayout(): CdLayout {
   try {
     const stored = localStorage.getItem(CD_LAYOUT_KEY);
-    if (isCdLayout(stored)) return stored;
+    const layout = normalizeCdLayout(stored);
+    if (stored !== layout) localStorage.setItem(CD_LAYOUT_KEY, layout);
+    return layout;
   } catch {}
   return 'classic';
 }
@@ -65,14 +68,16 @@ export function useCdLayout(): [CdLayout, (t: CdLayout) => void] {
   useEffect(() => {
     setLayout(readCdLayout());
     const onEvent = (e: Event) => {
-      const detail = (e as CustomEvent<CdLayout>).detail;
-      if (isCdLayout(detail)) setLayout(detail);
+      const detail = (e as CustomEvent<string>).detail;
+      const next = normalizeCdLayout(detail);
+      setLayout(next);
+      if (detail !== next) applyCdLayout(next);
     };
     const onStorage = (e: StorageEvent) => {
       if (e.key === CD_LAYOUT_KEY) {
-        const next = isCdLayout(e.newValue) ? e.newValue : 'classic';
+        const next = normalizeCdLayout(e.newValue);
         setLayout(next);
-        applyCdLayout(next, false);
+        applyCdLayout(next, e.newValue !== next);
       }
     };
     window.addEventListener(CD_LAYOUT_EVENT, onEvent);
@@ -111,7 +116,7 @@ function Wireframe({ id, accent, soft, border }: { id: CdLayout; accent: string;
     <span aria-hidden="true" style={{
       display: 'flex', flexShrink: 0, width: 54, height: 40, borderRadius: 9,
       border: `1px solid ${border}`, overflow: 'hidden', background: '#fff',
-      flexDirection: id === 'top' ? 'column' : 'row',
+      flexDirection: 'row',
     }}>
       {id === 'classic' && (
         <>
@@ -121,17 +126,6 @@ function Wireframe({ id, accent, soft, border }: { id: CdLayout; accent: string;
           <span style={{ flex: 1, padding: 5, display: 'grid', gap: 4, alignContent: 'start' }}>
             {bar({ height: 5, width: '70%' })}
             <span style={{ display: 'flex', gap: 3 }}>{bar({ height: 12, flex: 1 })}{bar({ height: 12, flex: 1 })}</span>
-          </span>
-        </>
-      )}
-      {id === 'top' && (
-        <>
-          <span style={{ height: 11, background: soft, borderBottom: `1px solid ${border}`, display: 'flex', gap: 3, alignItems: 'center', padding: '0 5px' }}>
-            {bar({ height: 4, width: 10, background: accent })}{bar({ height: 3, width: 8 })}{bar({ height: 3, width: 8 })}{bar({ height: 3, width: 8 })}
-          </span>
-          <span style={{ flex: 1, padding: 5, display: 'grid', gap: 4, alignContent: 'start' }}>
-            {bar({ height: 5, width: '55%' })}
-            <span style={{ display: 'flex', gap: 3 }}>{bar({ height: 12, flex: 1 })}{bar({ height: 12, flex: 1 })}{bar({ height: 12, flex: 1 })}</span>
           </span>
         </>
       )}
@@ -153,7 +147,7 @@ function Wireframe({ id, accent, soft, border }: { id: CdLayout; accent: string;
 
 /**
  * Layout switcher: round header button opening a panel with the
- * three dashboard types and wireframe previews. One tap applies
+ * two dashboard types and wireframe previews. One tap applies
  * instantly. Self-contained inline styles so it works in both
  * dashboards without either stylesheet.
  */

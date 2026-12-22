@@ -138,7 +138,11 @@ export default function RootLayout({
  document.documentElement.style.colorScheme = theme;
  var cdLayout = null;
  try { cdLayout = localStorage.getItem('swalekhani-dashboard-layout'); localStorage.removeItem('swalekhani-dashboard-theme'); } catch (e) {}
- if (cdLayout === 'classic' || cdLayout === 'top' || cdLayout === 'rail') {
+ if (cdLayout === 'top') {
+ cdLayout = 'classic';
+ try { localStorage.setItem('swalekhani-dashboard-layout', cdLayout); } catch (e) {}
+ }
+ if (cdLayout === 'classic' || cdLayout === 'rail') {
  document.documentElement.setAttribute('data-cd-layout', cdLayout);
  }
  } catch (e) {}

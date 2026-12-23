@@ -102,10 +102,11 @@ type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'pay
    loaded; capNote is the honest server-cap warning when the table
    holds more than the API loaded (totals vs caps from the payload). */
 const PAGE_SIZE = 25;
-function Pager({ shown, total, onMore, capNote }: {
-  shown: number; total: number; onMore: () => void; capNote?: string;
+function Pager({ shown, total, onMore, onAll, capNote, pageSize = PAGE_SIZE }: {
+  shown: number; total: number; onMore: () => void; onAll?: () => void;
+  capNote?: string; pageSize?: number;
 }) {
-  if (total <= PAGE_SIZE && !capNote) return null;
+  if (total <= pageSize && !capNote) return null;
   return (
     <div style={{ textAlign: 'center', marginTop: 16 }}>
       <p style={{ color: MUTED, fontSize: 13, margin: '0 0 8px' }} role="status">
@@ -113,9 +114,16 @@ function Pager({ shown, total, onMore, capNote }: {
         {capNote ? <> · {capNote}</> : null}
       </p>
       {shown < total && (
-        <button type="button" className="sa-btn sa-btn-ghost" onClick={onMore}>
-          Load more ({(total - shown).toLocaleString('en-IN')} remaining)
-        </button>
+        <span style={{ display: 'inline-flex', gap: 8, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <button type="button" className="sa-btn sa-btn-ghost" onClick={onMore}>
+            Show more ({(total - shown).toLocaleString('en-IN')} remaining)
+          </button>
+          {onAll && (
+            <button type="button" className="sa-btn sa-btn-ghost" onClick={onAll}>
+              Show all {total.toLocaleString('en-IN')}
+            </button>
+          )}
+        </span>
       )}
     </div>
   );
@@ -868,6 +876,14 @@ const STYLES = `
 .sa-kv>div{transition:transform .16s ease,border-color .16s ease}
 .sa-kv>div:hover{transform:translateY(-2px);border-color:var(--sa-accent-ring)}
 .sa-root :focus-visible{outline:2px solid var(--sa-accent);outline-offset:2px;border-radius:8px}
+/* Approval cards: compact, details collapsed by default */
+.sa-approval-card{font-family:var(--font-poppins),var(--font-manrope),sans-serif;border-top:3px solid var(--sa-accent-ring);display:flex;flex-direction:column}
+.sa-approval-card h3{font-family:var(--font-poppins),sans-serif;overflow-wrap:anywhere}
+.sa-approval-msg{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sa-approval-msg.open{-webkit-line-clamp:unset}
+.sa-approval-actions{margin-top:auto;padding-top:4px}
+.sa-approval-actions .sa-btn{min-height:44px}
+@media (max-width:560px){.sa-approval-actions{flex-direction:column}.sa-approval-actions .sa-btn{width:100%}}
 /* Leaflet map (location-map.tsx) */
 .sa-leaflet{font-family:var(--font-manrope),system-ui,sans-serif}
 .sa-leaflet .leaflet-control-zoom{border:1px solid var(--sa-border)!important;border-radius:12px!important;overflow:hidden;box-shadow:0 8px 22px rgba(30,41,59,.16)!important}
@@ -1355,6 +1371,10 @@ export default function SuperAdminPage() {
   const [openLogs, setOpenLogs] = useState<Set<string>>(new Set());
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [approvalQuery, setApprovalQuery] = useState('');
+  const [approvalStatus, setApprovalStatus] =
+    useState<'waiting' | 'open' | 'answered' | 'decided' | 'all'>('waiting');
+  const [changesShown, setChangesShown] = useState(10);
+  const [expandedApprovals, setExpandedApprovals] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business' | 'multi_branch' | 'custom'>('all');
   const [busy, setBusy] = useState('');
@@ -1368,8 +1388,8 @@ export default function SuperAdminPage() {
   const [logShown, setLogShown] = useState(PAGE_SIZE);
   // 11b load-more counts; every search/filter change resets its list.
   const [usersShown, setUsersShown] = useState(PAGE_SIZE);
-  const [ticketsShown, setTicketsShown] = useState(PAGE_SIZE);
-  const [decidedShown, setDecidedShown] = useState(PAGE_SIZE);
+  const [ticketsShown, setTicketsShown] = useState(10);
+  const [decidedShown, setDecidedShown] = useState(10);
   const [subsShown, setSubsShown] = useState(PAGE_SIZE);
   const [pushShown, setPushShown] = useState(PAGE_SIZE);
   const [paymentsShown, setPaymentsShown] = useState(PAGE_SIZE);
@@ -4530,7 +4550,7 @@ export default function SuperAdminPage() {
             {section === 'approvals' && (() => {
               const pending = data.tickets
                 .filter((t) => t.status === 'open' || t.status === 'answered')
-                .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+                .sort((a, b) => new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime());
               const decided = data.tickets
                 .filter((t) => t.status !== 'open' && t.status !== 'answered')
                 .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
@@ -4547,7 +4567,7 @@ export default function SuperAdminPage() {
               };
               const pendingChanges = (data.changeRequests ?? [])
                 .filter((r) => String(r.status) === 'pending')
-                .sort((a, b) => new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime());
+                .sort((a, b) => new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime());
               /* Phase 7: priority + attachments (tolerant pre-migration:
                  priority defaults 'normal', attachments []). */
               const prioOf = (t: Row) =>
@@ -4591,6 +4611,9 @@ export default function SuperAdminPage() {
                 </div>
               );
               const visiblePending = pending.filter((t) => {
+                if (approvalStatus === 'open' && t.status !== 'open') return false;
+                if (approvalStatus === 'answered' && t.status !== 'answered') return false;
+                if (approvalStatus === 'decided') return false;
                 const isPlan = Boolean(parsePlanRequest(t));
                 const isCustom = isCustomTicket(t);
                 if (approvalPriority !== 'all' && prioOf(t) !== approvalPriority) return false;
@@ -4606,8 +4629,15 @@ export default function SuperAdminPage() {
                   .includes(q);
               }).sort((a, b) => approvalUrgentFirst
                 ? prioRank[prioOf(a)] - prioRank[prioOf(b)] ||
-                  new Date(String(a.created_at)).getTime() - new Date(String(b.created_at)).getTime()
+                  new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime()
                 : 0);
+              const visibleChanges = pendingChanges.filter((r) => {
+                const q = approvalQuery.trim().toLowerCase();
+                if (!q) return true;
+                const owner = users.find((u) => u.id === r.owner_id);
+                return `${r.field} ${r.old_value} ${r.new_value} ${r.reason} ${owner?.email ?? ''} ${r.requested_by_email}`
+                  .toLowerCase().includes(q);
+              });
               const ageDays = (t: Row) =>
                 Math.floor((Date.now() - new Date(String(t.created_at)).getTime()) / 86400000);
               const toggleSelect = (id: string) =>
@@ -5145,18 +5175,40 @@ export default function SuperAdminPage() {
                   <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you"
                     value={<CountUp value={pending.length} />}
                     sub={pending.filter((t) => ageDays(t) > 2).length
-                      ? `${pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days — oldest first below`
+                      ? `${pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days — newest first below`
                       : 'Nothing is overdue'} />
                   <StatCard ic={I.checkCircle} bg={C.tealBg} color={C.tealInk} label="Decided"
                     value={<CountUp value={decided.length} />}
                     sub={`${decided.filter((t) => t.status === 'approved').length} approved · ${decided.filter((t) => t.status === 'rejected').length} rejected`} />
                   <StatCard ic={I.clock} bg={C.warningBg} color={C.warningInk} label="Oldest waiting"
                     value={pending.length
-                      ? <span style={{ fontSize: 24 }}>{ageDays(pending[0])} day{ageDays(pending[0]) === 1 ? '' : 's'} old</span>
+                      ? <span style={{ fontSize: 24 }}>{ageDays(pending[pending.length - 1])} day{ageDays(pending[pending.length - 1]) === 1 ? '' : 's'} old</span>
                       : '—'}
-                    sub={pending.length ? String(pending[0].subject) : 'All clear — nothing pending'} />
+                    sub={pending.length ? String(pending[pending.length - 1].subject) : 'All clear — nothing pending'} />
                 </section>
 
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}
+                  role="group" aria-label="Approval status filter">
+                  {(
+                    [
+                      ['waiting', `Waiting (${pending.length})`],
+                      ['open', `Open (${pending.filter((t) => t.status === 'open').length})`],
+                      ['answered', `Answered (${pending.filter((t) => t.status === 'answered').length})`],
+                      ['decided', `Closed / decided (${decided.length})`],
+                      ['all', `All (${pending.length + decided.length})`],
+                    ] as const
+                  ).map(([value, label]) => (
+                    <button key={value} type="button"
+                      className={`sa-chip ${approvalStatus === value ? 'on' : ''}`}
+                      onClick={() => { setApprovalStatus(value); setTicketsShown(10); setDecidedShown(10); }}
+                      aria-pressed={approvalStatus === value}>
+                      {label}
+                    </button>
+                  ))}
+                  <span style={{ color: MUTED, fontSize: 12.5 }}>
+                    Newest first · showing {Math.min(ticketsShown, visiblePending.length)} of {visiblePending.length} waiting
+                  </span>
+                </div>
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
                   {(
                     [
@@ -5171,7 +5223,7 @@ export default function SuperAdminPage() {
                       key={value}
                       type="button"
                       className={`sa-chip ${approvalFilter === value ? 'on' : ''}`}
-                      onClick={() => { setApprovalFilter(value); setTicketsShown(PAGE_SIZE); setDecidedShown(PAGE_SIZE); }}
+                      onClick={() => { setApprovalFilter(value); setTicketsShown(10); setDecidedShown(10); setChangesShown(10); }}
                       aria-pressed={approvalFilter === value}
                     >
                       {label}
@@ -5190,7 +5242,7 @@ export default function SuperAdminPage() {
                       key={value}
                       type="button"
                       className={`sa-chip ${approvalPriority === value ? 'on' : ''}`}
-                      onClick={() => setApprovalPriority(value)}
+                      onClick={() => { setApprovalPriority(value); setTicketsShown(10); }}
                       aria-pressed={approvalPriority === value}
                     >
                       {label}
@@ -5211,7 +5263,7 @@ export default function SuperAdminPage() {
                     placeholder="Search subject, message or user email…"
                     aria-label="Search approvals"
                     value={approvalQuery}
-                    onChange={(e) => { setApprovalQuery(e.target.value); setTicketsShown(PAGE_SIZE); setDecidedShown(PAGE_SIZE); }}
+                    onChange={(e) => { setApprovalQuery(e.target.value); setTicketsShown(10); setDecidedShown(10); setChangesShown(10); }}
                   />
                 </div>
 
@@ -5248,16 +5300,16 @@ export default function SuperAdminPage() {
                   </section>
                 )}
 
-                {(approvalFilter === 'all' || approvalFilter === 'changes') && pendingChanges.length > 0 && (
+                {(approvalFilter === 'all' || approvalFilter === 'changes') &&
+                  approvalStatus !== 'decided' && visibleChanges.length > 0 && (
+                  <>
                   <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', marginBottom: 16 }}>
-                    {pendingChanges.map((r) => {
+                    {visibleChanges.slice(0, changesShown).map((r) => {
                       const owner = users.find((u) => u.id === r.owner_id);
                       const rid = String(r.id);
-                      const q = approvalQuery.trim().toLowerCase();
-                      if (q && !`${r.field} ${r.old_value} ${r.new_value} ${r.reason} ${owner?.email ?? ''} ${r.requested_by_email}`
-                        .toLowerCase().includes(q)) return null;
+                      const expanded = expandedApprovals.has(`cr-${rid}`);
                       return (
-                        <article key={rid} className="sa-card sa-lift">
+                        <article key={rid} className="sa-card sa-lift sa-approval-card">
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                             <span style={{ background: '#fef3c7', color: '#92400e', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5 }}>
                               Change request · {String(r.target_type).replace(/_/g, ' ')}
@@ -5293,8 +5345,18 @@ export default function SuperAdminPage() {
                               <p style={{ margin: 0, color: '#374151' }}>Reason: {String(r.reason)}</p>
                             )}
                           </div>
-                          {renderAiSuggestion(r.owner_id, 'change', `ai-cr-${rid}`, r)}
-                          {renderUserLogs(r.owner_id, `cr-${rid}`)}
+                          <button type="button" className="sa-btn sa-btn-ghost"
+                            style={{ width: '100%', justifyContent: 'center', marginBottom: 10, minHeight: 44 }}
+                            aria-expanded={expanded}
+                            onClick={() => setExpandedApprovals((prev) => {
+                              const next = new Set(prev);
+                              if (next.has(`cr-${rid}`)) next.delete(`cr-${rid}`); else next.add(`cr-${rid}`);
+                              return next;
+                            })}>
+                            {expanded ? 'Hide details' : 'Details · AI check & activity'}
+                          </button>
+                          {expanded && renderAiSuggestion(r.owner_id, 'change', `ai-cr-${rid}`, r)}
+                          {expanded && renderUserLogs(r.owner_id, `cr-${rid}`)}
                           <input className="sa-input" style={{ width: '100%', minHeight: 44, marginBottom: 10 }}
                             placeholder="Review note / reason (optional, shown in record)"
                             aria-label="Review note"
@@ -5322,6 +5384,10 @@ export default function SuperAdminPage() {
                       );
                     })}
                   </section>
+                  <Pager shown={changesShown} total={visibleChanges.length} pageSize={10}
+                    onMore={() => setChangesShown((n) => n + 10)}
+                    onAll={() => setChangesShown(visibleChanges.length)} />
+                  </>
                 )}
                 {approvalFilter === 'changes' && pendingChanges.length === 0 && (
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
@@ -5337,8 +5403,9 @@ export default function SuperAdminPage() {
                     const want = requestedPlan(t);
                     const age = ageDays(t);
                     const id = String(t.id);
+                    const expanded = expandedApprovals.has(id);
                     return (
-                      <article key={id} className="sa-card sa-lift"
+                      <article key={id} className="sa-card sa-lift sa-approval-card"
                         style={age > 2 ? { borderColor: '#fde68a', background: '#fffdf5' } : undefined}>
                         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10 }}>
                           <label style={{ display: 'flex', alignItems: 'center', gap: 9, cursor: 'pointer', fontSize: 13, fontWeight: 700, color: MUTED }}>
@@ -5397,7 +5464,7 @@ export default function SuperAdminPage() {
                           </div>
                         )}
 
-                        {user && (
+                        {user && expanded && (
                           <div className="sa-kv" style={{ marginTop: 13, gridTemplateColumns: 'repeat(auto-fit,minmax(min(120px,100%),1fr))' }}>
                             <div><span>Sent</span><strong>{user.sent}</strong></div>
                             <div><span>Campaigns</span><strong>{user.campaigns}</strong></div>
@@ -5406,7 +5473,8 @@ export default function SuperAdminPage() {
                           </div>
                         )}
 
-                        <p style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55, margin: '13px 0' }}>
+                        <p className={`sa-approval-msg${expanded ? ' open' : ''}`}
+                          style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55, margin: '13px 0' }}>
                           {String(t.message)}
                         </p>
                         <p style={{ color: MUTED, fontSize: 12.5, margin: '0 0 13px' }}>
@@ -5416,8 +5484,18 @@ export default function SuperAdminPage() {
                             <> · <span className="sa-unread">client replied</span></>
                           )}
                         </p>
-                        {(want || isCustomTicket(t)) && renderAiSuggestion(t.user_id, want ? 'plan' : 'custom', `ai-t-${id}`, t, want)}
-                        {renderUserLogs(t.user_id, `t-${id}`)}
+                        <button type="button" className="sa-btn sa-btn-ghost"
+                          style={{ width: '100%', justifyContent: 'center', marginBottom: 10, minHeight: 44 }}
+                          aria-expanded={expanded}
+                          onClick={() => setExpandedApprovals((prev) => {
+                            const next = new Set(prev);
+                            if (next.has(id)) next.delete(id); else next.add(id);
+                            return next;
+                          })}>
+                          {expanded ? 'Hide details' : 'Details · usage, AI check & activity'}
+                        </button>
+                        {expanded && (want || isCustomTicket(t)) && renderAiSuggestion(t.user_id, want ? 'plan' : 'custom', `ai-t-${id}`, t, want)}
+                        {expanded && renderUserLogs(t.user_id, `t-${id}`)}
                         <button className="sa-btn sa-btn-ghost" style={{ width: '100%', justifyContent: 'center', marginBottom: 10 }}
                           onClick={() => {
                             setOpenThreadId(id);
@@ -5426,7 +5504,7 @@ export default function SuperAdminPage() {
                           {I.chat} {`Conversation${threadFor(t).length ? ` (${threadFor(t).length})` : ''}`}
                         </button>
                         {want || isCustomTicket(t) ? (
-                          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+                          <div className="sa-approval-actions" style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
                             <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center', color: C.dangerInk, borderColor: '#fecaca' }}
                               disabled={busy === id}
                               onClick={() => askConfirm(isCustomTicket(t) ? 'Reject this custom plan?' : 'Reject this upgrade?',
@@ -5455,7 +5533,7 @@ export default function SuperAdminPage() {
                             )}
                           </div>
                         ) : (
-                          <div style={{ display: 'flex', gap: 10 }}>
+                          <div className="sa-approval-actions" style={{ display: 'flex', gap: 10 }}>
                             <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
                               disabled={busy === id}
                               onClick={() => askConfirm('Close this ticket?',
@@ -5479,13 +5557,14 @@ export default function SuperAdminPage() {
                   })}
                 </section>
 
-                <Pager shown={ticketsShown} total={visiblePending.length}
-                  onMore={() => setTicketsShown((n) => n + PAGE_SIZE)}
+                <Pager shown={ticketsShown} total={visiblePending.length} pageSize={10}
+                  onMore={() => setTicketsShown((n) => n + 10)}
+                  onAll={() => setTicketsShown(visiblePending.length)}
                   capNote={data.totals?.tickets != null && data.totals.tickets > data.tickets.length
                     ? `server loaded the newest ${data.tickets.length} of ${data.totals.tickets.toLocaleString('en-IN')} tickets — older tickets are not in this panel yet`
                     : undefined} />
 
-                {decided.length > 0 && (
+                {(approvalStatus === 'decided' || approvalStatus === 'all') && decided.length > 0 && (
                   <>
                     <div style={{ margin: '28px 0 12px' }}>
                       <CardHead ic={I.history} bg={C.infoBg} color={C.infoInk}
@@ -5537,9 +5616,10 @@ export default function SuperAdminPage() {
                     </section>
                   </>
                 )}
-                {decided.length > 0 && (
-                  <Pager shown={decidedShown} total={decided.length}
-                    onMore={() => setDecidedShown((n) => n + PAGE_SIZE)} />
+                {(approvalStatus === 'decided' || approvalStatus === 'all') && decided.length > 0 && (
+                  <Pager shown={decidedShown} total={decided.length} pageSize={10}
+                    onMore={() => setDecidedShown((n) => n + 10)}
+                    onAll={() => setDecidedShown(decided.length)} />
                 )}
                 {data.tickets.length === 0 && (
                   <div className="sa-card sa-empty">

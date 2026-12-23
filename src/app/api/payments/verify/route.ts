@@ -50,7 +50,9 @@ export async function POST(req: Request) {
     );
     await rememberCustomerId(db, userId, payment.customer_id).catch(() => {});
 
-    if (orderId) {
+    // Subscription checkout responses can also carry an order_id;
+    // subscription signature formula differs, so check it first.
+    if (orderId && !subscriptionId) {
       if (!verifyCheckoutSignature(orderId, paymentId, signature)) {
         return Response.json(
           { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },

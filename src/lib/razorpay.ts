@@ -57,20 +57,25 @@ export const ONE_TIME_MONTHS = [1, 6, 12];
  *  cycles = 10 years of autopay, effectively "until cancelled". */
 export const SUBSCRIPTION_TOTAL_COUNT = 120;
 
-export type PurchaseKind = 'plan' | 'letter_pack';
+export type PurchaseKind = 'plan' | 'letter_pack' | 'addon';
+export type AddonType = 'branch' | 'user';
 
 export interface PurchaseIntent {
   kind: PurchaseKind;
   planId?: string; // pro | business | multi_branch (kind=plan)
   extraBranches?: number;
   extraUsers?: number;
-  months?: number; // one-time plan payment: 1 | 6 | 12
+  months?: number; // one-time plan/add-on payment: 1 | 6 | 12
   letterPacks?: number; // kind=letter_pack: 1..20
+  addonType?: string; // kind=addon: 'branch' | 'user'
+  addonQty?: number; // kind=addon: 1..100, delta only
 }
 
 export interface PricedPurchase {
   kind: PurchaseKind;
   planId: string | null;
+  addonType: AddonType | null;
+  addonQty: number;
   extraBranches: number;
   extraUsers: number;
   months: number;
@@ -116,6 +121,8 @@ export function pricePurchase(intent: PurchaseIntent): PricedPurchase {
     return {
       kind: 'letter_pack',
       planId: null,
+      addonType: null,
+      addonQty: 0,
       extraBranches: 0,
       extraUsers: 0,
       months: 0,
@@ -124,6 +131,38 @@ export function pricePurchase(intent: PurchaseIntent): PricedPurchase {
       amountInr,
       amountPaise: amountInr * 100,
       description: `Swalekhani letter pack ×${packs} (${packs * LETTER_PACK_LETTERS} letters)`,
+    };
+  }
+  if (intent.kind === 'addon') {
+    // Separate add-on purchase (own autopay / pay-once): delta
+    // quantity only, base plan untouched — no double pay.
+    const addonType = intent.addonType;
+    if (addonType !== 'branch' && addonType !== 'user') {
+      throw new Error('Invalid add-on type.');
+    }
+    const qty = clampCount(intent.addonQty, 100, 'add-on quantity');
+    if (qty < 1) throw new Error('Choose at least 1 add-on.');
+    const months = Math.trunc(Number(intent.months ?? 1));
+    if (!ONE_TIME_MONTHS.includes(months)) throw new Error('Invalid duration.');
+    const unitInr = addonType === 'branch' ? EXTRA_BRANCH_INR : EXTRA_USER_INR;
+    const monthlyInr = unitInr * qty;
+    const amountInr = monthlyInr * months;
+    const noun = addonType === 'branch' ? 'extra branch' : 'extra user';
+    return {
+      kind: 'addon',
+      planId: null,
+      addonType,
+      addonQty: qty,
+      extraBranches: addonType === 'branch' ? qty : 0,
+      extraUsers: addonType === 'user' ? qty : 0,
+      months,
+      letterPacks: 0,
+      monthlyInr,
+      amountInr,
+      amountPaise: amountInr * 100,
+      description:
+        `Swalekhani add-on: ${qty} ${noun}${qty > 1 ? (addonType === 'branch' ? 'es' : 's') : ''}` +
+        ` — ${months} month${months > 1 ? 's' : ''}`,
     };
   }
   if (intent.kind !== 'plan') throw new Error('Invalid purchase kind.');
@@ -142,6 +181,8 @@ export function pricePurchase(intent: PurchaseIntent): PricedPurchase {
   return {
     kind: 'plan',
     planId,
+    addonType: null,
+    addonQty: 0,
     extraBranches,
     extraUsers,
     months,
@@ -167,6 +208,8 @@ export function intentNotes(
     source: 'swalekhani',
     kind: priced.kind,
     plan_id: priced.planId || '',
+    addon_type: priced.addonType || '',
+    addon_qty: String(priced.addonQty),
     extra_branches: String(priced.extraBranches),
     extra_users: String(priced.extraUsers),
     months: String(priced.months),
@@ -185,12 +228,19 @@ export function parseIntentNotes(
   if (!userId) return null;
   try {
     const priced = pricePurchase({
-      kind: notes.kind === 'letter_pack' ? 'letter_pack' : 'plan',
+      kind:
+        notes.kind === 'letter_pack'
+          ? 'letter_pack'
+          : notes.kind === 'addon'
+            ? 'addon'
+            : 'plan',
       planId: String(notes.plan_id || ''),
       extraBranches: Number(notes.extra_branches || 0),
       extraUsers: Number(notes.extra_users || 0),
       months: Number(notes.months || 1),
       letterPacks: Number(notes.letter_packs || 1),
+      addonType: String(notes.addon_type || ''),
+      addonQty: Number(notes.addon_qty || 0),
     });
     return { userId, priced };
   } catch {
@@ -572,17 +622,174 @@ export interface PaymentRow {
   razorpay_subscription_id: string | null;
   applied_at: string | null;
   created_at: string;
+  notes?: Record<string, unknown> | null;
+  addon_type?: string | null;
+  addon_qty?: number | null;
+  expires_at?: string | null;
 }
 
 function pricedFromRow(row: PaymentRow): PricedPurchase {
+  // Notes carry the full intent (incl. add-on kind pre-phase16,
+  // when cd_payments.kind could not yet store 'addon').
+  const fromNotes = parseIntentNotes(row.notes);
+  if (fromNotes) return fromNotes.priced;
   return pricePurchase({
-    kind: row.kind === 'letter_pack' ? 'letter_pack' : 'plan',
+    kind:
+      row.kind === 'letter_pack'
+        ? 'letter_pack'
+        : row.kind === 'addon'
+          ? 'addon'
+          : 'plan',
     planId: row.plan_id || '',
     extraBranches: row.extra_branches,
     extraUsers: row.extra_users,
     months: row.months || 1,
     letterPacks: row.letter_packs || 1,
+    addonType: row.addon_type || (row.extra_users ? 'user' : 'branch'),
+    addonQty: row.addon_qty || row.extra_branches || row.extra_users || 0,
   });
+}
+
+/** Is this subscription row a separate add-on autopay? */
+export function isAddonNotes(notes: Record<string, unknown> | null | undefined): boolean {
+  return notes?.kind === 'addon';
+}
+
+const LIVE_SUB_STATUSES = ['authenticated', 'active', 'pending', 'halted', 'paused'];
+
+/**
+ * Recompute cd_profiles.extra_branches/extra_users (the
+ * materialised totals every limit check reads) from all sources:
+ *   manual Super Admin grants (phase16 columns)
+ * + live / cancelled-till-period-end add-on subscriptions
+ * + unexpired pay-once add-on payments
+ * + add-ons bundled in the newest base plan purchase
+ * Data is never deleted — only the limit total moves.
+ * Pre-phase16 (manual columns missing) the total never drops
+ * below the current value, so a manual grant cannot be wiped
+ * before the migration separates it.
+ */
+export async function syncAddonLimits(
+  db: SupabaseClient,
+  userId: string
+): Promise<{ extraBranches: number; extraUsers: number }> {
+  const now = Date.now();
+  let branches = 0;
+  let users = 0;
+
+  const { data: subs } = await db
+    .from('cd_subscriptions')
+    .select('plan_id, extra_branches, extra_users, status, current_end, notes, created_at')
+    .eq('user_id', userId)
+    .order('created_at', { ascending: false })
+    .limit(100);
+  let bundled: { b: number; u: number; at: number } | null = null;
+  for (const sub of subs ?? []) {
+    const live =
+      LIVE_SUB_STATUSES.includes(String(sub.status)) ||
+      (sub.current_end && new Date(sub.current_end).getTime() > now);
+    if (!live) continue;
+    if (isAddonNotes(sub.notes as Record<string, unknown>)) {
+      branches += Math.max(0, Number(sub.extra_branches || 0));
+      users += Math.max(0, Number(sub.extra_users || 0));
+    } else if (!bundled) {
+      bundled = {
+        b: Math.max(0, Number(sub.extra_branches || 0)),
+        u: Math.max(0, Number(sub.extra_users || 0)),
+        at: new Date(sub.created_at).getTime() || 0,
+      };
+    }
+  }
+
+  const { data: payments } = await db
+    .from('cd_payments')
+    .select('kind, extra_branches, extra_users, months, status, razorpay_subscription_id, notes, created_at, applied_at')
+    .eq('user_id', userId)
+    .in('status', ['paid', 'captured'])
+    .order('created_at', { ascending: false })
+    .limit(200);
+  for (const pay of payments ?? []) {
+    if (pay.razorpay_subscription_id) continue; // counted via sub
+    const start = new Date(pay.applied_at || pay.created_at).getTime();
+    const end = new Date(start);
+    end.setMonth(end.getMonth() + Math.max(1, Number(pay.months || 1)));
+    if (end.getTime() <= now) continue;
+    const notes = pay.notes as Record<string, unknown> | null;
+    if (pay.kind === 'addon' || notes?.kind === 'addon') {
+      branches += Math.max(0, Number(pay.extra_branches || 0));
+      users += Math.max(0, Number(pay.extra_users || 0));
+    } else if (pay.kind === 'plan' && (!bundled || start > bundled.at)) {
+      bundled = {
+        b: Math.max(0, Number(pay.extra_branches || 0)),
+        u: Math.max(0, Number(pay.extra_users || 0)),
+        at: start,
+      };
+    }
+  }
+  if (bundled) {
+    branches += bundled.b;
+    users += bundled.u;
+  }
+
+  let manualKnown = true;
+  const manual = await db
+    .from('cd_profiles')
+    .select('extra_branches, extra_users, manual_extra_branches, manual_extra_users')
+    .eq('id', userId)
+    .maybeSingle();
+  if (manual.error) {
+    manualKnown = false;
+    const cur = await db
+      .from('cd_profiles')
+      .select('extra_branches, extra_users')
+      .eq('id', userId)
+      .maybeSingle();
+    branches = Math.max(branches, Number(cur.data?.extra_branches || 0));
+    users = Math.max(users, Number(cur.data?.extra_users || 0));
+  } else if (manual.data) {
+    branches += Math.max(0, Number(manual.data.manual_extra_branches || 0));
+    users += Math.max(0, Number(manual.data.manual_extra_users || 0));
+  }
+  void manualKnown;
+
+  branches = Math.min(500, branches);
+  users = Math.min(500, users);
+  const { error } = await db
+    .from('cd_profiles')
+    .update({ extra_branches: branches, extra_users: users })
+    .eq('id', userId);
+  if (error && !isMissingTableError(error)) {
+    throw new Error(`Could not update add-on limits: ${error.message}`);
+  }
+  return { extraBranches: branches, extraUsers: users };
+}
+
+/**
+ * Insert a cd_payments row, tolerant of pre-phase16 schema
+ * (kind 'addon' / addon columns / expires_at not there yet —
+ * the intent still rides in notes jsonb).
+ */
+export async function insertPaymentRow(
+  db: SupabaseClient,
+  row: Record<string, unknown>
+): Promise<{ data: PaymentRow | null; error: DbError }> {
+  const cols =
+    'id, user_id, kind, plan_id, extra_branches, extra_users, months, letter_packs, amount_paise, status, razorpay_order_id, razorpay_payment_id, razorpay_subscription_id, applied_at, created_at, notes';
+  const first = await db.from('cd_payments').insert(row).select(cols).maybeSingle();
+  if (!first.error) return { data: first.data as PaymentRow, error: null };
+  if (!isMissingTableError(first.error) && first.error.code !== '23514') {
+    return { data: null, error: first.error };
+  }
+  const legacy: Record<string, unknown> = { ...row };
+  delete legacy.addon_type;
+  delete legacy.addon_qty;
+  delete legacy.expires_at;
+  if (legacy.kind === 'addon') {
+    legacy.kind = 'plan';
+    legacy.plan_id = legacy.plan_id || 'pro';
+  }
+  const second = await db.from('cd_payments').insert(legacy).select(cols).maybeSingle();
+  return { data: second.data as PaymentRow | null, error: second.error };
 }
 
 /**
@@ -597,6 +804,13 @@ export async function activatePurchase(
   priced: PricedPurchase,
   opts?: { expiresAt?: string | null }
 ): Promise<void> {
+  if (priced.kind === 'addon') {
+    // Separate add-on: base plan untouched, only limits move.
+    // The paying row/subscription must already be recorded so
+    // the recompute can see it (verify/webhook insert first).
+    await syncAddonLimits(db, userId);
+    return;
+  }
   if (priced.kind === 'letter_pack') {
     const { data: profile } = await db
       .from('cd_profiles')
@@ -633,7 +847,11 @@ export async function activatePurchase(
   const { error } = await db
     .from('cd_profiles')
     .upsert(full, { onConflict: 'id' });
-  if (!error) return;
+  if (!error) {
+    // Re-add separate add-ons/manual grants on top of bundled.
+    await syncAddonLimits(db, userId).catch(() => {});
+    return;
+  }
   if (!isMissingTableError(error)) {
     throw new Error(`Could not activate plan: ${error.message}`);
   }
@@ -690,28 +908,44 @@ export async function upsertSubscriptionRow(
   priced: PricedPurchase,
   sub: RazorpayEntity
 ): Promise<void> {
+  const base = {
+    user_id: userId,
+    razorpay_subscription_id: sub.id,
+    razorpay_plan_id: sub.plan_id ?? null,
+    plan_id: priced.planId,
+    extra_branches: priced.extraBranches,
+    extra_users: priced.extraUsers,
+    amount_paise: priced.monthlyInr * 100,
+    currency: 'INR',
+    status: sub.status || 'created',
+    current_start: ts(sub.current_start),
+    current_end: ts(sub.current_end),
+    charge_at: ts(sub.charge_at),
+    cancel_at_period_end: Boolean(sub.cancel_at_cycle_end),
+    ended_at: ts(sub.ended_at),
+    notes: sub.notes ?? intentNotes(userId, priced),
+    updated_at: new Date().toISOString(),
+  };
   const { error } = await db.from('cd_subscriptions').upsert(
     {
-      user_id: userId,
-      razorpay_subscription_id: sub.id,
-      razorpay_plan_id: sub.plan_id ?? null,
-      plan_id: priced.planId,
-      extra_branches: priced.extraBranches,
-      extra_users: priced.extraUsers,
-      amount_paise: priced.monthlyInr * 100,
-      currency: 'INR',
-      status: sub.status || 'created',
-      current_start: ts(sub.current_start),
-      current_end: ts(sub.current_end),
-      charge_at: ts(sub.charge_at),
-      cancel_at_period_end: Boolean(sub.cancel_at_cycle_end),
-      ended_at: ts(sub.ended_at),
-      notes: sub.notes ?? {},
-      updated_at: new Date().toISOString(),
+      ...base,
+      kind: priced.kind,
+      addon_type: priced.addonType,
+      addon_qty: priced.addonQty,
     },
     { onConflict: 'razorpay_subscription_id' }
   );
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  if (!isMissingTableError(error) && error.code !== '23514' && error.code !== '23502') {
+    throw new Error(error.message);
+  }
+  // Pre-phase16: no kind/addon columns, plan_id NOT NULL + check.
+  // Intent still rides in notes; extra_* carry the add-on qty.
+  const { error: legacyError } = await db.from('cd_subscriptions').upsert(
+    { ...base, plan_id: priced.planId || 'pro' },
+    { onConflict: 'razorpay_subscription_id' }
+  );
+  if (legacyError) throw new Error(legacyError.message);
 }
 
 /** Remember the Razorpay customer id on the profile (best-effort). */

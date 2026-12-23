@@ -11,6 +11,7 @@ import { apiError, requireDashboardUser } from '@/lib/dashboard/server';
 import {
   createCustomer,
   createOrder,
+  insertPaymentRow,
   intentNotes,
   pricePurchase,
   razorpayConfig,
@@ -32,7 +33,7 @@ export async function POST(req: Request) {
 
     const { data: profile } = await db
       .from('cd_profiles')
-      .select('full_name, phone, razorpay_customer_id')
+      .select('full_name, phone, razorpay_customer_id, plan')
       .eq('id', userId)
       .maybeSingle();
     if (!profile?.razorpay_customer_id) {
@@ -44,16 +45,28 @@ export async function POST(req: Request) {
       await rememberCustomerId(db, userId, customerId);
     }
 
+    if (
+      priced.kind === 'addon' &&
+      !['pro', 'business', 'multi_branch'].includes(String(profile?.plan || ''))
+    ) {
+      return Response.json(
+        { error: 'Add-ons need a paid plan first. Choose Pro, Business or Multi-Branch, then add branches/users.' },
+        { status: 400 }
+      );
+    }
+
     const order = await createOrder({
       amountPaise: priced.amountPaise,
       receipt: `sw_${userId.slice(0, 8)}_${Date.now().toString(36)}`,
       notes: intentNotes(userId, priced),
     });
 
-    const { error } = await db.from('cd_payments').insert({
+    const { error } = await insertPaymentRow(db, {
       user_id: userId,
       kind: priced.kind,
       plan_id: priced.planId,
+      addon_type: priced.addonType,
+      addon_qty: priced.addonQty,
       extra_branches: priced.extraBranches,
       extra_users: priced.extraUsers,
       months: priced.months,

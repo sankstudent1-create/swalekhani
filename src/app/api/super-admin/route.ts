@@ -1011,15 +1011,34 @@ export async function POST(req: Request) {
       };
       const extraBranches = clamp(body.extraBranches);
       const extraUsers = clamp(body.extraUsers);
-      const { data: updated, error } = await db
+      // Manual grants live in manual_extra_* (phase16) so the
+      // add-on recompute never wipes them; fall back to the
+      // materialised totals pre-migration.
+      let { data: updated, error } = await db
         .from('cd_profiles')
         .update({
-          extra_branches: extraBranches,
-          extra_users: extraUsers,
+          manual_extra_branches: extraBranches,
+          manual_extra_users: extraUsers,
           updated_at: new Date().toISOString(),
         })
         .eq('id', body.userId)
         .select('id');
+      if (error) {
+        const legacy = await db
+          .from('cd_profiles')
+          .update({
+            extra_branches: extraBranches,
+            extra_users: extraUsers,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', body.userId)
+          .select('id');
+        updated = legacy.data;
+        error = legacy.error;
+      } else if (updated?.length) {
+        const { syncAddonLimits } = await import('@/lib/razorpay');
+        await syncAddonLimits(db, body.userId).catch(() => {});
+      }
       if (error) {
         throw new Error('Please run the payments migration first — extra branch / extra user columns are not set up yet, so nothing was saved.');
       }

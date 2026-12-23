@@ -17,12 +17,19 @@ import type { SupabaseClient } from '@supabase/supabase-js';
  *  the amount server-side from plan id + add-on counts. */
 export function readIntent(body: Record<string, unknown>): PurchaseIntent {
   return {
-    kind: body.kind === 'letter_pack' ? 'letter_pack' : 'plan',
+    kind:
+      body.kind === 'letter_pack'
+        ? 'letter_pack'
+        : body.kind === 'addon'
+          ? 'addon'
+          : 'plan',
     planId: String(body.planId ?? body.plan_id ?? ''),
     extraBranches: Number(body.extraBranches ?? body.extra_branches ?? 0),
     extraUsers: Number(body.extraUsers ?? body.extra_users ?? 0),
     months: Number(body.months ?? 1),
     letterPacks: Number(body.letterPacks ?? body.letter_packs ?? 1),
+    addonType: String(body.addonType ?? body.addon_type ?? ''),
+    addonQty: Number(body.addonQty ?? body.addon_qty ?? 0),
   };
 }
 

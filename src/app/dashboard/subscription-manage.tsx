@@ -23,6 +23,9 @@ import { fmtDate } from './format';
 
 export interface SubscriptionRow {
   razorpay_subscription_id: string;
+  kind?: string | null;
+  addon_type?: string | null;
+  addon_qty?: number | null;
   plan_id: string | null;
   extra_branches: number | null;
   extra_users: number | null;
@@ -40,6 +43,8 @@ export interface SubscriptionRow {
 export interface PaymentRow {
   id: string;
   kind: string | null;
+  addon_type?: string | null;
+  addon_qty?: number | null;
   plan_id: string | null;
   months: number | null;
   letter_packs: number | null;
@@ -58,6 +63,7 @@ interface HistoryResponse {
   migrated: boolean;
   payments: PaymentRow[];
   subscription: SubscriptionRow | null;
+  subscriptions?: SubscriptionRow[];
   profile?: { plan: string | null; plan_expires_at: string | null } | null;
 }
 
@@ -101,7 +107,7 @@ export function SubscriptionManage({
   const [data, setData] = useState<HistoryResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
-  const [cancelling, setCancelling] = useState(false);
+  const [cancelling, setCancelling] = useState('');
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
 
   const load = useCallback(async () => {
@@ -146,7 +152,7 @@ export function SubscriptionManage({
       confirmLabel: 'Yes, cancel autopay',
       danger: true,
       onConfirm: async () => {
-        setCancelling(true);
+        setCancelling(sub.razorpay_subscription_id);
         try {
           const res = await dashboardApi<{
             ok: boolean;
@@ -168,7 +174,50 @@ export function SubscriptionManage({
         } catch (err) {
           toast(humanError(err, 'Could not cancel autopay. Please try again.'), true);
         } finally {
-          setCancelling(false);
+          setCancelling('');
+        }
+      },
+    });
+  }
+
+  const addonSubs = (data?.subscriptions ?? []).filter(
+    (r) => r.kind === 'addon'
+  );
+
+  function askCancelAddon(addon: SubscriptionRow) {
+    const qty = addon.addon_qty || addon.extra_branches || addon.extra_users || 0;
+    const noun = addon.addon_type === 'user' ? 'extra user' : 'extra branch';
+    const amt = addon.amount_inr ?? Math.round(Number(addon.amount_paise || 0) / 100);
+    setConfirm({
+      title: 'Cancel this add-on autopay?',
+      body:
+        `Future ${inr(amt)}/month charges for ${qty} ${noun}${qty === 1 ? '' : addon.addon_type === 'user' ? 's' : 'es'} will stop. ` +
+        (addon.current_end
+          ? `They stay active until ${fmtDate(addon.current_end)}. `
+          : 'They stay active until the current period ends. ') +
+        'Your base plan is not changed.',
+      confirmLabel: 'Yes, cancel add-on',
+      danger: true,
+      onConfirm: async () => {
+        setCancelling(addon.razorpay_subscription_id);
+        try {
+          const res = await dashboardApi<{ message?: string }>(
+            '/api/payments/cancel-subscription',
+            {
+              method: 'POST',
+              body: JSON.stringify({
+                subscriptionId: addon.razorpay_subscription_id,
+                cancelAtPeriodEnd: true,
+              }),
+            }
+          );
+          toast(res.message || 'Add-on autopay cancelled.');
+          await load();
+          onChanged?.();
+        } catch (err) {
+          toast(humanError(err, 'Could not cancel this add-on.'), true);
+        } finally {
+          setCancelling('');
         }
       },
     });
@@ -305,10 +354,10 @@ export function SubscriptionManage({
                 type="button"
                 className={styles.btnGhost}
                 style={{ minHeight: 44 }}
-                disabled={cancelling}
+                disabled={Boolean(cancelling)}
                 onClick={askCancel}
               >
-                <IconX size={16} /> {cancelling ? 'Cancelling…' : 'Cancel autopay'}
+                <IconX size={16} /> {cancelling === sub.razorpay_subscription_id ? 'Cancelling…' : 'Cancel autopay'}
               </button>
             )}
             {showPlanLink && (
@@ -335,6 +384,67 @@ export function SubscriptionManage({
         </>
       )}
 
+      {!loading && !loadError && addonSubs.length > 0 && (
+        <div style={{ marginTop: 20 }}>
+          <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-poppins), sans-serif', fontSize: 15.5 }}>
+            Add-on autopays
+          </h3>
+          <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 13 }}>
+            Each add-on has its own autopay. Cancel one without touching your
+            base plan — it stays till its period ends.
+          </p>
+          <div style={{ display: 'grid', gap: 8 }}>
+            {addonSubs.map((addon) => {
+              const st = (addon.status || '').toLowerCase();
+              const live = LIVE_STATUSES.includes(st);
+              const qty = addon.addon_qty || addon.extra_branches || addon.extra_users || 0;
+              const noun = addon.addon_type === 'user' ? 'extra user' : 'extra branch';
+              const amt = addon.amount_inr ?? Math.round(Number(addon.amount_paise || 0) / 100);
+              return (
+                <div
+                  key={addon.razorpay_subscription_id}
+                  style={{
+                    display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap',
+                    padding: '10px 12px', border: '1px solid var(--cd-border)',
+                    borderRadius: 14,
+                  }}
+                >
+                  <div style={{ flex: 1, minWidth: 'min(180px, 100%)' }}>
+                    <strong style={{ fontSize: 14 }}>
+                      {qty} {noun}{qty === 1 ? '' : addon.addon_type === 'user' ? 's' : 'es'} · {inr(amt)}/month
+                    </strong>
+                    <div className={styles.muted} style={{ fontSize: 12.5 }}>
+                      {addon.cancel_at_period_end && live
+                        ? `Cancels ${addon.current_end ? fmtDate(addon.current_end) : 'at period end'} — no further charges`
+                        : live
+                          ? `Next charge ${addon.charge_at || addon.current_end ? fmtDate((addon.charge_at || addon.current_end) as string) : '—'}`
+                          : `Ended${addon.current_end ? ` · access till ${fmtDate(addon.current_end)}` : ''}`}
+                    </div>
+                  </div>
+                  <span className={`${styles.pill} ${statusPillClass(st, Boolean(addon.cancel_at_period_end))}`}>
+                    {addon.cancel_at_period_end && live
+                      ? 'Cancels at period end'
+                      : STATUS_LABEL[st] || st || 'Subscription'}
+                  </span>
+                  {live && !addon.cancel_at_period_end && (
+                    <button
+                      type="button"
+                      className={`${styles.btnGhost} ${styles.btnSmall}`}
+                      style={{ minHeight: 40 }}
+                      disabled={Boolean(cancelling)}
+                      onClick={() => askCancelAddon(addon)}
+                    >
+                      <IconX size={14} />{' '}
+                      {cancelling === addon.razorpay_subscription_id ? 'Cancelling…' : 'Cancel add-on'}
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {showHistory && !loading && !loadError && (
         <div style={{ marginTop: 20 }}>
           <h3 style={{ margin: '0 0 10px', fontFamily: 'var(--font-poppins), sans-serif', fontSize: 15.5 }}>
@@ -351,7 +461,9 @@ export function SubscriptionManage({
                 const label =
                   p.kind === 'letter_pack'
                     ? `Letter pack${p.letter_packs ? ` × ${p.letter_packs}` : ''}`
-                    : `${p.plan_id ? planById(p.plan_id).name : 'Plan'} plan${
+                    : p.kind === 'addon'
+                      ? `Add-on: ${p.addon_qty || ''} extra ${p.addon_type === 'user' ? 'user' : 'branch'}${(p.addon_qty || 0) > 1 ? (p.addon_type === 'user' ? 's' : 'es') : ''}${p.razorpay_subscription_id ? ' · autopay' : p.months ? ` · ${p.months} month${p.months === 1 ? '' : 's'}` : ''}`
+                      : `${p.plan_id ? planById(p.plan_id).name : 'Plan'} plan${
                         p.razorpay_subscription_id ? ' · autopay' : p.months ? ` · ${p.months} month${p.months === 1 ? '' : 's'}` : ''
                       }`;
                 const st = (p.status || '').toLowerCase();

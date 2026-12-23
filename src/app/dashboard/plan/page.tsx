@@ -30,7 +30,7 @@ import {
 import { PLAN_RANK } from '@/lib/dashboard/plan-request';
 import styles from '../dashboard.module.css';
 import { SectionScene } from '../mascot';
-import { IconCrown, IconClock } from '../icons';
+import { IconCrown, IconClock, IconHelp } from '../icons';
 import { toast, humanError } from '../ui';
 import { RazorpayCheckout } from './razorpay-checkout';
 import { SubscriptionManage } from '../subscription-manage';
@@ -44,13 +44,13 @@ interface RequestTicket {
   created_at: string;
 }
 
-function UsageBar({ label, used, limit, suffix }: { label: string; used: number; limit: number; suffix?: string }) {
+function UsageBar({ label, used, limit, suffix, help }: { label: string; used: number; limit: number; suffix?: string; help?: keyof typeof HELP }) {
   const pct = Math.min(100, limit > 0 ? Math.round((used / limit) * 100) : 0);
   const over = limit > 0 && used > limit;
   return (
     <div style={{ marginBottom: 14 }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, marginBottom: 5 }}>
-        <strong>{label}</strong>
+        <strong>{label}{help ? <HelpTip topic={help} label={label} /> : null}</strong>
         <span className={styles.muted}>
           {used.toLocaleString('en-IN')} / {limit > 0 ? limit.toLocaleString('en-IN') : 'Unlimited'}
           {suffix ? ` ${suffix}` : ''}
@@ -73,10 +73,81 @@ const DURATIONS = [
   { months: 12, label: '1 year' },
 ];
 
+/** Plain-English help popups — tap the ? icon. */
+const HELP: Record<string, { title: string; body: string }> = {
+  branch: {
+    title: 'What is a branch?',
+    body: '1 branch = 1 office / sender profile, with its own letterhead, logo, address and outward number. Example: Majalgaon office and Beed office = 2 branches. Pro includes 1, Business 5, Multi-Branch 10. Need more? Add a branch for ₹199/month each.',
+  },
+  user: {
+    title: 'What is a user?',
+    body: '1 user = 1 login person, like manager, clerk or accountant. Users work inside your branches. Pro includes 3 users, Business 15, Multi-Branch 30. Need more? Add a user for ₹49/month each.',
+  },
+  autopay: {
+    title: 'What is autopay?',
+    body: 'Autopay charges your plan amount every month automatically, until you cancel. Cancel anytime from “Your autopay” — future charges stop and your plan stays active till the current month ends. No need to pay again every month.',
+  },
+  payOnce: {
+    title: 'What is Pay once?',
+    body: 'Pay once means one payment for 1, 6 or 12 months. Nothing is charged after that. When the period ends, pay again to continue. Your data is never deleted if the period ends.',
+  },
+  addon: {
+    title: 'What is an add-on?',
+    body: 'An add-on is extra branches or users beyond your plan. It has its OWN autopay, separate from your base plan — so adding branches never cancels or re-charges your base plan, and you are never charged twice for the same month. Example: 25 branches on Multi-Branch = ₹1,999 + 15 extra branches × ₹199 = ₹4,984/month total. Cancel an add-on anytime; it stays till its period ends.',
+  },
+  limits: {
+    title: 'Letters and email limits',
+    body: 'Letters = print / PDF / email letters you can send in a month. Pro: 5,000 letters and 2,000 emails a month. Business and Multi-Branch: unlimited print/PDF letters, email up to 20,000 / 50,000 a month. Need more letters on Pro? A ₹199 letter pack adds 500 letters.',
+  },
+};
+
+function HelpTip({ topic, label }: { topic: keyof typeof HELP; label: string }) {
+  const [open, setOpen] = useState(false);
+  const help = HELP[topic];
+  return (
+    <>
+      <button
+        type="button"
+        aria-label={`Help: ${label}`}
+        onClick={() => setOpen(true)}
+        style={{
+          display: 'inline-flex', alignItems: 'center', justifyContent: 'center',
+          width: 26, height: 26, borderRadius: '50%', border: 'none',
+          background: 'transparent', color: 'var(--cd-muted, #6b7280)',
+          cursor: 'pointer', verticalAlign: 'middle', padding: 0,
+        }}
+      >
+        <IconHelp size={17} />
+      </button>
+      {open && (
+        <div className={styles.modalOverlay} onClick={() => setOpen(false)} role="presentation">
+          <div
+            className={styles.modalCard}
+            role="dialog"
+            aria-modal="true"
+            aria-label={help.title}
+            onClick={(e) => e.stopPropagation()}
+            style={{ maxWidth: 440 }}
+          >
+            <h2>{help.title}</h2>
+            <p className={styles.muted} style={{ margin: '6px 0 16px', lineHeight: 1.65, fontSize: 14.5 }}>
+              {help.body}
+            </p>
+            <button type="button" className={styles.btn} onClick={() => setOpen(false)} style={{ minHeight: 44 }}>
+              Got it
+            </button>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
 function Stepper({
-  label, value, onChange, hint,
+  label, value, onChange, hint, help,
 }: {
   label: string; value: number; onChange: (n: number) => void; hint: string;
+  help?: keyof typeof HELP;
 }) {
   const btn = {
     width: 36, height: 36, borderRadius: 10, fontSize: 18, fontWeight: 800,
@@ -86,7 +157,7 @@ function Stepper({
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
       <div style={{ flex: 1, minWidth: 'min(180px, 100%)' }}>
-        <strong style={{ fontSize: 14 }}>{label}</strong>
+        <strong style={{ fontSize: 14 }}>{label}{help ? <HelpTip topic={help} label={label} /> : null}</strong>
         <div className={styles.muted} style={{ fontSize: 13 }}>{hint}</div>
       </div>
       <button type="button" style={btn} aria-label={`Remove one ${label}`}
@@ -305,12 +376,6 @@ export default function PlanPage() {
 
   const limits = effectiveLimits(profile);
   const current = limits.plan;
-  const totalExtraBranches = limits.extraBranches + addBranches;
-  const totalExtraUsers = limits.extraUsers + addUsers;
-  const addonMonthlyInr =
-    totalExtraBranches * EXTRA_BRANCH_PRICE_INR +
-    totalExtraUsers * EXTRA_USER_PRICE_INR;
-  const currentMonthlyTotalInr = current.priceInr + addonMonthlyInr;
   const lowBalance = balance !== null && !balance.unlimited && !balance.postpaid && balance.balance <= Math.max(10, balance.included * 0.1);
 
   return (
@@ -320,13 +385,9 @@ export default function PlanPage() {
         <h1 className={styles.h1}>User Plan</h1>
         <p className={styles.sub}>
           You are on the <strong>{current.name}</strong> plan
-          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Every
-          paid plan includes all features — plans differ only in branches, users, letters and the
-          email cap. 1 sender profile = 1 branch. Pay online with Razorpay below —
-          autopay is monthly until you cancel (plan stays till period end), or Pay once
-          for 1, 6 or 12 months. Extra branches/users are added with the steppers in
-          Add-ons and included in the checkout total.
-          Your data is never deleted if you are over a limit.
+          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}.
+          Every paid plan includes all features. Tap the ? icons anywhere
+          for a simple explanation. Your data is never deleted.
         </p>
         </div>
         <SectionScene scene="plan" />
@@ -361,7 +422,7 @@ export default function PlanPage() {
         <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
           <div style={{ flex: 1, minWidth: 'min(240px, 100%)' }}>
             <p className={styles.muted} style={{ margin: 0, fontSize: 13, fontWeight: 700, letterSpacing: '.06em', textTransform: 'uppercase' }}>
-              Letter balance
+              Letter balance <HelpTip topic="limits" label="Letters and email limits" />
             </p>
             <p style={{ margin: '2px 0', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 44, fontWeight: 800, lineHeight: 1.05 }}>
               {balance?.unlimited ? 'Unlimited' : (balance?.balance ?? 0).toLocaleString('en-IN')}{' '}
@@ -403,10 +464,10 @@ export default function PlanPage() {
         <div style={{ marginTop: 18 }}>
           <UsageBar label="Databases" used={usage.databases} limit={limits.databases} />
           <UsageBar label="People stored" used={usage.people} limit={limits.people} />
-          <UsageBar label="Branches / sender profiles" used={usage.profiles} limit={limits.branches} />
-          <UsageBar label="Users (including you)" used={usage.team + 1} limit={limits.users} />
+          <UsageBar label="Branches / sender profiles" used={usage.profiles} limit={limits.branches} help="branch" />
+          <UsageBar label="Users (including you)" used={usage.team + 1} limit={limits.users} help="user" />
           {limits.emailWhatsapp ? (
-            <UsageBar label="Emails sent this month" used={usage.emails} limit={limits.emailsPerMonth} />
+            <UsageBar label="Emails sent this month" used={usage.emails} limit={limits.emailsPerMonth} help="limits" />
           ) : (
             <p className={styles.muted} style={{ fontSize: 13.5, margin: 0 }}>
               Email + WhatsApp are locked on the Free Trial — upgrade to Pro (₹499/month,
@@ -418,17 +479,19 @@ export default function PlanPage() {
 
       <div className={styles.card} style={{ marginBottom: 18 }}>
         <h2 style={{ margin: '0 0 4px', fontFamily: 'var(--font-poppins), sans-serif', fontSize: 18 }}>
-          Your autopay
+          Your autopay <HelpTip topic="autopay" label="Autopay" />
         </h2>
         <p className={styles.muted} style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55 }}>
-          Monthly subscription status, next charge and payment history. Cancel autopay
-          here any time — your plan stays active until the current period ends.
+          Base plan and add-on autopays, next charge and payment history.
+          Cancel any of them here — access stays till the period ends.
         </p>
         <SubscriptionManage showHistory onChanged={() => { void load(); }} />
       </div>
 
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
-        <span className={styles.muted} style={{ fontSize: 13.5, fontWeight: 700 }}>Pay once duration:</span>
+        <span className={styles.muted} style={{ fontSize: 13.5, fontWeight: 700 }}>
+          Pay once duration: <HelpTip topic="payOnce" label="Pay once" />
+        </span>
         {DURATIONS.map((d) => (
           <button
             key={d.months}
@@ -500,9 +563,7 @@ export default function PlanPage() {
                   <RazorpayCheckout
                     planId={p.id}
                     planName={p.name}
-                    monthlyInr={p.priceInr + (limits.extraBranches + addBranches) * EXTRA_BRANCH_PRICE_INR + (limits.extraUsers + addUsers) * EXTRA_USER_PRICE_INR}
-                    extraBranches={limits.extraBranches + addBranches}
-                    extraUsers={limits.extraUsers + addUsers}
+                    monthlyInr={p.priceInr}
                     months={months}
                     onSuccess={() => { void load(); }}
                   />
@@ -521,77 +582,91 @@ export default function PlanPage() {
 
       <div className={styles.card} style={{ marginTop: 18 }}>
         <h3 style={{ margin: '0 0 6px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 17 }}>
-          Add-ons — grow without changing plan
+          Add-ons — extra branches &amp; users <HelpTip topic="addon" label="Add-ons" />
         </h3>
-        <p className={styles.muted} style={{ fontSize: 13.5, marginTop: 0 }}>
-          Extra branch / sender profile <strong>₹{EXTRA_BRANCH_PRICE_INR}/month</strong> ·
-          extra user <strong>₹{EXTRA_USER_PRICE_INR}/month</strong> · letter pack{' '}
-          <strong>₹{LETTER_PACK_PRICE_INR} one-time for {LETTER_PACK_LETTERS} letters</strong>.
+        <p className={styles.muted} style={{ fontSize: 13.5, marginTop: 0, lineHeight: 1.6 }}>
+          Add-ons have their <strong>own autopay</strong>, separate from your base
+          plan — adding branches never cancels or re-charges your base plan, so
+          you are never charged twice for the same month.
           {limits.extraBranches || limits.extraUsers
             ? ` You currently have ${limits.extraBranches} extra branch(es) and ${limits.extraUsers} extra user(s).`
             : ''}
         </p>
-        <p style={{ fontSize: 13.5, lineHeight: 1.7 }}>
-          Example — <strong>25 branches</strong>: Multi-Branch ₹1,999 + 15 extra branches ×
-          ₹{EXTRA_BRANCH_PRICE_INR} = <strong>₹4,984/month</strong>, with unlimited print/PDF
-          letters and 30 users included.
-        </p>
-        <div style={{ display: 'grid', gap: 14, margin: '14px 0' }}>
-          <Stepper
-            label={`Add extra branches · ₹${EXTRA_BRANCH_PRICE_INR}/month each`}
-            value={addBranches}
-            onChange={setAddBranches}
-            hint={`You have ${limits.extraBranches} now — total after payment: ${totalExtraBranches} extra branch(es)`}
-          />
-          <Stepper
-            label={`Add extra users · ₹${EXTRA_USER_PRICE_INR}/month each`}
-            value={addUsers}
-            onChange={setAddUsers}
-            hint={`You have ${limits.extraUsers} now — total after payment: ${totalExtraUsers} extra user(s)`}
-          />
-        </div>
         {current.priceInr > 0 ? (
-          <>
-            <p style={{ fontSize: 14, lineHeight: 1.65, margin: '0 0 10px' }}>
-              <strong>
-                {current.name} ₹{current.priceInr.toLocaleString('en-IN')} + add-ons ₹
-                {addonMonthlyInr.toLocaleString('en-IN')} = ₹
-                {currentMonthlyTotalInr.toLocaleString('en-IN')}/month.
-              </strong>{' '}
-              Add-ons are billed together with your plan in one payment — not separately.
-              Already on autopay? Cancel it in “Your autopay” above first, then subscribe
-              at the new total, so you are never charged twice (plan stays till period
-              end). Or Pay once for the selected duration.
+          <div style={{ display: 'grid', gap: 18 }}>
+            <div>
+              <Stepper
+                label={`Add extra branches · ₹${EXTRA_BRANCH_PRICE_INR}/month each`}
+                value={addBranches}
+                onChange={setAddBranches}
+                help="branch"
+                hint={`You have ${limits.extraBranches} extra now`}
+              />
+              <div style={{ marginTop: 10 }}>
+                <RazorpayCheckout
+                  kind="addon"
+                  addonType="branch"
+                  addonQty={addBranches}
+                  monthlyInr={addBranches * EXTRA_BRANCH_PRICE_INR}
+                  months={months}
+                  disabled={addBranches < 1}
+                  subscribeLabel={
+                    addBranches > 0
+                      ? `Add ${addBranches} branch${addBranches > 1 ? 'es' : ''} autopay — ₹${(addBranches * EXTRA_BRANCH_PRICE_INR).toLocaleString('en-IN')}/mo`
+                      : 'Select branches first'
+                  }
+                  oneTimeLabel={
+                    addBranches > 0
+                      ? `Pay once — ₹${(addBranches * EXTRA_BRANCH_PRICE_INR * months).toLocaleString('en-IN')}${months > 1 ? ` for ${months} months` : ''}`
+                      : 'Pay once'
+                  }
+                  onSuccess={() => { void load(); setAddBranches(0); }}
+                />
+              </div>
+            </div>
+            <div>
+              <Stepper
+                label={`Add extra users · ₹${EXTRA_USER_PRICE_INR}/month each`}
+                value={addUsers}
+                onChange={setAddUsers}
+                help="user"
+                hint={`You have ${limits.extraUsers} extra now`}
+              />
+              <div style={{ marginTop: 10 }}>
+                <RazorpayCheckout
+                  kind="addon"
+                  addonType="user"
+                  addonQty={addUsers}
+                  monthlyInr={addUsers * EXTRA_USER_PRICE_INR}
+                  months={months}
+                  disabled={addUsers < 1}
+                  subscribeLabel={
+                    addUsers > 0
+                      ? `Add ${addUsers} user${addUsers > 1 ? 's' : ''} autopay — ₹${(addUsers * EXTRA_USER_PRICE_INR).toLocaleString('en-IN')}/mo`
+                      : 'Select users first'
+                  }
+                  oneTimeLabel={
+                    addUsers > 0
+                      ? `Pay once — ₹${(addUsers * EXTRA_USER_PRICE_INR * months).toLocaleString('en-IN')}${months > 1 ? ` for ${months} months` : ''}`
+                      : 'Pay once'
+                  }
+                  onSuccess={() => { void load(); setAddUsers(0); }}
+                />
+              </div>
+            </div>
+            <p className={styles.muted} style={{ fontSize: 13, margin: 0, lineHeight: 1.6 }}>
+              Example — 25 branches: Multi-Branch ₹1,999 + 15 extra branches ×
+              ₹{EXTRA_BRANCH_PRICE_INR} = ₹4,984/month total. Add more any time;
+              each new add-on is charged only for the extra quantity.
             </p>
-            <RazorpayCheckout
-              planId={current.id}
-              planName={current.name}
-              monthlyInr={currentMonthlyTotalInr}
-              extraBranches={totalExtraBranches}
-              extraUsers={totalExtraUsers}
-              months={months}
-              subscribeLabel={`Subscribe with add-ons — ₹${currentMonthlyTotalInr.toLocaleString('en-IN')}/mo`}
-              onSuccess={() => { void load(); setAddBranches(0); setAddUsers(0); }}
-            />
-          </>
+          </div>
         ) : (
           <p style={{ fontSize: 14, lineHeight: 1.65, margin: 0 }}>
-            Add-ons need a paid plan. Choose Pro, Business or Multi-Branch above — the
-            extra branches/users selected here are included in that plan&apos;s checkout
-            total (add-ons ₹{addonMonthlyInr.toLocaleString('en-IN')}/month).
+            Add-ons need a paid plan first. Choose Pro, Business or
+            Multi-Branch above, then add extra branches (₹{EXTRA_BRANCH_PRICE_INR}/month
+            each) or users (₹{EXTRA_USER_PRICE_INR}/month each) here.
           </p>
         )}
-        <div style={{ marginTop: 16 }}>
-          <RazorpayCheckout
-            kind="letter_pack"
-            planName="Letter pack"
-            monthlyInr={LETTER_PACK_PRICE_INR}
-            letterPacks={1}
-            showSubscribe={false}
-            oneTimeLabel={`Buy ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR} one-time`}
-            onSuccess={() => { void load(); }}
-          />
-        </div>
       </div>
 
       <details className={styles.card} style={{ marginTop: 18 }}>

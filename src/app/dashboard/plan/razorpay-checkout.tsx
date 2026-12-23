@@ -40,12 +40,14 @@ import { humanError, toast } from '../ui';
 import styles from '../dashboard.module.css';
 
 export interface RazorpayIntent {
-  kind?: 'plan' | 'letter_pack';
+  kind?: 'plan' | 'letter_pack' | 'addon';
   planId?: string;
   extraBranches?: number;
   extraUsers?: number;
   months?: number;
   letterPacks?: number;
+  addonType?: 'branch' | 'user';
+  addonQty?: number;
 }
 
 export interface RazorpayVerifyResult {
@@ -242,7 +244,7 @@ export function useRazorpayCheckout(opts?: {
           prefill?: { name?: string; email?: string; contact?: string };
         }>('/api/payments/create-subscription', {
           method: 'POST',
-          body: JSON.stringify({ ...intent, kind: 'plan' }),
+          body: JSON.stringify({ ...intent, kind: intent.kind || 'plan' }),
         });
         await openCheckout('subscribe', created);
       } catch (err) {
@@ -280,7 +282,9 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
     extraUsers = 0,
     months = 1,
     letterPacks = 1,
-    showSubscribe = kind === 'plan',
+    addonType,
+    addonQty = 0,
+    showSubscribe = kind === 'plan' || kind === 'addon',
     showOneTime = true,
     subscribeLabel,
     oneTimeLabel,
@@ -299,6 +303,8 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
     extraUsers,
     months,
     letterPacks,
+    addonType,
+    addonQty,
   };
   const ready = status?.ready === true;
   const oneTimeInr =
@@ -322,7 +328,7 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
         </p>
       )}
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-        {showSubscribe && kind === 'plan' && (
+        {showSubscribe && kind !== 'letter_pack' && (
           <button
             type="button"
             className={styles.btn}
@@ -338,7 +344,7 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
         {showOneTime && (
           <button
             type="button"
-            className={showSubscribe && kind === 'plan' ? styles.btnGhost : styles.btn}
+            className={showSubscribe && kind !== 'letter_pack' ? styles.btnGhost : styles.btn}
             disabled={disabled || !ready || busy !== ''}
             onClick={() => payOneTime(intent)}
           >
@@ -351,6 +357,13 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
           </button>
         )}
       </div>
+      {kind === 'addon' && (
+        <p className={styles.muted} style={{ fontSize: 12.5, margin: '8px 0 0' }}>
+          Separate add-on autopay — your base plan is not changed and you are
+          never charged twice. Cancel the add-on anytime; it stays till its
+          period ends.
+        </p>
+      )}
       {planName && kind === 'plan' && (
         <p className={styles.muted} style={{ fontSize: 12.5, margin: '8px 0 0' }}>
           {planName} plan

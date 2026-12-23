@@ -12,6 +12,7 @@ import {
   createSubscription,
   ensureMonthlyPlan,
   intentNotes,
+  isAddonNotes,
   pricePurchase,
   razorpayConfig,
   rememberCustomerId,
@@ -38,16 +39,23 @@ export async function POST(req: Request) {
     }
     const priced = pricePurchase({ ...intent, months: 1 });
 
-    // One live autopay per account: a second subscription would
-    // double-charge. Cancel the old one first (cancel-subscription).
-    const { data: existing } = await db
+    // One live BASE autopay per account: a second base
+    // subscription would double-charge. Separate add-on autopays
+    // (kind=addon) are allowed alongside the base — that is the
+    // whole point: add branches/users without touching the base.
+    const { data: existingRows } = await db
       .from('cd_subscriptions')
-      .select('razorpay_subscription_id, status')
+      .select('razorpay_subscription_id, status, notes')
       .eq('user_id', userId)
       .in('status', ['created', 'authenticated', 'active', 'pending', 'halted'])
       .order('created_at', { ascending: false })
-      .limit(1)
-      .maybeSingle();
+      .limit(20);
+    const existing =
+      priced.kind === 'addon'
+        ? null
+        : (existingRows ?? []).find(
+            (r) => !isAddonNotes(r.notes as Record<string, unknown>)
+          ) ?? null;
     if (existing && existing.status !== 'created') {
       return Response.json(
         {
@@ -62,7 +70,7 @@ export async function POST(req: Request) {
 
     const { data: profile } = await db
       .from('cd_profiles')
-      .select('full_name, phone, razorpay_customer_id')
+      .select('full_name, phone, razorpay_customer_id, plan')
       .eq('id', userId)
       .maybeSingle();
     if (!profile?.razorpay_customer_id) {
@@ -72,6 +80,16 @@ export async function POST(req: Request) {
         contact: profile?.phone || undefined,
       });
       await rememberCustomerId(db, userId, customerId);
+    }
+
+    if (
+      priced.kind === 'addon' &&
+      !['pro', 'business', 'multi_branch'].includes(String(profile?.plan || ''))
+    ) {
+      return Response.json(
+        { error: 'Add-ons need a paid plan first. Choose Pro, Business or Multi-Branch, then add branches/users.' },
+        { status: 400 }
+      );
     }
 
     const razorpayPlanId = await ensureMonthlyPlan(

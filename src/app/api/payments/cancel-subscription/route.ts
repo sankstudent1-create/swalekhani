@@ -11,7 +11,10 @@ import { apiError, requireDashboardUser } from '@/lib/dashboard/server';
 import {
   cancelSubscription,
   fetchSubscription,
+  isAddonNotes,
+  parseIntentNotes,
   pricePurchase,
+  syncAddonLimits,
   upsertSubscriptionRow,
 } from '@/lib/razorpay';
 import { paymentsReady } from '../shared';
@@ -27,18 +30,24 @@ export async function POST(req: Request) {
     const body = (await req.json().catch(() => ({}))) as Record<string, unknown>;
     const cancelAtPeriodEnd = body.cancelAtPeriodEnd !== false;
 
+    const wanted = String(body.subscriptionId || body.subscription_id || '');
     let query = db
       .from('cd_subscriptions')
-      .select('razorpay_subscription_id, plan_id, extra_branches, extra_users, status, current_end')
+      .select('razorpay_subscription_id, plan_id, extra_branches, extra_users, status, current_end, notes')
       .eq('user_id', userId);
-    const wanted = String(body.subscriptionId || body.subscription_id || '');
     query = wanted
       ? query.eq('razorpay_subscription_id', wanted)
       : query
           .in('status', ['authenticated', 'active', 'pending', 'halted', 'paused'])
           .order('created_at', { ascending: false })
-          .limit(1);
-    const { data: row } = await query.maybeSingle();
+          .limit(20);
+    const { data: rows } = await query;
+    // No id given = cancel the BASE autopay, never an add-on.
+    const row = wanted
+      ? (rows ?? [])[0] ?? null
+      : (rows ?? []).find(
+          (r) => !isAddonNotes(r.notes as Record<string, unknown>)
+        ) ?? null;
     if (!row) {
       return Response.json(
         { error: 'No active autopay subscription found for this account.' },
@@ -59,13 +68,16 @@ export async function POST(req: Request) {
       row.razorpay_subscription_id,
       cancelAtPeriodEnd
     );
-    const priced = pricePurchase({
-      kind: 'plan',
-      planId: row.plan_id || 'pro',
-      extraBranches: row.extra_branches,
-      extraUsers: row.extra_users,
-      months: 1,
-    });
+    const priced =
+      parseIntentNotes(row.notes as Record<string, unknown>)?.priced ??
+      pricePurchase({
+        kind: 'plan',
+        planId: row.plan_id || 'pro',
+        extraBranches: row.extra_branches,
+        extraUsers: row.extra_users,
+        months: 1,
+      });
+    const isAddon = priced.kind === 'addon';
     await upsertSubscriptionRow(db, userId, priced, {
       ...cancelled,
       // Razorpay keeps status 'active' until cycle end when
@@ -79,20 +91,25 @@ export async function POST(req: Request) {
     const currentEnd = fresh.current_end
       ? new Date(fresh.current_end * 1000).toISOString()
       : row.current_end;
-    if (currentEnd) {
+    if (currentEnd && !isAddon) {
       await db
         .from('cd_profiles')
         .update({ plan_expires_at: currentEnd })
         .eq('id', userId);
+    }
+    if (isAddon) {
+      await syncAddonLimits(db, userId).catch(() => {});
     }
     return Response.json({
       ok: true,
       status: fresh.status || cancelled.status || 'cancelled',
       cancelAtPeriodEnd,
       currentEnd,
-      message: cancelAtPeriodEnd
-        ? 'Autopay cancelled. Your plan stays active until the current period ends.'
-        : 'Autopay cancelled. No further charges will be made.',
+      message: isAddon
+        ? 'Add-on autopay cancelled. The extra branches/users stay until the current period ends; your base plan is unchanged.'
+        : cancelAtPeriodEnd
+          ? 'Autopay cancelled. Your plan stays active until the current period ends.'
+          : 'Autopay cancelled. No further charges will be made.',
     });
   } catch (err) {
     return apiError(err);

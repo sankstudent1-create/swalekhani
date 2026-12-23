@@ -13,6 +13,7 @@ import {
   activatePurchase,
   applyPaymentRow,
   fetchOrder,
+  insertPaymentRow,
   fetchPayment,
   fetchSubscription,
   notConfiguredResponse,
@@ -29,7 +30,7 @@ import {
 export const dynamic = 'force-dynamic';
 
 const PAYMENT_COLS =
-  'id, user_id, kind, plan_id, extra_branches, extra_users, months, letter_packs, amount_paise, status, razorpay_order_id, razorpay_payment_id, razorpay_subscription_id, applied_at, created_at';
+  'id, user_id, kind, plan_id, extra_branches, extra_users, months, letter_packs, amount_paise, status, razorpay_order_id, razorpay_payment_id, razorpay_subscription_id, applied_at, created_at, notes';
 
 export async function POST(req: Request) {
   try {
@@ -76,7 +77,10 @@ export async function POST(req: Request) {
           message:
             row.kind === 'letter_pack'
               ? 'Payment successful — letter credits added.'
-              : 'Payment successful — your plan is active.',
+              : (row.notes as Record<string, unknown> | null)?.kind === 'addon' ||
+                  row.kind === 'addon'
+                ? 'Payment successful — add-on is active. Your base plan is unchanged.'
+                : 'Payment successful — your plan is active.',
         });
       }
       // No local row (insert lost / pre-migration): recover intent
@@ -89,32 +93,35 @@ export async function POST(req: Request) {
       if (order.amount !== parsed.priced.amountPaise) {
         return Response.json({ error: 'Payment amount did not match.' }, { status: 400 });
       }
+      await insertPaymentRow(db, {
+        user_id: userId,
+        kind: parsed.priced.kind,
+        plan_id: parsed.priced.planId,
+        addon_type: parsed.priced.addonType,
+        addon_qty: parsed.priced.addonQty,
+        extra_branches: parsed.priced.extraBranches,
+        extra_users: parsed.priced.extraUsers,
+        months: parsed.priced.months,
+        letter_packs: parsed.priced.letterPacks,
+        amount_paise: parsed.priced.amountPaise,
+        currency: 'INR',
+        status: 'paid',
+        razorpay_order_id: orderId,
+        razorpay_payment_id: paymentId,
+        method: payment.method ?? null,
+        notes: order.notes ?? {},
+        applied_at: new Date().toISOString(),
+      }).catch(() => {});
       await activatePurchase(db, userId, parsed.priced);
-      await db
-        .from('cd_payments')
-        .insert({
-          user_id: userId,
-          kind: parsed.priced.kind,
-          plan_id: parsed.priced.planId,
-          extra_branches: parsed.priced.extraBranches,
-          extra_users: parsed.priced.extraUsers,
-          months: parsed.priced.months,
-          letter_packs: parsed.priced.letterPacks,
-          amount_paise: parsed.priced.amountPaise,
-          currency: 'INR',
-          status: 'paid',
-          razorpay_order_id: orderId,
-          razorpay_payment_id: paymentId,
-          method: payment.method ?? null,
-          applied_at: new Date().toISOString(),
-        })
-        .then(() => {}, () => {});
       return Response.json({
         ok: true,
         activated: true,
         kind: parsed.priced.kind,
         planId: parsed.priced.planId,
-        message: 'Payment successful — your plan is active.',
+        message:
+          parsed.priced.kind === 'addon'
+            ? 'Payment successful — add-on is active. Your base plan is unchanged.'
+            : 'Payment successful — your plan is active.',
       });
     }
 
@@ -128,7 +135,7 @@ export async function POST(req: Request) {
       .select('razorpay_subscription_id')
       .eq('user_id', userId)
       .order('created_at', { ascending: false })
-      .limit(5);
+      .limit(20);
     const candidateIds = Array.from(new Set([
       subscriptionId,
       ...((storedSubs ?? []).map((r) => String(r.razorpay_subscription_id || '')).filter(Boolean)),
@@ -167,7 +174,9 @@ export async function POST(req: Request) {
           return Response.json({
             ok: true, activated: false, pending: true,
             status: subscription.status,
-            message: 'Autopay authorised. Your plan activates as soon as the first payment completes.',
+            message: parsed.priced.kind === 'addon'
+            ? 'Add-on autopay authorised. It activates as soon as the first payment completes.'
+            : 'Autopay authorised. Your plan activates as soon as the first payment completes.',
           });
         }
         return Response.json(
@@ -187,7 +196,9 @@ export async function POST(req: Request) {
         pending: true,
         status,
         message:
-          'Autopay authorised. Your plan activates as soon as the first payment completes.',
+          parsed.priced.kind === 'addon'
+            ? 'Add-on autopay authorised. It activates as soon as the first payment completes.'
+            : 'Autopay authorised. Your plan activates as soon as the first payment completes.',
       });
     }
     const expiresAt = subscription.current_end
@@ -195,25 +206,23 @@ export async function POST(req: Request) {
       : null;
     // Record the first charge as a payment row so the webhook's
     // subscription.charged for the same payment cannot re-apply.
-    const { data: inserted } = await db
-      .from('cd_payments')
-      .insert({
-        user_id: userId,
-        kind: 'plan',
-        plan_id: parsed.priced.planId,
-        extra_branches: parsed.priced.extraBranches,
-        extra_users: parsed.priced.extraUsers,
-        months: 1,
-        letter_packs: 0,
-        amount_paise: parsed.priced.monthlyInr * 100,
-        currency: 'INR',
-        status: 'created',
-        razorpay_payment_id: paymentId,
-        razorpay_subscription_id: subscriptionId,
-        notes: subscription.notes ?? {},
-      })
-      .select(PAYMENT_COLS)
-      .maybeSingle();
+    const { data: inserted } = await insertPaymentRow(db, {
+      user_id: userId,
+      kind: parsed.priced.kind,
+      plan_id: parsed.priced.planId,
+      addon_type: parsed.priced.addonType,
+      addon_qty: parsed.priced.addonQty,
+      extra_branches: parsed.priced.extraBranches,
+      extra_users: parsed.priced.extraUsers,
+      months: 1,
+      letter_packs: 0,
+      amount_paise: parsed.priced.monthlyInr * 100,
+      currency: 'INR',
+      status: 'created',
+      razorpay_payment_id: paymentId,
+      razorpay_subscription_id: subscriptionId,
+      notes: subscription.notes ?? {},
+    });
     let row = inserted as PaymentRow | null;
     if (!row) {
       const { data: existing } = await db
@@ -232,10 +241,15 @@ export async function POST(req: Request) {
     return Response.json({
       ok: true,
       activated: true,
-      kind: 'plan',
+      kind: parsed.priced.kind,
       planId: parsed.priced.planId,
       status,
-      message: 'Autopay active — your plan is on.',
+      message:
+        parsed.priced.kind === 'addon'
+          ? `Add-on autopay active — ${parsed.priced.addonQty} extra ${
+              parsed.priced.addonType === 'branch' ? 'branch' : 'user'
+            }${parsed.priced.addonQty > 1 ? (parsed.priced.addonType === 'branch' ? 'es' : 's') : ''} added. Base plan unchanged.`
+          : 'Autopay active — your plan is on.',
     });
   } catch (err) {
     return apiError(err);

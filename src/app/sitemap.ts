@@ -38,6 +38,7 @@ const routes: { path: string; priority: number; changeFrequency: "always" | "hou
   { path: "/contact", priority: 0.6, changeFrequency: "monthly", lastModified: "2026-11-29" },
   { path: "/privacy", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/terms", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
+  { path: "/refund", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-23" },
   { path: "/disclaimer", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/cookies", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
 ];

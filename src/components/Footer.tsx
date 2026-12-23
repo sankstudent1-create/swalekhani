@@ -37,9 +37,10 @@ export default function Footer() {
               </Link>
             ))}
           </nav>
-          <div className="flex gap-6 text-[13px] font-medium">
+          <div className="flex flex-wrap justify-center gap-x-6 gap-y-2 text-[13px] font-medium">
             <Link href="/privacy" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.privacyTitle}</Link>
             <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.termsTitle}</Link>
+            <Link href="/refund" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Refund Policy</Link>
             <Link href="/cookies" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.cookiesTitle}</Link>
             <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.disclaimerTitle}</Link>
             <Link href="/settings" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Settings</Link>

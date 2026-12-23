@@ -1,0 +1,81 @@
+import { Metadata } from 'next';
+import LastUpdatedLine from '@/components/LastUpdatedLine';
+
+export const metadata: Metadata = {
+ title: 'Refund & Cancellation Policy',
+ description: 'Refund and cancellation policy for Swalekhani paid plans by Swinfosystems LLP — monthly subscriptions, add-ons, letter packs, autopay cancellation, and refund timelines.',
+ alternates: {
+ canonical: '/refund',
+ },
+ openGraph: {
+ title: 'Refund & Cancellation Policy',
+ description: 'Refund and cancellation policy for Swalekhani paid plans by Swinfosystems LLP.',
+ url: 'https://swalekhani.swinfosystems.tech/refund',
+ images: ['/icon-512.png'],
+ type: 'website',
+ },
+ twitter: {
+ card: 'summary_large_image',
+ title: 'Refund & Cancellation Policy | Swalekhani',
+ description: 'Refund and cancellation policy for Swalekhani paid plans by Swinfosystems LLP.',
+ images: ['/icon-512.png'],
+ },
+};
+
+export default function RefundPolicy() {
+ return (
+ <main className="min-h-screen bg-[#faf8f3] dark:bg-[#0a0d13] text-slate-700 dark:text-white/80 p-8 pt-24 max-w-4xl mx-auto">
+ <h1 className="text-4xl font-bold text-slate-900 dark:text-white mb-6">Refund &amp; Cancellation Policy</h1>
+ <LastUpdatedLine date="23 December 2026" />
+
+ <div className="space-y-6">
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">1. Who this policy covers</h2>
+ <p>Swalekhani is operated by Swinfosystems LLP (&ldquo;we&rdquo;, &ldquo;us&rdquo;). This policy covers paid Swalekhani plans and purchases made on swalekhani.swinfosystems.tech. The free plan and the free letterpad tools involve no payment, so no refund applies to them.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">2. Paid plans and prices</h2>
+ <p>Our monthly plans are Pro at ₹499 per month, Business at ₹999 per month, and Multi-Branch at ₹1,999 per month. Optional add-ons are an extra branch (sender profile) at ₹199 per month and an extra user at ₹49 per month. We also offer a one-time letter pack. Prices are shown in Indian Rupees (₹) before you pay.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">3. Cancelling a subscription (autopay)</h2>
+ <p>You can cancel your monthly autopay subscription at any time from your dashboard plan page, or by writing to us at the contact email below. Cancellation stops future charges. Your paid plan stays active until the end of the billing period you have already paid for, and then your account moves to the free plan. Your letters, databases, and data are not deleted when a plan ends.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">4. Refunds</h2>
+ <p>Because paid plans give immediate access to digital features, we do not offer partial-month refunds for a billing period that has already started and been used. Cancelling stops the next charge; it does not refund the current period.</p>
+ <p className="mt-3">We will refund you in full if any of these happen:</p>
+ <ul className="list-disc pl-6 mt-2 space-y-1">
+ <li>You were charged twice for the same plan or purchase (duplicate charge).</li>
+ <li>Money was deducted but the payment failed and your plan or letter pack was not activated.</li>
+ <li>You were charged a wrong amount different from the price shown before payment.</li>
+ </ul>
+ <p className="mt-3">Unused one-time letter packs that were never applied to your account are also eligible for a refund on request.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">5. How to request a refund</h2>
+ <p>Email us at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> with your registered email address, the payment date, the amount, and the payment ID if you have it. We will check the payment record and reply with the outcome.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">6. Refund timeline and method</h2>
+ <p>Approved refunds are sent back to the original payment method (the same UPI account, card, or bank account used to pay). Once we approve and process a refund, it normally reaches you within 5–7 business days, depending on your bank or payment provider.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">7. Changes to this policy</h2>
+ <p>We may update this policy from time to time. The version published on this page applies to payments made after it is published.</p>
+ </section>
+
+ <section>
+ <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">8. Contact Us</h2>
+ <p>For refund or cancellation questions, contact Swinfosystems LLP at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>. See also our <a href="/terms" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</a>.</p>
+ </section>
+ </div>
+ </main>
+ );
+}

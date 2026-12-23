@@ -225,6 +225,43 @@
 .stat { font-family: var(--font-outfit), sans-serif; font-size: 30px; font-weight: 700; line-height: 1; }
 .statLabel { font-size: 12px; color: var(--cd-muted); font-weight: 600; margin-top: 4px; }
 
+/* ── Analytics boxes (redesign 2026-12-23): each box explains its
+   number with a truthful split/share bar, not just a count. ── */
+.analyticsRow { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(215px, 100%), 1fr)); gap: 16px; margin: 4px 0 8px; }
+.analyticsBox {
+  position: relative; overflow: hidden; padding: 18px 18px 16px;
+  transition: transform 0.18s, box-shadow 0.18s, border-color 0.18s;
+}
+.analyticsBox::before {
+  content: ''; position: absolute; inset: 0 0 auto 0; height: 4px;
+  background: linear-gradient(90deg, var(--box-a, var(--cd-accent)), var(--box-b, var(--cd-accent-deep)));
+}
+.analyticsBox::after {
+  content: ''; position: absolute; width: 130px; height: 130px; border-radius: 50%;
+  right: -55px; top: -55px; pointer-events: none;
+  background: radial-gradient(circle, color-mix(in srgb, var(--box-a, var(--cd-accent)) 16%, transparent), transparent 68%);
+}
+.analyticsBox:hover { transform: translateY(-3px); box-shadow: var(--cd-shadow-lg); border-color: color-mix(in srgb, var(--box-a, var(--cd-accent)) 42%, var(--cd-border)); }
+.analyticsBoxTop { display: flex; align-items: center; justify-content: space-between; gap: 10px; position: relative; z-index: 1; }
+.analyticsBoxTop .iconBadge { width: 44px; height: 44px; border-radius: 14px; margin: 0; }
+.analyticsBoxLabel { font-size: 11px; letter-spacing: 0.13em; text-transform: uppercase; color: var(--cd-muted); font-weight: 800; text-align: right; }
+.analyticsBoxValue { font-family: var(--font-outfit), sans-serif; font-size: 38px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.05; margin-top: 14px; position: relative; z-index: 1; }
+.analyticsBoxSub { font-size: 12.5px; color: var(--cd-muted); font-weight: 600; margin-top: 5px; position: relative; z-index: 1; }
+.analyticsBar { display: flex; height: 8px; border-radius: 99px; overflow: hidden; margin-top: 14px; background: color-mix(in srgb, var(--cd-border) 55%, transparent); position: relative; z-index: 1; }
+.analyticsBar > span { display: block; height: 100%; border-radius: 99px; transition: width 0.5s ease; }
+.analyticsBarNote { display: flex; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--cd-faint); font-weight: 700; margin-top: 7px; position: relative; z-index: 1; }
+@media (max-width: 640px) {
+  .analyticsRow { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .analyticsBox { padding: 14px 13px 13px; }
+  .analyticsBoxValue { font-size: 29px; }
+  .analyticsBoxTop .iconBadge { width: 38px; height: 38px; border-radius: 12px; }
+  .analyticsBoxLabel { font-size: 9.5px; letter-spacing: 0.09em; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .analyticsBox, .analyticsBar > span { transition: none; }
+  .analyticsBox:hover { transform: none; }
+}
+
 /* ── Campaign steps ──────────────────────────────────────────── */
 .stepHead { display: flex; align-items: center; gap: 13px; margin-bottom: 18px; }
 .stepNum {

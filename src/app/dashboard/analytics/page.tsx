@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { SectionScene } from '../mascot';
+import { SectionScene, Mascot } from '../mascot';
 import {
   IconChart, IconPrinter, IconSend, IconPaperPlane, IconUsers,
   IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
@@ -236,26 +236,50 @@ export default function AnalyticsPage() {
       text: `${thisMonth} campaign${thisMonth === 1 ? '' : 's'} created this month, ${stats.campaigns.length} in total. Letters output so far: ${lettersOut.toLocaleString('en-IN')} (${stats.printed.toLocaleString('en-IN')} printed, ${stats.downloaded.toLocaleString('en-IN')} downloaded).`,
     });
 
+  const pct = (part: number, whole: number) =>
+    whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0;
   const statCards = [
     {
-      label: 'letters output', value: lettersOut,
+      label: 'Letters output', value: lettersOut,
       sub: `${stats.printed.toLocaleString('en-IN')} printed · ${stats.downloaded.toLocaleString('en-IN')} PDF`,
       Icon: IconPrinter, tile: styles.iconOrange,
+      a: '#f26a36', b: '#ea580c',
+      bar: pct(stats.printed, lettersOut),
+      barLeft: lettersOut ? `${pct(stats.printed, lettersOut)}% printed` : 'No letters yet',
+      barRight: lettersOut ? `${pct(stats.downloaded, lettersOut)}% PDF` : 'Print or download',
     },
     {
-      label: 'emails sent', value: stats.emailsSent,
-      sub: successRate === null ? 'no emails yet' : `${successRate}% delivery success`,
+      label: 'Emails sent', value: stats.emailsSent,
+      sub: successRate === null ? 'No emails yet' : `${successRate}% delivery success`,
       Icon: IconSend, tile: styles.iconTeal,
+      a: '#0f766e', b: '#14b8a6',
+      bar: successRate ?? 0,
+      barLeft: totalEmails ? `${stats.emailsSent.toLocaleString('en-IN')} sent` : 'Send first campaign',
+      barRight: totalEmails ? `${stats.emailsFailed.toLocaleString('en-IN')} failed` : 'Own SMTP',
     },
     {
-      label: 'campaigns', value: stats.campaigns.length,
+      label: 'Campaigns', value: stats.campaigns.length,
       sub: `${thisMonth} created this month`,
       Icon: IconPaperPlane, tile: styles.iconIndigo,
+      a: '#6366f1', b: '#8b5cf6',
+      bar: pct(thisMonth, stats.campaigns.length),
+      barLeft: stats.campaigns.length ? `${pct(thisMonth, stats.campaigns.length)}% this month` : 'No campaigns yet',
+      barRight: `${stats.campaigns.length} total`,
     },
     {
-      label: `people in ${stats.databases.length} databases`, value: stats.people,
+      label: `People · ${stats.databases.length} databases`, value: stats.people,
       sub: `${stats.imports} import${stats.imports === 1 ? '' : 's'} recorded`,
       Icon: IconUsers, tile: styles.iconRose,
+      a: '#e11d63', b: '#f43f5e',
+      bar: stats.databases.length
+        ? pct(stats.databases[0]?.row_count ?? 0, stats.people)
+        : 0,
+      barLeft: stats.databases.length
+        ? `Largest: ${stats.databases[0].name}`
+        : 'Import a database',
+      barRight: stats.databases.length
+        ? `${(stats.databases[0]?.row_count ?? 0).toLocaleString('en-IN')} people`
+        : 'CSV · Excel · Sheet',
     },
   ];
 
@@ -274,16 +298,36 @@ export default function AnalyticsPage() {
         <SectionScene scene="analytics" />
       </div>
 
-      <div className={styles.statRow}>
+      <div className={styles.analyticsRow}>
         {statCards.map((c) => (
-          <div key={c.label} className={`${styles.card} ${styles.statCard}`}>
-            <div className={`${styles.iconBadge} ${c.tile}`} style={{ marginBottom: 0 }}>
-              <c.Icon size={22} />
+          <div
+            key={c.label}
+            className={`${styles.card} ${styles.analyticsBox}`}
+            style={{ ['--box-a' as string]: c.a, ['--box-b' as string]: c.b }}
+          >
+            <div className={styles.analyticsBoxTop}>
+              <div className={`${styles.iconBadge} ${c.tile}`}>
+                <c.Icon size={21} />
+              </div>
+              <div className={styles.analyticsBoxLabel}>{c.label}</div>
             </div>
-            <div style={{ minWidth: 0 }}>
-              <div className={styles.stat}>{c.value.toLocaleString('en-IN')}</div>
-              <div className={styles.statLabel}>{c.label}</div>
-              <div className={styles.muted} style={{ fontSize: 11.5 }}>{c.sub}</div>
+            <div className={styles.analyticsBoxValue}>{c.value.toLocaleString('en-IN')}</div>
+            <div className={styles.analyticsBoxSub}>{c.sub}</div>
+            <div
+              className={styles.analyticsBar}
+              role="img"
+              aria-label={`${c.barLeft}, ${c.barRight}`}
+            >
+              <span
+                style={{
+                  width: `${c.bar}%`,
+                  background: `linear-gradient(90deg, ${c.a}, ${c.b})`,
+                }}
+              />
+            </div>
+            <div className={styles.analyticsBarNote}>
+              <span style={{ overflowWrap: 'anywhere' }}>{c.barLeft}</span>
+              <span style={{ whiteSpace: 'nowrap' }}>{c.barRight}</span>
             </div>
           </div>
         ))}
@@ -291,7 +335,7 @@ export default function AnalyticsPage() {
 
       {nothingYet && (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginTop: 16 }}>
-          <BrandLogo size={84} />
+          <Mascot pose="thinking" height={120} />
           <p style={{ margin: '10px 0 14px' }}>
             Nothing to analyse yet. Import a database and send your first campaign —
             charts and insights will grow from your real activity.

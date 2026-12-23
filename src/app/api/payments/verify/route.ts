@@ -119,7 +119,12 @@ export async function POST(req: Request) {
     }
 
     // ── Subscription checkout ──────────────────────────────────
-    if (!verifySubscriptionCheckoutSignature(subscriptionId, paymentId, signature)) {
+    // Subscription auth checkout may sign order_id|payment_id
+    // (auth order) instead of payment_id|subscription_id.
+    const sigOk =
+      verifySubscriptionCheckoutSignature(subscriptionId, paymentId, signature) ||
+      (orderId ? verifyCheckoutSignature(orderId, paymentId, signature) : false);
+    if (!sigOk) {
       return Response.json(
         { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },
         { status: 400 }

@@ -121,8 +121,22 @@ export async function POST(req: Request) {
     // ── Subscription checkout ──────────────────────────────────
     // Subscription auth checkout may sign order_id|payment_id
     // (auth order) instead of payment_id|subscription_id.
+    // Razorpay guide: verify with the subscription_id stored on
+    // our server, not only the one returned by Checkout.
+    const { data: storedSubs } = await db
+      .from('cd_subscriptions')
+      .select('razorpay_subscription_id')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
+      .limit(5);
+    const candidateIds = Array.from(new Set([
+      subscriptionId,
+      ...((storedSubs ?? []).map((r) => String(r.razorpay_subscription_id || '')).filter(Boolean)),
+    ]));
     const sigOk =
-      verifySubscriptionCheckoutSignature(subscriptionId, paymentId, signature) ||
+      candidateIds.some((id) =>
+        verifySubscriptionCheckoutSignature(id, paymentId, signature)
+      ) ||
       (orderId ? verifyCheckoutSignature(orderId, paymentId, signature) : false);
     const subscription = await fetchSubscription(subscriptionId);
     const parsed = parseIntentNotes(subscription.notes);

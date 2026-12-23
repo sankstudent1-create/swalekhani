@@ -27,7 +27,7 @@
  *
  * When Razorpay keys / the phase-15 migration are missing, the
  * component shows "online payments are not switched on yet" and
- * disables the buttons — the manual upgrade request stays the way.
+ * disables the buttons.
  *
  * Hook alternative for custom layouts:
  *   const { status, busy, payOneTime, subscribe } = useRazorpayCheckout({ onSuccess });
@@ -312,8 +312,8 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
     <div>
       {status && !ready && (
         <p className={styles.muted} style={{ fontSize: 13, margin: '0 0 10px' }}>
-          Online payments are not switched on yet. Use the manual upgrade
-          request below — the Swinfosystems team will approve it.
+          Online payments are not switched on yet. Please contact Data
+          Support — the Swinfosystems team will help you.
         </p>
       )}
       {status?.ready && status.mode === 'test' && (
@@ -356,7 +356,7 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
           {planName} plan
           {extraBranches ? ` + ${extraBranches} extra branch${extraBranches > 1 ? 'es' : ''}` : ''}
           {extraUsers ? ` + ${extraUsers} extra user${extraUsers > 1 ? 's' : ''}` : ''}
-          {' · '}cancel autopay anytime; plan stays till period end.
+          {' · '}autopay monthly until cancelled; cancel anytime, plan stays till period end.
         </p>
       )}
     </div>

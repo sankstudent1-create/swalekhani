@@ -3,9 +3,11 @@
 /** User Plan (pricing approved 2026-12-23): Free / Pro ₹499 /
  *  Business ₹999 / Multi-Branch ₹1,999, add-ons (extra branch
  *  ₹199/month, extra user ₹49/month), ₹199/500 letter pack,
- *  structured upgrade requests (plan-upgrade:<plan>:<months>),
- *  add-on requests (plan-addon:<branch|user>), custom plan request
- *  (plan-custom:<billing>) and a print/PDF usage report. Every
+ *  paid online via Razorpay (autopay monthly until cancelled, or
+ *  Pay once for 1/6/12 months), custom plan request
+ *  (plan-custom:<billing>, manual review) and a print/PDF usage
+ *  report. Add-on steppers add extra branches/users to the
+ *  checkout total — no manual upgrade/add-on requests. Every
  *  paid plan includes all features. Existing data is never
  *  deleted when a plan limit is lower than current usage; only
  *  new work is blocked. */
@@ -14,7 +16,6 @@ import Link from 'next/link';
 import {
   getDashboardClient,
   CD_PLANS,
-  planById,
   effectiveLimits,
   letterBalance,
   formatLimit,
@@ -26,11 +27,11 @@ import {
   type CdProfile,
   type LetterBalance,
 } from '@/lib/dashboard/client';
-import { parsePlanRequest, planUpgradeCategory, PLAN_RANK } from '@/lib/dashboard/plan-request';
+import { PLAN_RANK } from '@/lib/dashboard/plan-request';
 import styles from '../dashboard.module.css';
 import { SectionScene } from '../mascot';
-import { IconCrown, IconCheck, IconClock } from '../icons';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { IconCrown, IconClock } from '../icons';
+import { toast, humanError } from '../ui';
 import { RazorpayCheckout } from './razorpay-checkout';
 import { SubscriptionManage } from '../subscription-manage';
 import { fmtDate } from '../format';
@@ -72,16 +73,42 @@ const DURATIONS = [
   { months: 12, label: '1 year' },
 ];
 
+function Stepper({
+  label, value, onChange, hint,
+}: {
+  label: string; value: number; onChange: (n: number) => void; hint: string;
+}) {
+  const btn = {
+    width: 36, height: 36, borderRadius: 10, fontSize: 18, fontWeight: 800,
+    border: '1px solid var(--cd-border, #e5e7eb)', background: 'var(--cd-surface, #fff)',
+    cursor: 'pointer', lineHeight: 1,
+  } as const;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+      <div style={{ flex: 1, minWidth: 'min(180px, 100%)' }}>
+        <strong style={{ fontSize: 14 }}>{label}</strong>
+        <div className={styles.muted} style={{ fontSize: 13 }}>{hint}</div>
+      </div>
+      <button type="button" style={btn} aria-label={`Remove one ${label}`}
+        disabled={value <= 0} onClick={() => onChange(Math.max(0, value - 1))}>−</button>
+      <strong style={{ minWidth: 28, textAlign: 'center', fontSize: 16 }}>{value}</strong>
+      <button type="button" style={btn} aria-label={`Add one ${label}`}
+        disabled={value >= 100} onClick={() => onChange(Math.min(100, value + 1))}>+</button>
+    </div>
+  );
+}
+
 export default function PlanPage() {
   const [profile, setProfile] = useState<CdProfile | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [usage, setUsage] = useState({ databases: 0, people: 0, emails: 0, profiles: 0, team: 0 });
   const [balance, setBalance] = useState<LetterBalance | null>(null);
   const [requests, setRequests] = useState<RequestTicket[]>([]);
-  const [months, setMonths] = useState(12);
+  const [months, setMonths] = useState(1);
+  const [addBranches, setAddBranches] = useState(0);
+  const [addUsers, setAddUsers] = useState(0);
   const [busy, setBusy] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [custom, setCustom] = useState({
     databases: 10,
     peopleEach: 5000,
@@ -140,13 +167,7 @@ export default function PlanPage() {
     });
     const all = (ticketsRes.data as RequestTicket[]) ?? [];
     setRequests(
-      all.filter(
-        (t) =>
-          parsePlanRequest(t) ||
-          t.category.startsWith('plan-custom:') ||
-          t.category.startsWith('plan-pack') ||
-          t.category.startsWith('plan-addon:')
-      )
+      all.filter((t) => t.category.startsWith('plan-'))
     );
     setLoaded(true);
   }, []);
@@ -155,13 +176,12 @@ export default function PlanPage() {
     load();
   }, [load]);
 
-  const upgradeRequests = requests.filter((t) => parsePlanRequest(t));
-  const pending = upgradeRequests.find((t) => t.status === 'open' || t.status === 'answered');
-  const pendingInfo = pending ? parsePlanRequest(pending) : null;
-  const history = requests.filter((t) => t !== pending);
   const otherPending = requests.filter(
-    (t) => t !== pending && (t.status === 'open' || t.status === 'answered')
+    (t) =>
+      t.category.startsWith('plan-custom:') &&
+      (t.status === 'open' || t.status === 'answered')
   );
+  const history = requests.filter((t) => !otherPending.includes(t));
 
   async function sendTicket(category: string, subject: string, message: string, okToast: string, busyKey: string) {
     setBusy(busyKey);
@@ -187,42 +207,8 @@ export default function PlanPage() {
     }
   }
 
-  async function requestUpgrade(planIdWanted: string, planName: string, priceInr: number) {
-    if (pending) {
-      toast('You already have an upgrade request waiting. Withdraw it first to change.', true);
-      return;
-    }
-    const durationLabel = DURATIONS.find((d) => d.months === months)?.label ?? `${months} months`;
-    await sendTicket(
-      planUpgradeCategory(planIdWanted, months),
-      `Upgrade request: ${planName} plan (${durationLabel})`,
-      `I would like to upgrade to the ${planName} plan (₹${priceInr}/month) for ${durationLabel}. Please confirm payment details.`,
-      `${planName} upgrade request sent. You will see the decision here and in Data Support.`,
-      planIdWanted
-    );
-  }
 
-  async function requestPack() {
-    await sendTicket(
-      'plan-pack:500',
-      'Letter pack request: 500 letters (₹199)',
-      'I would like to buy the entry letter pack: 500 printed letters for ₹199 (12-month validity). Please confirm payment details and add the credits to my account.',
-      'Letter pack request sent. Credits are added after payment confirmation.',
-      'pack'
-    );
-  }
 
-  async function requestAddon(kind: 'branch' | 'user') {
-    const price = kind === 'branch' ? EXTRA_BRANCH_PRICE_INR : EXTRA_USER_PRICE_INR;
-    await sendTicket(
-      `plan-addon:${kind}`,
-      `Add-on request: extra ${kind} (₹${price}/month)`,
-      `I would like to add one extra ${kind === 'branch' ? 'branch / sender profile' : 'user'} ` +
-        `to my ${planById(profile?.plan).name} plan for ₹${price}/month. Please confirm payment details.`,
-      `Extra ${kind} request sent. It is added after payment confirmation.`,
-      `addon-${kind}`
-    );
-  }
 
   async function requestCustom() {
     const dbs = Math.max(1, Math.min(500, Math.floor(custom.databases) || 0));
@@ -250,25 +236,6 @@ export default function PlanPage() {
     );
   }
 
-  function withdraw() {
-    if (!pending) return;
-    setConfirm({
-      title: 'Withdraw upgrade request?',
-      body: 'Your pending upgrade request will be cancelled. You can request again any time.',
-      confirmLabel: 'Withdraw request',
-      danger: true,
-      onConfirm: async () => {
-        const supabase = getDashboardClient();
-        const { error } = await supabase.from('cd_support_tickets').delete().eq('id', pending.id);
-        if (error) {
-          toast(humanError(error, 'Could not withdraw the request.'), true);
-          return;
-        }
-        toast('Upgrade request withdrawn.');
-        await load();
-      },
-    });
-  }
 
   async function printReport() {
     /* Direct-rendered A4 PDF (same renderer as Super Admin reports)
@@ -338,6 +305,12 @@ export default function PlanPage() {
 
   const limits = effectiveLimits(profile);
   const current = limits.plan;
+  const totalExtraBranches = limits.extraBranches + addBranches;
+  const totalExtraUsers = limits.extraUsers + addUsers;
+  const addonMonthlyInr =
+    totalExtraBranches * EXTRA_BRANCH_PRICE_INR +
+    totalExtraUsers * EXTRA_USER_PRICE_INR;
+  const currentMonthlyTotalInr = current.priceInr + addonMonthlyInr;
   const lowBalance = balance !== null && !balance.unlimited && !balance.postpaid && balance.balance <= Math.max(10, balance.included * 0.1);
 
   return (
@@ -349,9 +322,10 @@ export default function PlanPage() {
           You are on the <strong>{current.name}</strong> plan
           {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Every
           paid plan includes all features — plans differ only in branches, users, letters and the
-          email cap. 1 sender profile = 1 branch. Request an upgrade, an add-on, a letter pack or
-          a custom plan below. Pay online with Razorpay (one-time or monthly autopay — cancel
-          any time below, plan stays till period end), or request manual approval.
+          email cap. 1 sender profile = 1 branch. Pay online with Razorpay below —
+          autopay is monthly until you cancel (plan stays till period end), or Pay once
+          for 1, 6 or 12 months. Extra branches/users are added with the steppers in
+          Add-ons and included in the checkout total.
           Your data is never deleted if you are over a limit.
         </p>
         </div>
@@ -366,45 +340,6 @@ export default function PlanPage() {
         </div>
       )}
 
-      {pending && pendingInfo && (
-        <div className={styles.pendingBanner} role="status">
-          <IconClock size={22} />
-          <div style={{ flex: 1, minWidth: 'min(220px, 100%)' }}>
-            <strong>
-              {planById(pendingInfo.planId).name} upgrade requested
-              {pendingInfo.months ? ` · ${pendingInfo.months} month${pendingInfo.months === 1 ? '' : 's'}` : ''}
-            </strong>
-            <div className={styles.statusTimeline} aria-label="Request progress">
-              <div className={`${styles.statusStep} ${styles.statusStepDone}`}>
-                <span className={styles.statusDot}><IconCheck size={13} /></span>
-                <span>Requested</span>
-              </div>
-              <div className={`${styles.statusLine} ${styles.statusLineDone}`} />
-              <div className={`${styles.statusStep} ${styles.statusStepNow}`}>
-                <span className={styles.statusDot}>2</span>
-                <span>Team review</span>
-              </div>
-              <div className={styles.statusLine} />
-              <div className={styles.statusStep}>
-                <span className={styles.statusDot}>3</span>
-                <span>Plan active</span>
-              </div>
-            </div>
-            <p className={styles.muted} style={{ margin: '6px 0 0', fontSize: 13 }}>
-              Sent {fmtDate(pending.created_at)}. The team replies in Data Support — you can
-              discuss pricing there before anything is approved.
-            </p>
-          </div>
-          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <Link href="/dashboard/support" className={`${styles.btn} ${styles.btnSmall}`}>
-              Open conversation
-            </Link>
-            <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={withdraw}>
-              Withdraw
-            </button>
-          </div>
-        </div>
-      )}
       {otherPending.length > 0 && (
         <div className={styles.pendingBanner} role="status">
           <IconClock size={22} />
@@ -451,9 +386,15 @@ export default function PlanPage() {
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-            <button type="button" className={styles.btn} disabled={busy === 'pack'} onClick={requestPack}>
-              {busy === 'pack' ? 'Sending…' : `Add ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR}`}
-            </button>
+            <RazorpayCheckout
+              kind="letter_pack"
+              planName="Letter pack"
+              monthlyInr={LETTER_PACK_PRICE_INR}
+              letterPacks={1}
+              showSubscribe={false}
+              oneTimeLabel={`Add ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR}`}
+              onSuccess={() => { void load(); }}
+            />
             <button type="button" className={styles.btnGhost} onClick={printReport}>
               PDF report
             </button>
@@ -473,20 +414,6 @@ export default function PlanPage() {
             </p>
           )}
         </div>
-        <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
-          <span className={styles.muted} style={{ fontSize: 13.5, fontWeight: 700 }}>Upgrade duration:</span>
-          {DURATIONS.map((d) => (
-            <button
-              key={d.months}
-              type="button"
-              className={`${styles.filterChip} ${months === d.months ? styles.filterChipOn : ''}`}
-              onClick={() => setMonths(d.months)}
-              aria-pressed={months === d.months}
-            >
-              {d.label}
-            </button>
-          ))}
-        </div>
       </div>
 
       <div className={styles.card} style={{ marginBottom: 18 }}>
@@ -500,12 +427,28 @@ export default function PlanPage() {
         <SubscriptionManage showHistory onChanged={() => { void load(); }} />
       </div>
 
+      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
+        <span className={styles.muted} style={{ fontSize: 13.5, fontWeight: 700 }}>Pay once duration:</span>
+        {DURATIONS.map((d) => (
+          <button
+            key={d.months}
+            type="button"
+            className={`${styles.filterChip} ${months === d.months ? styles.filterChipOn : ''}`}
+            onClick={() => setMonths(d.months)}
+            aria-pressed={months === d.months}
+          >
+            {d.label}
+          </button>
+        ))}
+        <span className={styles.muted} style={{ fontSize: 13 }}>
+          Autopay is always monthly until cancelled — duration applies to Pay once only.
+        </span>
+      </div>
       <p className={styles.planSwipeHint}>← Swipe to compare plans →</p>
       <div className={styles.planSwipe}>
         {CD_PLANS.map((p) => {
           const isCurrent = p.id === current.id;
           const isUpgrade = (PLAN_RANK[p.id] ?? 0) > (PLAN_RANK[current.id] ?? 0);
-          const isPendingThis = pendingInfo?.planId === p.id;
           return (
             <div
               key={p.id}
@@ -527,7 +470,6 @@ export default function PlanPage() {
               <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
                 {p.name}{' '}
                 {isCurrent && <span className={`${styles.pill} ${styles.pillSuccess}`}>Current plan</span>}
-                {isPendingThis && <span className={`${styles.pill} ${styles.pillWarning}`}>Requested</span>}
               </h3>
               <p style={{ margin: '0 0 2px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 26, fontWeight: 800 }}>
                 {p.priceInr ? `₹${p.priceInr.toLocaleString('en-IN')}` : 'Free'}
@@ -558,27 +500,13 @@ export default function PlanPage() {
                   <RazorpayCheckout
                     planId={p.id}
                     planName={p.name}
-                    monthlyInr={p.priceInr + limits.extraBranches * EXTRA_BRANCH_PRICE_INR + limits.extraUsers * EXTRA_USER_PRICE_INR}
-                    extraBranches={limits.extraBranches}
-                    extraUsers={limits.extraUsers}
+                    monthlyInr={p.priceInr + (limits.extraBranches + addBranches) * EXTRA_BRANCH_PRICE_INR + (limits.extraUsers + addUsers) * EXTRA_USER_PRICE_INR}
+                    extraBranches={limits.extraBranches + addBranches}
+                    extraUsers={limits.extraUsers + addUsers}
+                    months={months}
                     onSuccess={() => { void load(); }}
                   />
                 </div>
-              )}
-              {isUpgrade && (
-                <button
-                  className={styles.btn}
-                  disabled={busy === p.id || Boolean(pending)}
-                  onClick={() => requestUpgrade(p.id, p.name, p.priceInr)}
-                >
-                  {busy === p.id
-                    ? 'Sending…'
-                    : isPendingThis
-                      ? 'Request waiting for team'
-                      : pending
-                        ? 'Another request is waiting'
-                        : `Request ${p.name} upgrade`}
-                </button>
               )}
               {!isCurrent && !isUpgrade && (
                 <p className={styles.muted} style={{ fontSize: 13, margin: 0 }}>
@@ -608,15 +536,52 @@ export default function PlanPage() {
           ₹{EXTRA_BRANCH_PRICE_INR} = <strong>₹4,984/month</strong>, with unlimited print/PDF
           letters and 30 users included.
         </p>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className={styles.btn}
-            disabled={busy === 'addon-branch'}
-            onClick={() => requestAddon('branch')}
-          >
-            {busy === 'addon-branch' ? 'Sending…' : `Add a branch · ₹${EXTRA_BRANCH_PRICE_INR}/month`}
-          </button>
+        <div style={{ display: 'grid', gap: 14, margin: '14px 0' }}>
+          <Stepper
+            label={`Add extra branches · ₹${EXTRA_BRANCH_PRICE_INR}/month each`}
+            value={addBranches}
+            onChange={setAddBranches}
+            hint={`You have ${limits.extraBranches} now — total after payment: ${totalExtraBranches} extra branch(es)`}
+          />
+          <Stepper
+            label={`Add extra users · ₹${EXTRA_USER_PRICE_INR}/month each`}
+            value={addUsers}
+            onChange={setAddUsers}
+            hint={`You have ${limits.extraUsers} now — total after payment: ${totalExtraUsers} extra user(s)`}
+          />
+        </div>
+        {current.priceInr > 0 ? (
+          <>
+            <p style={{ fontSize: 14, lineHeight: 1.65, margin: '0 0 10px' }}>
+              <strong>
+                {current.name} ₹{current.priceInr.toLocaleString('en-IN')} + add-ons ₹
+                {addonMonthlyInr.toLocaleString('en-IN')} = ₹
+                {currentMonthlyTotalInr.toLocaleString('en-IN')}/month.
+              </strong>{' '}
+              Add-ons are billed together with your plan in one payment — not separately.
+              Already on autopay? Cancel it in “Your autopay” above first, then subscribe
+              at the new total, so you are never charged twice (plan stays till period
+              end). Or Pay once for the selected duration.
+            </p>
+            <RazorpayCheckout
+              planId={current.id}
+              planName={current.name}
+              monthlyInr={currentMonthlyTotalInr}
+              extraBranches={totalExtraBranches}
+              extraUsers={totalExtraUsers}
+              months={months}
+              subscribeLabel={`Subscribe with add-ons — ₹${currentMonthlyTotalInr.toLocaleString('en-IN')}/mo`}
+              onSuccess={() => { void load(); setAddBranches(0); setAddUsers(0); }}
+            />
+          </>
+        ) : (
+          <p style={{ fontSize: 14, lineHeight: 1.65, margin: 0 }}>
+            Add-ons need a paid plan. Choose Pro, Business or Multi-Branch above — the
+            extra branches/users selected here are included in that plan&apos;s checkout
+            total (add-ons ₹{addonMonthlyInr.toLocaleString('en-IN')}/month).
+          </p>
+        )}
+        <div style={{ marginTop: 16 }}>
           <RazorpayCheckout
             kind="letter_pack"
             planName="Letter pack"
@@ -626,14 +591,6 @@ export default function PlanPage() {
             oneTimeLabel={`Buy ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR} one-time`}
             onSuccess={() => { void load(); }}
           />
-          <button
-            type="button"
-            className={styles.btnGhost}
-            disabled={busy === 'addon-user'}
-            onClick={() => requestAddon('user')}
-          >
-            {busy === 'addon-user' ? 'Sending…' : `Add a user · ₹${EXTRA_USER_PRICE_INR}/month`}
-          </button>
         </div>
       </div>
 
@@ -760,7 +717,6 @@ export default function PlanPage() {
       <p className={styles.muted} style={{ marginTop: 16 }}>
         Questions about plans? <Link href="/dashboard/support">Ask Data Support</Link>.
       </p>
-      <ConfirmDialog request={confirm} onClose={() => setConfirm(null)} />
     </>
   );
 }

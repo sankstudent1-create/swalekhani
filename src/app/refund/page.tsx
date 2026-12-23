@@ -36,7 +36,8 @@ export default function RefundPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">2. Paid plans and prices</h2>
- <p>Our monthly plans are Pro at ₹499 per month, Business at ₹999 per month, and Multi-Branch at ₹1,999 per month. Optional add-ons are an extra branch (sender profile) at ₹199 per month and an extra user at ₹49 per month. We also offer a one-time letter pack. Prices are shown in Indian Rupees (₹) before you pay.</p>
+ <p>Our monthly plans are Pro at ₹499 per month, Business at ₹999 per month, and Multi-Branch at ₹1,999 per month. Optional add-ons are an extra branch (sender profile) at ₹199 per month and an extra user at ₹49 per month. We also offer a one-time letter pack at ₹199 for 500 letters. Prices are shown in Indian Rupees (₹) before you pay. See our <a href="/pricing" className="text-blue-400 hover:underline">Pricing page</a> for full plan details.</p>
+ <p className="mt-3">Swalekhani is a SaaS subscription software service for cooperative banks, credit societies and businesses. Delivery is fully online: your paid plan is activated on your account immediately after successful payment. There is no physical product and no shipping.</p>
  </section>
 
  <section>
@@ -73,7 +74,8 @@ export default function RefundPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">8. Contact Us</h2>
- <p>For refund or cancellation questions, contact Swinfosystems LLP at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>. See also our <a href="/terms" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</a>.</p>
+ <p>For refund or cancellation questions, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>. See also our <a href="/terms" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</a>.</p>
+ <address className="not-italic mt-2">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122</address>
  </section>
  </div>
  </main>

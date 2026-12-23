@@ -37,6 +37,7 @@ export default function TermsOfService() {
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">2. Description of Service</h2>
  <p>Swalekhani provides users with tools for generating and formatting letters, documents, and other content (&ldquo;Service&rdquo;). The Service includes letter templates, a letterpad editor, PDF export, and an optional AI drafting assistant. You understand and agree that the Service is provided &ldquo;AS-IS&rdquo;. AI-generated drafts may be inaccurate — always review them before use (see our <a href="/disclaimer" className="text-blue-400 hover:underline">Disclaimer</a>).</p>
+ <p className="mt-3">Swalekhani is a SaaS (Software as a Service) subscription product for cooperative banks, credit societies and businesses. Paid plans are digital services delivered online: your account is activated on this website immediately after successful payment. We do not sell or ship any physical goods. Current plan prices are listed on our <a href="/pricing" className="text-blue-400 hover:underline">Pricing page</a>.</p>
  </section>
 
  <section>
@@ -71,7 +72,8 @@ export default function TermsOfService() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">9. Contact Us</h2>
- <p>If you have any questions about these Terms of Service, contact Swinfosystems LLP at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>If you have any questions about these Terms of Service, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <address className="not-italic mt-2">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122</address>
  </section>
  </div>
  </main>

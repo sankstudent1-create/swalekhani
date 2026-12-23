@@ -241,6 +241,10 @@ export default function AboutPage() {
  <p className="text-lg text-foreground/70">{t.aboutBody.contactText}</p>
  </div>
 
+ <p className="text-base text-foreground/70 max-w-3xl mx-auto">
+ Swalekhani by Swinfosystems LLP is SaaS subscription software for cooperative banks, credit societies and businesses — a digital service delivered online, activated on your account immediately after payment. No physical goods are sold or shipped. See <Link href="/pricing" className="underline underline-offset-2 hover:text-brand-orange">Pricing</Link>.
+ </p>
+
  <div className="grid md:grid-cols-2 gap-6 mt-12">
  <div className="p-6 rounded-xl border border-foreground/10 bg-background/50">
  <div className="text-3xl mb-3">🌐</div>

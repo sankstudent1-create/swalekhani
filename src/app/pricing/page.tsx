@@ -62,6 +62,7 @@ export default function PricingPage() {
  <div className="text-center max-w-3xl mx-auto">
  <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">Simple pricing. Pay for your branches, not per letter.</h1>
  <p className="mt-3 text-slate-600 dark:text-white/60">All features in every paid plan. Difference is branches, sender profiles, users and letters. 1 sender profile = 1 branch.</p>
+ <p className="mt-3 text-sm text-slate-600 dark:text-white/60">Swalekhani is SaaS subscription software for cooperative banks, credit societies and businesses. It is a digital service: your plan is activated online on your account immediately after successful payment. No physical goods, no shipping.</p>
  {/* eslint-disable-next-line @next/next/no-img-element */}
  <img src="/mascots/gajju-lekhu-duo.webp" alt="Gajju, your Creative Director, and Lekhu, your letter assistant" className="mx-auto mt-6 w-64 max-w-full h-auto" />
  <p className="text-sm text-slate-500 dark:text-white/50">Gajju, your Creative Director · Lekhu, your letter assistant</p>

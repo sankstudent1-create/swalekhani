@@ -200,7 +200,7 @@ export default function HomePage() {
     url: "https://swalekhani.swinfosystems.tech/",
     logo: "https://swalekhani.swinfosystems.tech/icon-512.png",
     description:
-      "Swalekhani is an AI-powered letterpad and document generator by Swinfosystems LLP for corporate, personal, legal, and complaint letters in English, Hindi, and bilingual formats.",
+      "Swalekhani by Swinfosystems LLP is a letter platform in 25 languages: a free AI letterpad generator, a Creative Director dashboard for cooperative banks, credit societies and businesses to send bulk printed letters and email campaigns, and public notices, press releases, advisories and circulars.",
     email: "advsanket01@gmail.com",
     parentOrganization: { "@type": "Organization", name: "Swinfosystems LLP" },
     sameAs: [],
@@ -210,7 +210,7 @@ export default function HomePage() {
     "@type": "WebSite",
     name: "Swalekhani",
     url: "https://swalekhani.swinfosystems.tech/",
-    inLanguage: ["en", "hi", "mr"],
+    inLanguage: ["en","hi","mr","bn","ta","te","kn","ml","gu","pa","or","as","ur","ar","de","es","fr","it","ja","ko","nl","pt","ru","tr","zh"],
     publisher: { "@type": "Organization", name: "Swalekhani" },
   };
 
@@ -223,6 +223,20 @@ export default function HomePage() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdStringify(webSiteSchema) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{
+          __html: jsonLdStringify({
+            "@context": "https://schema.org",
+            "@type": "FAQPage",
+            mainEntity: FAQS.map((f) => ({
+              "@type": "Question",
+              name: f.q,
+              acceptedAnswer: { "@type": "Answer", text: f.a },
+            })),
+          }),
+        }}
       />
 
       {/* ── HERO ── */}
@@ -456,6 +470,64 @@ export default function HomePage() {
               </Link>
             ))}
           </div>
+        </div>
+      </section>
+
+      {/* ── CREATIVE DIRECTOR: CO-OP BANKS, DASHBOARD, NOTICES ── */}
+      <section className="py-16 sm:py-20 border-t border-slate-200/70 dark:border-white/5">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center max-w-3xl mx-auto mb-12">
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Creative Director dashboard</p>
+            <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">
+              Built for cooperative banks, credit societies and businesses
+            </h2>
+            <p className="text-slate-600 dark:text-white/50">
+              One letter, personalised for every customer. Import your people, write once,
+              and reach everyone — printed letters on your letterhead with outward numbers,
+              email through your own SMTP, birthday letters, and public notices.
+            </p>
+          </div>
+          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[
+              {
+                title: 'Bulk letter campaigns',
+                desc: 'Loan reminders, KYC, recovery and general letters for hundreds of customers — print, PDF or email, each with name, amount and outward number filled in.',
+                href: '/dashboard/signup', cta: 'Start free dashboard',
+              },
+              {
+                title: 'Databases & people',
+                desc: 'Import customers from CSV, Excel, SQL or Google Sheets. Relationship manager, departments, team logins and sender profiles with your letterhead.',
+                href: '/dashboard/signup', cta: 'Import your people',
+              },
+              {
+                title: 'Public notices & press releases',
+                desc: 'Public Notice, Press Release, Advisory, Statement, Circular and Announcement in bank-style designs — A4 PDF, DOCX, poster and QR.',
+                href: '/notices', cta: 'See notices',
+              },
+              {
+                title: 'Simple letter pricing',
+                desc: 'Free: 1 database, 50 people, 25 letters. Pro ₹499/month and Business ₹1,499/month for more letters, databases and team members.',
+                href: '/dashboard/signup', cta: 'Create free account',
+              },
+            ].map((c) => (
+              <Link
+                key={c.title}
+                href={c.href}
+                className="group p-6 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10 hover:border-brand-orange/50 hover:shadow-[0_16px_40px_-16px_rgba(232,118,43,0.35)] hover:-translate-y-1 transition-all"
+              >
+                <h3 className="font-heading font-bold text-lg mb-2">{c.title}</h3>
+                <p className="text-sm text-slate-600 dark:text-white/50 leading-relaxed mb-4">{c.desc}</p>
+                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-orange">
+                  {c.cta} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                </span>
+              </Link>
+            ))}
+          </div>
+          <p className="text-center text-sm text-slate-500 dark:text-white/50 mt-8">
+            New to letter writing? Read our <Link href="/guides" className="font-semibold text-brand-orange">letter writing guides</Link>,
+            pick a <Link href="/templates" className="font-semibold text-brand-orange">letterhead template</Link>, or open the{' '}
+            <Link href="/tools/letterpad-generator" className="font-semibold text-brand-orange">free letterpad generator</Link>.
+          </p>
         </div>
       </section>
 

@@ -136,6 +136,12 @@ export function GuideArticle({
             >
               Browse Letter Formats
             </Link>
+            <Link
+              href="/dashboard/signup"
+              className="inline-flex items-center px-5 py-3 rounded-xl border border-slate-300 dark:border-white/15 font-semibold text-[15px] hover:-translate-y-0.5 transition-all"
+            >
+              Send Bulk Letters
+            </Link>
           </div>
         </section>
       </div>

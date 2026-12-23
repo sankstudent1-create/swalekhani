@@ -10,6 +10,7 @@ export const metadata: Metadata = {
   alternates: {
     canonical: "/settings",
   },
+  robots: { index: false, follow: false },
   openGraph: {
     title: "Notification & Email Settings | Swalekhani",
     description:

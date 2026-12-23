@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 
 export const metadata: Metadata = {
  title: 'Letterhead Templates for Every Profession',
- description: 'Browse professional letterhead templates for Advocates, CAs, Doctors, Companies, NGOs, and Clinics. Customise and export print-ready A4 PDFs.',
+ description: 'Professional letterhead templates for companies, cooperative banks, credit societies, advocates, CAs, doctors, schools, shops and NGOs. Customise free and export print-ready A4 PDFs, or send bulk letters from the dashboard.',
  keywords: [
  'letterhead templates',
  'advocate letterhead format',

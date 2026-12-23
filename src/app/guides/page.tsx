@@ -127,6 +127,18 @@ export default function GuidesIndexPage() {
             >
               Browse Letterhead Templates
             </Link>
+            <Link
+              href="/dashboard/signup"
+              className="inline-flex items-center px-5 py-3 rounded-xl border border-slate-300 dark:border-white/15 font-semibold text-[15px] hover:-translate-y-0.5 transition-all"
+            >
+              Bulk Letters Dashboard
+            </Link>
+            <Link
+              href="/notices"
+              className="inline-flex items-center px-5 py-3 rounded-xl border border-slate-300 dark:border-white/15 font-semibold text-[15px] hover:-translate-y-0.5 transition-all"
+            >
+              Public Notices
+            </Link>
           </div>
         </section>
       </div>

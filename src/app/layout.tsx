@@ -65,10 +65,10 @@ export const metadata: Metadata = {
  canonical: "/",
  },
  title: {
- default: "Swalekhani | Professional AI Letterpad Generator",
+ default: "Swalekhani — Letters That Get Answers | Letterpad, Bulk Letters & Notices",
  template: "%s | Swalekhani",
  },
- description: "Swalekhani is an AI-powered letterpad generator. Create corporate, personal, legal, and complaint letters instantly in English, Hindi, and more.",
+ description: "Swalekhani by Swinfosystems LLP: free AI letterpad generator in 25 languages, plus a Creative Director dashboard for cooperative banks and businesses — bulk printed letters, email campaigns, databases, birthdays and public notices.",
  keywords: [
  "Swalekhani",
  "Swalekhani letterpad generator",
@@ -97,15 +97,15 @@ export const metadata: Metadata = {
  title: "Swalekhani",
  },
  openGraph: {
- title: "Swalekhani | Professional AI Letterpad Generator",
- description: "AI-powered letterpad and document generator. Draft perfectly formatted corporate, business, and bilingual letters instantly.",
+ title: "Swalekhani — Letters That Get Answers",
+ description: "Free letterpad generator in 25 languages, bulk letter campaigns for cooperative banks and businesses, and public notices, press releases and circulars.",
  images: ["/icon-512.png"],
  type: "website",
  },
  twitter: {
  card: "summary_large_image",
- title: "Swalekhani | Professional AI Letterpad Generator",
- description: "AI-powered letterpad and document generator for corporate, business, and personal letters.",
+ title: "Swalekhani — Letters That Get Answers",
+ description: "Letterpad generator, bulk printed letters, email campaigns and public notices for cooperative banks, credit societies and businesses.",
  images: ["/icon-512.png"],
  },
  other: {

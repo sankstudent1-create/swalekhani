@@ -1,4 +1,10 @@
+import type { Metadata } from 'next';
 import { Sora, Manrope } from 'next/font/google';
+
+export const metadata: Metadata = {
+  title: 'Super Admin',
+  robots: { index: false, follow: false },
+};
 import { LayoutInit } from '../dashboard/layout-type';
 
 /**

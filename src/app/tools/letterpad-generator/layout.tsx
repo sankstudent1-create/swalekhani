@@ -2,8 +2,8 @@ import { Metadata } from 'next';
 import GeneratorGuide from './GeneratorGuide';
 
 export const metadata: Metadata = {
- title: 'AI Letterpad Studio & Document Generator',
- description: 'Swalekhani is India\'s AI-powered letterpad generator. Draft corporate, bilingual Hindi-English, and professional letters instantly and export print-ready PDFs.',
+ title: 'Free AI Letterpad Generator in 25 Languages',
+ description: 'Free AI letterpad generator by Swinfosystems LLP in 25 languages. Draft corporate, complaint, RTI and personal letters on your letterhead and export print-ready A4 PDFs — no sign-up. Bulk letters for banks and businesses in the dashboard.',
  keywords: [
  "swalekhani",
  "letterpad generator",

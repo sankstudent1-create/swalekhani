@@ -41,6 +41,9 @@ export default async function NoticesPage() {
         <NoticesList items={items} />
         <p className={styles.footer}>
           Want to publish your notice here? <Link href="/dashboard/notices">Open your Swalekhani dashboard</Link>
+          {' · '}<Link href="/dashboard/signup">Create a free account</Link>
+          {' · '}<Link href="/tools/letterpad-generator">Free letterpad generator</Link>
+          {' · '}<Link href="/guides">Letter writing guides</Link>
           <br />
           Swalekhani · Swinfosystems LLP
         </p>

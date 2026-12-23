@@ -1,0 +1,108 @@
+import { Metadata } from 'next';
+import Link from 'next/link';
+
+export const metadata: Metadata = {
+ title: 'Pricing — Swalekhani Plans for Cooperative Banks & Businesses',
+ description: 'Swalekhani pricing: Free, Pro ₹499/month, Business ₹999/month and Multi-Branch ₹1,999/month. All features in every paid plan — pay for branches, sender profiles, users and letters.',
+ alternates: { canonical: '/pricing' },
+ openGraph: {
+ title: 'Pricing — Swalekhani',
+ description: 'Free, Pro ₹499, Business ₹999 and Multi-Branch ₹1,999 per month. All features in every paid plan.',
+ url: 'https://swalekhani.swinfosystems.tech/pricing',
+ images: ['/icon-512.png'],
+ type: 'website',
+ },
+ twitter: {
+ card: 'summary_large_image',
+ title: 'Pricing | Swalekhani',
+ description: 'Free, Pro ₹499, Business ₹999 and Multi-Branch ₹1,999 per month.',
+ images: ['/icon-512.png'],
+ },
+};
+
+const PLANS = [
+ {
+ name: 'Free',
+ price: '₹0',
+ per: 'forever',
+ color: 'border-slate-300',
+ head: 'bg-slate-400',
+ rows: ['1 branch · 1 sender profile', '1 user', '25 letters / month', 'Letterpad + templates', 'No email / WhatsApp'],
+ },
+ {
+ name: 'Pro',
+ price: '₹499',
+ per: '/month',
+ color: 'border-orange-400',
+ head: 'bg-orange-500',
+ rows: ['1 branch · 1 sender profile', '3 users', '5,000 letters / month', 'ALL features included', 'Email up to 2,000 / month', 'Notices · Birthdays · AI'],
+ },
+ {
+ name: 'Business',
+ price: '₹999',
+ per: '/month',
+ color: 'border-teal-700',
+ head: 'bg-teal-800',
+ rows: ['Up to 5 branches', '5 sender profiles', '15 users', 'Unlimited print / PDF letters', 'Email fair-use 20,000 / month', 'Departments · Team roles'],
+ },
+ {
+ name: 'Multi-Branch',
+ price: '₹1,999',
+ per: '/month',
+ color: 'border-violet-500',
+ head: 'bg-violet-600',
+ rows: ['Up to 10 branches', '10 sender profiles', '30 users', 'Unlimited print / PDF letters', 'Email fair-use 50,000 / month', 'Priority support'],
+ },
+];
+
+export default function PricingPage() {
+ return (
+ <main className="min-h-screen bg-[#fff8ee] dark:bg-[#0a0d13] text-slate-700 dark:text-white/80 px-4 py-10 pt-24">
+ <div className="max-w-6xl mx-auto">
+ <div className="text-center max-w-3xl mx-auto">
+ <h1 className="text-3xl sm:text-4xl font-bold text-slate-900 dark:text-white">Simple pricing. Pay for your branches, not per letter.</h1>
+ <p className="mt-3 text-slate-600 dark:text-white/60">All features in every paid plan. Difference is branches, sender profiles, users and letters. 1 sender profile = 1 branch.</p>
+ {/* eslint-disable-next-line @next/next/no-img-element */}
+ <img src="/mascots/gajju-lekhu-duo.webp" alt="Gajju, your Creative Director, and Lekhu, your letter assistant" className="mx-auto mt-6 w-64 max-w-full h-auto" />
+ <p className="text-sm text-slate-500 dark:text-white/50">Gajju, your Creative Director · Lekhu, your letter assistant</p>
+ </div>
+
+ <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5 mt-10">
+ {PLANS.map((p) => (
+ <section key={p.name} className={`rounded-3xl bg-white dark:bg-white/5 border-2 ${p.color} overflow-hidden flex flex-col`}>
+ <h2 className={`${p.head} text-white font-bold text-lg px-5 py-3`}>{p.name}</h2>
+ <div className="p-5 flex flex-col flex-1">
+ <p className="text-4xl font-bold text-slate-900 dark:text-white">{p.price}<span className="text-base font-normal text-slate-500 dark:text-white/50"> {p.per}</span></p>
+ <ul className="mt-4 space-y-2 text-sm flex-1">
+ {p.rows.map((r) => (
+ <li key={r} className="flex gap-2"><span aria-hidden="true" className="text-orange-500">●</span><span>{r}</span></li>
+ ))}
+ </ul>
+ <Link href="/dashboard/signup" className="mt-6 inline-flex justify-center rounded-xl bg-orange-500 px-5 py-3 font-semibold text-white hover:bg-orange-600 transition-colors">
+ {p.name === 'Free' ? 'Start free' : `Choose ${p.name}`}
+ </Link>
+ </div>
+ </section>
+ ))}
+ </div>
+
+ <section className="mt-8 rounded-3xl border-2 border-orange-300 bg-orange-50 dark:bg-white/5 p-6">
+ <h2 className="text-xl font-bold text-slate-900 dark:text-white">More branches? Add easily</h2>
+ <p className="mt-2 text-sm sm:text-base">Extra branch / sender profile <strong>₹199 / month</strong> · Extra user <strong>₹49 / month</strong> · Letter pack <strong>₹199 one-time for 500 letters</strong></p>
+ <p className="mt-2 font-semibold text-orange-800 dark:text-orange-300">Example: 25 branches = Multi-Branch ₹1,999 + 15 extra × ₹199 = ₹4,984 / month</p>
+ </section>
+
+ <section className="mt-8 text-center">
+ <p className="text-slate-600 dark:text-white/60">Already have an account? <Link href="/dashboard/login" className="underline underline-offset-2 font-semibold">Log in</Link> and upgrade from your plan page. Monthly autopay can be cancelled anytime.</p>
+ <p className="mt-4 text-sm text-slate-500 dark:text-white/50">
+ <Link href="/refund" className="underline underline-offset-2">Refund Policy</Link>{' · '}
+ <Link href="/terms" className="underline underline-offset-2">Terms</Link>{' · '}
+ <Link href="/privacy" className="underline underline-offset-2">Privacy</Link>{' · '}
+ <Link href="/contact" className="underline underline-offset-2">Contact</Link>
+ </p>
+ <p className="mt-3 text-sm text-slate-500 dark:text-white/50">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122 · <a href="mailto:hq@swinfosystems.tech" className="underline underline-offset-2">hq@swinfosystems.tech</a></p>
+ </section>
+ </div>
+ </main>
+ );
+}

@@ -37,7 +37,10 @@ export default function ContactContent() {
  <Mail className="text-indigo-400 w-6 h-6" />
  </div>
  <h3 className="font-semibold mb-2">{c.methodEmail}</h3>
- <p className="text-sm text-slate-600 dark:text-white/60">advsanket01@gmail.com</p>
+ <p className="text-sm text-slate-600 dark:text-white/60">
+ <a href="mailto:hq@swinfosystems.tech" className="underline decoration-slate-300 dark:decoration-white/25 underline-offset-2">hq@swinfosystems.tech</a>
+ </p>
+ <p className="text-sm text-slate-600 dark:text-white/60 mt-1">advsanket01@gmail.com</p>
  </div>
 
  <div className="bg-slate-50 dark:bg-white/5 p-6 rounded-2xl border border-slate-200 dark:border-white/10 text-center hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
@@ -55,6 +58,17 @@ export default function ContactContent() {
  <h3 className="font-semibold mb-2">{c.methodWebsite}</h3>
  <p className="text-sm text-slate-600 dark:text-white/60">swalekhani.swinfosystems.tech</p>
  </div>
+ </div>
+
+ {/* HQ address — email-only contact, no phone */}
+ <div className="mt-8 p-6 rounded-2xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 text-center">
+ <h2 className="text-lg font-semibold mb-2">Swinfosystems HQ</h2>
+ <address className="not-italic text-sm leading-relaxed text-slate-600 dark:text-white/60">
+ Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122
+ </address>
+ <p className="text-sm text-slate-600 dark:text-white/60 mt-2">
+ Email: <a href="mailto:hq@swinfosystems.tech" className="underline decoration-slate-300 dark:decoration-white/25 underline-offset-2">hq@swinfosystems.tech</a>
+ </p>
  </div>
 
  {/* Support details — what we help with */}

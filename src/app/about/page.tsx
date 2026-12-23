@@ -256,10 +256,18 @@ export default function AboutPage() {
  <div className="text-3xl mb-3">✉️</div>
  <h3 className="font-semibold mb-2">{t.aboutBody.emailLabel}</h3>
  <p className="text-foreground/70">
+ <a href="mailto:hq@swinfosystems.tech" className="hover:text-brand-orange transition-colors">
+ hq@swinfosystems.tech
+ </a>
+ </p>
+ <p className="text-foreground/70 mt-1">
  <a href="mailto:advsanket01@gmail.com" className="hover:text-brand-orange transition-colors">
  advsanket01@gmail.com
  </a>
  </p>
+ <address className="not-italic text-sm text-foreground/60 mt-3">
+ Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122
+ </address>
  </div>
  </div>
  </div>

@@ -29,6 +29,7 @@ export default function Footer() {
               { href: '/templates', label: t.chrome.navTemplates },
               { href: '/formats', label: t.chrome.navFormats },
               { href: '/tools/letterpad-generator', label: t.chrome.navStudio },
+              { href: '/pricing', label: 'Pricing' },
               { href: '/about', label: t.chrome.navAbout },
               { href: '/contact', label: t.chrome.navContact },
             ].map((l) => (
@@ -54,6 +55,10 @@ export default function Footer() {
         <div className="mt-8 pt-6 border-t border-slate-100 dark:border-white/10 text-center">
           <p className="text-xs text-slate-600 dark:text-white/50">
             © {new Date().getFullYear()} Swalekhani by Swinfosystems LLP. {t.chrome.footerRights}
+          </p>
+          <p className="text-xs text-slate-600 dark:text-white/50 mt-2">
+            Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122 ·{' '}
+            <a href="mailto:hq@swinfosystems.tech" className="underline decoration-slate-300 dark:decoration-white/25 underline-offset-2">hq@swinfosystems.tech</a>
           </p>
         </div>
       </div>

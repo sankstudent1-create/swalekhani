@@ -124,20 +124,32 @@ export async function POST(req: Request) {
     const sigOk =
       verifySubscriptionCheckoutSignature(subscriptionId, paymentId, signature) ||
       (orderId ? verifyCheckoutSignature(orderId, paymentId, signature) : false);
-    if (!sigOk) {
-      console.error('[payments] subscription signature mismatch', {
-        paymentId, subscriptionId, orderId: orderId || null,
-        sigLen: signature.length,
-      });
-      return Response.json(
-        { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },
-        { status: 400 }
-      );
-    }
     const subscription = await fetchSubscription(subscriptionId);
     const parsed = parseIntentNotes(subscription.notes);
     if (!parsed || parsed.userId !== userId) {
       return Response.json({ error: 'Subscription not found for this account.' }, { status: 404 });
+    }
+    if (!sigOk) {
+      // Razorpay's own API (authenticated with our secret) is the
+      // stronger proof: payment must belong to this subscription,
+      // be captured/authorised, and match the priced amount.
+      const apiConfirmed =
+        payment.subscription_id === subscriptionId &&
+        (payment.status === 'captured' || payment.status === 'authorized') &&
+        payment.amount === parsed.priced.monthlyInr * 100;
+      console.error('[payments] subscription signature mismatch', {
+        paymentId, subscriptionId, orderId: orderId || null,
+        sigLen: signature.length, apiConfirmed,
+        paymentStatus: payment.status ?? null,
+        paymentSubscription: payment.subscription_id ?? null,
+        paymentAmount: payment.amount ?? null,
+      });
+      if (!apiConfirmed) {
+        return Response.json(
+          { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },
+          { status: 400 }
+        );
+      }
     }
     await upsertSubscriptionRow(db, userId, parsed.priced, subscription).catch(
       (err) => console.error('[payments] verify subscription upsert', err)

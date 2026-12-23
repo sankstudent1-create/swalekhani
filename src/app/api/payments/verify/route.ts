@@ -125,6 +125,10 @@ export async function POST(req: Request) {
       verifySubscriptionCheckoutSignature(subscriptionId, paymentId, signature) ||
       (orderId ? verifyCheckoutSignature(orderId, paymentId, signature) : false);
     if (!sigOk) {
+      console.error('[payments] subscription signature mismatch', {
+        paymentId, subscriptionId, orderId: orderId || null,
+        sigLen: signature.length,
+      });
       return Response.json(
         { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },
         { status: 400 }

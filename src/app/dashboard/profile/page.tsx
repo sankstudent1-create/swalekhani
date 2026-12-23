@@ -10,8 +10,11 @@ import { useMessageToasts, humanError, toast } from '../ui';
 import {
   IconUser, IconCheck, IconCrown, IconSmartphone, IconMonitor,
   IconTablet, IconMapPin, IconGlobe, IconUpload, IconTrash,
+  IconKey, IconShieldStar, IconMail, IconLandmark,
 } from '../icons';
 import { BrandLogo } from '../logo';
+import { Mascot } from '../mascot';
+import { SubscriptionManage } from '../subscription-manage';
 import { fmtDate, fmtDateTime, relTime } from '../format';
 
 interface LoginLog {
@@ -240,22 +243,38 @@ export default function ProfilePage() {
   }
 
   const plan = planById(form.plan);
+  const poppins = { fontFamily: 'var(--font-poppins), sans-serif' } as const;
 
   return (
-    <>
-      <h1 className={styles.h1}>My Profile</h1>
-      <p className={styles.sub}>Your Creative Director identity — shown in the welcome card and used across the dashboard.</p>
-      {error && <div className={styles.error}>{error}</div>}
+    <div style={{ fontFamily: 'var(--font-poppins), sans-serif', maxWidth: '100%' }}>
+      <h1 className={styles.h1} style={poppins}>My Profile</h1>
+      <p className={styles.sub}>
+        Your Creative Director identity, plan &amp; autopay, security and login activity —
+        everything about your account in one calm place.
+      </p>
+      {error && <div className={styles.error} role="alert">{error}</div>}
       {notice && (
-        <div className={styles.notice}>
+        <div className={styles.notice} role="status">
           <IconCheck size={17} />
           <span>{notice}</span>
         </div>
       )}
 
-      <div className={styles.card} style={{ marginBottom: 16 }}>
-        <div style={{ display: 'flex', gap: 16, alignItems: 'center', flexWrap: 'wrap', marginBottom: 18 }}>
-          <span className={styles.avatar} style={{ width: 64, height: 64, fontSize: 26 }}>
+      {/* Identity hero — Lekhu + avatar + plan, calm light gradient */}
+      <div
+        className={styles.card}
+        style={{
+          marginBottom: 16,
+          background:
+            'linear-gradient(135deg, var(--cd-accent-soft, #fff7ed), var(--cd-surface) 62%)',
+          overflow: 'hidden',
+        }}
+      >
+        <div style={{ display: 'flex', gap: 18, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span
+            className={styles.avatar}
+            style={{ width: 84, height: 84, fontSize: 34, flexShrink: 0 }}
+          >
             {form.photo_url ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={form.photo_url} alt="" />
@@ -263,21 +282,33 @@ export default function ProfilePage() {
               (form.full_name || email || 'D').charAt(0).toUpperCase()
             )}
           </span>
-          <div>
-            <strong style={{ fontSize: 18 }}>{form.full_name || 'Your name'}</strong>
-            <p className={styles.muted} style={{ margin: '2px 0', overflowWrap: 'anywhere' }}>{email}</p>
-            {form.created_at && (
-              <p className={styles.muted} style={{ margin: '0 0 6px', fontSize: 12.5 }}>
-                Member since {fmtDate(form.created_at)}
+          <div style={{ flex: 1, minWidth: 'min(230px, 100%)' }}>
+            <strong style={{ ...poppins, fontSize: 22, lineHeight: 1.2 }}>
+              {form.full_name || 'Your name'}
+            </strong>
+            <p className={styles.muted} style={{ margin: '3px 0', overflowWrap: 'anywhere', display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+              <IconMail size={14} /> {email}
+            </p>
+            {(form.organisation || form.role_title || form.city) && (
+              <p className={styles.muted} style={{ margin: '2px 0', fontSize: 13.5, display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                <IconLandmark size={14} />
+                {[form.role_title, form.organisation, form.city].filter(Boolean).join(' · ')}
               </p>
             )}
-            <span className={styles.badge}>
-              <IconCrown size={12} /> {plan.name} plan
-            </span>{' '}
-            <Link href="/dashboard/plan" style={{ fontSize: 13, fontWeight: 700 }}>
-              View plans
-            </Link>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 12 }}>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginTop: 8 }}>
+              <span className={styles.badge}>
+                <IconCrown size={12} /> {plan.name} plan
+              </span>
+              {form.created_at && (
+                <span className={styles.muted} style={{ fontSize: 12.5 }}>
+                  Member since {fmtDate(form.created_at)}
+                </span>
+              )}
+              <Link href="/dashboard/plan" style={{ fontSize: 13, fontWeight: 700 }}>
+                View plans
+              </Link>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 14 }}>
               <button
                 type="button"
                 className={styles.btn}
@@ -312,47 +343,87 @@ export default function ProfilePage() {
               Square crop, resized automatically. Shown in the header and sidebar.
             </p>
           </div>
+          <div style={{ marginLeft: 'auto' }} aria-hidden="true">
+            <Mascot pose="waving" height={118} alt="" />
+          </div>
         </div>
+      </div>
+
+      {/* Plan & autopay — same manage card as the Plan page */}
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <h2 style={{ ...poppins, margin: '0 0 4px', fontSize: 18, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <IconCrown size={20} /> Plan &amp; autopay
+        </h2>
+        <p className={styles.muted} style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55 }}>
+          Your {plan.name} plan and monthly autopay, if you have one. Cancel autopay here
+          any time — your plan stays active until the current period ends.
+        </p>
+        <SubscriptionManage showPlanLink />
+      </div>
+
+      {/* Personal details */}
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <h2 style={{ ...poppins, margin: '0 0 4px', fontSize: 18, display: 'flex', gap: 8, alignItems: 'center' }}>
+          <IconUser size={20} /> Personal details
+        </h2>
+        <p className={styles.muted} style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55 }}>
+          Shown in the welcome card and used across the dashboard. Sender profiles,
+          letterheads, logos, signatures and outward numbers are managed separately in{' '}
+          <Link href="/dashboard/profiles">Communication Profiles</Link> — they are not changed here.
+        </p>
         <form onSubmit={save}>
           <div className={styles.row}>
             <div className={styles.field}>
               <label className={styles.label}>Full name</label>
-              <input className={styles.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. John Smith" />
+              <input className={styles.input} value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} placeholder="e.g. John Smith" autoComplete="name" />
             </div>
             <div className={styles.field}>
               <label className={styles.label}>Phone / WhatsApp</label>
-              <input className={styles.input} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 …" />
+              <input className={styles.input} value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+91 …" autoComplete="tel" inputMode="tel" />
             </div>
           </div>
           <div className={styles.row}>
             <div className={styles.field}>
               <label className={styles.label}>Organisation</label>
-              <input className={styles.input} value={form.organisation} onChange={(e) => setForm({ ...form, organisation: e.target.value })} placeholder="Bank / school / business name" />
+              <input className={styles.input} value={form.organisation} onChange={(e) => setForm({ ...form, organisation: e.target.value })} placeholder="Bank / school / business name" autoComplete="organization" />
             </div>
             <div className={styles.field}>
               <label className={styles.label}>Your role</label>
-              <input className={styles.input} value={form.role_title} onChange={(e) => setForm({ ...form, role_title: e.target.value })} placeholder="e.g. Branch Manager" />
+              <input className={styles.input} value={form.role_title} onChange={(e) => setForm({ ...form, role_title: e.target.value })} placeholder="e.g. Branch Manager" autoComplete="organization-title" />
             </div>
             <div className={styles.field}>
               <label className={styles.label}>City / village</label>
-              <input className={styles.input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Example City" />
+              <input className={styles.input} value={form.city} onChange={(e) => setForm({ ...form, city: e.target.value })} placeholder="e.g. Example City" autoComplete="address-level2" />
             </div>
           </div>
           {!form.photo_url.startsWith('data:') && (
             <div className={styles.field}>
               <label className={styles.label}>Or paste a profile photo URL (optional)</label>
-              <input className={styles.input} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…/photo.jpg" />
+              <input className={styles.input} value={form.photo_url} onChange={(e) => setForm({ ...form, photo_url: e.target.value })} placeholder="https://…/photo.jpg" inputMode="url" />
             </div>
           )}
-          <button className={styles.btn} disabled={busy === 'save'}>
+          <button className={styles.btn} style={{ minHeight: 44 }} disabled={busy === 'save'}>
             <IconUser size={16} /> {busy === 'save' ? 'Saving…' : 'Save profile'}
           </button>
         </form>
       </div>
 
-      <div className={styles.grid}>
+      <div
+        style={{
+          display: 'grid', gap: 16,
+          gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))',
+          alignItems: 'start',
+        }}
+      >
+        {/* Security */}
         <div className={styles.card}>
-          <h3 style={{ marginTop: 0 }}>Change password</h3>
+          <h2 style={{ ...poppins, margin: '0 0 4px', fontSize: 18, display: 'flex', gap: 8, alignItems: 'center' }}>
+            <IconShieldStar size={20} /> Security
+          </h2>
+          <p className={styles.muted} style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55 }}>
+            Change your password here. You stay logged in on this device; use the new
+            password next time you log in.
+          </p>
           <form onSubmit={changePassword}>
             <div className={styles.field}>
               <label className={styles.label}>New password</label>
@@ -367,14 +438,16 @@ export default function ProfilePage() {
                 autoComplete="new-password"
               />
             </div>
-            <button className={styles.btnGhost} disabled={busy === 'password'}>
-              {busy === 'password' ? 'Changing…' : 'Change password'}
+            <button className={styles.btnGhost} style={{ minHeight: 44 }} disabled={busy === 'password'}>
+              <IconKey size={16} /> {busy === 'password' ? 'Changing…' : 'Change password'}
             </button>
           </form>
         </div>
+
+        {/* Login activity */}
         <div className={styles.card}>
-          <h3 style={{ marginTop: 0 }}>Recent login activity</h3>
-          <p className={styles.muted} style={{ marginTop: 0 }}>
+          <h2 style={{ ...poppins, margin: '0 0 4px', fontSize: 18 }}>Recent login activity</h2>
+          <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.55 }}>
             Only you can see this. If a login looks unfamiliar, change your password.
           </p>
           {logs.length === 0 ? (
@@ -437,6 +510,6 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
-    </>
+    </div>
   );
 }

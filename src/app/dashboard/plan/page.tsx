@@ -32,6 +32,7 @@ import { SectionScene } from '../mascot';
 import { IconCrown, IconCheck, IconClock } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 import { RazorpayCheckout } from './razorpay-checkout';
+import { SubscriptionManage } from '../subscription-manage';
 import { fmtDate } from '../format';
 
 interface RequestTicket {
@@ -349,8 +350,9 @@ export default function PlanPage() {
           {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Every
           paid plan includes all features — plans differ only in branches, users, letters and the
           email cap. 1 sender profile = 1 branch. Request an upgrade, an add-on, a letter pack or
-          a custom plan below; the SWInfoSystems team confirms payment first, then approves.
-          Nothing is charged automatically, and your data is never deleted if you are over a limit.
+          a custom plan below. Pay online with Razorpay (one-time or monthly autopay — cancel
+          any time below, plan stays till period end), or request manual approval.
+          Your data is never deleted if you are over a limit.
         </p>
         </div>
         <SectionScene scene="plan" />
@@ -485,6 +487,17 @@ export default function PlanPage() {
             </button>
           ))}
         </div>
+      </div>
+
+      <div className={styles.card} style={{ marginBottom: 18 }}>
+        <h2 style={{ margin: '0 0 4px', fontFamily: 'var(--font-poppins), sans-serif', fontSize: 18 }}>
+          Your autopay
+        </h2>
+        <p className={styles.muted} style={{ margin: '0 0 16px', fontSize: 13.5, lineHeight: 1.55 }}>
+          Monthly subscription status, next charge and payment history. Cancel autopay
+          here any time — your plan stays active until the current period ends.
+        </p>
+        <SubscriptionManage showHistory onChanged={() => { void load(); }} />
       </div>
 
       <p className={styles.planSwipeHint}>← Swipe to compare plans →</p>

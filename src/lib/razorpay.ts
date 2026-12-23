@@ -264,7 +264,7 @@ export function verifyCheckoutSignature(
   orderId: string,
   paymentId: string,
   signature: string,
-  secret = process.env.RAZORPAY_KEY_SECRET || ''
+  secret = (process.env.RAZORPAY_KEY_SECRET || '').trim()
 ): boolean {
   if (!secret || !orderId || !paymentId || !signature) return false;
   return safeEqualHex(hmacSha256Hex(secret, `${orderId}|${paymentId}`), signature);
@@ -275,7 +275,7 @@ export function verifySubscriptionCheckoutSignature(
   subscriptionId: string,
   paymentId: string,
   signature: string,
-  secret = process.env.RAZORPAY_KEY_SECRET || ''
+  secret = (process.env.RAZORPAY_KEY_SECRET || '').trim()
 ): boolean {
   if (!secret || !subscriptionId || !paymentId || !signature) return false;
   // Razorpay docs: payment_id|subscription_id. Some checkout
@@ -292,7 +292,7 @@ export function verifySubscriptionCheckoutSignature(
 export function verifyWebhookSignature(
   rawBody: string,
   signature: string,
-  secret = process.env.RAZORPAY_WEBHOOK_SECRET || ''
+  secret = (process.env.RAZORPAY_WEBHOOK_SECRET || '').trim()
 ): boolean {
   if (!secret || !rawBody || !signature) return false;
   return safeEqualHex(hmacSha256Hex(secret, rawBody), signature);

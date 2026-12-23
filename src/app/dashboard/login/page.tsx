@@ -11,6 +11,7 @@ import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconUser, IconMail, IconKey, IconCheck, IconMagicPen, IconPaperPlane, IconDatabase, IconCake, IconSend } from '../icons';
 import { CdLogo } from '../logo';
+import { Mascot } from '../mascot';
 import { friendlyAuthError } from '../auth-shell';
 
 export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
@@ -113,6 +114,12 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           </p>
         </>
       )}
+      <div style={{ margin: '16px 0 2px', maxWidth: 380 }}>
+        <Mascot pose="duo" height={185} />
+        <p style={{ margin: '6px 0 0', fontSize: 13, fontWeight: 650, opacity: 0.92 }}>
+          Gajju, your Creative Director · Lekhu, your letter assistant
+        </p>
+      </div>
       <div className={styles.showcase}>
         <div className={styles.miniLetter}>
           <h5>Dear <span className={styles.merge}>John Smith</span>,</h5>

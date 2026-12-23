@@ -278,9 +278,13 @@ export function verifySubscriptionCheckoutSignature(
   secret = process.env.RAZORPAY_KEY_SECRET || ''
 ): boolean {
   if (!secret || !subscriptionId || !paymentId || !signature) return false;
-  return safeEqualHex(
-    hmacSha256Hex(secret, `${paymentId}|${subscriptionId}`),
-    signature
+  // Razorpay docs: payment_id|subscription_id. Some checkout
+  // flows (eMandate auth) sign subscription_id|payment_id.
+  // Both are HMACs with our secret, so accepting either is safe;
+  // verify route also fetches subscription+payment from Razorpay.
+  return (
+    safeEqualHex(hmacSha256Hex(secret, `${paymentId}|${subscriptionId}`), signature) ||
+    safeEqualHex(hmacSha256Hex(secret, `${subscriptionId}|${paymentId}`), signature)
   );
 }
 

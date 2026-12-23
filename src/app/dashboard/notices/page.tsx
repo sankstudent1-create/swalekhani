@@ -28,6 +28,7 @@ import {
 import { qrSvg } from '@/lib/qr';
 import NoticeSheet from '@/components/notices/NoticeSheet';
 import styles from '../dashboard.module.css';
+import { Mascot } from '../mascot';
 import {
   IconMegaphone, IconNewspaper, IconSearch, IconTrash, IconPencil,
   IconGlobe, IconCheck, IconX, IconSparkles, IconPrinter, IconLayers,
@@ -1182,9 +1183,7 @@ export default function NoticesPage() {
             <div className={styles.card} aria-busy="true">Loading…</div>
           ) : visible.length === 0 ? (
             <div className={`${styles.card} ${styles.emptyState}`}>
-              <div className={`${styles.iconBadge} ${styles.iconOrange}`}>
-                {(() => { const Icon = TYPE_ICONS[tab]; return <Icon size={24} />; })()}
-              </div>
+              <Mascot pose="notice" height={130} />
               <h3 style={{ margin: '0 0 6px' }}>
                 No {typeMeta(tab).plural.toLowerCase()} yet
               </h3>

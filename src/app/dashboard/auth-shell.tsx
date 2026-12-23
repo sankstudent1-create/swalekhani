@@ -5,6 +5,7 @@
 import Link from 'next/link';
 import styles from './dashboard.module.css';
 import { CdLogo } from './logo';
+import { Mascot } from './mascot';
 import { IconPaperPlane, IconDatabase, IconCake, IconSend } from './icons';
 
 export function AuthShell({
@@ -30,6 +31,12 @@ export function AuthShell({
           <h1>{title}</h1>
           <div className={styles.kicker}>{kicker}</div>
           <p>{artText}</p>
+          <div style={{ margin: '18px 0 4px', maxWidth: 380 }}>
+            <Mascot pose="duo" height={190} />
+            <p style={{ margin: '6px 0 0', fontSize: 13, fontWeight: 650, opacity: 0.92 }}>
+              Gajju, your Creative Director · Lekhu, your letter assistant
+            </p>
+          </div>
           <div className={styles.showcase}>
             <div className={styles.showChips}>
               <span><IconPaperPlane size={13} /> Bulk campaigns</span>

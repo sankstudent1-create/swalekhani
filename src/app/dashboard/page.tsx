@@ -16,6 +16,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import { BrandLogo } from './logo';
+import { Mascot } from './mascot';
 import { humanError, useMessageToasts } from './ui';
 import { collectBirthdays } from '@/lib/dashboard/birthdays';
 import { statusPill } from './format';
@@ -257,6 +258,9 @@ export default function DashboardHomePage() {
                 : ' · Write once. Reach everyone.'}
           </p>
         </div>
+        <div aria-hidden="true" style={{ flexShrink: 0 }}>
+          <Mascot pose="waving" height={92} alt="" />
+        </div>
         <Link href="/dashboard/campaigns" className={styles.btn} style={{ borderRadius: 999 }}>
           <IconPaperPlane size={16} /> New Campaign
         </Link>
@@ -267,7 +271,7 @@ export default function DashboardHomePage() {
 
       {loadError && !loaded ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
-          <BrandLogo size={72} />
+          <Mascot pose="thinking" height={110} />
           <p style={{ margin: '12px 0 6px', fontWeight: 650 }}>Dashboard could not load</p>
           <p className={styles.muted} style={{ margin: '0 0 16px' }}>{loadError}</p>
           <button className={styles.btn} onClick={load}>

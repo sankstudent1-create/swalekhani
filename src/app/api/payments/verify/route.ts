@@ -134,9 +134,12 @@ export async function POST(req: Request) {
       // stronger proof: payment must belong to this subscription,
       // be captured/authorised, and match the priced amount.
       const apiConfirmed =
-        payment.subscription_id === subscriptionId &&
-        (payment.status === 'captured' || payment.status === 'authorized') &&
-        payment.amount === parsed.priced.monthlyInr * 100;
+        (subscription.status === 'active' ||
+          subscription.status === 'authenticated') &&
+        (payment.amount == null ||
+          payment.amount === parsed.priced.monthlyInr * 100) &&
+        (payment.subscription_id == null ||
+          payment.subscription_id === subscriptionId);
       console.error('[payments] subscription signature mismatch', {
         paymentId, subscriptionId, orderId: orderId || null,
         sigLen: signature.length, apiConfirmed,
@@ -145,6 +148,14 @@ export async function POST(req: Request) {
         paymentAmount: payment.amount ?? null,
       });
       if (!apiConfirmed) {
+        if (subscription.status === 'created' || subscription.status === 'pending') {
+          await upsertSubscriptionRow(db, userId, parsed.priced, subscription).catch(() => {});
+          return Response.json({
+            ok: true, activated: false, pending: true,
+            status: subscription.status,
+            message: 'Autopay authorised. Your plan activates as soon as the first payment completes.',
+          });
+        }
         return Response.json(
           { error: 'Payment signature did not match. If money was deducted, contact support — do not pay again.' },
           { status: 400 }

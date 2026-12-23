@@ -44,6 +44,14 @@ const nextConfig: NextConfig = {
           { key: 'Content-Security-Policy-Report-Only', value: CSP_REPORT_ONLY },
         ],
       },
+      // App/auth screens must never be indexed (robots.txt disallow
+      // alone does not stop URL-only indexing from external links).
+      ...['/dashboard/:path*', '/super-admin/:path*', '/admin/:path*', '/settings', '/offline', '/unsubscribe'].map(
+        (source) => ({
+          source,
+          headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+        })
+      ),
     ];
   },
   async redirects() {

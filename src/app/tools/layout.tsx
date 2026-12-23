@@ -2,8 +2,8 @@ import type { Metadata } from "next";
 import AdSlot from "@/components/AdSlot";
 
 export const metadata: Metadata = {
- title: "Professional Letterpad Templates & Format Library",
- description: "Browse corporate, startup, legal, healthcare, and personal letterhead templates. Draft instantly with Groq AI and export print-ready PDFs.",
+ title: "Free Letterpad Generator — Create Letterheads in 25 Languages",
+ description: "Free online letterpad and letterhead generator in 25 languages. Add logo, address and signature, draft with AI, and export print-ready A4 PDFs.",
  keywords: [
  "letterpad templates",
  "corporate letterhead format library",
@@ -12,19 +12,19 @@ export const metadata: Metadata = {
  "corporate letterhead maker"
  ],
  alternates: {
- canonical: "/templates",
+ canonical: "/tools/letterpad-generator",
  },
  openGraph: {
- title: "Professional Letterpad Templates & Format Library",
- description: "Browse and customize corporate, academic, and business letterpads with AI drafting.",
- url: "https://swalekhani.swinfosystems.tech/templates",
+ title: "Free Letterpad Generator | Swalekhani",
+ description: "Create professional letterheads in 25 languages, draft with AI, export print-ready A4 PDFs.",
+ url: "https://swalekhani.swinfosystems.tech/tools/letterpad-generator",
  images: ["/icon-512.png"],
  type: "website",
  },
  twitter: {
  card: "summary_large_image",
- title: "Professional Letterpad Templates Library",
- description: "Corporate and business letterhead templates.",
+ title: "Free Letterpad Generator | Swalekhani",
+ description: "Create professional letterheads in 25 languages and export print-ready A4 PDFs.",
  images: ["/icon-512.png"],
  },
 };

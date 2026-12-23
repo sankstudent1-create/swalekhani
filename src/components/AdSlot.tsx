@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { usePathname } from "next/navigation";
 
 type AdSlotProps = {
  slotKey: string;
@@ -16,6 +17,10 @@ declare global {
 
 export default function AdSlot({ slotKey, label, variant = "banner" }: AdSlotProps) {
  const adRef = useRef<HTMLModElement | null>(null);
+ const pathname = usePathname() || "/";
+ // Never show ads on app/auth/policy screens (AdSense policy +
+ // thin-content risk): dashboard, admin, settings, legal pages.
+ const noAds = /^\/(dashboard|super-admin|admin|settings|offline|unsubscribe|privacy|terms|cookies|disclaimer|refund)(\/|$)/.test(pathname);
  const adsEnabled = process.env.NEXT_PUBLIC_ADS_ENABLED === "true";
  const client = process.env.NEXT_PUBLIC_ADSENSE_CLIENT;
  const slotMap: Record<string, string | undefined> = {
@@ -24,7 +29,7 @@ export default function AdSlot({ slotKey, label, variant = "banner" }: AdSlotPro
  "tools-top": process.env.NEXT_PUBLIC_AD_SLOT_TOOLS_TOP,
  "tools-bottom": process.env.NEXT_PUBLIC_AD_SLOT_TOOLS_BOTTOM,
  };
- const slot = slotMap[slotKey];
+ const slot = slotMap[slotKey] || process.env.NEXT_PUBLIC_AD_SLOT_CONTENT || process.env.NEXT_PUBLIC_AD_SLOT_GLOBAL_TOP;
 
  useEffect(() => {
  if (!adsEnabled) return;
@@ -38,7 +43,7 @@ export default function AdSlot({ slotKey, label, variant = "banner" }: AdSlotPro
  }
  }, [adsEnabled, client, slot]);
 
- if (!adsEnabled) return null;
+ if (!adsEnabled || noAds) return null;
  if (!slot) return null;
 
  const minHeight = variant === "banner" ? "min-h-[110px]" : "min-h-[260px]";

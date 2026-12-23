@@ -4,6 +4,7 @@
  *  guide telling how to do each and every thing). */
 import Link from 'next/link';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import {
   IconPaperPlane, IconDatabase, IconMail, IconKey, IconUsers, IconChart,
   IconCake, IconUser, IconCrown, IconLifeBuoy, IconMagicPen, IconSend, IconChat, IconArrowRight,
@@ -190,11 +191,16 @@ const SECTIONS: {
 export default function HelpPage() {
   return (
     <>
-      <h1 className={styles.h1}>Help — how to do everything</h1>
-      <p className={styles.sub}>
-        Write once. Reach everyone. Step-by-step guide for every feature of your Creative
-        Director dashboard.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Help — how to do everything</h1>
+        <p className={styles.sub}>
+          Write once. Reach everyone. Step-by-step guide for every feature of your Creative
+          Director dashboard.
+        </p>
+        </div>
+        <SectionScene scene="help" />
+      </div>
 
       <div className={styles.card} style={{ marginBottom: 18 }}>
         <strong style={{ fontFamily: 'var(--font-outfit), sans-serif' }}>Jump to:</strong>

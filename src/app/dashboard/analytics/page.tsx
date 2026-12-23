@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import {
   IconChart, IconPrinter, IconSend, IconPaperPlane, IconUsers,
   IconDatabase, IconLayers, IconCheck, IconAlert, IconSparkles,
@@ -265,8 +266,13 @@ export default function AnalyticsPage() {
 
   return (
     <>
-      <h1 className={styles.h1}>Analytics</h1>
-      <p className={styles.sub}>Your Creative Director usage at a glance — real numbers from your own account.</p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Analytics</h1>
+        <p className={styles.sub}>Your Creative Director usage at a glance — real numbers from your own account.</p>
+        </div>
+        <SectionScene scene="analytics" />
+      </div>
 
       <div className={styles.statRow}>
         {statCards.map((c) => (

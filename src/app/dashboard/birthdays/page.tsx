@@ -31,6 +31,7 @@ import {
 } from '@/lib/dashboard/birthdays';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import { useMessageToasts, humanError, toast } from '../ui';
 import { fmtDateTime } from '../format';
 import { BrandLogo } from '../logo';
@@ -489,11 +490,16 @@ function BirthdaysInner() {
 
   return (
     <>
-      <h1 className={styles.h1}>Birthdays</h1>
-      <p className={styles.sub}>
-        Real birthdays from date-of-birth columns in your databases (India time). Pick a
-        period, select people, then email, print or WhatsApp their birthday letters.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Birthdays</h1>
+        <p className={styles.sub}>
+          Real birthdays from date-of-birth columns in your databases (India time). Pick a
+          period, select people, then email, print or WhatsApp their birthday letters.
+        </p>
+        </div>
+        <SectionScene scene="birthdays" />
+      </div>
       {error && <div className={styles.error}>{error}</div>}
       {notice && (
         <div className={styles.notice}>

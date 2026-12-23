@@ -29,6 +29,7 @@ import {
   type PeopleDatabase,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import { csvCell } from '@/lib/security/csv';
 import {
   IconUpload, IconSparkles, IconEye, IconPaperPlane, IconTrash, IconSearch,
@@ -756,12 +757,17 @@ export default function DatabasesPage() {
 
   return (
     <>
-      <h1 className={styles.h1}>Manage Databases</h1>
-      <p className={styles.sub}>
-        Import your people — customers, members, students — from CSV, Excel, SQL or a Google
-        Sheet, create a database manually, and edit everything like a spreadsheet. First row
-        should be column names like <code>name, phone, email, village, amount</code>.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Manage Databases</h1>
+        <p className={styles.sub}>
+          Import your people — customers, members, students — from CSV, Excel, SQL or a Google
+          Sheet, create a database manually, and edit everything like a spreadsheet. First row
+          should be column names like <code>name, phone, email, village, amount</code>.
+        </p>
+        </div>
+        <SectionScene scene="databases" />
+      </div>
       {error && <div className={styles.error}>{error}</div>}
       {notice && (
         <div className={styles.notice}>

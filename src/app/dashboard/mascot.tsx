@@ -72,3 +72,38 @@ export function Mascot({
     />
   );
 }
+
+/** Section scene: Gajju + Lekhu acting out a dashboard section
+ *  (support desk, help question mark, databases, analytics,
+ *  birthdays, plan, credentials, people). */
+export function SectionScene({
+  scene,
+  height = 138,
+}: {
+  scene:
+    | 'support'
+    | 'help'
+    | 'databases'
+    | 'analytics'
+    | 'birthdays'
+    | 'plan'
+    | 'credentials'
+    | 'people';
+  height?: number;
+}) {
+  return (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={`/mascots/section-${scene}.webp`}
+      alt={`Gajju and Lekhu — ${scene}`}
+      style={{
+        height,
+        width: 'auto',
+        maxWidth: '100%',
+        objectFit: 'contain',
+        display: 'block',
+        filter: 'drop-shadow(0 10px 18px rgba(120,53,15,.16))',
+      }}
+    />
+  );
+}

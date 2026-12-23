@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { dashboardApi, detectSmtp, type SmtpCredential } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import { IconKey, IconSend, IconTrash, IconCheck, IconPlus } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDateTime, statusPill } from '../format';
@@ -205,12 +206,17 @@ export default function CredentialsPage() {
 
   return (
     <>
-      <h1 className={styles.h1}>Manage Credentials</h1>
-      <p className={styles.sub}>
-        Connect your own email (SMTP) so campaigns can be emailed directly. Settings
-        auto-detect from your email address. Your password is encrypted on the server
-        and never shown again — not even to you.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Manage Credentials</h1>
+        <p className={styles.sub}>
+          Connect your own email (SMTP) so campaigns can be emailed directly. Settings
+          auto-detect from your email address. Your password is encrypted on the server
+          and never shown again — not even to you.
+        </p>
+        </div>
+        <SectionScene scene="credentials" />
+      </div>
       {error && <div className={styles.error}>{error}</div>}
       {notice && (
         <div className={styles.notice}>

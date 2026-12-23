@@ -13,6 +13,7 @@ import {
   type DbRow,
 } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import {
   IconSearch, IconPaperPlane, IconPlus, IconPencil, IconTrash,
   IconSmartphone, IconMail, IconChat,
@@ -207,11 +208,16 @@ export default function PeoplePage() {
 
   return (
     <>
-      <h1 className={styles.h1}>Relationship Manager</h1>
-      <p className={styles.sub}>
-        Every person from all your databases in one place — {totalPeople.toLocaleString('en-IN')} people.
-        Search, open a record, keep notes, see letter history.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Relationship Manager</h1>
+        <p className={styles.sub}>
+          Every person from all your databases in one place — {totalPeople.toLocaleString('en-IN')} people.
+          Search, open a record, keep notes, see letter history.
+        </p>
+        </div>
+        <SectionScene scene="people" />
+      </div>
       {error && <div className={styles.error}>{error}</div>}
 
       <div className={styles.searchRow} style={{ marginBottom: 16 }}>

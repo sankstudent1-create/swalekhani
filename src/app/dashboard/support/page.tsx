@@ -6,6 +6,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import {
   IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat, IconX,
   IconUpload, IconDownload,
@@ -548,11 +549,16 @@ export default function SupportPage() {
 
   return (
     <>
-      <h1 className={styles.h1}>Data Support</h1>
-      <p className={styles.sub}>
-        Help with importing data, SMTP, campaigns and plans — answers below, or raise a ticket
-        and the SWInfoSystems team replies here.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>Data Support</h1>
+        <p className={styles.sub}>
+          Help with importing data, SMTP, campaigns and plans — answers below, or raise a ticket
+          and the SWInfoSystems team replies here.
+        </p>
+        </div>
+        <SectionScene scene="support" />
+      </div>
       {error && <div className={styles.error}>{error}</div>}
       {notice && (
         <div className={styles.notice}>

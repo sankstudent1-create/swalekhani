@@ -21,6 +21,7 @@ import {
 } from '@/lib/dashboard/client';
 import { parsePlanRequest, planUpgradeCategory, PLAN_RANK } from '@/lib/dashboard/plan-request';
 import styles from '../dashboard.module.css';
+import { SectionScene } from '../mascot';
 import { IconCrown, IconCheck, IconClock } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 import { fmtDate } from '../format';
@@ -313,14 +314,19 @@ export default function PlanPage() {
 
   return (
     <>
-      <h1 className={styles.h1}>User Plan</h1>
-      <p className={styles.sub}>
-        You are on the <strong>{current.name}</strong> plan
-        {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Printed
-        letters use credits — 1 credit per letter. Request an upgrade, a letter pack or a custom
-        plan below; the SWInfoSystems team confirms payment first, then approves. Nothing is
-        charged automatically, and your data is never deleted if you are over a limit.
-      </p>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
+        <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
+        <h1 className={styles.h1}>User Plan</h1>
+        <p className={styles.sub}>
+          You are on the <strong>{current.name}</strong> plan
+          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Printed
+          letters use credits — 1 credit per letter. Request an upgrade, a letter pack or a custom
+          plan below; the SWInfoSystems team confirms payment first, then approves. Nothing is
+          charged automatically, and your data is never deleted if you are over a limit.
+        </p>
+        </div>
+        <SectionScene scene="plan" />
+      </div>
       {loadError && (
         <div className={styles.error}>
           {loadError}{' '}

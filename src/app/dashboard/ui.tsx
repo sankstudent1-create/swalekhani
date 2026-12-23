@@ -5,7 +5,7 @@
  *  actions, and human error text instead of raw database messages. */
 import { useEffect, useRef, useState } from 'react';
 import styles from './dashboard.module.css';
-import { IconCheck, IconAlert } from './icons';
+import { Mascot } from './mascot';
 
 type ToastItem = { id: number; text: string; error?: boolean };
 let pushToast: ((t: Omit<ToastItem, 'id'>) => void) | null = null;
@@ -45,7 +45,7 @@ export function ToastHost() {
         <div key={t.id} className={`${styles.toast} ${t.error ? styles.toastError : ''}`}
           role={t.error ? 'alert' : undefined}
           onClick={() => setItems((prev) => prev.filter((x) => x.id !== t.id))}>
-          {t.error ? <IconAlert size={17} /> : <IconCheck size={17} />}
+          {t.error ? <Mascot pose="thinking" height={36} alt="" /> : <Mascot pose="success" height={36} alt="" />}
           <span>{t.text}</span>
         </div>
       ))}

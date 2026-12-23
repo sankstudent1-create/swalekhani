@@ -9,6 +9,7 @@ import { getDashboardClient, type LetterTemplate } from '@/lib/dashboard/client'
 import styles from '../dashboard.module.css';
 import { IconPaperPlane, IconTrash, IconSearch, IconLayers, IconPencil, IconRefresh } from '../icons';
 import { BrandLogo } from '../logo';
+import { Mascot } from '../mascot';
 import { fmtDate, relTime } from '../format';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
 
@@ -308,7 +309,7 @@ export default function TemplatesPage() {
           ))}
           {shown.length === 0 && templates.length === 0 && (
             <div className={`${styles.card} ${styles.emptyState}`}>
-              <BrandLogo size={84} />
+              <Mascot pose="writing" height={130} />
               <p style={{ margin: '12px 0 16px' }}>
                 No templates yet. Write a letter in Create Campaign, then “Save this letter as
                 template” — it will appear here for reuse.

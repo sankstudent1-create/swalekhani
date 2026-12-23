@@ -3076,9 +3076,13 @@ export default function SuperAdminPage() {
                     {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
                     <span style={{ color: ORANGE, fontWeight: 750 }}>{stats.openTickets.length} approvals waiting</span>
                   </p>
-                  <button className="sa-btn sa-btn-primary" onClick={() => setSection('approvals')}>
-                    Review approvals {I.chevron}
-                  </button>
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/mascots/gajju-01-waving.webp" alt="Gajju, your Creative Director" style={{ height: 74, width: 'auto', objectFit: 'contain' }} />
+                    <button className="sa-btn sa-btn-primary" onClick={() => setSection('approvals')}>
+                      Review approvals {I.chevron}
+                    </button>
+                  </span>
                 </div>
 
                 {criticalAlerts.length > 0 ? (

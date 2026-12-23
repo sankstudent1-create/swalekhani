@@ -36,6 +36,7 @@ import {
 } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 import { BrandLogo } from '../logo';
+import { Mascot } from '../mascot';
 import { fmtDate, fmtDateTime, statusPill } from '../format';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
@@ -1255,7 +1256,7 @@ function CampaignBuilder() {
             </div>
             {filtered.length === 0 ? (
               <div className={styles.emptyState} style={{ padding: '14px 10px' }}>
-                <BrandLogo size={64} />
+                <Mascot pose="writing" height={110} />
                 <p style={{ margin: '8px 0 0' }}>No campaign matches your search/filter.</p>
               </div>
             ) : (
@@ -2488,6 +2489,7 @@ function CampaignBuilder() {
                 )}
                 {emailJob.phase === 'done' && (
                   <>
+                    <Mascot pose={emailJob.failed ? 'thinking' : 'delivering'} height={120} />
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0 14px' }}>
                       <span className={`${styles.pill} ${styles.pillSuccess}`}>{emailJob.sent} sent</span>
                       <span className={`${styles.pill} ${emailJob.failed ? styles.pillDanger : styles.pillNeutral}`}>

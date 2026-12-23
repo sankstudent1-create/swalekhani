@@ -258,7 +258,18 @@ export default function HomePage() {
                   {t.home.ctaBrowseTemplates}
                 </Link>
               </div>
-              <div className="flex flex-wrap gap-x-6 gap-y-2">
+              <div className="mt-8 flex items-center gap-4">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src="/mascots/gajju-lekhu-duo.webp"
+                  alt="Gajju the Creative Director elephant with Lekhu the envelope assistant"
+                  className="h-28 sm:h-36 w-auto object-contain drop-shadow-[0_12px_20px_rgba(120,53,15,0.18)]"
+                />
+                <p className="text-sm font-semibold text-slate-600 dark:text-white/60 max-w-[220px]">
+                  Meet Gajju, your Creative Director, and Lekhu, your letter assistant.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6">
                 {t.home.heroTrust.split('·').map((s) => s.trim()).map((t) => (
                   <span key={t} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 dark:text-white/50">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />

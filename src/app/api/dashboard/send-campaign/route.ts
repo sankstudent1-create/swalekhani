@@ -6,12 +6,14 @@ import {
   makeTransporter,
   letterHtml,
   apiError,
-  planForUser,
+  limitsForUser,
+  lettersUsedThisMonth,
   serviceClient,
   type SmtpRow,
   type LetterProfile,
 } from '@/lib/dashboard/server';
 import { letterPdfBuffer } from '@/lib/dashboard/email-pdf';
+import { isUnlimited } from '@/lib/dashboard/client';
 import { assertSmtpHost, validateProfileImageUrl } from '@/lib/security/ssrf';
 
 export const maxDuration = 300;
@@ -66,26 +68,54 @@ export async function POST(req: Request) {
         }
       : null;
 
-    // Plan limit, enforced server-side: this month's sent emails
-    // plus this chunk must fit the plan's emailsPerMonth.
-    const plan = await planForUser(supabase, userId);
+    // Plan limits, enforced server-side against the workspace
+    // owner's effective plan (plan + custom_* + add-ons):
+    // 1) email cap — this month's sent emails + this chunk must fit
+    //    emailsPerMonth (Free = 0: email locked);
+    // 2) letter limit — emailed letters count toward the monthly
+    //    letter allowance (print + PDF + email), top-up pack
+    //    credits extend it, unlimited/postpaid never block.
+    const { ownerId, profile: accountProfile, limits } = await limitsForUser(supabase, userId);
+    const plan = limits.plan;
+    if (!limits.emailWhatsapp || limits.emailsPerMonth <= 0) {
+      throw new Error(
+        `Email sending is locked on the ${plan.name} plan. Upgrade to Pro (₹499/month, 2,000 emails/month) to unlock email and WhatsApp. Nothing was sent.`
+      );
+    }
     const monthStart = new Date();
     monthStart.setUTCDate(1);
     monthStart.setUTCHours(0, 0, 0, 0);
     const { count: sentThisMonth, error: countErr } = await supabase
       .from('cd_email_sends')
       .select('id', { count: 'exact', head: true })
-      .eq('user_id', userId)
+      .eq('user_id', ownerId)
       .eq('status', 'sent')
       .gte('created_at', monthStart.toISOString());
     if (countErr) throw countErr;
-    const remaining = plan.emailsPerMonth - (sentThisMonth ?? 0);
+    const remaining = limits.emailsPerMonth - (sentThisMonth ?? 0);
     if (letters.length > remaining) {
       throw new Error(
         remaining <= 0
-          ? `Your ${plan.name} plan allows ${plan.emailsPerMonth.toLocaleString('en-IN')} emails a month and you have used them all. Upgrade your plan or wait for next month.`
+          ? `Your ${plan.name} plan allows ${limits.emailsPerMonth.toLocaleString('en-IN')} emails a month and you have used them all. Upgrade your plan or wait for next month. Nothing was sent.`
           : `Your ${plan.name} plan has ${remaining.toLocaleString('en-IN')} email(s) left this month, but this send has ${letters.length}. Apply a filter to send to ${remaining} or fewer, or upgrade your plan.`
       );
+    }
+    if (
+      !isUnlimited(limits.lettersPerMonth) &&
+      limits.billingType !== 'postpaid' &&
+      limits.billingType !== 'contract'
+    ) {
+      const topUp = Math.max(0, Number(accountProfile?.letter_credits) || 0);
+      const cap = limits.lettersPerMonth + topUp;
+      const used = await lettersUsedThisMonth(supabase, ownerId);
+      if (used + letters.length > cap) {
+        const left = Math.max(0, cap - used);
+        throw new Error(
+          left <= 0
+            ? `Your ${plan.name} plan allows ${limits.lettersPerMonth.toLocaleString('en-IN')} letters a month and you have used them all. Add the ₹199 letter pack (500 letters), upgrade your plan, or wait for next month. Nothing was sent and your data is safe.`
+            : `Your ${plan.name} plan has ${left.toLocaleString('en-IN')} letter(s) left this month, but this send has ${letters.length}. Apply a filter to send to ${left.toLocaleString('en-IN')} or fewer, add the ₹199 letter pack (500 letters), or upgrade your plan.`
+        );
+      }
     }
 
     // Credential (incl. encrypted password) is fetched with the
@@ -152,7 +182,7 @@ export async function POST(req: Request) {
         });
         sent++;
         logRows.push({
-          user_id: userId,
+          user_id: ownerId,
           campaign_id: b.campaignId || null,
           recipient_email: letter.email.trim(),
           recipient_name: letter.name || '',
@@ -170,7 +200,7 @@ export async function POST(req: Request) {
             : 'The mail server refused this email.';
         failures.push({ email: letter.email, error: friendly });
         logRows.push({
-          user_id: userId,
+          user_id: ownerId,
           campaign_id: b.campaignId || null,
           recipient_email: letter.email.trim(),
           recipient_name: letter.name || '',

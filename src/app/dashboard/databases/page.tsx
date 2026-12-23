@@ -15,6 +15,8 @@ import Link from 'next/link';
 import {
   CD_PLANS,
   dashboardApi,
+  effectiveLimits,
+  type CdProfile,
   getDashboardClient,
   isMissingColumnError,
   logUsage,
@@ -96,7 +98,9 @@ export default function DatabasesPage() {
   const [showSql, setShowSql] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState('');
   const [search, setSearch] = useState('');
-  const [planId, setPlanId] = useState('free');
+  const [limits, setLimits] = useState(() => effectiveLimits(null));
+  // Workspace-wide totals (before department filtering) for limits.
+  const [totals, setTotals] = useState({ databases: 0, people: 0 });
 
   // Manual create
   const [showManual, setShowManual] = useState(false);
@@ -129,8 +133,14 @@ export default function DatabasesPage() {
   const [confirmRequest, setConfirmRequest] = useState<ConfirmRequest | null>(null);
   const [dupBusy, setDupBusy] = useState('');
 
-  const plan = CD_PLANS.find((p) => p.id === planId) ?? CD_PLANS[0];
-  const totalPeople = databases.reduce((n, d) => n + (d.row_count || 0), 0);
+  // Effective plan: standard plan merged with custom_* overrides.
+  const plan = {
+    ...limits.plan,
+    databases: limits.databases,
+    people: limits.people,
+    peoplePerDb: limits.peoplePerDb,
+  };
+  const totalPeople = totals.people;
 
   async function load(): Promise<{ list: DbRow2[]; planObj: (typeof CD_PLANS)[number] } | null> {
     const supabase = getDashboardClient();
@@ -146,21 +156,31 @@ export default function DatabasesPage() {
       setError(humanError(err, 'Could not load. Please try again.'));
       return null;
     }
-    const list = ((data as DbRow2[]) ?? []).filter((d) =>
+    const all = (data as DbRow2[]) ?? [];
+    const list = all.filter((d) =>
       deptAllowed(ws, (d as { department?: string }).department)
     );
     setDatabases(list);
-    let planObj = CD_PLANS[0];
+    setTotals({
+      databases: all.length,
+      people: all.reduce((n, d) => n + (d.row_count || 0), 0),
+    });
+    let planObj = { ...CD_PLANS[0] };
     if (ownerId) {
+      // select('*'): custom_*/add-on columns may not exist yet.
       const { data: profile } = await supabase
         .from('cd_profiles')
-        .select('plan')
+        .select('*')
         .eq('id', ownerId)
         .maybeSingle();
-      if (profile?.plan) {
-        setPlanId(profile.plan as string);
-        planObj = CD_PLANS.find((p) => p.id === profile.plan) ?? CD_PLANS[0];
-      }
+      const eff = effectiveLimits(profile as Partial<CdProfile> | null);
+      setLimits(eff);
+      planObj = {
+        ...eff.plan,
+        databases: eff.databases,
+        people: eff.people,
+        peoplePerDb: eff.peoplePerDb,
+      };
     }
     return { list, planObj };
   }
@@ -217,12 +237,47 @@ export default function DatabasesPage() {
     throw new Error('Could not save this database.');
   }
 
-  function checkDatabaseLimit(additionalPeople = 0): string | null {
-    if (databases.length >= plan.databases)
-      return `Your ${plan.name} plan allows ${plan.databases} databases and you already have ${databases.length}. Delete one or upgrade your plan to add more.`;
-    if (totalPeople + additionalPeople > plan.people)
-      return `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total (you have ${totalPeople.toLocaleString('en-IN')}). This would go over the limit — upgrade your plan or import fewer people.`;
+  function checkDatabaseLimit(
+    additionalPeople = 0,
+    counts: { databases: number; people: number } = totals,
+    eff = limits
+  ): string | null {
+    if (counts.databases >= eff.databases)
+      return `Your ${eff.plan.name} plan allows ${eff.databases} database${eff.databases === 1 ? '' : 's'} and you already have ${counts.databases}. Delete one or upgrade your plan to add more. Existing databases stay fully usable.`;
+    if (additionalPeople > eff.peoplePerDb)
+      return `Your ${eff.plan.name} plan allows ${eff.peoplePerDb.toLocaleString('en-IN')} people in one database, but this has ${additionalPeople.toLocaleString('en-IN')}. Split it into smaller databases or upgrade your plan.`;
+    if (counts.people + additionalPeople > eff.people)
+      return `Your ${eff.plan.name} plan allows ${eff.people.toLocaleString('en-IN')} people in total (you have ${counts.people.toLocaleString('en-IN')}). This would go over the limit — upgrade your plan or import fewer people.`;
     return null;
+  }
+
+  /** Fresh limit check right before creating a database (state may
+   *  be stale). This page writes straight to Supabase (RLS); the
+   *  sheet-import API enforces the same limits server-side for
+   *  sheet imports. A failed check never blocks work. */
+  async function freshDatabaseLimit(additionalPeople = 0): Promise<string | null> {
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return checkDatabaseLimit(additionalPeople);
+      const ownerId = (await resolveWorkspace())?.ownerId ?? auth.user.id;
+      const [profileRes, dbsRes] = await Promise.all([
+        supabase.from('cd_profiles').select('*').eq('id', ownerId).maybeSingle(),
+        supabase.from('cd_databases').select('row_count').eq('user_id', ownerId),
+      ]);
+      if (profileRes.error || dbsRes.error) return checkDatabaseLimit(additionalPeople);
+      const eff = effectiveLimits(profileRes.data as Partial<CdProfile> | null);
+      setLimits(eff);
+      const rows = (dbsRes.data as { row_count: number }[]) ?? [];
+      const counts = {
+        databases: rows.length,
+        people: rows.reduce((n, d) => n + (d.row_count || 0), 0),
+      };
+      setTotals(counts);
+      return checkDatabaseLimit(additionalPeople, counts, eff);
+    } catch {
+      return checkDatabaseLimit(additionalPeople);
+    }
   }
 
   function openEditor(db: DbRow2) {
@@ -256,7 +311,7 @@ export default function DatabasesPage() {
     const { columns, rows } = tableToDatabase(header, data);
     if (!columns.length || !rows.length)
       throw new Error('No data rows found. The first row must be column names like name, phone, email.');
-    const limitError = checkDatabaseLimit(rows.length);
+    const limitError = await freshDatabaseLimit(rows.length);
     if (limitError) throw new Error(limitError);
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
@@ -364,7 +419,7 @@ export default function DatabasesPage() {
 
   async function duplicateDatabase(db: DbRow2) {
     const rows = db.rows ?? [];
-    const limitError = checkDatabaseLimit(rows.length);
+    const limitError = await freshDatabaseLimit(rows.length);
     if (limitError) {
       toast(limitError, true);
       setError(limitError);
@@ -461,7 +516,7 @@ export default function DatabasesPage() {
       const cols = manualCols.filter((c) => c.label.trim());
       if (!manualName.trim()) throw new Error('Give the database a name.');
       if (!cols.length) throw new Error('Add at least one column.');
-      const limitError = checkDatabaseLimit(0);
+      const limitError = await freshDatabaseLimit(0);
       if (limitError) throw new Error(limitError);
       const used = new Set<string>();
       const columns: DbColumn[] = cols.map((c) => ({
@@ -542,6 +597,10 @@ export default function DatabasesPage() {
     );
     const { columns, rows } = tableToDatabase(res.header, res.rows);
     if (!rows.length) throw new Error('The sheet now has no data rows. Nothing was changed.');
+    if (rows.length > planObj.peoplePerDb)
+      throw new Error(
+        `Re-sync would put ${rows.length.toLocaleString('en-IN')} people in one database, over your ${planObj.name} plan limit of ${planObj.peoplePerDb.toLocaleString('en-IN')} per database. Nothing was changed.`
+      );
     const others = totalPeopleNow - (db.row_count || 0);
     if (others + rows.length > planObj.people)
       throw new Error(
@@ -709,6 +768,10 @@ export default function DatabasesPage() {
         (l, i) => labels.findIndex((x) => x.toLowerCase() === l.toLowerCase()) !== i
       );
       if (dup) throw new Error(`Two columns are both named “${dup}”. Rename one of them.`);
+      if (draft.rows.length > plan.peoplePerDb)
+        throw new Error(
+          `Your ${plan.name} plan allows ${plan.peoplePerDb.toLocaleString('en-IN')} people in one database. Remove some rows or upgrade your plan.`
+        );
       const others = totalPeople - (databases.find((d) => d.id === draft.id)?.row_count || 0);
       if (others + draft.rows.length > plan.people)
         throw new Error(
@@ -783,13 +846,13 @@ export default function DatabasesPage() {
         <div style={{ flex: '1 1 220px' }}>
           <strong>{plan.name} plan</strong>
           <div className={styles.muted} style={{ fontSize: 12.5 }}>
-            {databases.length} of {plan.databases} databases ·{' '}
+            {totals.databases} of {plan.databases} databases ·{' '}
             {totalPeople.toLocaleString('en-IN')} of {plan.people.toLocaleString('en-IN')} people
           </div>
           <div className={styles.usageTrack} style={{ marginTop: 8 }}>
             <div
-              className={`${styles.usageFill} ${databases.length >= plan.databases ? styles.usageFillHot : ''}`}
-              style={{ width: `${Math.min(100, (databases.length / plan.databases) * 100)}%` }}
+              className={`${styles.usageFill} ${totals.databases >= plan.databases ? styles.usageFillHot : ''}`}
+              style={{ width: `${Math.min(100, (totals.databases / plan.databases) * 100)}%` }}
             />
           </div>
         </div>

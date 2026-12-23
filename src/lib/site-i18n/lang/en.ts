@@ -92,7 +92,7 @@ export const EN: SiteStrings = {
   },
   faq: {
     q1: "Is Swalekhani really free?",
-    a1: "The letterpad generator is free with no account. The Creative Director dashboard also has a Free plan (1 database, 50 people, 25 letters); Pro is ₹499/month and Business ₹1,499/month for bulk printed letters, more databases and team access.",
+    a1: "The letterpad generator is free with no account. The Creative Director dashboard also has a Free plan (1 branch, 1 user, 25 letters/month; email and WhatsApp locked). Every paid plan includes all features: Pro ₹499/month (1 branch, 3 users, 5,000 letters and 2,000 emails a month), Business ₹999/month (5 branches, 15 users, unlimited print/PDF letters, 20,000 emails) and Multi-Branch ₹1,999/month (10 branches, 30 users, unlimited letters, 50,000 emails). Extra branch ₹199/month, extra user ₹49/month.",
     q2: "Will my letters and personal details stay private?",
     a2: "Drafts are stored only in your browser. If you use Ask AI, the text you submit is sent to our AI provider (Groq) only to generate your draft — see our Privacy Policy for details.",
     q3: "Which languages does Swalekhani support?",

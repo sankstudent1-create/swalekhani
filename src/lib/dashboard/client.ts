@@ -40,6 +40,11 @@ export interface CdProfile {
   plan_expires_at?: string | null;
   payment_due_date?: string | null;
   plan_note?: string | null;
+  // Add-ons (columns added by a later migration — optional/tolerant,
+  // select('*') reads simply omit them before it runs)
+  extra_branches?: number | null; // paid extra branch/sender profiles
+  extra_users?: number | null; // paid extra user seats
+  custom_emails_per_month?: number | null;
   // Phase 8 birthday auto-send (migration may not be run yet)
   birthday_auto_send?: boolean | null;
   birthday_profile_id?: string | null;
@@ -521,11 +526,41 @@ export async function dashboardApi<T>(path: string, init?: RequestInit): Promise
   return json;
 }
 
-/** User plans (Phase 4 letter-credit model, 2026-12-20).
- *  Printed letters are the product: 1 credit = 1 letter generated
- *  for print/PDF per recipient. Email + WhatsApp are Pro features
- *  (locked on Free). Existing users over a new limit keep their
- *  data — only creating new databases/people/letters is blocked. */
+/** User plans (pricing approved 2026-12-23).
+ *  1 sender profile = 1 branch. Every paid plan includes ALL
+ *  features; plans differ only in branches, users, letters and the
+ *  email cap. Free: email + WhatsApp locked. Existing users over a
+ *  new limit keep their data — only creating new
+ *  profiles/users/databases/letters is blocked.
+ *
+ *  `users` counts every login INCLUDING the owner; `teamUsers` is
+ *  the invited seats on top of the owner (users - 1), kept for the
+ *  existing team-seat consumers. `branches` and `senderProfiles`
+ *  are the same limit under both names.
+ *
+ *  Unlimited is the UNLIMITED sentinel (-1), never Infinity, so a
+ *  plan/limit object always serialises to JSON safely. Always test
+ *  with isUnlimited() and display with formatLimit(). */
+export const UNLIMITED = -1;
+export function isUnlimited(limit: number | null | undefined): boolean {
+  return typeof limit === 'number' && limit < 0;
+}
+export function formatLimit(limit: number | null | undefined): string {
+  return isUnlimited(limit) ? 'Unlimited' : Math.max(0, Math.trunc(Number(limit) || 0)).toLocaleString('en-IN');
+}
+
+/** Add-on prices (per month unless noted). */
+export const EXTRA_BRANCH_PRICE_INR = 199;
+export const EXTRA_USER_PRICE_INR = 49;
+export const LETTER_PACK_PRICE_INR = 199; // one-time
+export const LETTER_PACK_LETTERS = 500;
+export const ADDON_PRICES = {
+  extraBranchInr: EXTRA_BRANCH_PRICE_INR,
+  extraUserInr: EXTRA_USER_PRICE_INR,
+  letterPackInr: LETTER_PACK_PRICE_INR,
+  letterPackLetters: LETTER_PACK_LETTERS,
+} as const;
+
 export interface CdPlan {
   id: string;
   name: string;
@@ -534,12 +569,14 @@ export interface CdPlan {
   databases: number;
   people: number; // total across databases
   peoplePerDb: number;
-  lettersPerMonth: number; // included letter credits (Free: 25 trial total)
-  extraLetterPaise: number; // price per extra letter
-  senderProfiles: number; // 0 = unlimited
-  teamUsers: number;
+  lettersPerMonth: number; // included letters; UNLIMITED = no cap
+  extraLetterPaise: number; // price per extra letter (0 = n/a)
+  branches: number; // branch/sender profiles; UNLIMITED = no cap
+  senderProfiles: number; // same limit as branches (legacy name)
+  users: number; // total logins including the owner
+  teamUsers: number; // invited seats = users - 1
   emailWhatsapp: boolean;
-  emailsPerMonth: number; // legacy compat (server email cap); 0 = locked
+  emailsPerMonth: number; // server email cap; 0 = locked
   features: string[];
 }
 
@@ -547,21 +584,23 @@ export const CD_PLANS: CdPlan[] = [
   {
     id: 'free',
     name: 'Free Trial',
-    tagline: 'Try the full letter studio with your first database',
+    tagline: 'Try the full letter studio for one branch',
     priceInr: 0,
     databases: 1,
     people: 50,
     peoplePerDb: 50,
     lettersPerMonth: 25,
     extraLetterPaise: 50,
+    branches: 1,
     senderProfiles: 1,
+    users: 1,
     teamUsers: 0,
     emailWhatsapp: false,
     emailsPerMonth: 0,
     features: [
+      '1 branch / sender profile · 1 user (only you)',
+      '25 letters / month',
       '1 database · 50 people',
-      '25 printed letters free',
-      '1 sender profile (one department)',
       'Letter studio in 25 languages + AI writing',
       'Print + PDF bulk letters',
       'Email + WhatsApp locked — upgrade to unlock',
@@ -570,68 +609,142 @@ export const CD_PLANS: CdPlan[] = [
   {
     id: 'pro',
     name: 'Pro',
-    tagline: 'For credit societies, schools and growing businesses',
+    tagline: 'For a single-branch society, school or business',
     priceInr: 499,
     databases: 5,
     people: 25000,
     peoplePerDb: 5000,
-    lettersPerMonth: 1000,
+    lettersPerMonth: 5000,
     extraLetterPaise: 50,
-    senderProfiles: 3,
-    teamUsers: 5,
+    branches: 1,
+    senderProfiles: 1,
+    users: 3,
+    teamUsers: 2,
     emailWhatsapp: true,
-    emailsPerMonth: 5000,
+    emailsPerMonth: 2000,
     features: [
+      'All features included',
+      '1 branch / sender profile · 3 users',
+      '5,000 letters / month included',
+      'Email up to 2,000 / month + WhatsApp',
       '5 databases · 5,000 people each',
-      '1,000 printed letters / month included',
-      'Extra letters 50 paise each · ₹199 pack = 500 letters',
-      '3 sender profiles (Loan / KYC / Customer)',
-      '5 team users with department roles',
-      'Email + WhatsApp unlocked',
+      'Extra branch ₹199/month · extra user ₹49/month',
+      '₹199 letter pack = 500 extra letters (one-time)',
       'Birthday letters, Relationship Manager, Analytics',
     ],
   },
   {
     id: 'business',
     name: 'Business',
-    tagline: 'For organisations with many branches and departments',
-    priceInr: 1499,
+    tagline: 'For organisations with up to 5 branches',
+    priceInr: 999,
     databases: 25,
     people: 125000,
     peoplePerDb: 5000,
-    lettersPerMonth: 5000,
-    extraLetterPaise: 35,
-    senderProfiles: 0, // unlimited
-    teamUsers: 25,
+    lettersPerMonth: UNLIMITED,
+    extraLetterPaise: 0,
+    branches: 5,
+    senderProfiles: 5,
+    users: 15,
+    teamUsers: 14,
+    emailWhatsapp: true,
+    emailsPerMonth: 20000,
+    features: [
+      'All features included',
+      '5 branches / sender profiles · 15 users',
+      'Unlimited print / PDF letters',
+      'Email fair-use up to 20,000 / month + WhatsApp',
+      '25 databases · 5,000 people each',
+      'Extra branch ₹199/month · extra user ₹49/month',
+      'Direct support from the SWInfoSystems team',
+    ],
+  },
+  {
+    id: 'multi_branch',
+    name: 'Multi-Branch',
+    tagline: 'For banks and societies running many branches',
+    priceInr: 1999,
+    databases: 50,
+    people: 250000,
+    peoplePerDb: 5000,
+    lettersPerMonth: UNLIMITED,
+    extraLetterPaise: 0,
+    branches: 10,
+    senderProfiles: 10,
+    users: 30,
+    teamUsers: 29,
     emailWhatsapp: true,
     emailsPerMonth: 50000,
     features: [
-      '25 databases · 5,000 people each',
-      '5,000 printed letters / month included',
-      'Extra letters 35 paise each',
-      'Unlimited sender profiles — every branch/department',
-      '25 team users with department roles',
-      'Email + WhatsApp unlocked',
+      'All features included',
+      '10 branches / sender profiles · 30 users',
+      'Unlimited print / PDF letters',
+      'Email up to 50,000 / month + WhatsApp',
+      '50 databases · 5,000 people each',
+      'Extra branch ₹199/month · extra user ₹49/month',
+      'Example: 25 branches = ₹1,999 + 15 × ₹199 = ₹4,984/month',
       'Direct support from the SWInfoSystems team',
     ],
   },
 ];
 
+/** Custom / postpaid / contract accounts (plan id 'custom', set by
+ *  Super Admin after review). Generous defaults; the custom_*
+ *  columns on the profile override them in effectiveLimits(). */
+export const CUSTOM_PLAN: CdPlan = {
+  id: 'custom',
+  name: 'Custom',
+  tagline: 'Limits as agreed with the SWInfoSystems team',
+  priceInr: 0,
+  databases: 25,
+  people: 125000,
+  peoplePerDb: 5000,
+  lettersPerMonth: UNLIMITED,
+  extraLetterPaise: 0,
+  branches: UNLIMITED,
+  senderProfiles: UNLIMITED,
+  users: 26,
+  teamUsers: 25,
+  emailWhatsapp: true,
+  emailsPerMonth: 50000,
+  features: ['All features included', 'Limits as agreed'],
+};
+
 export function planById(id: string | null | undefined): CdPlan {
+  if (id === 'custom' || (typeof id === 'string' && id.startsWith('custom_')))
+    return CUSTOM_PLAN;
   return CD_PLANS.find((p) => p.id === id) ?? CD_PLANS[0];
 }
 
 /** Effective limits for an account: custom-plan overrides (set by
- *  Super Admin after a custom/postpaid/contract request) win over
- *  the standard plan. Tolerant when phase-4 columns do not exist. */
+ *  Super Admin after a custom/postpaid/contract request) and paid
+ *  add-ons (extra_branches / extra_users) win over the standard
+ *  plan. Tolerant when those columns do not exist yet — missing or
+ *  invalid values count as zero, never a crash. */
 export function effectiveLimits(profile: Partial<CdProfile> | null | undefined) {
   const plan = planById(profile?.plan);
   const posInt = (v: unknown, fallback: number) => {
     const n = Math.trunc(Number(v));
     return Number.isFinite(n) && n > 0 ? n : fallback;
   };
+  const nonNegInt = (v: unknown) => {
+    const n = Math.trunc(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : 0;
+  };
   const databases = posInt(profile?.custom_databases, plan.databases);
   const peoplePerDb = posInt(profile?.custom_people_per_db, plan.peoplePerDb);
+  const extraBranches = nonNegInt(profile?.extra_branches);
+  const extraUsers = nonNegInt(profile?.extra_users);
+  const branches = isUnlimited(plan.branches)
+    ? UNLIMITED
+    : plan.branches + extraBranches;
+  const users = plan.users + extraUsers;
+  // custom_letters_per_month = -1 means unlimited letters.
+  const customLetters = Math.trunc(Number(profile?.custom_letters_per_month));
+  const lettersPerMonth =
+    customLetters === UNLIMITED
+      ? UNLIMITED
+      : posInt(profile?.custom_letters_per_month, plan.lettersPerMonth);
   return {
     plan,
     databases,
@@ -639,10 +752,15 @@ export function effectiveLimits(profile: Partial<CdProfile> | null | undefined) 
     people: profile?.custom_people_per_db || profile?.custom_databases
       ? databases * peoplePerDb
       : plan.people,
-    lettersPerMonth: posInt(profile?.custom_letters_per_month, plan.lettersPerMonth),
-    senderProfiles: plan.senderProfiles,
-    teamUsers: plan.teamUsers,
+    lettersPerMonth,
+    branches,
+    senderProfiles: branches,
+    users,
+    teamUsers: Math.max(0, users - 1),
+    extraBranches,
+    extraUsers,
     emailWhatsapp: plan.emailWhatsapp,
+    emailsPerMonth: posInt(profile?.custom_emails_per_month, plan.emailsPerMonth),
     billingType: profile?.billing_type || 'prepaid',
   };
 }
@@ -655,10 +773,11 @@ export interface UsageEventLike {
 
 export interface LetterBalance {
   plan: CdPlan;
-  included: number; // monthly included (Free: 25 trial total)
+  included: number; // monthly included; UNLIMITED (-1) = no cap
   topUp: number; // letter_credits pack balance
-  used: number; // this month (paid) / all-time trial (Free)
-  balance: number; // included + topUp - used, never below 0
+  used: number; // letters output this month (print + PDF + email)
+  balance: number; // included + topUp - used, never below 0; UNLIMITED if uncapped
+  unlimited: boolean; // true when lettersPerMonth is UNLIMITED
   postpaid: boolean; // postpaid/contract: letters billed, never blocked
   billingType: string;
 }
@@ -673,15 +792,23 @@ export function letterBalance(
   const limits = effectiveLimits(profile);
   const plan = limits.plan;
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).getTime();
+  // Every letter that leaves the dashboard counts once: printed,
+  // downloaded as PDF, or emailed. Monthly for every plan (Free
+  // included) — the cap resets on the 1st.
   const used = (usageEvents ?? [])
-    .filter((e) => e.kind === 'letters_printed' || e.kind === 'letters_downloaded')
+    .filter(
+      (e) =>
+        e.kind === 'letters_printed' ||
+        e.kind === 'letters_downloaded' ||
+        e.kind === 'emails_sent'
+    )
     .filter((e) => {
-      if (plan.id === 'free' && !profile?.custom_letters_per_month) return true; // trial total
       const t = e.created_at ? new Date(e.created_at).getTime() : NaN;
       return Number.isNaN(t) || t >= monthStart;
     })
     .reduce((n, e) => n + Math.max(0, Math.trunc(Number(e.count) || 0)), 0);
-  const included = Math.max(0, Math.trunc(limits.lettersPerMonth) || 0);
+  const unlimited = isUnlimited(limits.lettersPerMonth);
+  const included = unlimited ? UNLIMITED : Math.max(0, Math.trunc(limits.lettersPerMonth) || 0);
   const topUp = Math.max(0, Number(profile?.letter_credits) || 0);
   const billingType = limits.billingType;
   return {
@@ -689,7 +816,8 @@ export function letterBalance(
     included,
     topUp,
     used,
-    balance: Math.max(0, included + topUp - used),
+    balance: unlimited ? UNLIMITED : Math.max(0, included + topUp - used),
+    unlimited,
     postpaid: billingType === 'postpaid' || billingType === 'contract',
     billingType,
   };
@@ -714,7 +842,7 @@ export async function fetchLetterBalance(): Promise<{
         .from('cd_usage_events')
         .select('kind,count,created_at')
         .eq('user_id', ownerId)
-        .in('kind', ['letters_printed', 'letters_downloaded'])
+        .in('kind', ['letters_printed', 'letters_downloaded', 'emails_sent'])
         .order('created_at', { ascending: false })
         .limit(2000),
     ]);

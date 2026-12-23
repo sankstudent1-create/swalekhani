@@ -20,11 +20,14 @@ import { toast, humanError } from '../ui';
 
 const BASE_DEPARTMENTS = ['Loan', 'KYC', 'Customer Management', 'Recovery', 'General'];
 /** Included letters / month + team seats per plan (phase-4 spec). */
+// letters -1 = unlimited; seats = invited team seats (users incl.
+// owner minus 1); profiles = branches (1 sender profile = 1 branch).
 const PLAN_FACTS: Record<string, { label: string; letters: number; seats: number; profiles: string }> = {
   free: { label: 'Free Trial', letters: 25, seats: 0, profiles: '1' },
-  pro: { label: 'Pro', letters: 1000, seats: 5, profiles: '3' },
-  business: { label: 'Business', letters: 5000, seats: 25, profiles: 'Unlimited' },
-  custom: { label: 'Custom', letters: 0, seats: 25, profiles: 'As agreed' },
+  pro: { label: 'Pro', letters: 5000, seats: 2, profiles: '1' },
+  business: { label: 'Business', letters: -1, seats: 14, profiles: '5' },
+  multi_branch: { label: 'Multi-Branch', letters: -1, seats: 29, profiles: '10' },
+  custom: { label: 'Custom', letters: -1, seats: 25, profiles: 'As agreed' },
 };
 
 interface SetupState {
@@ -226,8 +229,11 @@ export default function SetupPage() {
   }
 
   const facts = PLAN_FACTS[state?.plan ?? 'free'] ?? PLAN_FACTS.free;
+  const unlimitedLetters = facts.letters < 0;
   const includedLeft =
-    state?.lettersUsedMonth == null ? null : Math.max(0, facts.letters - state.lettersUsedMonth);
+    state?.lettersUsedMonth == null || unlimitedLetters
+      ? null
+      : Math.max(0, facts.letters - state.lettersUsedMonth);
   const totalLeft =
     includedLeft == null ? null : includedLeft + (state?.credits ?? 0);
 
@@ -259,7 +265,7 @@ export default function SetupPage() {
         state?.teamCount == null
           ? 'Available after the Phase 4 database setup is run once.'
           : facts.seats === 0
-            ? 'Free plan is single-user. Pro adds 5 department logins.'
+            ? 'Free plan is single-user. Pro includes 3 users (you + 2 team logins).'
             : `${state.teamCount} / ${facts.seats} seats used.`,
       href: facts.seats === 0 ? '/dashboard/plan' : '/dashboard/team',
       cta: facts.seats === 0 ? 'See plans' : 'Manage team',
@@ -269,7 +275,7 @@ export default function SetupPage() {
       title: 'Plan & letter credits',
       detail:
         state?.plan === 'free'
-          ? 'Free Trial: 25 printed letters, email & WhatsApp locked.'
+          ? 'Free Trial: 25 letters/month, email & WhatsApp locked.'
           : `${facts.label} plan active.`,
       href: '/dashboard/plan',
       cta: 'Open plan',
@@ -299,25 +305,25 @@ export default function SetupPage() {
           </span>
           <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             <h3 style={{ margin: '0 0 4px' }}>Letter balance</h3>
-            {totalLeft == null ? (
+            {totalLeft == null && !unlimitedLetters ? (
               <p className={styles.muted} style={{ margin: 0, lineHeight: 1.6 }}>
                 Your {facts.label} plan includes{' '}
-                <strong>{facts.letters.toLocaleString('en-IN')} printed letters
-                {state?.plan === 'free' ? ' in trial' : ' every month'}</strong>.
+                <strong>{unlimitedLetters ? 'unlimited print / PDF letters' : `${facts.letters.toLocaleString('en-IN')} letters every month`}</strong>.
                 Exact live balance appears after the Phase 4 database setup is run once.
               </p>
             ) : (
               <p className={styles.muted} style={{ margin: 0, lineHeight: 1.6 }}>
                 <strong style={{ color: 'inherit', fontSize: 20 }}>
-                  {totalLeft.toLocaleString('en-IN')} letters left
+                  {unlimitedLetters ? 'Unlimited letters' : `${(totalLeft ?? 0).toLocaleString('en-IN')} letters left`}
                 </strong>
                 <br />
-                {includedLeft?.toLocaleString('en-IN')} of {facts.letters.toLocaleString('en-IN')}{' '}
-                included this month
+                {unlimitedLetters
+                  ? 'Unlimited print / PDF letters included'
+                  : `${includedLeft?.toLocaleString('en-IN')} of ${facts.letters.toLocaleString('en-IN')} included this month`}
                 {state?.credits ? ` + ${state.credits.toLocaleString('en-IN')} top-up credits` : ''}
                 {' · '}
-                {(state?.lettersUsedMonth ?? 0).toLocaleString('en-IN')} printed this month.
-                1 credit = 1 letter printed or downloaded as PDF, per person.
+                {(state?.lettersUsedMonth ?? 0).toLocaleString('en-IN')} letters used this month.
+                1 letter = 1 printed, PDF or emailed letter, per person.
               </p>
             )}
           </div>

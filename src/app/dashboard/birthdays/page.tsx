@@ -11,6 +11,7 @@ import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import {
   dashboardApi,
+  fetchLetterBalance,
   getDashboardClient,
   isMissingColumnError,
   logUsage,
@@ -102,6 +103,12 @@ function BirthdaysInner() {
   const [body, setBody] = useState(BIRTHDAY_TEMPLATES.en.body);
   const [profileId, setProfileId] = useState('');
   const [busy, setBusy] = useState('');
+  const [emailWhatsappLocked, setEmailWhatsappLocked] = useState(false);
+  useEffect(() => {
+    fetchLetterBalance()
+      .then((r) => { if (r) setEmailWhatsappLocked(!r.balance.plan.emailWhatsapp); })
+      .catch(() => {});
+  }, []);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   useMessageToasts(error, notice);
@@ -327,6 +334,20 @@ function BirthdaysInner() {
       setError('Write the birthday letter first.');
       return;
     }
+    // Monthly letter limit (print/PDF/email all count), checked
+    // fresh. Unlimited/postpaid never block; unknown balance
+    // (offline/pre-migration) never blocks either.
+    const fresh = await fetchLetterBalance().catch(() => null);
+    const bal = fresh?.balance ?? null;
+    if (bal && !bal.unlimited && !bal.postpaid && chosen.length > bal.balance) {
+      const msg =
+        `This needs ${chosen.length.toLocaleString('en-IN')} letters, but your balance is ` +
+        `${bal.balance.toLocaleString('en-IN')} on the ${bal.plan.name} plan. ` +
+        'Add the ₹199 pack (500 letters) or upgrade on the Plan page — nothing was printed and no outward number was used.';
+      setError(msg);
+      toast(msg, true);
+      return;
+    }
     setBusy(mode);
     setError('');
     try {
@@ -339,17 +360,24 @@ function BirthdaysInner() {
         outwardStart: profile?.outward_next || undefined,
         lang,
       });
-      await bumpOutward(chosen.length);
       const url = URL.createObjectURL(blob);
       if (mode === 'download') {
         const a = document.createElement('a');
         a.href = url;
         a.download = 'birthday-letters.pdf';
         a.click();
+        // Outward numbers burn only after the output succeeded.
+        await bumpOutward(chosen.length);
         await logUsage('letters_downloaded', chosen.length);
         setNotice(`Downloaded ${chosen.length} birthday letter${chosen.length === 1 ? '' : 's'} in one PDF.`);
       } else {
-        window.open(url, '_blank');
+        const win = window.open(url, '_blank');
+        if (!win) {
+          setError('Your browser blocked the print popup. Allow popups for this site, then tap Print again — or use Download PDF. No outward number was used.');
+          toast('Print popup blocked — allow popups or download the PDF', true);
+          return;
+        }
+        await bumpOutward(chosen.length);
         await logUsage('letters_printed', chosen.length);
         setNotice(`Opened ${chosen.length} birthday letters as a PDF — press Print there.`);
       }
@@ -371,6 +399,23 @@ function BirthdaysInner() {
     }
     if (!body.trim()) {
       setError('Write the birthday letter first.');
+      return;
+    }
+    const fresh = await fetchLetterBalance().catch(() => null);
+    const bal = fresh?.balance ?? null;
+    if (bal && !bal.plan.emailWhatsapp) {
+      const msg = 'Email sending is locked on the Free Trial plan. Upgrade to Pro (₹499/month) to unlock email and WhatsApp.';
+      setError(msg);
+      toast(msg, true);
+      return;
+    }
+    if (bal && !bal.unlimited && !bal.postpaid && emailable.length > bal.balance) {
+      const msg =
+        `This email send needs ${emailable.length.toLocaleString('en-IN')} letters, but your balance is ` +
+        `${bal.balance.toLocaleString('en-IN')} on the ${bal.plan.name} plan. ` +
+        'Add the ₹199 pack (500 letters) or upgrade on the Plan page — nothing was sent.';
+      setError(msg);
+      toast(msg, true);
       return;
     }
     setError('');
@@ -731,9 +776,19 @@ function BirthdaysInner() {
                       </span>
                       <div className={styles.spacer} />
                       {s.entry.phone.replace(/\D/g, '').length >= 10 && (
-                        <a href={waLink(s)} target="_blank" rel="noreferrer" className={`${styles.btnGhost} ${styles.btnSmall}`}>
-                          <IconChat size={14} /> WhatsApp
-                        </a>
+                        emailWhatsappLocked ? (
+                          <button
+                            type="button"
+                            className={`${styles.btnGhost} ${styles.btnSmall}`}
+                            onClick={() => toast('WhatsApp sending is locked on the Free Trial plan. Upgrade to Pro (₹499/month) to unlock email and WhatsApp.', true)}
+                          >
+                            <IconChat size={14} /> WhatsApp · Pro
+                          </button>
+                        ) : (
+                          <a href={waLink(s)} target="_blank" rel="noreferrer" className={`${styles.btnGhost} ${styles.btnSmall}`}>
+                            <IconChat size={14} /> WhatsApp
+                          </a>
+                        )
                       )}
                     </div>
                   ))}

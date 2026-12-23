@@ -44,6 +44,15 @@ interface Data {
   ticketAttachments?: Row[]; ticketAttachmentsReady?: boolean;
   changeRequests?: Row[]; teamMembers?: Row[]; marketingSends?: Row[]; publicNotices?: Row[];
   letterLedger?: Row[]; auditLog?: Row[];
+  // Payments (Razorpay): [] + ready=false until the payments
+  // migration creates cd_payments / cd_subscriptions.
+  payments?: Row[]; paymentsReady?: boolean;
+  subscriptions?: Row[]; subscriptionsReady?: boolean;
+  razorpay?: {
+    configured: boolean; keyIdConfigured: boolean;
+    keySecretConfigured: boolean; webhookConfigured: boolean;
+    mode: 'test' | 'live' | 'unknown' | null;
+  };
   alertDismissals?: Row[]; alertDismissalsReady?: boolean;
   audienceConfig?: {
     smtpConfigured: boolean; smtpMissing: string[]; smtpFrom: string;
@@ -86,7 +95,7 @@ const MUTED = C.muted;
 const FONT_HEAD = "var(--font-sora), var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 const FONT_BODY = "var(--font-manrope), system-ui, -apple-system, 'Segoe UI', sans-serif";
 
-type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'audit' | 'marketing' | 'notices' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
+type Section = 'overview' | 'users' | 'approvals' | 'reports' | 'revenue' | 'payments' | 'audit' | 'marketing' | 'notices' | 'site' | 'performance' | 'audience' | 'calendar' | 'activity';
 
 /* ── List pagination (11b): load-more, 25 at a time ───────────────────
    Every long list shows "Showing X of Y" over the rows actually
@@ -399,12 +408,39 @@ function dayLabel(v: unknown) {
 }
 
 
+/* ── Pricing (single source for Super Admin labels + estimates) ─────
+   Free ₹0 · Pro ₹499 · Business ₹999 · Multi-Branch ₹1,999, plus
+   add-ons: extra branch/profile ₹199/mo, extra user ₹49/mo.
+   All paid plans include all features; tiers differ by limits. */
+const SA_PLANS = [
+  { id: 'free', name: 'Free', price: 0, profiles: 1, users: 1, letters: '25 letters', email: '—' },
+  { id: 'pro', name: 'Pro', price: 499, profiles: 1, users: 3, letters: '5,000 letters/mo', email: '2,000/mo' },
+  { id: 'business', name: 'Business', price: 999, profiles: 5, users: 15, letters: 'Unlimited print', email: '20,000/mo' },
+  { id: 'multi_branch', name: 'Multi-Branch', price: 1999, profiles: 10, users: 30, letters: 'Unlimited print', email: '50,000/mo' },
+] as const;
+const ADDON_BRANCH_INR = 199;
+const ADDON_USER_INR = 49;
+function planLabel(plan: string): string {
+  if (plan === 'custom') return 'Custom';
+  return SA_PLANS.find((pl) => pl.id === plan)?.name
+    ?? plan.replace(/_/g, ' ').replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+function planPriceInr(plan: string): number | null {
+  const found = SA_PLANS.find((pl) => pl.id === plan);
+  return found ? found.price : null;
+}
+/* Included printed letters per month; null = unlimited print. */
+const INCLUDED_LETTERS: Record<string, number | null> = {
+  free: 25, pro: 5000, business: null, multi_branch: null,
+};
+
 /* Soft plan pill colours — light tints only, never a solid block. */
 function planPillStyle(plan: string): React.CSSProperties {
   const map: Record<string, { background: string; color: string; border: string }> = {
     free: { background: '#f6f1e7', color: '#5d6d84', border: '#e9e1d2' },
     pro: { background: '#fdeadd', color: '#9a3412', border: '#fdba9b' },
     business: { background: '#ccfbf1', color: '#115e59', border: '#99f6e4' },
+    multi_branch: { background: '#dbeafe', color: '#1e40af', border: '#bfdbfe' },
     custom: { background: '#ede9fe', color: '#5b21b6', border: '#ddd6fe' },
   };
   const c = map[plan] || map.free;
@@ -522,6 +558,7 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
   approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
   reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
   revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
+  payments: { title: 'Payments', desc: 'Plans & pricing, Razorpay payments and subscriptions, and gateway status.' },
   notices: { title: 'Notices & Announcements', desc: 'Customer notices, press releases, advisories, statements, circulars and announcements — moderate anything that should not be public.' },
   marketing: { title: 'Marketing', desc: 'Talk to all users at once — AI-analysed segments, offers, email and push.' },
   audit: { title: 'AI Audit', desc: 'Rule-based risk findings from usage, dues, logins and audit logs. Review manually.' },
@@ -1308,7 +1345,7 @@ export default function SuperAdminPage() {
   useEffect(() => {
     try {
       const fromUrl = new URL(window.location.href).searchParams.get('section');
-      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'audit', 'marketing', 'notices', 'site', 'performance', 'audience', 'calendar', 'activity'];
+      const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'payments', 'audit', 'marketing', 'notices', 'site', 'performance', 'audience', 'calendar', 'activity'];
       if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
     } catch {}
   }, []);
@@ -1319,7 +1356,7 @@ export default function SuperAdminPage() {
   const [changeNotes, setChangeNotes] = useState<Record<string, string>>({});
   const [approvalQuery, setApprovalQuery] = useState('');
   const [search, setSearch] = useState('');
-  const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business'>('all');
+  const [planFilter, setPlanFilter] = useState<'all' | 'free' | 'pro' | 'business' | 'multi_branch' | 'custom'>('all');
   const [busy, setBusy] = useState('');
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -1335,6 +1372,9 @@ export default function SuperAdminPage() {
   const [decidedShown, setDecidedShown] = useState(PAGE_SIZE);
   const [subsShown, setSubsShown] = useState(PAGE_SIZE);
   const [pushShown, setPushShown] = useState(PAGE_SIZE);
+  const [paymentsShown, setPaymentsShown] = useState(PAGE_SIZE);
+  const [subscriptionsShown, setSubscriptionsShown] = useState(PAGE_SIZE);
+  const [paymentsRefreshing, setPaymentsRefreshing] = useState(false);
   const [logQuery, setLogQuery] = useState('');
   const [activityTab, setActivityTab] = useState<'log' | 'ips'>('log');
   const [drawerUserId, setDrawerUserId] = useState<string | null>(null);
@@ -1441,6 +1481,32 @@ export default function SuperAdminPage() {
     setRefreshing(false);
     if (data) showToast(ok ? 'Panel refreshed.' : 'Refresh failed — showing last loaded data.', !ok);
   }
+  /** Payments-only refresh (lists + Razorpay status) without
+   *  reloading the whole panel. Pre-migration it returns empty
+   *  lists with ready=false — shown as a clear setup state. */
+  async function refreshPayments() {
+    setPaymentsRefreshing(true);
+    try {
+      const r = await dashboardApi<{
+        message: string; payments?: Row[]; paymentsReady?: boolean;
+        subscriptions?: Row[]; subscriptionsReady?: boolean;
+        razorpay?: Data['razorpay'];
+      }>('/api/super-admin', {
+        method: 'POST', body: JSON.stringify({ action: 'payments-overview' }),
+      });
+      setData((prev) => prev ? {
+        ...prev,
+        payments: r.payments ?? prev.payments,
+        paymentsReady: r.paymentsReady ?? prev.paymentsReady,
+        subscriptions: r.subscriptions ?? prev.subscriptions,
+        subscriptionsReady: r.subscriptionsReady ?? prev.subscriptionsReady,
+        razorpay: r.razorpay ?? prev.razorpay,
+      } : prev);
+      showToast(r.message);
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : 'Payments refresh failed.', true);
+    } finally { setPaymentsRefreshing(false); }
+  }
   const silentReload = useCallback(() => {
     // Background refresh after an action: never blocks, never wipes
     // data, retries once quietly before telling the admin.
@@ -1504,6 +1570,27 @@ export default function SuperAdminPage() {
           ...prev,
           profiles: prev.profiles.map((pr) =>
             pr.id === body.userId ? { ...pr, plan: String(body.plan) } : pr
+          ),
+        };
+      }
+      if (action === 'set-user-addons') {
+        return {
+          ...prev,
+          profiles: prev.profiles.map((pr) =>
+            pr.id === body.userId
+              ? { ...pr, extra_branches: Number(body.extraBranches || 0), extra_users: Number(body.extraUsers || 0) }
+              : pr
+          ),
+        };
+      }
+      if (action === 'cancel-subscription') {
+        return {
+          ...prev,
+          subscriptions: (prev.subscriptions ?? []).map((sub) =>
+            String(sub.id) === String(body.subscriptionId) ||
+            String(sub.razorpay_subscription_id || '') === String(body.subscriptionId)
+              ? { ...sub, status: 'cancelled', cancel_at_period_end: true }
+              : sub
           ),
         };
       }
@@ -1645,9 +1732,9 @@ export default function SuperAdminPage() {
     );
   }
   function exportUsersCsv() {
-    const head = 'email,name,organisation,plan,suspended,campaigns,databases,people,emails_sent,emails_failed,templates,joined,last_login';
+    const head = 'email,name,organisation,plan,extra_branches,extra_users,suspended,campaigns,databases,people,emails_sent,emails_failed,templates,joined,last_login';
     const lines = users.map((u) => [
-      u.email, u.name, u.organisation, u.plan, u.suspended ? 'yes' : 'no',
+      u.email, u.name, u.organisation, u.plan, u.extraBranches, u.extraUsers, u.suspended ? 'yes' : 'no',
       u.campaigns, u.databases, u.people, u.sent, u.failed, u.templates,
       u.created ? String(u.created).slice(0, 10) : '',
       u.lastLogin ? String(u.lastLogin).slice(0, 10) : '',
@@ -1723,6 +1810,8 @@ export default function SuperAdminPage() {
         planExpiresAt: profile.plan_expires_at ?? null,
         paymentDueDate: profile.payment_due_date ?? null,
         planNote: String(profile.plan_note || ''),
+        extraBranches: Math.max(0, Number(profile.extra_branches || 0) || 0),
+        extraUsers: Math.max(0, Number(profile.extra_users || 0) || 0),
         teamCount: (data.teamMembers ?? []).filter((m) => m.owner_id === u.id).length,
         created: u.created_at,
         lastLogin: u.last_sign_in_at,
@@ -2078,7 +2167,7 @@ export default function SuperAdminPage() {
       .filter((u) => u.user_id === uid && isLetter(u))
       .filter((u) => { const t = new Date(String(u.created_at)).getTime(); return t >= from && t < to; })
       .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
-    const included: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
+    const included = INCLUDED_LETTERS;
     type Finding = {
       key: string; severity: 'high' | 'medium' | 'low'; title: string;
       detail: string; action: string; userId?: string;
@@ -2089,11 +2178,11 @@ export default function SuperAdminPage() {
       const used = lettersFor(u.id, monthStart);
       const prev = lettersFor(u.id, prevStart, monthStart);
       const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
-      if (cap > 0 && used > cap + u.letterCredits) {
+      if (cap !== null && cap > 0 && used > cap + u.letterCredits) {
         findings.push({
           key: `letters-over:${u.id}`, severity: 'high', userId: u.id,
           title: `${u.email} printed beyond plan letters`,
-          detail: `${used.toLocaleString('en-IN')} letters this month vs ${cap.toLocaleString('en-IN')} included + ${u.letterCredits.toLocaleString('en-IN')} top-up on ${u.plan} plan.`,
+          detail: `${used.toLocaleString('en-IN')} letters this month vs ${cap.toLocaleString('en-IN')} included + ${u.letterCredits.toLocaleString('en-IN')} top-up on ${planLabel(u.plan)} plan.`,
           action: 'Check usage, then grant/sell a letter pack or move them to a bigger plan.',
         });
       } else if (used >= 50 && prev > 0 && used >= prev * 3) {
@@ -2117,7 +2206,7 @@ export default function SuperAdminPage() {
         findings.push({
           key: `dormant-paid:${u.id}`, severity: 'medium', userId: u.id,
           title: `Paid user dormant: ${u.email}`,
-          detail: `${u.plan} plan, no login in 30+ days and no letters this month. Churn risk.`,
+          detail: `${planLabel(u.plan)} plan, no login in 30+ days and no letters this month. Churn risk.`,
           action: 'Call/WhatsApp them — check if staff changed or work stopped.',
         });
       }
@@ -2138,7 +2227,7 @@ export default function SuperAdminPage() {
           findings.push({
             key: `plan-expired:${u.id}`, severity: 'high', userId: u.id,
             title: `Plan expired but still active: ${u.email}`,
-            detail: `${u.plan} plan expired ${fmtDate(u.planExpiresAt)}.`,
+            detail: `${planLabel(u.plan)} plan expired ${fmtDate(u.planExpiresAt)}.`,
             action: 'Renew, or move account back to Free limits.',
           });
         }
@@ -2207,13 +2296,16 @@ export default function SuperAdminPage() {
       free: users.filter((u) => u.plan === 'free').length,
       pro: users.filter((u) => u.plan === 'pro').length,
       business: users.filter((u) => u.plan === 'business').length,
+      multi_branch: users.filter((u) => u.plan === 'multi_branch').length,
       custom: users.filter((u) => u.plan === 'custom').length,
     };
+    const addonMrr = users.reduce((a, u) =>
+      a + u.extraBranches * ADDON_BRANCH_INR + u.extraUsers * ADDON_USER_INR, 0);
     const customMrr = users.filter((u) => u.plan === 'custom').reduce((a, u) => {
       const letters = u.customLettersPerMonth || lettersFor(u.id, monthStart);
       return a + (u.letterRatePaise / 100) * letters;
     }, 0);
-    const mrr = counts.pro * 499 + counts.business * 1499 + customMrr;
+    const mrr = counts.pro * 499 + counts.business * 999 + counts.multi_branch * 1999 + addonMrr + customMrr;
     const lettersMonth = users.reduce((a, u) => a + lettersFor(u.id, monthStart), 0);
     const dues = users
       .filter((u) => u.billingType === 'postpaid' || u.billingType === 'contract')
@@ -2352,7 +2444,7 @@ export default function SuperAdminPage() {
     const recommendedActions = [...actionMap.values()]
       .sort((a, b) => rank[a.severity] - rank[b.severity] || b.count - a.count);
     return {
-      findings, counts, mrr, customMrr, lettersMonth, dues,
+      findings, counts, mrr, customMrr, addonMrr, lettersMonth, dues,
       active, dormant: users.length - active,
       pendingChanges: (data.changeRequests ?? []).filter((r) => String(r.status) === 'pending').length,
       lettersPrevMonth, topLetterUsers, paidUsers, newUsersMonth, newUsersPrev,
@@ -2389,7 +2481,7 @@ export default function SuperAdminPage() {
   const marketingUsers = useMemo<MarketingUser[]>(() => {
     if (!data) return [];
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
-    const included: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
+    const included = INCLUDED_LETTERS;
     return users.map((u) => {
       const rows = data.usage.filter((x) => x.user_id === u.id &&
         (x.event_type === 'letters_printed' || x.event_type === 'letters_downloaded'));
@@ -2400,13 +2492,15 @@ export default function SuperAdminPage() {
       const lettersAllTime = sum(0);
       const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
       const used = u.plan === 'free' ? lettersAllTime : lettersMonth;
+      // Unlimited-print plans: large balance so "low balance" segments skip them.
+      const letterBalance = cap === null ? 999999 : cap + u.letterCredits - used;
       return {
         id: u.id, email: u.email, name: u.name, organisation: u.organisation,
         plan: u.plan, suspended: u.suspended, created: u.created, lastLogin: u.lastLogin,
         campaigns: u.campaigns, databases: u.databases, people: u.people,
         letterCredits: u.letterCredits, billingType: u.billingType,
         paymentDueDate: u.paymentDueDate, lettersMonth, lettersAllTime,
-        letterBalance: cap + u.letterCredits - used,
+        letterBalance,
       };
     });
   }, [data, users]);
@@ -2457,16 +2551,20 @@ export default function SuperAdminPage() {
         barsTitle: 'Plan mix — where the estimated MRR comes from',
         bars: shareBars([
           ['Pro (₹499/mo)', phase4.counts.pro * 499],
-          ['Business (₹1,499/mo)', phase4.counts.business * 1499],
+          ['Business (₹999/mo)', phase4.counts.business * 999],
+          ['Multi-Branch (₹1,999/mo)', phase4.counts.multi_branch * 1999],
+          ['Add-ons (extra branch ₹199 · extra user ₹49)', phase4.addonMrr],
           ['Custom / postpaid / contract', phase4.customMrr],
         ]),
         tables: [
           {
             title: 'Plans', heads: ['Plan', 'Users', 'Monthly value (estimate)'],
             rows: [
-              ['Free Trial', num(phase4.counts.free), '₹0'],
+              ['Free', num(phase4.counts.free), '₹0'],
               ['Pro (₹499/mo)', num(phase4.counts.pro), inr(phase4.counts.pro * 499)],
-              ['Business (₹1,499/mo)', num(phase4.counts.business), inr(phase4.counts.business * 1499)],
+              ['Business (₹999/mo)', num(phase4.counts.business), inr(phase4.counts.business * 999)],
+              ['Multi-Branch (₹1,999/mo)', num(phase4.counts.multi_branch), inr(phase4.counts.multi_branch * 1999)],
+              ['Add-ons (extra branch ₹199/mo · extra user ₹49/mo)', num(users.filter((u) => u.extraBranches > 0 || u.extraUsers > 0).length), inr(phase4.addonMrr)],
               ['Custom / postpaid / contract', num(phase4.counts.custom), inr(phase4.customMrr)],
               ['Estimated MRR', num(users.length), inr(phase4.mrr)],
             ],
@@ -2563,8 +2661,9 @@ export default function SuperAdminPage() {
         ]),
         barsTitle: 'Users by plan',
         bars: shareBars([
-          ['Free Trial', phase4.counts.free], ['Pro', phase4.counts.pro],
-          ['Business', phase4.counts.business], ['Custom', phase4.counts.custom],
+          ['Free', phase4.counts.free], ['Pro', phase4.counts.pro],
+          ['Business', phase4.counts.business], ['Multi-Branch', phase4.counts.multi_branch],
+          ['Custom', phase4.counts.custom],
         ], ' users'),
         tables: [
           {
@@ -2572,7 +2671,7 @@ export default function SuperAdminPage() {
             heads: ['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
             rows: shown.map((u) => [
               `${u.email}${u.name || u.organisation ? ` (${[u.name, u.organisation].filter(Boolean).join(' · ')})` : ''}${u.suspended ? ' · suspended' : ''}`,
-              u.plan, `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
+              planLabel(u.plan), `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
               num(lettersFor(u.id, monthStart)), `${num(u.sent)} / ${num(u.failed)}`,
               num(u.teamCount), u.lastLogin ? fmtDate(u.lastLogin) : 'never',
             ]),
@@ -2869,7 +2968,7 @@ export default function SuperAdminPage() {
     ? Math.round(checkList.reduce((a, p) => a + p.result.ms, 0) / checkList.length)
     : 0;
   const slowest = [...checkList].sort((a, b) => b.result.ms - a.result.ms).slice(0, 5);
-  const planCounts = (['free', 'pro', 'business'] as const).map((plan) => ({
+  const planCounts = (['free', 'pro', 'business', 'multi_branch', 'custom'] as const).map((plan) => ({
     plan, count: users.filter((u) => u.plan === plan).length,
   }));
 
@@ -2937,6 +3036,7 @@ export default function SuperAdminPage() {
             <div className="sa-group">INSIGHTS</div>
             {navItem('reports', 'Reports', I.fileText)}
             {navItem('revenue', 'Revenue', I.wallet, phase4?.overdueDues.length ?? 0)}
+            {navItem('payments', 'Payments', I.crown)}
             {navItem('audit', 'AI Audit', I.shieldStar, phase4?.findings.length ?? 0)}
             <div className="sa-group">GROWTH</div>
             {navItem('marketing', 'Marketing', I.megaphone)}
@@ -3002,7 +3102,7 @@ export default function SuperAdminPage() {
                           <button key={u.id} onClick={() => { setGlobalQuery(''); setGlobalSearchOpen(false); setSection('users'); setDrawerUserId(u.id); }}>
                             <Avatar photo={u.photo} label={u.name || u.email} size={34} round={11} />
                             <span><strong>{u.email}</strong><br />
-                            <span style={{ color: MUTED, fontSize: 12.5 }}>{u.name || u.organisation || 'User'} · {u.plan} plan</span></span>
+                            <span style={{ color: MUTED, fontSize: 12.5 }}>{u.name || u.organisation || 'User'} · {planLabel(u.plan)} plan</span></span>
                           </button>
                         ))}
                         {cHits.map((c) => (
@@ -3292,6 +3392,7 @@ export default function SuperAdminPage() {
                     ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
                     ['reports', I.fileText, '#9a3412', 'Reports', 'Full MDR + 6 PDF reports'],
                     ['revenue', I.wallet, '#15803d', 'Revenue', 'MRR estimate, plan mix, dues'],
+                    ['payments', I.crown, '#2563eb', 'Payments', 'Plans, Razorpay payments, subscriptions'],
                     ['audit', I.shieldStar, '#b45309', 'AI Audit', 'Risk findings and actions'],
                     ['site', I.globe, '#0369a1', 'View the site', `${ALL_PAGES.length} pages, open or check live`],
                     ['performance', I.gauge, '#b45309', 'Site performance', 'Speed, uptime, slowest pages'],
@@ -3516,9 +3617,12 @@ export default function SuperAdminPage() {
             {section === 'revenue' && phase4 && (() => {
               const mix: [string, number, number, string][] = [
                 ['Pro · ₹499/mo', phase4.counts.pro, phase4.counts.pro * 499, '#f26a36'],
-                ['Business · ₹1,499/mo', phase4.counts.business, phase4.counts.business * 1499, '#0f766e'],
+                ['Business · ₹999/mo', phase4.counts.business, phase4.counts.business * 999, '#0f766e'],
+                ['Multi-Branch · ₹1,999/mo', phase4.counts.multi_branch, phase4.counts.multi_branch * 1999, '#2563eb'],
+                ['Add-ons · extra branch ₹199 · extra user ₹49',
+                  users.filter((u) => u.extraBranches > 0 || u.extraUsers > 0).length, phase4.addonMrr, '#b45309'],
                 ['Custom / postpaid / contract', phase4.counts.custom, phase4.customMrr, '#7c6aae'],
-                ['Free Trial · ₹0', phase4.counts.free, 0, '#cbbfa5'],
+                ['Free · ₹0', phase4.counts.free, 0, '#cbbfa5'],
               ];
               const mixTotal = mix.reduce((a, [, , v]) => a + Math.max(0, v), 0);
               let mixAcc = 0;
@@ -3538,7 +3642,7 @@ export default function SuperAdminPage() {
                   <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(230px,100%),1fr))', marginBottom: 16 }}>
                     <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Estimated MRR"
                       value={`₹${Math.round(phase4.mrr).toLocaleString('en-IN')}`}
-                      sub="Plan prices + letter rates. Estimate, not receipts." />
+                      sub="Plan prices + add-ons + letter rates. Estimate, not receipts." />
                     <StatCard ic={I.send} bg={C.accentSoft} color={C.accentInk} label="Letters this month"
                       value={<CountUp value={phase4.lettersMonth} />}
                       sub={lettersDelta === null
@@ -3675,7 +3779,7 @@ export default function SuperAdminPage() {
                                 <span className="sa-bar-name">
                                   <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{x.user.email}</strong>
                                   <span style={{ color: MUTED, fontSize: 12.5, fontWeight: 550 }}>
-                                    {x.user.plan} plan · {x.prev.toLocaleString('en-IN')} last month
+                                    {planLabel(x.user.plan)} plan · {x.prev.toLocaleString('en-IN')} last month
                                   </span>
                                 </span>
                                 <span className="sa-bar-track">
@@ -3727,6 +3831,326 @@ export default function SuperAdminPage() {
                           </tbody>
                         </table>
                       </div>
+                    )}
+                  </section>
+                </>
+              );
+            })()}
+
+            {section === 'payments' && phase4 && (() => {
+              const payments = data.payments ?? [];
+              const subscriptions = data.subscriptions ?? [];
+              const paymentsReady = data.paymentsReady === true;
+              const subscriptionsReady = data.subscriptionsReady === true;
+              const rzp = data.razorpay;
+              /* Flexible row readers: the payments tables are new, so
+                 accept the common column spellings instead of
+                 assuming one exact schema. */
+              const amountInr = (r: Row): number | null => {
+                if (r.amount_paise != null) return Number(r.amount_paise) / 100;
+                if (r.amount_inr != null) return Number(r.amount_inr);
+                if (r.amount_rupees != null) return Number(r.amount_rupees);
+                if (r.amount != null) {
+                  const n = Number(r.amount);
+                  if (!Number.isFinite(n)) return null;
+                  // Bare amount: known plan/add-on prices ×100 are paise.
+                  if ([4900, 19900, 49900, 99900, 199900].includes(n) || n >= 10000) return n / 100;
+                  return n;
+                }
+                return null;
+              };
+              const inrText = (r: Row) => {
+                const n = amountInr(r);
+                return n === null || !Number.isFinite(n)
+                  ? '—' : `₹${Math.round(n).toLocaleString('en-IN')}`;
+              };
+              const rowEmail = (r: Row) => {
+                const direct = String(r.email || r.customer_email || r.user_email || '');
+                if (direct) return direct;
+                const uid = String(r.user_id || r.owner_id || '');
+                return users.find((u) => u.id === uid)?.email || 'unknown account';
+              };
+              const rowPlan = (r: Row) => planLabel(String(r.plan || r.plan_id || '—'));
+              const statusPill = (status: string) => {
+                const st = status.toLowerCase();
+                if (['paid', 'captured', 'success', 'successful', 'active', 'authenticated'].includes(st)) return 'ok';
+                if (['failed', 'cancelled', 'canceled', 'halted', 'expired', 'refunded'].includes(st)) return 'bad';
+                if (['pending', 'created', 'processing', 'paused'].includes(st)) return 'wait';
+                return 'neutral';
+              };
+              const isCollected = (r: Row) =>
+                ['paid', 'captured', 'success', 'successful'].includes(String(r.status || '').toLowerCase());
+              const collected = payments.filter(isCollected)
+                .reduce((a, r) => a + (amountInr(r) || 0), 0);
+              const activeSubs = subscriptions.filter((r) =>
+                ['active', 'authenticated'].includes(String(r.status || '').toLowerCase()));
+              const nextCharge = (r: Row) =>
+                r.current_period_end ?? r.next_charge_at ?? r.charge_at ?? r.current_end ?? r.end_at ?? null;
+              const planUserCount = (id: string) => users.filter((u) => u.plan === id).length;
+              return (
+                <>
+                  {(!paymentsReady || !subscriptionsReady) && (
+                    <div className="sa-notice" role="status"
+                      style={{ background: C.warningBg, color: C.warningInk }}>
+                      Payments tables are not set up yet — run the payments migration in Supabase
+                      (cd_payments / cd_subscriptions), then press Refresh payments.
+                      Pricing below is live information; payment and subscription lists will fill in after that.
+                    </div>
+                  )}
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(230px,100%),1fr))', marginBottom: 16 }}>
+                    <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Collected (loaded payments)"
+                      value={`₹${Math.round(collected).toLocaleString('en-IN')}`}
+                      sub={paymentsReady
+                        ? `${payments.filter(isCollected).length} successful of ${payments.length} loaded`
+                        : 'Payments table not set up yet'} />
+                    <StatCard ic={I.refresh} bg={C.tealBg} color={C.tealInk} label="Active subscriptions"
+                      value={<CountUp value={activeSubs.length} />}
+                      sub={subscriptionsReady
+                        ? `${subscriptions.length} subscription${subscriptions.length === 1 ? '' : 's'} loaded`
+                        : 'Subscriptions table not set up yet'} />
+                    <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="Estimated MRR"
+                      value={`₹${Math.round(phase4.mrr).toLocaleString('en-IN')}`}
+                      sub="Plan prices + add-ons + letter rates. Estimate, not receipts." />
+                    <StatCard ic={I.shield} bg={rzp?.configured ? C.successBg : C.warningBg}
+                      color={rzp?.configured ? C.successInk : C.warningInk} label="Razorpay"
+                      value={rzp?.configured
+                        ? (rzp.mode === 'live' ? 'Live mode' : rzp.mode === 'test' ? 'Test mode' : 'Configured')
+                        : 'Not configured'}
+                      sub={rzp?.configured
+                        ? 'Keys are set on the server. Secret is never shown here.'
+                        : 'Add Razorpay keys in Vercel to start collecting.'} />
+                  </section>
+
+                  <section className="sa-card" style={{ marginBottom: 16 }}>
+                    <CardHead ic={I.crown} bg={C.accentSoft} color={C.accentInk}
+                      title="Plans & Pricing"
+                      desc="Every paid plan includes all features — tiers differ only by branch profiles, users, letters and email. Add-ons: extra branch/profile ₹199/month · extra user ₹49/month."
+                      action={(
+                        <button className="sa-btn sa-btn-ghost" style={{ padding: '8px 14px' }}
+                          onClick={refreshPayments} disabled={paymentsRefreshing}>
+                          <span className={paymentsRefreshing ? 'sa-spin' : ''} style={{ display: 'inline-flex' }}>{I.refresh}</span>
+                          Refresh payments
+                        </button>
+                      )} />
+                    <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))' }}>
+                      {SA_PLANS.map((pl) => (
+                        <div key={pl.id} style={{
+                          border: '1px solid var(--sa-border-soft)', borderRadius: 16,
+                          padding: '16px 18px', background: 'var(--sa-soft)',
+                        }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                            <strong style={{ fontFamily: FONT_HEAD, fontSize: 16 }}>{pl.name}</strong>
+                            <span className="sa-plan" style={planPillStyle(pl.id)}>
+                              {planUserCount(pl.id)} user{planUserCount(pl.id) === 1 ? '' : 's'}
+                            </span>
+                          </div>
+                          <p style={{ margin: '8px 0 2px', fontSize: 24, fontWeight: 850, fontFamily: FONT_HEAD }}>
+                            ₹{pl.price.toLocaleString('en-IN')}
+                            <span style={{ fontSize: 13, color: MUTED, fontWeight: 700 }}>/month</span>
+                          </p>
+                          <ul style={{ margin: '8px 0 0', paddingLeft: 18, color: MUTED, fontSize: 13.5, lineHeight: 1.7 }}>
+                            <li>{pl.profiles} branch profile{pl.profiles === 1 ? '' : 's'}</li>
+                            <li>{pl.users} user{pl.users === 1 ? '' : 's'}</li>
+                            <li>{pl.letters}</li>
+                            <li>Email {pl.email}</li>
+                            {pl.price > 0 && <li>All features included</li>}
+                          </ul>
+                        </div>
+                      ))}
+                    </div>
+                    <div style={{
+                      marginTop: 16, borderRadius: 16, padding: '14px 18px',
+                      background: C.infoBg, color: C.infoInk, fontSize: 14, lineHeight: 1.65,
+                    }}>
+                      <strong>Example — a 25-branch society:</strong> Multi-Branch ₹1,999/month
+                      (10 branch profiles included) + 15 extra branches × ₹199 = ₹2,985
+                      {' '}→ <strong>₹4,984/month</strong> in total, within the 30 included users.
+                      Extra users beyond the plan are ₹49/month each.
+                    </div>
+                  </section>
+
+                  <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(330px,100%),1fr))', alignItems: 'start', marginBottom: 16 }}>
+                    <div className="sa-card">
+                      <CardHead ic={I.shield} bg={rzp?.configured ? C.successBg : C.warningBg}
+                        color={rzp?.configured ? C.successInk : C.warningInk}
+                        title="Razorpay configuration"
+                        desc="Server-side status only — the secret key is never sent to this page." />
+                      <div style={{ display: 'grid', gap: 10, fontSize: 14 }}>
+                        {([
+                          ['Key ID', rzp?.keyIdConfigured],
+                          ['Key secret', rzp?.keySecretConfigured],
+                          ['Webhook secret', rzp?.webhookConfigured],
+                        ] as [string, boolean | undefined][]).map(([label, ok]) => (
+                          <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                            <span style={{ flex: '1 1 140px', fontWeight: 700 }}>{label}</span>
+                            <span className={`sa-pill ${ok ? 'ok' : 'wait'}`}>{ok ? 'configured' : 'missing'}</span>
+                          </div>
+                        ))}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+                          <span style={{ flex: '1 1 140px', fontWeight: 700 }}>Mode</span>
+                          <span className={`sa-pill ${rzp?.mode === 'live' ? 'ok' : rzp?.mode === 'test' ? 'info' : 'neutral'}`}>
+                            {rzp?.mode === 'live' ? 'live' : rzp?.mode === 'test' ? 'test' : 'not set'}
+                          </span>
+                        </div>
+                        {!rzp?.configured && (
+                          <p style={{ color: MUTED, margin: 0, lineHeight: 1.6 }}>
+                            Add the Razorpay key ID and secret in Vercel environment variables,
+                            then redeploy. Test keys (rzp_test_…) are safest first.
+                          </p>
+                        )}
+                        <a className="sa-btn sa-btn-ghost" href="https://dashboard.razorpay.com"
+                          target="_blank" rel="noreferrer"
+                          style={{ textDecoration: 'none', justifySelf: 'start' }}>
+                          {I.external} Open Razorpay Dashboard
+                        </a>
+                      </div>
+                    </div>
+
+                    <div className="sa-card">
+                      <CardHead ic={I.users} bg={C.tealBg} color={C.tealInk}
+                        title="Add-ons in use"
+                        desc="Extra branches (₹199/month) and extra users (₹49/month) set on accounts — estimated add-on MRR." />
+                      {users.filter((u) => u.extraBranches > 0 || u.extraUsers > 0).length === 0 ? (
+                        <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                          No account has add-ons yet. Set them from a user drawer → Plan &amp; add-ons.
+                        </p>
+                      ) : (
+                        <>
+                          {users.filter((u) => u.extraBranches > 0 || u.extraUsers > 0).slice(0, 10).map((u) => (
+                            <button key={u.id} onClick={() => setDrawerUserId(u.id)}
+                              style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '11px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
+                              <span style={{ flex: '1 1 180px', minWidth: 0 }}>
+                                <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>{u.email}</strong>
+                                <span style={{ color: MUTED, fontSize: 12.5 }}>
+                                  {planLabel(u.plan)} · +{u.extraBranches} branch{u.extraBranches === 1 ? '' : 'es'} · +{u.extraUsers} user{u.extraUsers === 1 ? '' : 's'}
+                                </span>
+                              </span>
+                              <strong>₹{(u.extraBranches * ADDON_BRANCH_INR + u.extraUsers * ADDON_USER_INR).toLocaleString('en-IN')}/mo</strong>
+                            </button>
+                          ))}
+                          <p style={{ color: MUTED, fontSize: 13.5, margin: '12px 0 0' }}>
+                            Estimated add-on MRR: <strong style={{ color: INK }}>₹{Math.round(phase4.addonMrr).toLocaleString('en-IN')}</strong>
+                          </p>
+                        </>
+                      )}
+                    </div>
+                  </section>
+
+                  <section className="sa-card" style={{ marginBottom: 16 }}>
+                    <CardHead ic={I.wallet} bg={C.successBg} color={C.successInk}
+                      title={`Payments${payments.length ? ` · ${payments.length}` : ''}`}
+                      desc="Razorpay payments recorded for Swalekhani accounts, newest first." />
+                    {!paymentsReady ? (
+                      <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                        Not set up yet — the cd_payments table does not exist. Run the payments
+                        migration in Supabase and payments will appear here automatically.
+                      </p>
+                    ) : payments.length === 0 ? (
+                      <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                        No payments recorded yet. The first successful Razorpay payment will land here.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="sa-table-wrap">
+                          <table className="sa-table" style={{ minWidth: 760 }}>
+                            <thead>
+                              <tr><th>Date</th><th>Customer</th><th>Plan</th><th>Amount</th><th>Status</th><th>Method</th><th>Payment ID</th></tr>
+                            </thead>
+                            <tbody>
+                              {payments.slice(0, paymentsShown).map((r, i) => (
+                                <tr key={String(r.id ?? i)}>
+                                  <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(r.paid_at ?? r.created_at)}</td>
+                                  <td style={{ overflowWrap: 'anywhere' }}>{rowEmail(r)}</td>
+                                  <td>{rowPlan(r)}</td>
+                                  <td><strong>{inrText(r)}</strong></td>
+                                  <td><span className={`sa-pill ${statusPill(String(r.status || ''))}`}>{String(r.status || '—').replace(/_/g, ' ')}</span></td>
+                                  <td>{String(r.method || r.payment_method || '—')}</td>
+                                  <td style={{ overflowWrap: 'anywhere', color: MUTED, fontSize: 12.5 }}>
+                                    {String(r.razorpay_payment_id || r.payment_id || r.razorpay_id || '—')}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <Pager shown={paymentsShown} total={payments.length}
+                          onMore={() => setPaymentsShown((n) => n + PAGE_SIZE)} />
+                      </>
+                    )}
+                  </section>
+
+                  <section className="sa-card">
+                    <CardHead ic={I.refresh} bg={C.infoBg} color={C.infoInk}
+                      title={`Subscriptions${subscriptions.length ? ` · ${subscriptions.length}` : ''}`}
+                      desc="Recurring Razorpay subscriptions. Cancelling honours the period already paid for." />
+                    {!subscriptionsReady ? (
+                      <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                        Not set up yet — the cd_subscriptions table does not exist. Run the payments
+                        migration in Supabase and subscriptions will appear here automatically.
+                      </p>
+                    ) : subscriptions.length === 0 ? (
+                      <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
+                        No subscriptions yet. When a customer subscribes to a paid plan, it will appear here.
+                      </p>
+                    ) : (
+                      <>
+                        <div className="sa-table-wrap">
+                          <table className="sa-table" style={{ minWidth: 820 }}>
+                            <thead>
+                              <tr><th>Customer</th><th>Plan</th><th>Amount</th><th>Status</th><th>Next charge / period end</th><th>Subscription ID</th><th>Action</th></tr>
+                            </thead>
+                            <tbody>
+                              {subscriptions.slice(0, subscriptionsShown).map((r, i) => {
+                                const status = String(r.status || '');
+                                const cancellable = !['cancelled', 'canceled', 'completed', 'expired']
+                                  .includes(status.toLowerCase());
+                                const subId = String(r.id || r.razorpay_subscription_id || '');
+                                return (
+                                  <tr key={String(r.id ?? i)}>
+                                    <td style={{ overflowWrap: 'anywhere' }}>{rowEmail(r)}</td>
+                                    <td>{rowPlan(r)}
+                                      {(Number(r.extra_branches || 0) > 0 || Number(r.extra_users || 0) > 0) && (
+                                        <span style={{ display: 'block', color: MUTED, fontSize: 12 }}>
+                                          +{Number(r.extra_branches || 0)} branches · +{Number(r.extra_users || 0)} users
+                                        </span>
+                                      )}
+                                    </td>
+                                    <td><strong>{inrText(r)}</strong></td>
+                                    <td>
+                                      <span className={`sa-pill ${statusPill(status)}`}>{status.replace(/_/g, ' ') || '—'}</span>
+                                      {Boolean(r.cancel_at_period_end ?? r.cancel_at_cycle_end) && cancellable && (
+                                        <span className="sa-pill wait" style={{ marginLeft: 6 }}>cancels at period end</span>
+                                      )}
+                                    </td>
+                                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(nextCharge(r))}</td>
+                                    <td style={{ overflowWrap: 'anywhere', color: MUTED, fontSize: 12.5 }}>
+                                      {String(r.razorpay_subscription_id || r.subscription_id || '—')}
+                                    </td>
+                                    <td>
+                                      {cancellable && subId ? (
+                                        <button type="button" className="sa-btn sa-btn-ghost"
+                                          style={{ padding: '7px 13px', fontSize: 12.5, color: C.dangerInk, borderColor: '#fecaca' }}
+                                          disabled={busy === `cancel-sub-${subId}`}
+                                          onClick={() => askConfirm('Cancel this subscription?',
+                                            `${rowEmail(r)} (${rowPlan(r)}) will keep access until the end of the current paid period, then the subscription stops. This is sent to Razorpay.`,
+                                            'Cancel subscription', true,
+                                            () => act({ action: 'cancel-subscription', subscriptionId: subId }, `cancel-sub-${subId}`))}>
+                                          Cancel
+                                        </button>
+                                      ) : (
+                                        <span style={{ color: MUTED, fontSize: 12.5 }}>—</span>
+                                      )}
+                                    </td>
+                                  </tr>
+                                );
+                              })}
+                            </tbody>
+                          </table>
+                        </div>
+                        <Pager shown={subscriptionsShown} total={subscriptions.length}
+                          onMore={() => setSubscriptionsShown((n) => n + PAGE_SIZE)} />
+                      </>
                     )}
                   </section>
                 </>
@@ -4013,7 +4437,7 @@ export default function SuperAdminPage() {
                     sub={`${users.filter((u) => u.plan === 'free').length} free · ${users.filter((u) => u.plan !== 'free').length} paid`} />
                   <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="On paid plans"
                     value={<CountUp value={users.filter((u) => u.plan !== 'free').length} />}
-                    sub={`${users.filter((u) => u.plan === 'pro').length} Pro · ${users.filter((u) => u.plan === 'business').length} Business`} />
+                    sub={`${users.filter((u) => u.plan === 'pro').length} Pro · ${users.filter((u) => u.plan === 'business').length} Business · ${users.filter((u) => u.plan === 'multi_branch').length} Multi-Branch`} />
                   <StatCard ic={I.send} bg={C.tealBg} color={C.tealInk} label="Emails sent by all users"
                     value={<CountUp value={stats.sent} />}
                     sub={`${stats.health}% delivered · ${stats.failed} failed`} />
@@ -4028,10 +4452,10 @@ export default function SuperAdminPage() {
                       placeholder="Search email, name, organisation, sender profile…" aria-label="Search users" />
                   </label>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {(['all', 'free', 'pro', 'business'] as const).map((p) => (
+                    {(['all', 'free', 'pro', 'business', 'multi_branch', 'custom'] as const).map((p) => (
                       <button key={p} className={`sa-chip${planFilter === p ? ' on' : ''}`}
-                        onClick={() => { setPlanFilter(p); setUsersShown(PAGE_SIZE); }} style={{ textTransform: 'capitalize' }}>
-                        {p === 'all' ? `All (${users.length})` : `${p} (${users.filter((u) => u.plan === p).length})`}
+                        onClick={() => { setPlanFilter(p); setUsersShown(PAGE_SIZE); }}>
+                        {p === 'all' ? `All (${users.length})` : `${planLabel(p)} (${users.filter((u) => u.plan === p).length})`}
                       </button>
                     ))}
                     <button className="sa-btn sa-btn-ghost" onClick={exportUsersCsv}>
@@ -4060,7 +4484,7 @@ export default function SuperAdminPage() {
                               {u.organisation ? ` · ${u.organisation}` : ''}
                             </span>
                           </div>
-                          <span className="sa-plan" style={planPillStyle(u.plan)}>{u.plan}</span>
+                          <span className="sa-plan" style={planPillStyle(u.plan)}>{planLabel(u.plan)}</span>
                         </div>
                         {u.suspended && <span className="sa-pill bad" style={{ alignSelf: 'flex-start' }}>suspended — cannot sign in</span>}
                         <div className="sa-user-stats">
@@ -4246,15 +4670,21 @@ export default function SuperAdminPage() {
                 const lettersMonth = lettersBetween(monthStart);
                 const lettersPrev = lettersBetween(prevStart, monthStart);
                 const lettersAll = lettersBetween(0);
-                const included = user.plan === 'custom' ? user.customLettersPerMonth : plan.lettersPerMonth;
-                const balance = included + user.letterCredits - (user.plan === 'free' ? lettersAll : lettersMonth);
-                const remainingValue = Math.max(0, balance) * rate;
+                const includedRaw = user.plan === 'custom'
+                  ? user.customLettersPerMonth : (INCLUDED_LETTERS[user.plan] ?? plan.lettersPerMonth);
+                const unlimitedPrint = includedRaw === null;
+                const included = unlimitedPrint ? 0 : includedRaw;
+                const balance = unlimitedPrint ? 0
+                  : included + user.letterCredits - (user.plan === 'free' ? lettersAll : lettersMonth);
+                const remainingValue = unlimitedPrint ? 0 : Math.max(0, balance) * rate;
                 const usedValue = lettersMonth * rate;
-                const overLetters = Math.max(0, (user.plan === 'free' ? lettersAll : lettersMonth) - included - user.letterCredits);
+                const overLetters = unlimitedPrint ? 0
+                  : Math.max(0, (user.plan === 'free' ? lettersAll : lettersMonth) - included - user.letterCredits);
                 const overLetterValue = overLetters * rate;
                 const monthlyPrice = user.plan === 'custom'
                   ? Math.round(rate * (user.customLettersPerMonth || lettersMonth))
-                  : plan.priceInr;
+                  : (planPriceInr(user.plan) ?? plan.priceInr)
+                    + user.extraBranches * ADDON_BRANCH_INR + user.extraUsers * ADDON_USER_INR;
                 const isPostpaid = user.billingType === 'postpaid' || user.billingType === 'contract';
                 const dues = isPostpaid ? lettersMonth * rate : 0;
                 const overdue = Boolean(isPostpaid && user.paymentDueDate &&
@@ -4304,7 +4734,7 @@ export default function SuperAdminPage() {
                 let approveLabel = 'Exposure if approved';
                 if (kind === 'plan' && wantPlan) {
                   const target = CD_PLANS.find((p) => p.id === wantPlan);
-                  lossApprove = (target?.priceInr ?? 0) + (overdue ? dues : 0) + overLimitValue;
+                  lossApprove = (planPriceInr(wantPlan) ?? target?.priceInr ?? 0) + (overdue ? dues : 0) + overLimitValue;
                   approveLabel = 'At risk if approved unpaid';
                 } else if (kind === 'custom') {
                   lossApprove = Math.max(monthlyPrice, dues) + overLimitValue;
@@ -4335,7 +4765,7 @@ export default function SuperAdminPage() {
                 if (overDb + overProfiles + overTeam > 0) add(10, 'warn',
                   `Over plan limits: ${[overDb && `${overDb} extra database(s)`, overProfiles && `${overProfiles} extra sender profile(s)`, overTeam && `${overTeam} extra team seat(s)`].filter(Boolean).join(', ')}.`);
                 if (monthlyPrice > 0 && !overdue && !expired) add(-10, 'good',
-                  `Paying customer — ${plan.name} ₹${monthlyPrice.toLocaleString('en-IN')}/mo${isPostpaid ? ` (${user.billingType})` : ''}, ${daysOnPlan} days on plan.`);
+                  `Paying customer — ${planLabel(user.plan)} ₹${monthlyPrice.toLocaleString('en-IN')}/mo${isPostpaid ? ` (${user.billingType})` : ''}, ${daysOnPlan} days on plan.`);
                 if (lettersMonth > 0 && overLetters === 0 && !spike) add(-8, 'good',
                   `Healthy usage — ${lettersMonth.toLocaleString('en-IN')} letters this month (₹${Math.round(usedValue).toLocaleString('en-IN')} value) inside plan.`);
                 if (accountAge >= 90 && profileEdits < 3 && pastChanges === 0) add(-8, 'good',
@@ -4358,9 +4788,11 @@ export default function SuperAdminPage() {
                   + (user.campaigns > 0 ? 5 : 0));
                 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
                 const numbers: [string, string][] = [
-                  ['Plan', `${plan.name}${monthlyPrice ? ` · ${inr(monthlyPrice)}/mo` : ' · ₹0'}${isPostpaid ? ` · ${user.billingType}` : ''} · ${daysOnPlan} days on plan`],
+                  ['Plan', `${planLabel(user.plan)}${monthlyPrice ? ` · ${inr(monthlyPrice)}/mo` : ' · ₹0'}${isPostpaid ? ` · ${user.billingType}` : ''} · ${daysOnPlan} days on plan`],
                   ['Letters this month', `${lettersMonth.toLocaleString('en-IN')} used (${inr(usedValue)} value at ${ratePaise}p) · last month ${lettersPrev.toLocaleString('en-IN')}`],
-                  ['Letter balance', `${balance.toLocaleString('en-IN')} left of ${included.toLocaleString('en-IN')} included + ${user.letterCredits.toLocaleString('en-IN')} top-up · worth ${inr(remainingValue)}`],
+                  ['Letter balance', unlimitedPrint
+                    ? 'Unlimited print on this plan'
+                    : `${balance.toLocaleString('en-IN')} left of ${included.toLocaleString('en-IN')} included + ${user.letterCredits.toLocaleString('en-IN')} top-up · worth ${inr(remainingValue)}`],
                   ['Databases / people', `${user.databases} / ${dbLimit} databases · ${user.people.toLocaleString('en-IN')} / ${peopleLimit.toLocaleString('en-IN')} people`],
                   ['Sender profiles / team', `${profilesUsed} / ${profileLimit || 'unlimited'} profiles · ${user.teamCount} / ${teamLimit} team seats`],
                   ['Profile edits (30d)', `${profileEdits} · earlier change requests ${pastChanges}`],
@@ -4490,10 +4922,9 @@ export default function SuperAdminPage() {
                   .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
                 const lettersAll = myUsage.filter(isLetterEv)
                   .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
-                const includedMap: Record<string, number> = { free: 25, pro: 1000, business: 5000 };
                 const included = user.plan === 'custom'
-                  ? user.customLettersPerMonth : (includedMap[user.plan] ?? 25);
-                const balance = included + user.letterCredits -
+                  ? user.customLettersPerMonth : (INCLUDED_LETTERS[user.plan] ?? 25);
+                const balance = included === null ? null : included + user.letterCredits -
                   (user.plan === 'free' ? lettersAll : lettersMonth);
                 const myDbs = data.databases.filter((d) => d.user_id === user.id);
                 const myCampaigns = data.campaigns.filter((c) => c.user_id === user.id)
@@ -4516,8 +4947,8 @@ export default function SuperAdminPage() {
                   .sort((a, b) => new Date(String(b.created_at)).getTime() -
                     new Date(String(a.created_at)).getTime()).slice(0, 6);
                 const kv: [string, string][] = [
-                  ['Plan', `${user.plan}${user.billingType !== 'prepaid' ? ` · ${user.billingType}` : ''}`],
-                  ['Letter balance (est.)', `${balance.toLocaleString('en-IN')} left`],
+                  ['Plan', `${planLabel(user.plan)}${user.billingType !== 'prepaid' ? ` · ${user.billingType}` : ''}`],
+                  ['Letter balance (est.)', balance === null ? 'Unlimited print' : `${balance.toLocaleString('en-IN')} left`],
                   ['Letters this month', lettersMonth.toLocaleString('en-IN')],
                   ['Letters all time (loaded)', lettersAll.toLocaleString('en-IN')],
                   ['Top-up credits', user.letterCredits.toLocaleString('en-IN')],
@@ -4950,16 +5381,16 @@ export default function SuperAdminPage() {
                         </button>
 
                         {want && user && (
-                          <div className="sa-plan-flow" aria-label={`Plan change from ${user.plan} to ${want}`}>
+                          <div className="sa-plan-flow" aria-label={`Plan change from ${planLabel(user.plan)} to ${planLabel(want)}`}>
                             <span className="sa-plan-step">
                               <small>Current plan</small>
-                              <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
+                              <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{planLabel(user.plan)}</span>
                             </span>
                             <span className="sa-plan-arrow">{I.arrowRight}</span>
                             <span className="sa-plan-step">
                               <small>Requested</small>
                               <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>
-                                {I.crown} {want}
+                                {I.crown} {planLabel(want)}
                               </span>
                             </span>
                             <span className="sa-plan-note">Approving upgrades them instantly</span>
@@ -5010,11 +5441,11 @@ export default function SuperAdminPage() {
                                 isCustomTicket(t)
                                   ? 'Ticket is approved and the user is told in their thread. Then set their custom limits from the user drawer (button below) so the plan actually applies.'
                                   : user
-                                    ? `${user.email} will be upgraded from ${user.plan} to ${want} immediately, and told in their support thread.`
-                                    : `This user will be upgraded to ${want} immediately.`,
+                                    ? `${user.email} will be upgraded from ${planLabel(user.plan)} to ${planLabel(String(want))} immediately, and told in their support thread.`
+                                    : `This user will be upgraded to ${planLabel(String(want))} immediately.`,
                                 isCustomTicket(t) ? 'Approve custom plan' : 'Approve upgrade', false,
                                 () => act({ action: 'ticket-status', ticketId: t.id, status: 'approved' }, id))}>
-                              {I.check} Approve {want || 'custom'}
+                              {I.check} Approve {want ? planLabel(want) : 'custom'}
                             </button>
                             {isCustomTicket(t) && user && (
                               <button className="sa-btn sa-btn-ghost" style={{ flexBasis: '100%', justifyContent: 'center' }}
@@ -5079,9 +5510,9 @@ export default function SuperAdminPage() {
                             </span>
                             {requestedPlan(t) && user && (
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 750, color: MUTED, whiteSpace: 'nowrap' }}>
-                                <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{user.plan}</span>
+                                <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{planLabel(user.plan)}</span>
                                 <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.arrowRight}</span>
-                                <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{requestedPlan(t)}</span>
+                                <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{planLabel(String(requestedPlan(t)))}</span>
                               </span>
                             )}
                             <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>
@@ -5380,13 +5811,13 @@ export default function SuperAdminPage() {
                       {planCounts.map(({ plan, count }, i) => (
                         <div key={plan}>
                           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 14, marginBottom: 6 }}>
-                            <span style={{ fontWeight: 700, textTransform: 'capitalize' }}>{plan}</span>
+                            <span style={{ fontWeight: 700 }}>{planLabel(plan)}</span>
                             <strong>{count}</strong>
                           </div>
                           <span className="sa-bar-track" style={{ display: 'block' }}>
                             <span className="sa-bar-fill" style={{
                               width: `${users.length ? Math.max(3, (count / users.length) * 100) : 0}%`,
-                              background: ['#94a3b8', '#f26a36', '#0f766e'][i],
+                              background: ['#94a3b8', '#f26a36', '#0f766e', '#2563eb', '#7c6aae'][i],
                             }} />
                           </span>
                         </div>
@@ -6533,6 +6964,7 @@ export default function SuperAdminPage() {
           ['approvals', 'Approvals', I.badge],
           ['reports', 'Reports', I.fileText],
           ['revenue', 'Revenue', I.wallet],
+          ['payments', 'Payments', I.crown],
           ['audit', 'AI Audit', I.shieldStar],
           ['marketing', 'Marketing', I.megaphone],
           ['audience', 'Audience', I.megaphone],
@@ -6574,6 +7006,7 @@ interface DrawerUser {
   customDatabases: number; customPeoplePerDb: number; customLettersPerMonth: number;
   letterRatePaise: number; planExpiresAt: unknown; paymentDueDate: unknown;
   planNote: string; teamCount: number;
+  extraBranches: number; extraUsers: number;
 }
 
 function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, onEmail }: {
@@ -6598,6 +7031,10 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
     planExpiresAt: u.planExpiresAt ? String(u.planExpiresAt).slice(0, 10) : '',
     paymentDueDate: u.paymentDueDate ? String(u.paymentDueDate).slice(0, 10) : '',
     planNote: u.planNote || '',
+  });
+  const [addonForm, setAddonForm] = useState({
+    extraBranches: String(u.extraBranches || 0),
+    extraUsers: String(u.extraUsers || 0),
   });
   const [editingProfile, setEditingProfile] = useState<string | null>(null);
   const [profileForm, setProfileForm] = useState({ name: '', organisation: '', email: '', phone: '' });
@@ -6640,7 +7077,12 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
               {[u.name, u.organisation].filter(Boolean).join(' · ') || 'No name / organisation set'}
             </p>
             <div style={{ display: 'flex', gap: 7, marginTop: 8, flexWrap: 'wrap' }}>
-              <span className="sa-plan" style={planPillStyle(u.plan)}>{u.plan} plan</span>
+              <span className="sa-plan" style={planPillStyle(u.plan)}>{planLabel(u.plan)} plan</span>
+              {(u.extraBranches > 0 || u.extraUsers > 0) && (
+                <span className="sa-pill info">
+                  +{u.extraBranches} branch{u.extraBranches === 1 ? '' : 'es'} · +{u.extraUsers} user{u.extraUsers === 1 ? '' : 's'}
+                </span>
+              )}
               {u.suspended && <span className="sa-pill bad">suspended</span>}
               <span className="sa-pill neutral">{u.provider} sign-in</span>
             </div>
@@ -6984,6 +7426,51 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
           {I.check} Save custom plan
         </button>
 
+        {sectionTitle('Plan & add-ons', undefined, I.wallet)}
+        <p style={{ color: MUTED, fontSize: 13.5, margin: '0 0 12px', lineHeight: 1.6 }}>
+          Current plan: <strong style={{ color: INK }}>{planLabel(u.plan)}</strong>
+          {planPriceInr(u.plan) !== null
+            ? <> · ₹{(planPriceInr(u.plan) ?? 0).toLocaleString('en-IN')}/month</> : null}
+          {(() => {
+            const base = SA_PLANS.find((pl) => pl.id === u.plan);
+            return base
+              ? <> · {base.profiles + u.extraBranches} branch profiles · {base.users + u.extraUsers} users with add-ons</>
+              : null;
+          })()}
+          . Extra branch/profile ₹{ADDON_BRANCH_INR}/month, extra user ₹{ADDON_USER_INR}/month.
+          Change the plan itself from Actions below; custom limits above still apply on Custom.
+        </p>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(180px,100%),1fr))', gap: 12 }}>
+          <label className="sa-field">Extra branches / profiles
+            <input className="sa-input" type="number" inputMode="numeric" min={0} max={10000}
+              value={addonForm.extraBranches}
+              onChange={(e) => setAddonForm({ ...addonForm, extraBranches: e.target.value })} />
+            <span className="sa-field-hint">₹{ADDON_BRANCH_INR}/month each</span>
+          </label>
+          <label className="sa-field">Extra users
+            <input className="sa-input" type="number" inputMode="numeric" min={0} max={10000}
+              value={addonForm.extraUsers}
+              onChange={(e) => setAddonForm({ ...addonForm, extraUsers: e.target.value })} />
+            <span className="sa-field-hint">₹{ADDON_USER_INR}/month each</span>
+          </label>
+        </div>
+        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center', marginTop: 14 }}>
+          <button className="sa-btn sa-btn-outline" disabled={busy === `addons-${u.id}`}
+            onClick={() => act({
+              action: 'set-user-addons', userId: u.id,
+              extraBranches: Math.max(0, Math.trunc(Number(addonForm.extraBranches) || 0)),
+              extraUsers: Math.max(0, Math.trunc(Number(addonForm.extraUsers) || 0)),
+            }, `addons-${u.id}`)}>
+            {I.check} Save add-ons
+          </button>
+          <span style={{ color: MUTED, fontSize: 13.5, fontWeight: 650 }}>
+            Add-ons total: ₹{(
+              Math.max(0, Math.trunc(Number(addonForm.extraBranches) || 0)) * ADDON_BRANCH_INR
+              + Math.max(0, Math.trunc(Number(addonForm.extraUsers) || 0)) * ADDON_USER_INR
+            ).toLocaleString('en-IN')}/month
+          </span>
+        </div>
+
         </section>
 
         <section className="sa-drawer-sec">
@@ -7041,9 +7528,10 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
             <select className="sa-select" value={u.plan} disabled={busy === u.id}
               aria-label={`Change plan for ${u.email}`}
               onChange={(e) => act({ action: 'set-plan', userId: u.id, plan: e.target.value }, u.id)}>
-              <option value="free">Free</option>
-              <option value="pro">Pro</option>
-              <option value="business">Business</option>
+              <option value="free">Free · ₹0</option>
+              <option value="pro">Pro · ₹499/mo</option>
+              <option value="business">Business · ₹999/mo</option>
+              <option value="multi_branch">Multi-Branch · ₹1,999/mo</option>
               <option value="custom">Custom</option>
             </select>
           </label>

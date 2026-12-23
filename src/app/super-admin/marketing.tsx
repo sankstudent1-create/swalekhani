@@ -38,6 +38,7 @@ type SegmentId =
   | 'free'
   | 'pro'
   | 'business'
+  | 'multi_branch'
   | 'custom'
   | 'dormant-paid'
   | 'heavy-free'
@@ -99,7 +100,7 @@ function norm(value: string): string {
 
 function isPaid(u: MarketingUser): boolean {
   const p = norm(u.plan);
-  return p === 'pro' || p === 'business' || p === 'custom';
+  return p === 'pro' || p === 'business' || p === 'multi_branch' || p === 'custom';
 }
 
 /** No login in the last 30 days; a never-logged-in user only counts once
@@ -156,7 +157,7 @@ const SEGMENT_DEFS: SegmentDef[] = [
     suggest: (s) => ({
       angle:
         s.avgPeople >= 100
-          ? `Averaging ${Math.round(s.avgPeople)} people in their databases — these are growing teams. Business (₹1,499) with more team seats and databases is the natural next step.`
+          ? `Averaging ${Math.round(s.avgPeople)} people in their databases — these are growing teams. Business (₹999) with 5 branch profiles and 15 team seats is the natural next step.`
           : 'Keep them happy first: a useful tip or new feature beats an upsell. Mention the ₹199 / 500-letter pack only if their balance is running low.',
       timing: 'Mid-month, away from their renewal date, so it never feels like a bill.',
     }),
@@ -169,6 +170,17 @@ const SEGMENT_DEFS: SegmentDef[] = [
     suggest: () => ({
       angle:
         'Your highest-value accounts. Send service value — a new capability, a workflow tip for their team, or a personal check-in — not discounts.',
+      timing: 'Weekday morning; keep it rare (once a month at most) so it stays welcome.',
+    }),
+  },
+  {
+    id: 'multi_branch',
+    label: 'Multi-Branch plan',
+    desc: 'Paying Multi-Branch customers (10 branch profiles, 30 users).',
+    match: (u) => norm(u.plan) === 'multi_branch',
+    suggest: () => ({
+      angle:
+        'Your largest organisations. Send service value — branch rollout help, a workflow tip for their teams, or a personal check-in. Extra branches are ₹199/month and extra users ₹49/month if they grow further.',
       timing: 'Weekday morning; keep it rare (once a month at most) so it stays welcome.',
     }),
   },
@@ -290,7 +302,7 @@ const TEMPLATES: Template[] = [
   {
     id: 'upgrade',
     name: 'Upgrade offer',
-    desc: 'Free → Pro / Business',
+    desc: 'Free → Pro / Business / Multi-Branch',
     subject: 'Your letters are growing — Pro removes the ceiling',
     body: `Hello,
 
@@ -298,9 +310,9 @@ You are writing more letters with Swalekhani, and that is exactly what it is bui
 
 ## What changes on Pro
 
-- **1,000 letters** and up to **5 databases** of 5,000 people each
-- **3 sender profiles** and **5 team members**
-- Pro is **₹499**; Business, with 5,000 letters and 25 team members, is **₹1,499**
+- **5,000 letters a month**, **1 branch profile** and **3 team users**, with every feature unlocked
+- Pro is **₹499/month**; Business, with unlimited printing, 5 branch profiles and 15 users, is **₹999/month**; Multi-Branch (10 profiles, 30 users) is **₹1,999/month**
+- Growing further? Add an extra branch for **₹199/month** or an extra user for **₹49/month**
 
 Your existing letters, databases and campaigns stay exactly as they are — only the limits go up.
 
@@ -325,7 +337,7 @@ Add a **500-letter pack for ₹199** and keep sending — no plan change, no int
 
 [[Add a letter pack]](${PLAN_URL})
 
-If your sending has grown for good, the same page shows Pro (₹499) and Business (₹1,499), which may suit you better.
+If your sending has grown for good, the same page shows Pro (₹499), Business (₹999) and Multi-Branch (₹1,999), which may suit you better.
 
 Team Swalekhani`,
   },
@@ -547,7 +559,14 @@ export function MarketingSection({
         suspendedCount: matched.length - n,
         avgLettersMonth: avg((u) => u.lettersMonth),
         avgPeople: avg((u) => u.people),
-        avgBalance: avg((u) => u.letterBalance),
+        // Unlimited-print plans carry a 999999 balance sentinel —
+        // average only capped balances; -1 means everyone is unlimited.
+        avgBalance: (() => {
+          const capped = members.filter((u) => u.letterBalance < 900000);
+          return capped.length
+            ? capped.reduce((sum, u) => sum + u.letterBalance, 0) / capped.length
+            : n > 0 ? -1 : 0;
+        })(),
         avgCampaigns: avg((u) => u.campaigns),
       };
       const { angle, timing } = def.suggest(stats);
@@ -595,12 +614,12 @@ export function MarketingSection({
     `https://swalekhani.swinfosystems.tech). Audience segment: "${selected.label}" ` +
     `(${selected.desc}) — ${selected.stats.count} recipients, averaging ` +
     `${round1(selected.stats.avgLettersMonth)} letters/month, ${Math.round(selected.stats.avgPeople)} ` +
-    `people per account, letter balance ${Math.round(selected.stats.avgBalance)}. ` +
+    `people per account, letter balance ${selected.stats.avgBalance < 0 ? 'unlimited print' : Math.round(selected.stats.avgBalance)}. ` +
     `Suggested angle: ${selected.angle} Timing note: ${selected.timing} ` +
     `Rules: warm, calm, plain English; short paragraphs; markdown dialect only ` +
     `(**bold**, ## headings, and one call-to-action button written as [[Button text]](URL) ` +
     `using ${PLAN_URL} for plan/upgrade mails or ${DASHBOARD_URL} otherwise). ` +
-    `Known prices only — Pro ₹499, Business ₹1,499, 500-letter pack ₹199. ` +
+    `Known prices only — Pro ₹499/month, Business ₹999/month, Multi-Branch ₹1,999/month, extra branch ₹199/month, extra user ₹49/month, 500-letter pack ₹199. ` +
     `Never invent discounts, deadlines, features, or merge-tag placeholders like {{name}}.`;
 
   const runAiPersonalize = async () => {
@@ -774,7 +793,7 @@ export function MarketingSection({
           <span className="sa-pill neutral">Avg {round1(selected.stats.avgLettersMonth)} letters / month</span>
           <span className="sa-pill neutral">Avg {Math.round(selected.stats.avgPeople)} people</span>
           <span className="sa-pill neutral">Avg {round1(selected.stats.avgCampaigns)} campaigns</span>
-          <span className="sa-pill neutral">Avg balance {Math.round(selected.stats.avgBalance)} letters</span>
+          <span className="sa-pill neutral">{selected.stats.avgBalance < 0 ? 'Unlimited print' : `Avg balance ${Math.round(selected.stats.avgBalance)} letters`}</span>
         </div>
 
         <div className="mk-two" style={{ marginTop: 16 }}>
@@ -832,7 +851,7 @@ export function MarketingSection({
             <h2>Templates</h2>
             <p>
               Click one to load it into the composer below. Prices inside are the real ones
-              (Pro ₹499, Business ₹1,499, 500-letter pack ₹199) — edit the words freely.
+              (Pro ₹499, Business ₹999, Multi-Branch ₹1,999, extra branch ₹199, extra user ₹49, 500-letter pack ₹199) — edit the words freely.
             </p>
           </div>
         </div>

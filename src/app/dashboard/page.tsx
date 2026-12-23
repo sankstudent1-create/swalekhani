@@ -10,7 +10,8 @@ import {
   getDashboardClient,
   resolveWorkspace,
   deptAllowed,
-  CD_PLANS,
+  effectiveLimits,
+  formatLimit,
   type Campaign,
   type CdProfile,
   type PeopleDatabase,
@@ -425,15 +426,16 @@ export default function DashboardHomePage() {
 
 
       {(() => {
-        const plan = CD_PLANS.find((x) => x.id === (profile?.plan ?? 'free')) ?? CD_PLANS[0];
+        const limits = effectiveLimits(profile);
+        const plan = limits.plan;
         const monthStart = new Date(today.getFullYear(), today.getMonth(), 1).getTime();
         const emailsMonth = events
           .filter((e) => e.kind === 'emails_sent' && new Date(e.created_at).getTime() >= monthStart)
           .reduce((n, e) => n + e.count, 0);
         const rows = [
-          { label: 'Databases', used: databases.length, limit: plan.databases },
-          { label: 'People', used: totalPeople, limit: plan.people },
-          { label: 'Emails this month', used: emailsMonth, limit: plan.emailsPerMonth },
+          { label: 'Databases', used: databases.length, limit: limits.databases },
+          { label: 'People', used: totalPeople, limit: limits.people },
+          { label: 'Emails this month', used: emailsMonth, limit: limits.emailsPerMonth },
         ];
         const near = rows.some((r) => r.limit > 0 && r.used / r.limit >= 0.8);
         return (
@@ -449,7 +451,7 @@ export default function DashboardHomePage() {
                 <div key={r.label} style={{ marginTop: 13 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, fontWeight: 650 }}>
                     <span>{r.label}</span>
-                    <span className={styles.muted}>{r.used.toLocaleString('en-IN')} / {r.limit.toLocaleString('en-IN')}</span>
+                    <span className={styles.muted}>{r.used.toLocaleString('en-IN')} / {r.limit === 0 ? 'Locked' : formatLimit(r.limit)}</span>
                   </div>
                   <div className={styles.usageTrack} style={{ marginTop: 6 }}>
                     <div

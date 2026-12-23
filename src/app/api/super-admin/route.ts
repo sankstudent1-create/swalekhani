@@ -114,6 +114,69 @@ async function optionalCount(db: Db, table: string): Promise<number | null> {
   }
 }
 
+/* ── Payments (Razorpay) ─────────────────────────────────────────────
+   cd_payments / cd_subscriptions + profile extra_branches/extra_users
+   arrive with the payments migration. Everything here is tolerant
+   pre-migration: lists come back empty with ready=false instead of
+   500ing the whole panel, and writes fail with a clear message.
+   Razorpay secrets never leave the server — only booleans + mode. */
+function razorpayStatus() {
+  const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+  const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
+  const webhookSecret = process.env.RAZORPAY_WEBHOOK_SECRET || '';
+  return {
+    configured: Boolean(keyId && keySecret),
+    keyIdConfigured: Boolean(keyId),
+    keySecretConfigured: Boolean(keySecret),
+    webhookConfigured: Boolean(webhookSecret),
+    mode: keyId.startsWith('rzp_test_') ? 'test'
+      : keyId.startsWith('rzp_live_') ? 'live'
+      : keyId ? 'unknown' : null,
+  };
+}
+
+const PAYMENT_STRIP = /secret|signature|card|vpa|token|password/i;
+function stripPaymentRow(row: Record<string, unknown>) {
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(row)) {
+    if (!PAYMENT_STRIP.test(k)) out[k] = v;
+  }
+  return out;
+}
+
+/** Optional payments table: [] + ready=false when not migrated yet. */
+async function optionalPaymentsTable(db: Db, table: string) {
+  try {
+    let res = await db.from(table).select('*')
+      .order('created_at', { ascending: false }).limit(200);
+    if (res.error) {
+      // Maybe no created_at column — retry plain before giving up.
+      res = await db.from(table).select('*').limit(200);
+    }
+    if (res.error) return { rows: [] as Record<string, unknown>[], ready: false };
+    return {
+      rows: ((res.data ?? []) as Record<string, unknown>[]).map(stripPaymentRow),
+      ready: true,
+    };
+  } catch {
+    return { rows: [] as Record<string, unknown>[], ready: false };
+  }
+}
+
+async function paymentsOverview(db: Db) {
+  const [payments, subscriptions] = await Promise.all([
+    optionalPaymentsTable(db, 'cd_payments'),
+    optionalPaymentsTable(db, 'cd_subscriptions'),
+  ]);
+  return {
+    payments: payments.rows,
+    paymentsReady: payments.ready,
+    subscriptions: subscriptions.rows,
+    subscriptionsReady: subscriptions.ready,
+    razorpay: razorpayStatus(),
+  };
+}
+
 export async function GET(req: Request) {
   try {
     await requireAdmin(req);
@@ -276,7 +339,9 @@ export async function GET(req: Request) {
       return { ...a, data_base64: '', data_omitted: true };
     });
 
+    const paymentsData = await paymentsOverview(db);
     return Response.json({
+      ...paymentsData,
       profiles: profiles.data ?? [],
       campaigns: campaigns.data ?? [],
       databases: databases.data ?? [],
@@ -750,6 +815,9 @@ export async function POST(req: Request) {
       format?: string;
       segment?: string;
       userIds?: string[];
+      extraBranches?: number;
+      extraUsers?: number;
+      subscriptionId?: string;
     };
     const db = getSupabaseServer();
 
@@ -778,7 +846,7 @@ export async function POST(req: Request) {
     }
 
     if (body.action === 'set-plan' && body.userId && body.plan) {
-      if (!['free', 'pro', 'business', 'custom'].includes(body.plan)) throw new Error('Invalid plan');
+      if (!['free', 'pro', 'business', 'multi_branch', 'custom'].includes(body.plan)) throw new Error('Invalid plan');
       const { data: updated, error } = await db
         .from('cd_profiles')
         .update({ plan: body.plan, updated_at: new Date().toISOString() })
@@ -787,7 +855,9 @@ export async function POST(req: Request) {
       if (error) throw error;
       if (!updated?.length) throw new Error('User profile not found — plan was NOT changed.');
       await audit(db, admin.userId, req, `set-plan user=${body.userId} plan=${body.plan}`);
-      return Response.json({ ok: true, message: `Plan changed to ${body.plan}.` });
+      const planLabel = body.plan === 'multi_branch' ? 'Multi-Branch'
+        : body.plan.charAt(0).toUpperCase() + body.plan.slice(1);
+      return Response.json({ ok: true, message: `Plan changed to ${planLabel}.` });
     }
 
     /* ── Phase 4: change requests, letter credits, custom plans ──── */
@@ -918,6 +988,136 @@ export async function POST(req: Request) {
       return Response.json({
         ok: true,
         message: `Custom ${billing} plan saved. Their custom limits apply now.`,
+      });
+    }
+
+    /* ── Payments: overview refresh, per-user add-ons, cancel ────── */
+
+    if (body.action === 'payments-overview') {
+      const overview = await paymentsOverview(db);
+      return Response.json({
+        ok: true,
+        message: overview.paymentsReady || overview.subscriptionsReady
+          ? 'Payments refreshed.'
+          : 'Payments tables are not set up yet — run the payments migration in Supabase.',
+        ...overview,
+      });
+    }
+
+    if (body.action === 'set-user-addons' && body.userId) {
+      const clamp = (v: unknown) => {
+        const n = Math.trunc(Number(v));
+        return Number.isFinite(n) ? Math.min(10000, Math.max(0, n)) : 0;
+      };
+      const extraBranches = clamp(body.extraBranches);
+      const extraUsers = clamp(body.extraUsers);
+      const { data: updated, error } = await db
+        .from('cd_profiles')
+        .update({
+          extra_branches: extraBranches,
+          extra_users: extraUsers,
+          updated_at: new Date().toISOString(),
+        })
+        .eq('id', body.userId)
+        .select('id');
+      if (error) {
+        throw new Error('Please run the payments migration first — extra branch / extra user columns are not set up yet, so nothing was saved.');
+      }
+      if (!updated?.length) throw new Error('No user profile found — add-ons were NOT saved.');
+      await audit(db, admin.userId, req,
+        `set-user-addons user=${body.userId} branches=${extraBranches} users=${extraUsers}`);
+      const monthly = extraBranches * 199 + extraUsers * 49;
+      return Response.json({
+        ok: true,
+        message: `Add-ons saved: ${extraBranches} extra branch${extraBranches === 1 ? '' : 'es'} + ${extraUsers} extra user${extraUsers === 1 ? '' : 's'} (₹${monthly.toLocaleString('en-IN')}/month).`,
+      });
+    }
+
+    if (body.action === 'cancel-subscription' && body.subscriptionId) {
+      const subId = String(body.subscriptionId).slice(0, 200);
+      let { data: sub, error: readErr } = await db
+        .from('cd_subscriptions').select('*').eq('id', subId).maybeSingle();
+      if (!readErr && !sub) {
+        const byRazorpay = await db.from('cd_subscriptions').select('*')
+          .eq('razorpay_subscription_id', subId).maybeSingle();
+        if (!byRazorpay.error) sub = byRazorpay.data;
+      }
+      if (readErr) {
+        throw new Error('Please run the payments migration first — subscriptions are not set up yet, so nothing was cancelled.');
+      }
+      if (!sub) throw new Error('No subscription found with that id — nothing was cancelled.');
+      const row = sub as Record<string, unknown>;
+      const currentStatus = String(row.status || '');
+      if (['cancelled', 'canceled', 'completed', 'expired'].includes(currentStatus)) {
+        return Response.json({ ok: true, message: `Subscription is already ${currentStatus}. Nothing changed.` });
+      }
+      const razorpaySubId = String(
+        row.razorpay_subscription_id || row.subscription_id || row.razorpay_id || ''
+      );
+      const status = razorpayStatus();
+      let newStatus = 'cancelled';
+      let viaRazorpay = false;
+      if (razorpaySubId.startsWith('sub_')) {
+        if (!status.configured) {
+          throw new Error('Please configure Razorpay keys first — this subscription lives in Razorpay, so it was NOT cancelled.');
+        }
+        const keyId = process.env.RAZORPAY_KEY_ID || process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID || '';
+        const keySecret = process.env.RAZORPAY_KEY_SECRET || '';
+        let res: Response;
+        try {
+          res = await fetch(
+            `https://api.razorpay.com/v1/subscriptions/${encodeURIComponent(razorpaySubId)}/cancel`,
+            {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+                Authorization: `Basic ${Buffer.from(`${keyId}:${keySecret}`).toString('base64')}`,
+              },
+              // Honour the period already paid for.
+              body: JSON.stringify({ cancel_at_cycle_end: 1 }),
+            }
+          );
+        } catch {
+          throw new Error('Could not reach Razorpay — subscription was NOT cancelled. Try again.');
+        }
+        const payload = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+        if (!res.ok) {
+          const desc = String(
+            (payload.error as Record<string, unknown> | undefined)?.description || ''
+          ).slice(0, 160);
+          throw new Error(`Could not cancel in Razorpay${desc ? `: ${desc}` : ''} — subscription was NOT cancelled.`);
+        }
+        viaRazorpay = true;
+        newStatus = String(payload.status || 'cancelled');
+      }
+      // Reflect locally; tolerate a missing cancel_at_period_end column.
+      let upd = await db.from('cd_subscriptions')
+        .update({ status: newStatus, cancel_at_period_end: true })
+        .eq('id', String(row.id)).select('id');
+      if (upd.error) {
+        upd = await db.from('cd_subscriptions')
+          .update({ status: newStatus })
+          .eq('id', String(row.id)).select('id');
+      }
+      if (upd.error) {
+        throw new Error(viaRazorpay
+          ? 'Cancelled in Razorpay, but the local record could not be updated — refresh Payments to check.'
+          : 'Could not update the subscription record — nothing was cancelled.');
+      }
+      // Like the customer cancel API: access runs to period end.
+      if (row.current_end && row.user_id) {
+        await db.from('cd_profiles')
+          .update({ plan_expires_at: String(row.current_end) })
+          .eq('id', String(row.user_id))
+          .then(() => undefined, () => undefined);
+      }
+      await audit(db, admin.userId, req,
+        `cancel-subscription id=${String(row.id)} razorpay=${razorpaySubId || 'local'} status=${newStatus}`);
+      return Response.json({
+        ok: true,
+        message: viaRazorpay
+          ? 'Subscription will cancel at the end of the current paid period (Razorpay confirmed).'
+          : 'Subscription marked cancelled.',
       });
     }
 

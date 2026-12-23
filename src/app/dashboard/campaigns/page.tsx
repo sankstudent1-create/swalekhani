@@ -808,7 +808,7 @@ function CampaignBuilder() {
   function lockedFeature(feature: string) {
     upgradePopup(
       `${feature} is locked on the Free Trial`,
-      `${feature} unlocks on the Pro plan (₹499/month, 1,000 printed letters included). ` +
+      `${feature} unlocks on the Pro plan (₹499/month, 5,000 letters and 2,000 emails a month). ` +
         'Your letters and data stay safe — upgrade when you are ready.'
     );
   }
@@ -824,15 +824,21 @@ function CampaignBuilder() {
       toast('Write the letter first', true);
       return;
     }
-    // Letter credits: 1 credit per recipient letter. Postpaid/
-    // contract accounts are billed, never blocked. Unknown balance
-    // (offline/pre-migration) never blocks either.
-    if (letterBal && !letterBal.postpaid && recipients.length > letterBal.balance) {
+    // Letter limit: 1 letter per recipient (print/PDF/email all
+    // count). Re-checked fresh here — the balance pill may be
+    // stale. Unlimited plans and postpaid/contract accounts are
+    // never blocked; an unknown balance (offline/pre-migration)
+    // never blocks either. The outward number is only bumped
+    // after the PDF/print actually succeeds (below).
+    const fresh = await fetchLetterBalance().catch(() => null);
+    const bal = fresh?.balance ?? letterBal;
+    if (fresh) setLetterBal(fresh.balance);
+    if (bal && !bal.unlimited && !bal.postpaid && recipients.length > bal.balance) {
       upgradePopup(
         'Not enough letter balance',
         `This ${mode === 'print' ? 'print' : 'PDF'} needs ${recipients.length.toLocaleString('en-IN')} letters, ` +
-          `but your balance is ${letterBal.balance.toLocaleString('en-IN')}. ` +
-          'Add the ₹199 pack (500 letters) or upgrade your plan — nothing was printed and your data is safe.'
+          `but your balance is ${bal.balance.toLocaleString('en-IN')} on the ${bal.plan.name} plan. ` +
+          'Add the ₹199 pack (500 letters) or upgrade your plan — nothing was printed, no outward number was used, and your data is safe.'
       );
       return;
     }
@@ -855,7 +861,7 @@ function CampaignBuilder() {
         a.click();
         await bumpOutward(recipients.length);
         await logUsage('letters_downloaded', recipients.length);
-        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
+        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: b.unlimited ? b.balance : Math.max(0, b.balance - recipients.length) } : b));
         setNotice(`Downloaded ${recipients.length} personalised letters in one PDF.`);
         toast(`PDF downloaded — ${recipients.length} letters`);
       } else {
@@ -869,7 +875,7 @@ function CampaignBuilder() {
         }
         await bumpOutward(recipients.length);
         await logUsage('letters_printed', recipients.length);
-        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: Math.max(0, b.balance - recipients.length) } : b));
+        setLetterBal((b) => (b ? { ...b, used: b.used + recipients.length, balance: b.unlimited ? b.balance : Math.max(0, b.balance - recipients.length) } : b));
         setNotice(
           `Opened ${recipients.length} letters as a PDF — press Print there for one-click printing of all.`
         );
@@ -909,7 +915,11 @@ function CampaignBuilder() {
    *  double-clicks and retries, and "Retry failed" only re-sends
    *  letters that actually failed. */
   async function openEmailPopup() {
-    if (emailWhatsappLocked) { lockedFeature('Email sending'); return; }
+    const fresh = await fetchLetterBalance().catch(() => null);
+    if (fresh) setLetterBal(fresh.balance);
+    const bal = fresh?.balance ?? letterBal;
+    if (bal && !bal.plan.emailWhatsapp) { lockedFeature('Email sending'); return; }
+    if (emailWhatsappLocked && !bal) { lockedFeature('Email sending'); return; }
     if (!db || !emailColumn || emailable.length === 0) {
       setError('No selected person has a valid email address. Check the email column in your database.');
       toast('No valid email addresses in the selected people', true);
@@ -918,6 +928,15 @@ function CampaignBuilder() {
     if (!body.trim()) {
       setError('Write the letter first.');
       toast('Write the letter first', true);
+      return;
+    }
+    if (bal && !bal.unlimited && !bal.postpaid && emailable.length > bal.balance) {
+      upgradePopup(
+        'Not enough letter balance',
+        `This email send needs ${emailable.length.toLocaleString('en-IN')} letters, ` +
+          `but your balance is ${bal.balance.toLocaleString('en-IN')} on the ${bal.plan.name} plan. ` +
+          'Add the ₹199 pack (500 letters) or upgrade your plan — nothing was sent and your data is safe.'
+      );
       return;
     }
     setError('');
@@ -1116,10 +1135,13 @@ function CampaignBuilder() {
         <p style={{ margin: '0 0 14px' }}>
           <Link
             href="/dashboard/plan"
-            className={`${styles.pill} ${!letterBal.postpaid && letterBal.balance <= Math.max(10, letterBal.included * 0.1) ? styles.pillDanger : styles.pillSuccess}`}
+            className={`${styles.pill} ${!letterBal.unlimited && !letterBal.postpaid && letterBal.balance <= Math.max(10, letterBal.included * 0.1) ? styles.pillDanger : styles.pillSuccess}`}
             style={{ textDecoration: 'none', fontSize: 13.5, padding: '7px 14px' }}
           >
-            {letterBal.plan.name} · {letterBal.balance.toLocaleString('en-IN')} letters left
+            {letterBal.plan.name} ·{' '}
+            {letterBal.unlimited
+              ? 'Unlimited letters'
+              : `${letterBal.balance.toLocaleString('en-IN')} letters left`}
             {letterBal.postpaid ? ' · postpaid billing' : ''}
           </Link>
         </p>

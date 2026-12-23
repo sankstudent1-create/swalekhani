@@ -4,7 +4,7 @@
  *  login activity, password change. */
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { getDashboardClient, CD_PLANS } from '@/lib/dashboard/client';
+import { getDashboardClient, planById } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { useMessageToasts, humanError, toast } from '../ui';
 import {
@@ -239,7 +239,7 @@ export default function ProfilePage() {
     }
   }
 
-  const plan = CD_PLANS.find((p) => p.id === form.plan) ?? CD_PLANS[0];
+  const plan = planById(form.plan);
 
   return (
     <>

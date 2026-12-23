@@ -27,14 +27,16 @@ import { timingSafeEqual } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   letterHtml,
+  lettersUsedThisMonth,
+  limitsForUser,
   makeTransporter,
-  planForUser,
   serviceClient,
   type LetterProfile,
   type SmtpRow,
 } from '@/lib/dashboard/server';
 import {
   applyFilters,
+  isUnlimited,
   mergeFields,
   type CampaignFilter,
   type DbRow,
@@ -164,11 +166,13 @@ async function validatedProfile(
   };
 }
 
-/** Emails this owner may still send this calendar month (plan cap,
- *  same counting as /api/dashboard/send-campaign). */
+/** Emails this owner may still send this calendar month: the
+ *  smaller of the email cap and the remaining monthly letter
+ *  allowance (same counting as /api/dashboard/send-campaign).
+ *  Free (email locked) = 0; unlimited/postpaid letters don't cap. */
 async function emailRemaining(db: SupabaseClient, ownerId: string): Promise<number> {
-  const plan = await planForUser(db, ownerId);
-  if (plan.emailsPerMonth <= 0) return 0;
+  const { profile, limits } = await limitsForUser(db, ownerId);
+  if (!limits.emailWhatsapp || limits.emailsPerMonth <= 0) return 0;
   const monthStart = new Date();
   monthStart.setUTCDate(1);
   monthStart.setUTCHours(0, 0, 0, 0);
@@ -179,7 +183,17 @@ async function emailRemaining(db: SupabaseClient, ownerId: string): Promise<numb
     .eq('status', 'sent')
     .gte('created_at', monthStart.toISOString());
   if (error) throw error;
-  return Math.max(0, plan.emailsPerMonth - (count ?? 0));
+  const byEmailCap = Math.max(0, limits.emailsPerMonth - (count ?? 0));
+  if (
+    isUnlimited(limits.lettersPerMonth) ||
+    limits.billingType === 'postpaid' ||
+    limits.billingType === 'contract'
+  )
+    return byEmailCap;
+  const topUp = Math.max(0, Number(profile?.letter_credits) || 0);
+  const used = await lettersUsedThisMonth(db, ownerId);
+  const byLetters = Math.max(0, limits.lettersPerMonth + topUp - used);
+  return Math.min(byEmailCap, byLetters);
 }
 
 /** Send merged letters via the owner's SMTP, log every result in

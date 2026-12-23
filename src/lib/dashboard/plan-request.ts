@@ -8,7 +8,7 @@
  *  Legacy tickets (category 'plan', subject 'Upgrade request: Pro
  *  plan') are still recognised exactly, nothing else is guessed. */
 
-export const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, business: 2 };
+export const PLAN_RANK: Record<string, number> = { free: 0, pro: 1, business: 2, multi_branch: 3, custom: 4 };
 
 export function planUpgradeCategory(planId: string, months: number): string {
   return `plan-upgrade:${planId}:${months}`;
@@ -24,7 +24,7 @@ export function parsePlanRequest(ticket: {
   subject?: string | null;
 }): PlanRequestInfo | null {
   const cat = String(ticket.category ?? '');
-  const m = cat.match(/^plan-upgrade:(pro|business):(\d{1,2})$/);
+  const m = cat.match(/^plan-upgrade:(pro|business|multi_branch):(\d{1,2})$/);
   if (m) return { planId: m[1], months: Number(m[2]) };
   // Legacy exact format written by the old Plan page.
   if (cat === 'plan') {

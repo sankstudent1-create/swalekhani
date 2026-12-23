@@ -4,8 +4,8 @@
  *  notices/releases to a public page (/notices/[slug]) they can
  *  share on WhatsApp. Six types (notice / press / advisory /
  *  statement / circular / announcement), four sheet designs with an
- *  accent colour. Free plan: 2 published at a time; Pro and
- *  Business unlimited. No letter credits are charged. */
+ *  accent colour. Free plan: 2 published at a time; every paid
+ *  plan unlimited. No letter credits are charged. */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {

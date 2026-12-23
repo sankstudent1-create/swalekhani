@@ -3,10 +3,10 @@
 /** Data Support (Phase 3, redesigned batch B 2026-12-16): help topics
  *  + support tickets with a chat conversation thread
  *  (cd_ticket_messages). Behaviour preserved from the batch-2 thread. */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { SectionScene } from '../mascot';
+import { Mascot, SectionScene } from '../mascot';
 import {
   IconLifeBuoy, IconCheck, IconPlus, IconChevronDown, IconSend, IconPen, IconChat, IconX,
   IconUpload, IconDownload,
@@ -15,6 +15,7 @@ import { BrandLogo } from '../logo';
 import Link from 'next/link';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
 import { parsePlanRequest } from '@/lib/dashboard/plan-request';
+import { SUPPORT_KB, matchSupportAnswer, type SupportKbEntry } from '@/lib/dashboard/support-knowledge';
 import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
 
 type Priority = 'low' | 'normal' | 'high' | 'urgent';
@@ -117,6 +118,8 @@ const CATEGORIES: { value: string; label: string }[] = [
   { value: 'data-import', label: 'Data import' },
   { value: 'smtp-email', label: 'SMTP / email' },
   { value: 'campaign', label: 'Campaigns' },
+  { value: 'notices', label: 'Notices' },
+  { value: 'plan', label: 'Plan / billing' },
   { value: 'bug', label: 'Something is broken' },
 ];
 const categoryLabel = (v: string) =>
@@ -126,28 +129,16 @@ const categoryLabel = (v: string) =>
       ? 'Plan / billing'
       : (CATEGORIES.find((c) => c.value === v)?.label ?? v);
 
-const HELP: { q: string; a: string }[] = [
-  {
-    q: 'How do I import my customers?',
-    a: 'Databases → Import CSV / Excel, paste SQL INSERT data, create a database manually, or link a Google Sheet. Columns like name, email, phone, amount and date of birth are detected automatically.',
-  },
-  {
-    q: 'Gmail says my password is wrong in SMTP',
-    a: 'Gmail needs an App Password, not your normal password: Google Account → Security → 2-Step Verification → App passwords. Paste that 16-letter password in Manage Credentials.',
-  },
-  {
-    q: 'How do birthday letters work?',
-    a: 'If a database has a date-of-birth column, the dashboard home shows today\'s birthdays every day. One click prepares personalised birthday letters to print or email.',
-  },
-  {
-    q: 'Is my data private?',
-    a: 'Yes. Every database, profile and credential belongs only to your account (row-level security). SMTP passwords are encrypted on the server and never shown again.',
-  },
-  {
-    q: 'How many emails can I send?',
-    a: 'Up to 200 per campaign send through your own SMTP. Your email provider may have its own daily limit (Gmail is about 500/day).',
-  },
+/** Common questions come from the trained support knowledge base
+ *  (src/lib/dashboard/support-knowledge.ts) — prices/limits live
+ *  there only, never copied into this page. */
+const HELP_IDS = [
+  'plans-pricing', 'branches-profiles', 'upgrade-payment', 'import-data',
+  'campaigns', 'notices', 'email-limit', 'smtp-gmail', 'birthdays', 'privacy',
 ];
+const HELP = HELP_IDS
+  .map((id) => SUPPORT_KB.find((e) => e.id === id))
+  .filter((e): e is SupportKbEntry => Boolean(e));
 
 export default function SupportPage() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
@@ -171,8 +162,14 @@ export default function SupportPage() {
   const [myInitial, setMyInitial] = useState('Y');
   const [photoUrl, setPhotoUrl] = useState('');
   const [loadError, setLoadError] = useState('');
-  const [filter, setFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('all');
+  // Default view: open tickets only, newest first, capped — the page
+  // must never dump the full ticket history on load.
+  const [filter, setFilter] = useState<'all' | 'open' | 'answered' | 'closed'>('open');
+  const [dateRange, setDateRange] = useState<'30d' | '90d' | 'all'>('all');
   const [query, setQuery] = useState('');
+  const [visibleCount, setVisibleCount] = useState(20);
+  const [askText, setAskText] = useState('');
+  const [askAnswer, setAskAnswer] = useState<{ entry: SupportKbEntry | null; question: string } | null>(null);
   const [confirm, setConfirm] = useState<ConfirmRequest | null>(null);
   const [editDraft, setEditDraft] = useState<{ subject: string; message: string } | null>(null);
   const [seen, setSeen] = useState<Record<string, string>>(() => {
@@ -393,6 +390,11 @@ export default function SupportPage() {
         attachmentSaved = await saveAttachment(auth.user.id, ticketRow.id, null, newAttachment);
       }
       setForm({ category: 'general', subject: '', message: '', priority: 'normal' });
+      // New ticket is open — make sure the list actually shows it.
+      setFilter('open');
+      setPriorityFilter('all');
+      setDateRange('all');
+      setQuery('');
       setNewAttachment(null);
       const notes: string[] = [];
       if (!prioritySaved && form.priority !== 'normal')
@@ -527,25 +529,105 @@ export default function SupportPage() {
     if (lastAdmin) return !seen[t.id] || lastAdmin.created_at > seen[t.id];
     return t.status === 'answered' && !seen[t.id];
   };
-  const visibleTickets = tickets
-    .filter((t) => {
-    if (priorityFilter !== 'all' && priorityOf(t) !== priorityFilter) return false;
-    if (filter === 'open' && t.status !== 'open') return false;
-    if (filter === 'answered' && t.status !== 'answered') return false;
-    if (filter === 'closed' && !['closed', 'approved', 'rejected'].includes(t.status)) return false;
-    const q = query.trim().toLowerCase();
-    if (q && !`${t.subject} ${t.message} ${categoryLabel(t.category)} ${priorityOf(t)}`.toLowerCase().includes(q))
+  const statusGroup = (t: Ticket): 'open' | 'answered' | 'closed' =>
+    t.status === 'open' ? 'open' : t.status === 'answered' ? 'answered' : 'closed';
+  // One matcher for list, counts and Lekhu summary so every number on
+  // the page describes the same filtered set. Facet counts ignore
+  // their own dimension (standard filter behaviour) but respect all
+  // other active filters — previously priority counts ignored the
+  // status/search filters and disagreed with the list.
+  const matchesFilters = (
+    t: Ticket,
+    ignore: 'status' | 'priority' | null = null
+  ): boolean => {
+    if (ignore !== 'priority' && priorityFilter !== 'all' && priorityOf(t) !== priorityFilter)
       return false;
+    if (ignore !== 'status' && filter !== 'all' && statusGroup(t) !== filter) return false;
+    if (dateRange !== 'all') {
+      const days = dateRange === '30d' ? 30 : 90;
+      if (Date.now() - new Date(t.created_at).getTime() > days * 24 * 60 * 60 * 1000)
+        return false;
+    }
+    const q = query.trim().toLowerCase();
+    if (q) {
+      const threadText = threadOf(t).map((m) => m.body).join(' ');
+      const haystack =
+        `${t.subject} ${t.message} ${t.admin_reply || ''} ${threadText} ` +
+        `${categoryLabel(t.category)} ${t.category} ${priorityOf(t)} ${t.status}`;
+      if (!haystack.toLowerCase().includes(q)) return false;
+    }
     return true;
-    })
-    .sort((a, b) =>
-      urgentFirst
-        ? PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)] ||
-          b.created_at.localeCompare(a.created_at)
-        : b.created_at.localeCompare(a.created_at)
-    );
-  const unreadCount = tickets.filter(isUnread).length;
-  const openCount = tickets.filter((t) => t.status === 'open').length;
+  };
+  const filteredTickets = useMemo(
+    () =>
+      tickets
+        .filter((t) => matchesFilters(t))
+        .sort((a, b) =>
+          urgentFirst
+            ? PRIORITY_RANK[priorityOf(a)] - PRIORITY_RANK[priorityOf(b)] ||
+              b.created_at.localeCompare(a.created_at)
+            : b.created_at.localeCompare(a.created_at)
+        ),
+    // matchesFilters reads filter state + messages (thread search)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tickets, messages, filter, priorityFilter, dateRange, query, urgentFirst]
+  );
+  const visibleTickets = filteredTickets.slice(0, visibleCount);
+  const statusCount = (value: 'all' | 'open' | 'answered' | 'closed') =>
+    tickets.filter(
+      (t) => matchesFilters(t, 'status') && (value === 'all' || statusGroup(t) === value)
+    ).length;
+  const priorityCount = (value: 'all' | Priority) =>
+    tickets.filter(
+      (t) => matchesFilters(t, 'priority') && (value === 'all' || priorityOf(t) === value)
+    ).length;
+  const filtersActive =
+    filter !== 'open' || priorityFilter !== 'all' || dateRange !== 'all' || query.trim() !== '';
+  const clearFilters = () => {
+    setFilter('all');
+    setPriorityFilter('all');
+    setDateRange('all');
+    setQuery('');
+  };
+  // Any filter change restarts paging from the first page.
+  useEffect(() => {
+    setVisibleCount(20);
+  }, [filter, priorityFilter, dateRange, query, urgentFirst]);
+
+  // Lekhu summary: computed ONLY from the currently filtered tickets,
+  // and labelled with that scope — never from the full dataset.
+  const scopeLabel =
+    `${filteredTickets.length} ticket${filteredTickets.length === 1 ? '' : 's'} matching ` +
+    `${filter === 'all' ? 'all statuses' : filter === 'open' ? 'waiting for team' : filter === 'answered' ? 'team replied' : 'decided / closed'}` +
+    `${priorityFilter !== 'all' ? ` · ${priorityFilter} priority` : ''}` +
+    `${dateRange !== 'all' ? ` · last ${dateRange === '30d' ? '30' : '90'} days` : ''}` +
+    `${query.trim() ? ` · search “${query.trim()}”` : ''}`;
+  const insights = useMemo(() => {
+    const list = filteredTickets;
+    if (list.length === 0) return null;
+    const unread = list.filter(isUnread).length;
+    const urgentHigh = list.filter((t) => ['urgent', 'high'].includes(priorityOf(t))).length;
+    const openList = list.filter((t) => t.status === 'open');
+    const oldestOpen = openList.length
+      ? openList.reduce((a, b) => (a.created_at < b.created_at ? a : b))
+      : null;
+    const byCategory = new Map<string, number>();
+    for (const t of list) byCategory.set(categoryLabel(t.category), (byCategory.get(categoryLabel(t.category)) || 0) + 1);
+    const topCategory = [...byCategory.entries()].sort((a, b) => b[1] - a[1])[0];
+    const lines: string[] = [];
+    if (unread > 0)
+      lines.push(`${unread} team repl${unread === 1 ? 'y is' : 'ies are'} waiting for you to read.`);
+    if (urgentHigh > 0)
+      lines.push(`${urgentHigh} of these ${urgentHigh === 1 ? 'is' : 'are'} urgent/high priority.`);
+    if (oldestOpen)
+      lines.push(`Oldest waiting ticket: “${oldestOpen.subject}” (raised ${fmtDate(oldestOpen.created_at)}).`);
+    if (topCategory && list.length > 1)
+      lines.push(`Most common topic here: ${topCategory[0]} (${topCategory[1]} of ${list.length}).`);
+    if (lines.length === 0)
+      lines.push('Nothing needs your attention in this view.');
+    return lines;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filteredTickets, messages, seen]);
 
   return (
     <>
@@ -553,8 +635,8 @@ export default function SupportPage() {
         <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <h1 className={styles.h1}>Data Support</h1>
         <p className={styles.sub}>
-          Help with importing data, SMTP, campaigns and plans — answers below, or raise a ticket
-          and the SWInfoSystems team replies here.
+          Ask Lekhu for an instant answer, browse common questions, or raise a ticket —
+          the SWInfoSystems team replies here. Your ticket list starts with open tickets only.
         </p>
         </div>
         <SectionScene scene="support" />
@@ -568,22 +650,82 @@ export default function SupportPage() {
       )}
 
       {tickets.length > 0 && (
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }} aria-live="polite">
           <span className={`${styles.pill} ${styles.pillNeutral}`}>
-            {tickets.length} ticket{tickets.length === 1 ? '' : 's'}
+            Showing: {scopeLabel}
           </span>
-          {openCount > 0 && (
-            <span className={`${styles.pill} ${styles.pillWarning}`}>
-              {openCount} waiting for the team
-            </span>
-          )}
-          {unreadCount > 0 && (
-            <span className={`${styles.pill} ${styles.pillDanger}`}>
-              {unreadCount} team repl{unreadCount === 1 ? 'y' : 'ies'} to read
-            </span>
-          )}
+          <span className={`${styles.pill} ${styles.pillNeutral}`}>
+            {tickets.length} ticket{tickets.length === 1 ? '' : 's'} in total
+          </span>
         </div>
       )}
+
+      <div className={styles.card} style={{ marginBottom: 16 }}>
+        <div style={{ display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ flexShrink: 0 }}>
+            <Mascot pose="thinking" height={74} />
+          </div>
+          <div style={{ flex: 1, minWidth: 'min(240px, 100%)' }}>
+            <h3 style={{ margin: '2px 0 4px' }}>Ask Lekhu</h3>
+            <p className={styles.muted} style={{ margin: '0 0 10px', fontSize: 13.5, lineHeight: 1.55 }}>
+              Instant answers on plans, branches, payments, imports, campaigns and notices.
+              If Lekhu is not sure, he will ask you to raise a ticket instead of guessing.
+            </p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                className={styles.input}
+                style={{ flex: 1, minWidth: 'min(220px, 100%)' }}
+                placeholder="e.g. How much for 25 branches?"
+                aria-label="Ask Lekhu a support question"
+                value={askText}
+                onChange={(e) => setAskText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key !== 'Enter') return;
+                  e.preventDefault();
+                  const question = askText.trim();
+                  if (!question) { toast('Please type your question first.', true); return; }
+                  setAskAnswer({ entry: matchSupportAnswer(question), question });
+                }}
+              />
+              <button
+                type="button"
+                className={styles.btn}
+                onClick={() => {
+                  const question = askText.trim();
+                  if (!question) { toast('Please type your question first.', true); return; }
+                  setAskAnswer({ entry: matchSupportAnswer(question), question });
+                }}
+              >
+                <IconChat size={16} /> Ask
+              </button>
+            </div>
+            {askAnswer && (
+              <div className={styles.notice} style={{ marginTop: 12, marginBottom: 0, alignItems: 'flex-start' }} role="status">
+                <span style={{ lineHeight: 1.6, fontSize: 14 }}>
+                  {askAnswer.entry ? (
+                    <><strong>{askAnswer.entry.q}</strong><br />{askAnswer.entry.a}</>
+                  ) : (
+                    <><strong>Lekhu is not sure about that one.</strong><br />
+                    Please raise a ticket below and the SWInfoSystems team will answer — Lekhu never guesses prices or account details.</>
+                  )}
+                  <span style={{ display: 'block', marginTop: 10 }}>
+                    <button
+                      type="button"
+                      className={`${styles.btnGhost} ${styles.btnSmall}`}
+                      onClick={() => {
+                        setForm((f) => ({ ...f, subject: askAnswer.question.slice(0, 120), message: askAnswer.question }));
+                        toast('Question copied into the new ticket form below — add details and send.');
+                      }}
+                    >
+                      Still need help? Start a ticket with this question
+                    </button>
+                  </span>
+                </span>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
 
       <div className={styles.card} style={{ marginBottom: 16 }}>
         <h3 style={{ marginTop: 0 }}>Common questions</h3>
@@ -680,8 +822,9 @@ export default function SupportPage() {
       <div className={styles.pendingBanner} style={{ marginBottom: 16 }}>
         <IconLifeBuoy size={20} />
         <p style={{ margin: 0, flex: 1, minWidth: 'min(220px, 100%)', fontSize: 14 }}>
-          <strong>Want a bigger plan?</strong> Upgrade requests are handled on the Plan page,
-          with live status tracking — not inside support tickets.
+          <strong>Want a bigger plan?</strong> Pro ₹499 · Business ₹999 (5 branches) ·
+          Multi-Branch ₹1,999 (10 branches). Pay by Razorpay one-time or monthly autopay,
+          or send a manual upgrade request — all on the Plan page with live status tracking.
         </p>
         <Link href="/dashboard/plan" className={`${styles.btn} ${styles.btnSmall}`}>
           Open User Plan
@@ -708,9 +851,33 @@ export default function SupportPage() {
                 className={`${styles.filterChip} ${filter === value ? styles.filterChipOn : ''}`}
                 onClick={() => setFilter(value)}
               >
+                {label} ({statusCount(value)})
+              </button>
+            ))}
+          </div>
+          <div className={styles.filterChips} role="group" aria-label="Filter by period">
+            {(
+              [
+                ['all', 'All time'],
+                ['30d', 'Last 30 days'],
+                ['90d', 'Last 90 days'],
+              ] as const
+            ).map(([value, label]) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={dateRange === value}
+                className={`${styles.filterChip} ${dateRange === value ? styles.filterChipOn : ''}`}
+                onClick={() => setDateRange(value)}
+              >
                 {label}
               </button>
             ))}
+            {filtersActive && (
+              <button type="button" className={styles.filterChip} onClick={clearFilters}>
+                <IconX size={13} /> Clear filters — show all
+              </button>
+            )}
           </div>
           <div className={styles.filterChips} role="group" aria-label="Filter by priority">
             {(
@@ -729,9 +896,7 @@ export default function SupportPage() {
                 className={`${styles.filterChip} ${priorityFilter === value ? styles.filterChipOn : ''}`}
                 onClick={() => setPriorityFilter(value)}
               >
-                {label}
-                {value !== 'all' &&
-                  ` (${tickets.filter((t) => priorityOf(t) === value).length})`}
+                {label} ({priorityCount(value)})
               </button>
             ))}
             <button
@@ -755,6 +920,24 @@ export default function SupportPage() {
           </div>
         </>
       )}
+      {tickets.length > 0 && insights && (
+        <div className={styles.card} style={{ marginBottom: 16, display: 'flex', gap: 14, alignItems: 'flex-start', flexWrap: 'wrap' }}>
+          <div style={{ flexShrink: 0 }}>
+            <Mascot pose="writing" height={64} />
+          </div>
+          <div style={{ flex: 1, minWidth: 'min(240px, 100%)' }}>
+            <strong style={{ fontSize: 14.5 }}>Lekhu summary</strong>
+            <p className={styles.muted} style={{ margin: '3px 0 8px', fontSize: 12.5 }}>
+              Based on {scopeLabel} — change the filters and this summary changes with the list.
+            </p>
+            <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.65, fontSize: 14 }}>
+              {insights.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      )}
       {loadError && tickets.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`} role="alert">
           <BrandLogo size={84} />
@@ -769,16 +952,24 @@ export default function SupportPage() {
         </div>
       ) : tickets.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
-          <BrandLogo size={84} />
+          <Mascot pose="success" height={96} />
           <p style={{ margin: '10px 0 0' }}>
             No tickets yet — everything is working. Raise one above if you need us.
           </p>
         </div>
       ) : (
         <div style={{ display: 'grid', gap: 12 }}>
-          {visibleTickets.length === 0 && (
+          {filteredTickets.length === 0 && (
             <div className={`${styles.card} ${styles.emptyState}`}>
-              <p style={{ margin: 0 }}>No tickets match this filter.</p>
+              <Mascot pose={filter === 'open' && !query.trim() ? 'success' : 'thinking'} height={96} />
+              <p style={{ margin: '10px 0 12px' }}>
+                {filter === 'open' && priorityFilter === 'all' && dateRange === 'all' && !query.trim()
+                  ? 'No open tickets — nothing is waiting for the team. Well done!'
+                  : 'No tickets match these filters.'}
+              </p>
+              <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`} onClick={clearFilters}>
+                Show all tickets
+              </button>
             </div>
           )}
           {visibleTickets.map((t) => {
@@ -849,16 +1040,28 @@ export default function SupportPage() {
                     {thread.length ? thread[thread.length - 1].body : t.message}
                   </p>
                 )}
-                {false && !threadReady && t.admin_reply && (
-                  <div className={styles.notice} style={{ marginTop: 12, marginBottom: 0 }}>
-                    <span>
-                      <strong>SWInfoSystems reply:</strong> {t.admin_reply}
-                    </span>
-                  </div>
-                )}
               </div>
             );
           })}
+          {filteredTickets.length > visibleTickets.length && (
+            <div style={{ textAlign: 'center', padding: '6px 0 2px' }}>
+              <p className={styles.muted} style={{ margin: '0 0 9px', fontSize: 13 }}>
+                Showing {visibleTickets.length} of {filteredTickets.length} matching tickets
+              </p>
+              <button
+                type="button"
+                className={`${styles.btnGhost} ${styles.btnSmall}`}
+                onClick={() => setVisibleCount((c) => c + 20)}
+              >
+                Show 20 more
+              </button>
+            </div>
+          )}
+          {filteredTickets.length > 0 && filteredTickets.length <= visibleTickets.length && filteredTickets.length > 20 && (
+            <p className={styles.muted} style={{ textAlign: 'center', margin: 0, fontSize: 13 }}>
+              Showing all {filteredTickets.length} matching tickets
+            </p>
+          )}
         </div>
       )}
 

@@ -11,7 +11,13 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
+import {
+  dashboardApi,
+  getDashboardClient,
+  effectiveLimits,
+  EXTRA_USER_PRICE_INR,
+  type CdProfile,
+} from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { IconUsers, IconCrown, IconCheck, IconTrash, IconSend, IconPencil } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
@@ -39,7 +45,6 @@ const ROLE_PRESETS: Record<string, Record<PermKey, boolean>> = {
   viewer: { campaigns: false, databases: false, people: true, analytics: true, support: false, profiles: false },
 };
 
-const TEAM_LIMITS: Record<string, number> = { free: 0, pro: 5, business: 25, custom: 25 };
 
 interface Member {
   id: string;
@@ -57,7 +62,9 @@ const roleLabel = (id: string) => ROLES.find((r) => r.id === id)?.label ?? id;
 
 export default function TeamPage() {
   const [loading, setLoading] = useState(true);
-  const [plan, setPlan] = useState('free');
+  const [planName, setPlanName] = useState('Free Trial');
+  const [seatLimit, setSeatLimit] = useState(0);
+  const [userLimit, setUserLimit] = useState(1);
   const [members, setMembers] = useState<Member[]>([]);
   const [notReady, setNotReady] = useState(false);
   const [loadError, setLoadError] = useState('');
@@ -81,12 +88,16 @@ export default function TeamPage() {
       const { data: sessionData } = await supabase.auth.getSession();
       const uid = sessionData.session?.user.id;
       if (!uid) throw new Error('Please log in again.');
+      // select('*'): extra_users may not exist pre-migration.
       const { data: profile } = await supabase
         .from('cd_profiles')
-        .select('plan')
+        .select('*')
         .eq('id', uid)
         .maybeSingle();
-      setPlan(String(profile?.plan || 'free'));
+      const limits = effectiveLimits(profile as Partial<CdProfile> | null);
+      setPlanName(limits.plan.name);
+      setSeatLimit(limits.teamUsers);
+      setUserLimit(limits.users);
       const { data, error } = await supabase
         .from('cd_team_members')
         .select('id, email, full_name, role, departments, permissions, status, invited_at, joined_at')
@@ -113,7 +124,6 @@ export default function TeamPage() {
 
   useEffect(() => { load(); }, [load]);
 
-  const seatLimit = TEAM_LIMITS[plan] ?? 0;
   const seatsUsed = members.length;
 
   function resetForm() {
@@ -182,6 +192,21 @@ export default function TeamPage() {
       toast('Enter a valid email address for the team member.', true);
       return;
     }
+    const alreadyMember = members.some(
+      (m) => m.email.toLowerCase() === email.trim().toLowerCase()
+    );
+    if (!alreadyMember && seatsUsed >= seatLimit) {
+      setConfirm({
+        title: 'All user seats are full',
+        body:
+          `Your ${planName} plan includes ${userLimit} users (you + ${seatLimit} team seat${seatLimit === 1 ? '' : 's'}) ` +
+          `and all seats are used. Add an extra user for ₹${EXTRA_USER_PRICE_INR}/month or upgrade ` +
+          'your plan from the Plan page. Existing members keep working — nobody is removed.',
+        confirmLabel: 'See plans & add-ons',
+        onConfirm: () => { window.location.href = '/dashboard/plan'; },
+      });
+      return;
+    }
     if (await act({ action: 'invite', email: email.trim(), ...payload }, 'save')) resetForm();
   }
 
@@ -242,8 +267,9 @@ export default function TeamPage() {
           </span>
           <h3 style={{ margin: '0 0 8px' }}>Team logins are a Pro feature</h3>
           <p className={styles.muted} style={{ lineHeight: 1.6, maxWidth: 460, margin: '0 auto 16px' }}>
-            On Free, only you can log in. Upgrade to Pro for 5 team users with department-wise
-            access, or Business for 25.
+            On Free, only you can log in (1 user). Upgrade to Pro for 3 users with
+            department-wise access, Business for 15 users, or Multi-Branch for 30.
+            Extra users are ₹{EXTRA_USER_PRICE_INR}/month each.
           </p>
           <Link href="/dashboard/plan" className={styles.btn}>See plans &amp; upgrade</Link>
         </div>
@@ -257,7 +283,7 @@ export default function TeamPage() {
                 {editingId ? 'Edit access' : 'Add a team user'}
               </h3>
               <span className={`${styles.pill} ${seatsUsed >= seatLimit ? styles.pillWarning : styles.pillNeutral}`}>
-                {seatsUsed} / {seatLimit} seats used
+                {seatsUsed} / {seatLimit} team seats used · {userLimit} users incl. you
               </span>
             </div>
             <p className={styles.muted} style={{ lineHeight: 1.55 }}>

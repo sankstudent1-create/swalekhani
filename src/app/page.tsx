@@ -506,7 +506,7 @@ export default function HomePage() {
               },
               {
                 title: 'Simple letter pricing',
-                desc: 'Free: 1 database, 50 people, 25 letters. Pro ₹499/month and Business ₹1,499/month for more letters, databases and team members.',
+                desc: 'Free: 1 branch, 1 user, 25 letters/month. Pro ₹499/month (1 branch, 3 users, 5,000 letters, 2,000 emails), Business ₹999/month (5 branches, 15 users, unlimited print/PDF letters, 20,000 emails) and Multi-Branch ₹1,999/month (10 branches, 30 users, unlimited letters, 50,000 emails). Every paid plan includes all features. Extra branch ₹199/month, extra user ₹49/month — 25 branches = ₹4,984/month.',
                 href: '/dashboard/signup', cta: 'Create free account',
               },
             ].map((c) => (

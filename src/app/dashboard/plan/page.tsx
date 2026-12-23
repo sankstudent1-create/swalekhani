@@ -1,13 +1,14 @@
 'use client';
 
-/** User Plan (Phase 4 letter-credit model, 2026-12-20): prices,
- *  big letter balance, usage, structured upgrade requests
- *  (plan-upgrade:<plan>:<months>), ₹199/500 letter pack request,
- *  custom plan request (plan-custom:<billing>) and a print/PDF
- *  usage report. No payment is taken in the app — the team
- *  confirms pricing/payment, approves in Super Admin, and limits
- *  or credits apply. Existing data is never deleted when a plan
- *  limit is lower than current usage; only new work is blocked. */
+/** User Plan (pricing approved 2026-12-23): Free / Pro ₹499 /
+ *  Business ₹999 / Multi-Branch ₹1,999, add-ons (extra branch
+ *  ₹199/month, extra user ₹49/month), ₹199/500 letter pack,
+ *  structured upgrade requests (plan-upgrade:<plan>:<months>),
+ *  add-on requests (plan-addon:<branch|user>), custom plan request
+ *  (plan-custom:<billing>) and a print/PDF usage report. Every
+ *  paid plan includes all features. Existing data is never
+ *  deleted when a plan limit is lower than current usage; only
+ *  new work is blocked. */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
@@ -16,6 +17,12 @@ import {
   planById,
   effectiveLimits,
   letterBalance,
+  formatLimit,
+  isUnlimited,
+  EXTRA_BRANCH_PRICE_INR,
+  EXTRA_USER_PRICE_INR,
+  LETTER_PACK_PRICE_INR,
+  LETTER_PACK_LETTERS,
   type CdProfile,
   type LetterBalance,
 } from '@/lib/dashboard/client';
@@ -24,6 +31,7 @@ import styles from '../dashboard.module.css';
 import { SectionScene } from '../mascot';
 import { IconCrown, IconCheck, IconClock } from '../icons';
 import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { RazorpayCheckout } from './razorpay-checkout';
 import { fmtDate } from '../format';
 
 interface RequestTicket {
@@ -105,7 +113,7 @@ export default function PlanPage() {
       supabase
         .from('cd_usage_events')
         .select('kind,count,created_at')
-        .in('kind', ['letters_printed', 'letters_downloaded'])
+        .in('kind', ['letters_printed', 'letters_downloaded', 'emails_sent'])
         .order('created_at', { ascending: false })
         .limit(2000),
       supabase.from('cd_communication_profiles').select('id', { count: 'exact', head: true }),
@@ -132,7 +140,11 @@ export default function PlanPage() {
     const all = (ticketsRes.data as RequestTicket[]) ?? [];
     setRequests(
       all.filter(
-        (t) => parsePlanRequest(t) || t.category.startsWith('plan-custom:') || t.category.startsWith('plan-pack')
+        (t) =>
+          parsePlanRequest(t) ||
+          t.category.startsWith('plan-custom:') ||
+          t.category.startsWith('plan-pack') ||
+          t.category.startsWith('plan-addon:')
       )
     );
     setLoaded(true);
@@ -160,7 +172,7 @@ export default function PlanPage() {
         user_id: auth.user.id,
         category,
         subject,
-        message: `${message} Account: ${auth.user.email}. Current usage: ${usage.databases} databases, ${usage.people} people, letter balance ${balance?.balance ?? '—'}.`,
+        message: `${message} Account: ${auth.user.email}. Current usage: ${usage.databases} databases, ${usage.people} people, letter balance ${balance ? (balance.unlimited ? 'Unlimited' : balance.balance) : '—'}.`,
       });
       if (error) throw error;
       toast(okToast);
@@ -196,6 +208,18 @@ export default function PlanPage() {
       'I would like to buy the entry letter pack: 500 printed letters for ₹199 (12-month validity). Please confirm payment details and add the credits to my account.',
       'Letter pack request sent. Credits are added after payment confirmation.',
       'pack'
+    );
+  }
+
+  async function requestAddon(kind: 'branch' | 'user') {
+    const price = kind === 'branch' ? EXTRA_BRANCH_PRICE_INR : EXTRA_USER_PRICE_INR;
+    await sendTicket(
+      `plan-addon:${kind}`,
+      `Add-on request: extra ${kind} (₹${price}/month)`,
+      `I would like to add one extra ${kind === 'branch' ? 'branch / sender profile' : 'user'} ` +
+        `to my ${planById(profile?.plan).name} plan for ₹${price}/month. Please confirm payment details.`,
+      `Extra ${kind} request sent. It is added after payment confirmation.`,
+      `addon-${kind}`
     );
   }
 
@@ -255,14 +279,17 @@ export default function PlanPage() {
       ['Plan', `${current.name}${current.priceInr ? ` — ₹${current.priceInr.toLocaleString('en-IN')}/month` : ''}`],
       ['Billing type', limits.billingType],
       ...(profile?.plan_expires_at ? [['Plan expires', fmtDate(profile.plan_expires_at)] as [string, string]] : []),
-      ['Letter balance', `${(balance?.balance ?? 0).toLocaleString('en-IN')} letters`],
-      ['Letters included', `${(balance?.included ?? 0).toLocaleString('en-IN')}${current.id === 'free' ? ' (trial total)' : ' / month'}`],
+      ['Letter balance', balance?.unlimited ? 'Unlimited letters' : `${(balance?.balance ?? 0).toLocaleString('en-IN')} letters`],
+      ['Letters included', balance?.unlimited ? 'Unlimited / month' : `${(balance?.included ?? 0).toLocaleString('en-IN')} / month`],
       ['Top-up credits', (balance?.topUp ?? 0).toLocaleString('en-IN')],
-      ['Letters used', `${(balance?.used ?? 0).toLocaleString('en-IN')}${current.id === 'free' ? ' (trial)' : ' this month'}`],
+      ['Letters used', `${(balance?.used ?? 0).toLocaleString('en-IN')} this month`],
       ['Databases', `${usage.databases} / ${limits.databases}`],
       ['People stored', `${usage.people.toLocaleString('en-IN')} / ${limits.people.toLocaleString('en-IN')}`],
-      ['Sender profiles', `${usage.profiles} / ${limits.senderProfiles === 0 ? 'Unlimited' : limits.senderProfiles}`],
-      ['Team users', `${usage.team} / ${limits.teamUsers}`],
+      ['Branches / sender profiles', `${usage.profiles} / ${formatLimit(limits.branches)}`],
+      ['Users', `${usage.team + 1} / ${limits.users} (you + ${usage.team} team)`],
+      ...(limits.extraBranches || limits.extraUsers
+        ? [['Add-ons', `${limits.extraBranches} extra branch(es), ${limits.extraUsers} extra user(s)`] as [string, string]]
+        : []),
       ['Emails sent this month', usage.emails.toLocaleString('en-IN')],
     ];
     try {
@@ -278,10 +305,10 @@ export default function PlanPage() {
         sections: [{
           title: 'Your plan and usage',
           kpis: [
-            { value: `${(balance?.balance ?? 0).toLocaleString('en-IN')}`, label: 'Letter balance' },
+            { value: balance?.unlimited ? 'Unlimited' : `${(balance?.balance ?? 0).toLocaleString('en-IN')}`, label: 'Letter balance' },
             { value: current.name, label: 'Current plan' },
             { value: `${usage.databases} / ${limits.databases}`, label: 'Databases' },
-            { value: `${usage.team} / ${limits.teamUsers}`, label: 'Team users' },
+            { value: `${usage.team + 1} / ${limits.users}`, label: 'Users (incl. you)' },
           ],
           tables: [{ heads: ['Item', 'Detail'], rows: rows.map(([k, v]) => [k, v]) }],
           notes: ['Generated from the Creative Director dashboard. Swinfosystems LLP · swalekhani.swinfosystems.tech'],
@@ -310,7 +337,7 @@ export default function PlanPage() {
 
   const limits = effectiveLimits(profile);
   const current = limits.plan;
-  const lowBalance = balance !== null && !balance.postpaid && balance.balance <= Math.max(10, balance.included * 0.1);
+  const lowBalance = balance !== null && !balance.unlimited && !balance.postpaid && balance.balance <= Math.max(10, balance.included * 0.1);
 
   return (
     <>
@@ -319,10 +346,11 @@ export default function PlanPage() {
         <h1 className={styles.h1}>User Plan</h1>
         <p className={styles.sub}>
           You are on the <strong>{current.name}</strong> plan
-          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Printed
-          letters use credits — 1 credit per letter. Request an upgrade, a letter pack or a custom
-          plan below; the SWInfoSystems team confirms payment first, then approves. Nothing is
-          charged automatically, and your data is never deleted if you are over a limit.
+          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}. Every
+          paid plan includes all features — plans differ only in branches, users, letters and the
+          email cap. 1 sender profile = 1 branch. Request an upgrade, an add-on, a letter pack or
+          a custom plan below; the SWInfoSystems team confirms payment first, then approves.
+          Nothing is charged automatically, and your data is never deleted if you are over a limit.
         </p>
         </div>
         <SectionScene scene="plan" />
@@ -399,14 +427,18 @@ export default function PlanPage() {
               Letter balance
             </p>
             <p style={{ margin: '2px 0', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 44, fontWeight: 800, lineHeight: 1.05 }}>
-              {(balance?.balance ?? 0).toLocaleString('en-IN')}{' '}
-              <span style={{ fontSize: 17, fontWeight: 700 }}>letters left</span>
+              {balance?.unlimited ? 'Unlimited' : (balance?.balance ?? 0).toLocaleString('en-IN')}{' '}
+              <span style={{ fontSize: 17, fontWeight: 700 }}>
+                {balance?.unlimited ? 'print / PDF letters' : 'letters left'}
+              </span>
             </p>
             <p className={styles.muted} style={{ margin: 0, fontSize: 13.5 }}>
               {balance
-                ? `${balance.included.toLocaleString('en-IN')} included${current.id === 'free' ? ' (trial)' : '/month'}` +
+                ? (balance.unlimited
+                    ? 'Unlimited letters included'
+                    : `${balance.included.toLocaleString('en-IN')} included/month`) +
                   (balance.topUp ? ` + ${balance.topUp.toLocaleString('en-IN')} top-up` : '') +
-                  ` − ${balance.used.toLocaleString('en-IN')} used${current.id === 'free' ? '' : ' this month'}` +
+                  ` · ${balance.used.toLocaleString('en-IN')} used this month (print + PDF + email)` +
                   (balance.postpaid ? ' · Postpaid/contract: letters are billed, printing is not blocked.' : '')
                 : 'Balance unavailable right now.'}
             </p>
@@ -418,7 +450,7 @@ export default function PlanPage() {
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <button type="button" className={styles.btn} disabled={busy === 'pack'} onClick={requestPack}>
-              {busy === 'pack' ? 'Sending…' : 'Add 500 letters · ₹199'}
+              {busy === 'pack' ? 'Sending…' : `Add ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR}`}
             </button>
             <button type="button" className={styles.btnGhost} onClick={printReport}>
               PDF report
@@ -428,13 +460,14 @@ export default function PlanPage() {
         <div style={{ marginTop: 18 }}>
           <UsageBar label="Databases" used={usage.databases} limit={limits.databases} />
           <UsageBar label="People stored" used={usage.people} limit={limits.people} />
-          <UsageBar label="Sender profiles (departments)" used={usage.profiles} limit={limits.senderProfiles} />
-          <UsageBar label="Team users" used={usage.team} limit={limits.teamUsers} />
-          {current.emailWhatsapp ? (
-            <UsageBar label="Emails sent this month" used={usage.emails} limit={current.emailsPerMonth} />
+          <UsageBar label="Branches / sender profiles" used={usage.profiles} limit={limits.branches} />
+          <UsageBar label="Users (including you)" used={usage.team + 1} limit={limits.users} />
+          {limits.emailWhatsapp ? (
+            <UsageBar label="Emails sent this month" used={usage.emails} limit={limits.emailsPerMonth} />
           ) : (
             <p className={styles.muted} style={{ fontSize: 13.5, margin: 0 }}>
-              Email + WhatsApp are locked on the Free Trial — upgrade to Pro to unlock.
+              Email + WhatsApp are locked on the Free Trial — upgrade to Pro (₹499/month,
+              2,000 emails/month) to unlock.
             </p>
           )}
         </div>
@@ -489,17 +522,36 @@ export default function PlanPage() {
               </p>
               <p className={styles.muted} style={{ marginTop: 0 }}>{p.tagline}</p>
               <p style={{ fontSize: 13.5, lineHeight: 1.8 }}>
+                {formatLimit(p.branches)} branch{p.branches === 1 ? '' : 'es'} / sender
+                profile{p.branches === 1 ? '' : 's'} · {p.users} user{p.users === 1 ? '' : 's'}
+                <br />
+                {isUnlimited(p.lettersPerMonth)
+                  ? 'Unlimited print / PDF letters'
+                  : `${p.lettersPerMonth.toLocaleString('en-IN')} letters / month`}
+                <br />
+                {p.emailWhatsapp
+                  ? `Email up to ${p.emailsPerMonth.toLocaleString('en-IN')} / month + WhatsApp`
+                  : 'Email + WhatsApp locked'}
+                <br />
                 {p.databases} database{p.databases === 1 ? '' : 's'} · {p.peoplePerDb.toLocaleString('en-IN')} people each
-                <br />
-                {p.lettersPerMonth.toLocaleString('en-IN')} printed letters{p.id === 'free' ? ' free' : ' / month'}
-                <br />
-                {p.senderProfiles === 0 ? 'Unlimited' : p.senderProfiles} sender profile{p.senderProfiles === 1 ? '' : 's'} · {p.teamUsers} team user{p.teamUsers === 1 ? '' : 's'}
               </p>
               <ul style={{ margin: '0 0 16px', paddingLeft: 18, fontSize: 13.5, lineHeight: 1.85 }}>
                 {p.features.map((f) => (
                   <li key={f}>{f}</li>
                 ))}
               </ul>
+              {p.priceInr > 0 && (isUpgrade || isCurrent) && (
+                <div style={{ display: 'grid', gap: 8, marginBottom: 10 }}>
+                  <RazorpayCheckout
+                    planId={p.id}
+                    planName={p.name}
+                    monthlyInr={p.priceInr + limits.extraBranches * EXTRA_BRANCH_PRICE_INR + limits.extraUsers * EXTRA_USER_PRICE_INR}
+                    extraBranches={limits.extraBranches}
+                    extraUsers={limits.extraUsers}
+                    onSuccess={() => { void load(); }}
+                  />
+                </div>
+              )}
               {isUpgrade && (
                 <button
                   className={styles.btn}
@@ -524,6 +576,52 @@ export default function PlanPage() {
             </div>
           );
         })}
+      </div>
+
+      <div className={styles.card} style={{ marginTop: 18 }}>
+        <h3 style={{ margin: '0 0 6px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 17 }}>
+          Add-ons — grow without changing plan
+        </h3>
+        <p className={styles.muted} style={{ fontSize: 13.5, marginTop: 0 }}>
+          Extra branch / sender profile <strong>₹{EXTRA_BRANCH_PRICE_INR}/month</strong> ·
+          extra user <strong>₹{EXTRA_USER_PRICE_INR}/month</strong> · letter pack{' '}
+          <strong>₹{LETTER_PACK_PRICE_INR} one-time for {LETTER_PACK_LETTERS} letters</strong>.
+          {limits.extraBranches || limits.extraUsers
+            ? ` You currently have ${limits.extraBranches} extra branch(es) and ${limits.extraUsers} extra user(s).`
+            : ''}
+        </p>
+        <p style={{ fontSize: 13.5, lineHeight: 1.7 }}>
+          Example — <strong>25 branches</strong>: Multi-Branch ₹1,999 + 15 extra branches ×
+          ₹{EXTRA_BRANCH_PRICE_INR} = <strong>₹4,984/month</strong>, with unlimited print/PDF
+          letters and 30 users included.
+        </p>
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className={styles.btn}
+            disabled={busy === 'addon-branch'}
+            onClick={() => requestAddon('branch')}
+          >
+            {busy === 'addon-branch' ? 'Sending…' : `Add a branch · ₹${EXTRA_BRANCH_PRICE_INR}/month`}
+          </button>
+          <RazorpayCheckout
+            kind="letter_pack"
+            planName="Letter pack"
+            monthlyInr={LETTER_PACK_PRICE_INR}
+            letterPacks={1}
+            showSubscribe={false}
+            oneTimeLabel={`Buy ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR} one-time`}
+            onSuccess={() => { void load(); }}
+          />
+          <button
+            type="button"
+            className={styles.btnGhost}
+            disabled={busy === 'addon-user'}
+            onClick={() => requestAddon('user')}
+          >
+            {busy === 'addon-user' ? 'Sending…' : `Add a user · ₹${EXTRA_USER_PRICE_INR}/month`}
+          </button>
+        </div>
       </div>
 
       <details className={styles.card} style={{ marginTop: 18 }}>

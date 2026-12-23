@@ -10,7 +10,12 @@ import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto';
 import nodemailer from 'nodemailer';
 import { sanitizeLetterHtml } from '@/lib/security/sanitize-html';
 import { getSupabaseServer } from '@/lib/supabase-server';
-import { CD_PLANS, type CdPlan } from './client';
+import {
+  effectiveLimits,
+  isUnlimited,
+  type CdPlan,
+  type CdProfile,
+} from './client';
 import { emailDocument, EMAIL } from '@/lib/email-design';
 
 export async function requireDashboardUser(req: Request): Promise<{
@@ -325,17 +330,114 @@ export function htmlToTextLinesServer(html: string): string[] {
     .filter(Boolean);
 }
 
-/** The user's plan (limits source of truth: CD_PLANS in client.ts,
- *  mirrored by the hardening migration's triggers). Unknown/missing
+/** Resolve the workspace owner for a caller: an active team member
+ *  works under the owner's plan/limits, the owner under their own.
+ *  Tolerant before the team table exists (falls back to the caller). */
+export async function workspaceOwnerId(
+  supabase: SupabaseClient,
+  userId: string
+): Promise<string> {
+  try {
+    const { data, error } = await supabase
+      .from('cd_team_members')
+      .select('owner_id')
+      .eq('user_id', userId)
+      .eq('status', 'active')
+      .limit(5);
+    if (error) return userId;
+    const row = (data ?? []).find((r) => String(r.owner_id) !== userId);
+    return row ? String(row.owner_id) : userId;
+  } catch {
+    return userId;
+  }
+}
+
+/** The account's effective limits (plan + custom_* overrides +
+ *  extra_branches/extra_users add-ons). Reads the profile with
+ *  select('*') so add-on/custom columns that do not exist yet are
+ *  simply absent — never a pre-migration crash. Unknown/missing
  *  plan rows fall back to Free — fail closed on limits. */
+export async function limitsForUser(supabase: SupabaseClient, userId: string) {
+  const ownerId = await workspaceOwnerId(supabase, userId);
+  const { data } = await supabase
+    .from('cd_profiles')
+    .select('*')
+    .eq('id', ownerId)
+    .maybeSingle();
+  const profile = (data as Partial<CdProfile> | null) ?? null;
+  return { ownerId, profile, limits: effectiveLimits(profile) };
+}
+
+/** The user's plan with effective limits merged in (limits source
+ *  of truth: CD_PLANS + effectiveLimits in client.ts). Callers keep
+ *  reading plan.emailsPerMonth / plan.lettersPerMonth / plan.name
+ *  and now get custom overrides and add-on seats/branches too. */
 export async function planForUser(
   supabase: SupabaseClient,
   userId: string
 ): Promise<CdPlan> {
-  const { data } = await supabase
-    .from('cd_profiles')
-    .select('plan')
-    .eq('id', userId)
-    .maybeSingle();
-  return CD_PLANS.find((p) => p.id === data?.plan) ?? CD_PLANS[0];
+  const { limits } = await limitsForUser(supabase, userId);
+  const plan = limits.plan;
+  return {
+    ...plan,
+    databases: limits.databases,
+    people: limits.people,
+    peoplePerDb: limits.peoplePerDb,
+    lettersPerMonth: limits.lettersPerMonth,
+    branches: limits.branches,
+    senderProfiles: limits.senderProfiles,
+    users: limits.users,
+    teamUsers: limits.teamUsers,
+    emailWhatsapp: limits.emailWhatsapp,
+    emailsPerMonth: limits.emailsPerMonth,
+  };
 }
+
+/** Letters already output this calendar month (print + PDF +
+ *  email usage events) for the workspace owner. */
+export async function lettersUsedThisMonth(
+  supabase: SupabaseClient,
+  ownerId: string
+): Promise<number> {
+  const monthStart = new Date();
+  monthStart.setUTCDate(1);
+  monthStart.setUTCHours(0, 0, 0, 0);
+  const { data, error } = await supabase
+    .from('cd_usage_events')
+    .select('count')
+    .eq('user_id', ownerId)
+    .in('kind', ['letters_printed', 'letters_downloaded', 'emails_sent'])
+    .gte('created_at', monthStart.toISOString())
+    .limit(5000);
+  if (error) return 0; // pre-migration: never block on a failed count
+  return (data ?? []).reduce(
+    (n, r) => n + Math.max(0, Math.trunc(Number(r.count) || 0)),
+    0
+  );
+}
+
+/** Throw a user-facing error when `additional` more letters would
+ *  pass the monthly letter limit. Unlimited plans and
+ *  postpaid/contract accounts are never blocked; top-up pack
+ *  credits (letter_credits) extend the cap. */
+export async function assertLetterAllowance(
+  supabase: SupabaseClient,
+  userId: string,
+  additional: number
+): Promise<void> {
+  const { ownerId, profile, limits } = await limitsForUser(supabase, userId);
+  if (isUnlimited(limits.lettersPerMonth)) return;
+  if (limits.billingType === 'postpaid' || limits.billingType === 'contract') return;
+  const topUp = Math.max(0, Number(profile?.letter_credits) || 0);
+  const cap = limits.lettersPerMonth + topUp;
+  const used = await lettersUsedThisMonth(supabase, ownerId);
+  if (used + additional > cap) {
+    const left = Math.max(0, cap - used);
+    throw new Error(
+      left <= 0
+        ? `Your ${limits.plan.name} plan allows ${limits.lettersPerMonth.toLocaleString('en-IN')} letters a month and you have used them all. Add the ₹199 letter pack (500 letters), upgrade your plan, or wait for next month. Nothing was sent and your data is safe.`
+        : `Your ${limits.plan.name} plan has ${left.toLocaleString('en-IN')} letter(s) left this month, but this needs ${additional.toLocaleString('en-IN')}. Send to ${left.toLocaleString('en-IN')} or fewer, add the ₹199 letter pack (500 letters), or upgrade your plan.`
+    );
+  }
+}
+

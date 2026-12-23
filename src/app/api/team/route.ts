@@ -16,12 +16,17 @@
  * instead of a 500.
  */
 import { requireDashboardUser, serviceClient, apiError } from '@/lib/dashboard/server';
+import {
+  effectiveLimits,
+  EXTRA_USER_PRICE_INR,
+  type CdProfile,
+} from '@/lib/dashboard/client';
 
 const ROLES = ['department_head', 'staff', 'viewer'] as const;
 const PERMISSION_KEYS = ['campaigns', 'databases', 'people', 'analytics', 'support', 'profiles'] as const;
 
-/** Team seats per plan (docs/dashboard-phase4-spec.md). */
-const TEAM_LIMITS: Record<string, number> = { free: 0, pro: 5, business: 25, custom: 25 };
+/** Team seats come from effectiveLimits() (plan users incl. owner,
+ *  minus the owner, plus extra_users add-ons) — no local table. */
 
 type Body = {
   action?: string;
@@ -106,13 +111,15 @@ export async function POST(req: Request) {
       throw new Error('Unknown action.');
     }
 
+    // select('*'): extra_users may not exist pre-migration.
     const { data: profile } = await db
       .from('cd_profiles')
-      .select('plan')
+      .select('*')
       .eq('id', userId)
       .maybeSingle();
-    const plan = String(profile?.plan || 'free');
-    const seatLimit = TEAM_LIMITS[plan] ?? 0;
+    const limits = effectiveLimits(profile as Partial<CdProfile> | null);
+    const plan = limits.plan.name;
+    const seatLimit = limits.teamUsers;
 
     async function ownMember(memberId: string) {
       const { data, error } = await db
@@ -186,7 +193,7 @@ export async function POST(req: Request) {
       }
       if (seatLimit === 0) {
         throw new Error(
-          'Your Free plan does not include team logins. Upgrade to Pro to add department users.'
+          'Your Free Trial plan includes 1 user (only you), so team logins are locked. Upgrade to Pro (3 users) to add department users.'
         );
       }
       const { count, error: countErr } = await db
@@ -205,7 +212,8 @@ export async function POST(req: Request) {
         .maybeSingle();
       if (!existing && (count ?? 0) >= seatLimit) {
         throw new Error(
-          `Your ${plan} plan includes ${seatLimit} team users and all seats are full. Remove a member or upgrade your plan.`
+          `Your ${plan} plan includes ${limits.users} users (you + ${seatLimit} team seat${seatLimit === 1 ? '' : 's'}) and all seats are full. ` +
+            `Add an extra user for ₹${EXTRA_USER_PRICE_INR}/month, remove a member, or upgrade your plan. Existing members keep working.`
         );
       }
       const { data: member, error } = await db

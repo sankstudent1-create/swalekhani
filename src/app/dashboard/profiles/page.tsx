@@ -5,7 +5,9 @@
  *  preview (2026-12-13, his ask). */
 import { useEffect, useRef, useState } from 'react';
 import {
-  cleanLetterHtml, getDashboardClient, isMissingColumnError, resolveWorkspace, deptAllowed, type CommProfile,
+  cleanLetterHtml, getDashboardClient, isMissingColumnError, resolveWorkspace, deptAllowed,
+  effectiveLimits, isUnlimited, formatLimit, EXTRA_BRANCH_PRICE_INR,
+  type CommProfile, type CdProfile,
 } from '@/lib/dashboard/client';
 import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
@@ -29,9 +31,11 @@ const EMPTY = {
 const DEPARTMENTS = ['Loan', 'KYC', 'Customer Management', 'Recovery', 'General'];
 type ProfileRow = CommProfile & { department?: string };
 const deptOf = (p: { department?: string }) => (p.department || 'General').trim() || 'General';
-/** Sender-profile limit by plan (Phase 4). Custom = unlimited. */
-const profileLimitFor = (plan: string) =>
-  plan === 'pro' ? 3 : plan === 'business' || plan === 'custom' ? Infinity : 1;
+/** Branch limit: 1 sender profile = 1 branch. The limit comes
+ *  from effectiveLimits() (plan + extra_branches add-ons); this
+ *  page writes straight to Supabase (RLS), so the check below —
+ *  re-run fresh right before every insert — is the enforcement
+ *  point until a DB trigger mirrors it. */
 
 /** Department picker: preset departments + custom name. */
 function DepartmentSelect({ value, onChange, disabled }: {
@@ -122,7 +126,9 @@ function signatureToBlackWhite(dataUrl: string, strength: number): Promise<strin
 
 export default function ProfilesPage() {
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
-  const [planId, setPlanId] = useState('free');
+  const [planName, setPlanName] = useState('Free Trial');
+  const [branchLimit, setBranchLimit] = useState(1);
+  const [profileTotal, setProfileTotal] = useState(0);
   const [deptFilter, setDeptFilter] = useState('All');
   const [lockedIds, setLockedIds] = useState<Set<string>>(new Set());
   const [changeReq, setChangeReq] = useState<null | {
@@ -158,15 +164,24 @@ export default function ProfilesPage() {
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
     if (err) setError(humanError(err, 'Could not load. Please try again.'));
-    else setProfiles(((data as ProfileRow[]) ?? []).filter((x) => deptAllowed(ws, (x as { department?: string }).department)));
+    else {
+      setProfiles(((data as ProfileRow[]) ?? []).filter((x) => deptAllowed(ws, (x as { department?: string }).department)));
+      // Limit counts every branch profile of the workspace, even
+      // ones this member's departments hide from the list.
+      setProfileTotal(((data as ProfileRow[]) ?? []).length);
+    }
     // Plan (sender-profile limit) + which profiles are locked because
     // letters were already sent with them. Both best-effort.
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (auth.user) {
         const { data: me } = await supabase.from('cd_profiles')
-          .select('plan').eq('id', (await resolveWorkspace())?.ownerId ?? auth.user.id).maybeSingle();
-        if (me?.plan) setPlanId(String(me.plan));
+          .select('*').eq('id', (await resolveWorkspace())?.ownerId ?? auth.user.id).maybeSingle();
+        if (me) {
+          const limits = effectiveLimits(me as Partial<CdProfile>);
+          setPlanName(limits.plan.name);
+          setBranchLimit(limits.branches);
+        }
       }
       const { data: used } = await supabase.from('cd_campaigns')
         .select('comm_profile_id').not('comm_profile_id', 'is', null).limit(1000);
@@ -188,18 +203,49 @@ export default function ProfilesPage() {
     } catch { /* audit table may not exist yet */ }
   }
 
-  const profileLimit = profileLimitFor(planId);
-  const atProfileLimit = profiles.length >= profileLimit;
+  const profileLimit = branchLimit;
+  const atProfileLimit = !isUnlimited(profileLimit) && profileTotal >= profileLimit;
   const locked = Boolean(editingId && lockedIds.has(editingId));
   const original = editingId ? profiles.find((p) => p.id === editingId) : undefined;
 
-  function limitToast() {
+  function limitToast(count = profileTotal, limit = profileLimit, name = planName) {
     toast(
-      `Your ${planId === 'pro' ? 'Pro' : 'Free'} plan allows ${profileLimit} sender ` +
-      `profile${profileLimit === 1 ? '' : 's'} and you already have ${profiles.length}. ` +
-      'Upgrade your plan to add another department profile. Existing profiles stay usable.',
+      `Your ${name} plan allows ${formatLimit(limit)} branch / sender ` +
+      `profile${limit === 1 ? '' : 's'} and you already have ${count}. ` +
+      `Add an extra branch for ₹${EXTRA_BRANCH_PRICE_INR}/month or upgrade your plan ` +
+      'from the Plan page. Existing profiles stay fully usable — nothing is deleted.',
       true
     );
+  }
+
+  /** Fresh limit check right before an insert (state may be stale,
+   *  another tab/user may have added a profile). Returns true when
+   *  creating one more profile is allowed. A failed check never
+   *  blocks work (offline / pre-migration). */
+  async function branchAllowanceOk(): Promise<boolean> {
+    try {
+      const supabase = getDashboardClient();
+      const { data: auth } = await supabase.auth.getUser();
+      if (!auth.user) return true;
+      const ownerId = (await resolveWorkspace())?.ownerId ?? auth.user.id;
+      const [profileRes, countRes] = await Promise.all([
+        supabase.from('cd_profiles').select('*').eq('id', ownerId).maybeSingle(),
+        supabase.from('cd_communication_profiles')
+          .select('id', { count: 'exact', head: true }).eq('user_id', ownerId),
+      ]);
+      if (profileRes.error || countRes.error) return true;
+      const limits = effectiveLimits(profileRes.data as Partial<CdProfile> | null);
+      setPlanName(limits.plan.name);
+      setBranchLimit(limits.branches);
+      setProfileTotal(countRes.count ?? 0);
+      if (!isUnlimited(limits.branches) && (countRes.count ?? 0) >= limits.branches) {
+        limitToast(countRes.count ?? 0, limits.branches, limits.plan.name);
+        return false;
+      }
+      return true;
+    } catch {
+      return true;
+    }
   }
 
   /** Locked-field change -> review queue (cd_change_requests), with a
@@ -251,7 +297,7 @@ export default function ProfilesPage() {
       toast('That email address does not look complete. Check it and try again.', true);
       return;
     }
-    if (!editingId && atProfileLimit) { limitToast(); return; }
+    if (!editingId && !(await branchAllowanceOk())) return;
     setBusy(true); setError(''); setNotice('');
     try {
       const supabase = getDashboardClient();
@@ -348,7 +394,7 @@ export default function ProfilesPage() {
   }
 
   async function duplicateProfile(p: ProfileRow) {
-    if (atProfileLimit) { limitToast(); return; }
+    if (!(await branchAllowanceOk())) return;
     setDupBusy(p.id);
     setError('');
     try {
@@ -517,7 +563,7 @@ export default function ProfilesPage() {
             </button>
           ))}
           <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'center' }}>
-            {profiles.length} of {profileLimit === Infinity ? 'unlimited' : profileLimit} profiles ({planId})
+            {profileTotal} of {formatLimit(profileLimit)} branch profiles ({planName})
           </span>
         </div>
       )}
@@ -659,9 +705,10 @@ export default function ProfilesPage() {
         {!editingId && atProfileLimit && (
           <div className={styles.notice} style={{ marginBottom: 16 }}>
             <span>
-              Your {planId} plan allows {profileLimit} sender profile{profileLimit === 1 ? '' : 's'} —{' '}
-              <a href="/dashboard/plan">upgrade</a> to add another department profile.
-              Existing profiles stay fully usable.
+              Your {planName} plan allows {formatLimit(profileLimit)} branch / sender
+              profile{profileLimit === 1 ? '' : 's'} and you already have {profileTotal} —{' '}
+              <a href="/dashboard/plan">add a branch (₹{EXTRA_BRANCH_PRICE_INR}/month) or upgrade</a>{' '}
+              to create another. Existing profiles stay fully usable.
             </span>
           </div>
         )}

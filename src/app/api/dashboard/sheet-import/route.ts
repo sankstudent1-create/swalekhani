@@ -15,7 +15,7 @@
  * for a public-CSV fetcher that sends no credentials and returns
  * only parsed CSV to the owner.)
  */
-import { requireDashboardUser, apiError, planForUser } from '@/lib/dashboard/server';
+import { requireDashboardUser, apiError, limitsForUser } from '@/lib/dashboard/server';
 import { parseCsv } from '@/lib/dashboard/client';
 import { assertPublicUrl } from '@/lib/security/ssrf';
 import { rateLimit } from '@/lib/security/rate-limit';
@@ -138,11 +138,19 @@ export async function POST(req: Request) {
     // Plan limits, enforced server-side. A re-sync passes its own
     // databaseId: that database is excluded from the counts and the
     // database-count check does not apply (no new database is made).
-    const plan = await planForUser(supabase, userId);
+    // Effective limits (plan + custom_* overrides) of the workspace
+    // owner — a team member imports under the owner's plan.
+    const { ownerId, limits } = await limitsForUser(supabase, userId);
+    const plan = {
+      ...limits.plan,
+      databases: limits.databases,
+      people: limits.people,
+      peoplePerDb: limits.peoplePerDb,
+    };
     const { data: dbs, error: dbErr } = await supabase
       .from('cd_databases')
       .select('id,row_count')
-      .eq('user_id', userId);
+      .eq('user_id', ownerId);
     if (dbErr) throw dbErr;
     const existing = b.databaseId
       ? (dbs ?? []).find((d) => d.id === b.databaseId)
@@ -170,6 +178,11 @@ export async function POST(req: Request) {
       throw new Error('No data rows found. The first row must be column names like name, phone, email, with people below it.');
     if (table.length - 1 > MAX_ROWS)
       throw new Error(`That sheet has more than ${MAX_ROWS.toLocaleString('en-IN')} rows. Split it into smaller sheets.`);
+    if (table.length - 1 > plan.peoplePerDb) {
+      throw new Error(
+        `Your ${plan.name} plan allows ${plan.peoplePerDb.toLocaleString('en-IN')} people in one database, but this sheet has ${(table.length - 1).toLocaleString('en-IN')}. Split it into smaller sheets or upgrade your plan.`
+      );
+    }
     if (otherPeople + (table.length - 1) > plan.people) {
       throw new Error(
         `Your ${plan.name} plan allows ${plan.people.toLocaleString('en-IN')} people in total (you have ${otherPeople.toLocaleString('en-IN')} in other databases). This sheet would go over the limit — upgrade your plan or import fewer people.`

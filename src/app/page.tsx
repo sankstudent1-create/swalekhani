@@ -201,7 +201,7 @@ export default function HomePage() {
     logo: "https://swalekhani.swinfosystems.tech/icon-512.png",
     description:
       "Swalekhani by Swinfosystems LLP is a letter platform in 25 languages: a free AI letterpad generator, a Creative Director dashboard for cooperative banks, credit societies and businesses to send bulk printed letters and email campaigns, and public notices, press releases, advisories and circulars.",
-    email: "advsanket01@gmail.com",
+    email: "hq@swinfosystems.tech",
     parentOrganization: { "@type": "Organization", name: "Swinfosystems LLP" },
     sameAs: [],
   };

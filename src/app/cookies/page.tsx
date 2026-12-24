@@ -18,7 +18,7 @@ export default function CookiesPolicy() {
  <div className="space-y-6">
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">Who We Are</h2>
- <p>Swalekhani is operated by Swinfosystems LLP. You can contact us at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>Swalekhani is operated by Swinfosystems LLP. You can contact us at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  </section>
 
  <section>
@@ -58,7 +58,7 @@ export default function CookiesPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">5. Contact Us</h2>
- <p>If you have any questions about this Cookies Policy, contact Swinfosystems LLP at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>If you have any questions about this Cookies Policy, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  </section>
  </div>
  </main>

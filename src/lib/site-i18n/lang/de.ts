@@ -317,7 +317,7 @@ export const DE: SiteStrings = {
     helpTitle: "Wie wir helfen können",
     help1Title: "Vorlagenanfragen",
     help1Text:
-      "Brauchen Sie ein Briefkopfformat für einen Beruf, eine Abteilung oder einen Anwendungsfall, den wir noch nicht abdecken? Schreiben Sie an advsanket01@gmail.com mit den genauen Kopfdetails, und wir priorisieren es in unserer Vorlagen-Roadmap.",
+      "Brauchen Sie ein Briefkopfformat für einen Beruf, eine Abteilung oder einen Anwendungsfall, den wir noch nicht abdecken? Schreiben Sie an hq@swinfosystems.tech mit den genauen Kopfdetails, und wir priorisieren es in unserer Vorlagen-Roadmap.",
     help2Title: "Fehlermeldungen & Druckprobleme",
     help2Text:
       "Wenn ein PDF-Export falsch ausgerichtet ist, eine Schrift nicht rendert oder das Studio sich auf Ihrem Gerät falsch verhält, geben Sie Ihren Browser, Ihr Gerät und einen Screenshot an. Die meisten Darstellungsprobleme werden innerhalb einer Woche behoben.",

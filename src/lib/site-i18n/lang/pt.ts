@@ -315,7 +315,7 @@ export const PT: SiteStrings = {
     helpTitle: "Como podemos ajudar",
     help1Title: "Pedidos de modelos",
     help1Text:
-      "Precisa de um formato de timbrado para uma profissão, departamento ou caso de uso que ainda não cobrimos? Escreva para advsanket01@gmail.com com os detalhes exatos do cabeçalho e o priorizaremos em nosso roteiro de modelos.",
+      "Precisa de um formato de timbrado para uma profissão, departamento ou caso de uso que ainda não cobrimos? Escreva para hq@swinfosystems.tech com os detalhes exatos do cabeçalho e o priorizaremos em nosso roteiro de modelos.",
     help2Title: "Relatos de bugs e problemas de impressão",
     help2Text:
       "Se uma exportação em PDF ficar desalinhada, uma fonte não renderizar ou o estúdio se comportar mal no seu dispositivo, inclua seu navegador, seu dispositivo e uma captura de tela. A maioria dos problemas de renderização é corrigida em uma semana.",

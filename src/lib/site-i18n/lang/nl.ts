@@ -282,7 +282,7 @@ export const NL: SiteStrings = {
     methodWebsite: "Website",
     helpTitle: "Hoe we kunnen helpen",
     help1Title: "Sjabloonaanvragen",
-    help1Text: "Heb je een briefhoofdformaat nodig voor een beroep, afdeling of toepassing die we nog niet aanbieden? Schrijf naar advsanket01@gmail.com met de exacte kopgegevens en we geven het prioriteit in onze sjabloonplanning.",
+    help1Text: "Heb je een briefhoofdformaat nodig voor een beroep, afdeling of toepassing die we nog niet aanbieden? Schrijf naar hq@swinfosystems.tech met de exacte kopgegevens en we geven het prioriteit in onze sjabloonplanning.",
     help2Title: "Bugmeldingen en afdrukproblemen",
     help2Text: "Als een PDF-export niet goed uitlijnt, een lettertype niet wordt weergegeven of de Studio niet goed werkt op je apparaat, vermeld dan je browser, apparaat en een schermafbeelding. De meeste weergaveproblemen worden binnen een week opgelost.",
     help3Title: "Reactietijd",

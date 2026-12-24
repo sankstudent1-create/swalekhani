@@ -264,11 +264,6 @@ export default function AboutPage() {
  hq@swinfosystems.tech
  </a>
  </p>
- <p className="text-foreground/70 mt-1">
- <a href="mailto:advsanket01@gmail.com" className="hover:text-brand-orange transition-colors">
- advsanket01@gmail.com
- </a>
- </p>
  <address className="not-italic text-sm text-foreground/60 mt-3">
  Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122
  </address>

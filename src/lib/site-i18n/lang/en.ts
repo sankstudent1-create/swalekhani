@@ -284,7 +284,7 @@ export const EN: SiteStrings = {
     methodWebsite: "Website",
     helpTitle: "How we can help",
     help1Title: "Template requests",
-    help1Text: "Need a letterpad format for a profession, department, or use-case we don't cover yet? Write to advsanket01@gmail.com with the exact header details and we'll prioritise it in our template roadmap.",
+    help1Text: "Need a letterpad format for a profession, department, or use-case we don't cover yet? Write to hq@swinfosystems.tech with the exact header details and we'll prioritise it in our template roadmap.",
     help2Title: "Bug reports & printing issues",
     help2Text: "If a PDF export misaligns, a font doesn't render, or the studio misbehaves on your device, include your browser, device, and a screenshot. Most rendering issues are fixed within a week.",
     help3Title: "Response time",

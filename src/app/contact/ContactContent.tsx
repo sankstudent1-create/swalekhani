@@ -11,7 +11,7 @@ import React from 'react';
 import { Mail, MessageSquare, Globe } from 'lucide-react';
 import { useSiteLang } from '@/lib/site-i18n/context';
 
-const SUPPORT_EMAIL = 'advsanket01@gmail.com';
+const SUPPORT_EMAIL = 'hq@swinfosystems.tech';
 
 export default function ContactContent() {
  const { t } = useSiteLang();
@@ -40,7 +40,6 @@ export default function ContactContent() {
  <p className="text-sm text-slate-600 dark:text-white/60">
  <a href="mailto:hq@swinfosystems.tech" className="underline decoration-slate-300 dark:decoration-white/25 underline-offset-2">hq@swinfosystems.tech</a>
  </p>
- <p className="text-sm text-slate-600 dark:text-white/60 mt-1">advsanket01@gmail.com</p>
  </div>
 
  <div className="bg-slate-50 dark:bg-white/5 p-6 rounded-2xl border border-slate-200 dark:border-white/10 text-center hover:bg-slate-100 dark:hover:bg-white/10 transition-colors">
@@ -81,7 +80,7 @@ export default function ContactContent() {
  {help1Parts.length === 2 ? (
  <>
  {help1Parts[0]}
- <a href="mailto:advsanket01@gmail.com" className="text-slate-700 dark:text-white/80 underline decoration-slate-300 dark:decoration-white/25 underline-offset-2 hover:text-slate-900 dark:hover:text-white ">advsanket01@gmail.com</a>
+ <a href="mailto:hq@swinfosystems.tech" className="text-slate-700 dark:text-white/80 underline decoration-slate-300 dark:decoration-white/25 underline-offset-2 hover:text-slate-900 dark:hover:text-white ">hq@swinfosystems.tech</a>
  {help1Parts[1]}
  </>
  ) : (
@@ -114,7 +113,7 @@ export default function ContactContent() {
  <h2 className="text-2xl font-semibold mb-4">{c.connectTitle}</h2>
  <p className="text-slate-600 dark:text-white/60 mb-6">{c.connectText}</p>
  <a
- href="mailto:advsanket01@gmail.com"
+ href="mailto:hq@swinfosystems.tech"
  className="inline-flex items-center px-8 py-3 rounded-xl bg-white text-black font-semibold hover:bg-white/90 transition-all shadow-[0_0_20px_rgba(255,255,255,0.2)]"
  >
  {c.connectBtn}

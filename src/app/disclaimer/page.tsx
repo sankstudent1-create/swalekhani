@@ -46,7 +46,7 @@ export default function Disclaimer() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">4. Contact Us</h2>
- <p>If you have any questions about this Disclaimer, contact Swinfosystems LLP at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>If you have any questions about this Disclaimer, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  </section>
  </div>
  </main>

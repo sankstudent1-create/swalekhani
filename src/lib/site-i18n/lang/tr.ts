@@ -282,7 +282,7 @@ export const TR: SiteStrings = {
     methodWebsite: "Web sitesi",
     helpTitle: "Nasıl yardımcı olabiliriz",
     help1Title: "Şablon talepleri",
-    help1Text: "Henüz kapsamadığımız bir meslek, departman veya kullanım durumu için antetli kâğıt formatına mı ihtiyacınız var? Tam üst bilgi ayrıntılarıyla advsanket01@gmail.com adresine yazın; şablon yol haritamızda öncelik verelim.",
+    help1Text: "Henüz kapsamadığımız bir meslek, departman veya kullanım durumu için antetli kâğıt formatına mı ihtiyacınız var? Tam üst bilgi ayrıntılarıyla hq@swinfosystems.tech adresine yazın; şablon yol haritamızda öncelik verelim.",
     help2Title: "Hata bildirimleri ve yazdırma sorunları",
     help2Text: "PDF dışa aktarma hizalanmazsa, bir yazı tipi görüntülenmezse veya Stüdyo cihazınızda düzgün çalışmazsa tarayıcınızı, cihazınızı ve bir ekran görüntüsünü ekleyin. Çoğu görüntüleme sorunu bir hafta içinde düzeltilir.",
     help3Title: "Yanıt süresi",

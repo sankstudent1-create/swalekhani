@@ -318,7 +318,7 @@ export const FR: SiteStrings = {
     helpTitle: "Comment nous pouvons vous aider",
     help1Title: "Demandes de modèles",
     help1Text:
-      "Besoin d'un format de papier à en-tête pour un métier, un service ou un cas d'usage que nous ne couvrons pas encore ? Écrivez à advsanket01@gmail.com avec les détails exacts de l'en-tête et nous le prioriserons dans notre feuille de route des modèles.",
+      "Besoin d'un format de papier à en-tête pour un métier, un service ou un cas d'usage que nous ne couvrons pas encore ? Écrivez à hq@swinfosystems.tech avec les détails exacts de l'en-tête et nous le prioriserons dans notre feuille de route des modèles.",
     help2Title: "Signalements de bogues et problèmes d'impression",
     help2Text:
       "Si une exportation PDF est mal alignée, si une police ne s'affiche pas ou si le studio se comporte mal sur votre appareil, indiquez votre navigateur, votre appareil et joignez une capture d'écran. La plupart des problèmes d'affichage sont corrigés en une semaine.",

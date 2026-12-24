@@ -4,7 +4,7 @@ import ContactContent from './ContactContent';
 
 export const metadata: Metadata = {
  title: 'Contact Swalekhani — Support & Enquiries',
- description: 'Contact the Swalekhani team for support, feature requests, or enterprise enquiries. Write to advsanket01@gmail.com — we usually reply within a few working days.',
+ description: 'Contact the Swalekhani team for support, feature requests, or enterprise enquiries. Write to hq@swinfosystems.tech — we usually reply within a few working days.',
  alternates: {
  canonical: '/contact',
  },

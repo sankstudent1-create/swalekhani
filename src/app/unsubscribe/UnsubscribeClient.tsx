@@ -19,7 +19,7 @@ export default function UnsubscribeClient() {
       setState({
         kind: 'error',
         message:
-          'This unsubscribe link is incomplete — it needs both an email address and a token. Open the link from the bottom of one of our emails, or write to advsanket01@gmail.com and we will remove you by hand.',
+          'This unsubscribe link is incomplete — it needs both an email address and a token. Open the link from the bottom of one of our emails, or write to hq@swinfosystems.tech and we will remove you by hand.',
       });
       return;
     }
@@ -39,7 +39,7 @@ export default function UnsubscribeClient() {
             kind: 'error',
             message:
               data.error ??
-              'This unsubscribe link did not work. Write to advsanket01@gmail.com and we will remove you by hand.',
+              'This unsubscribe link did not work. Write to hq@swinfosystems.tech and we will remove you by hand.',
           });
         }
       })
@@ -48,7 +48,7 @@ export default function UnsubscribeClient() {
           setState({
             kind: 'error',
             message:
-              'Something went wrong reaching our server. Please try again, or write to advsanket01@gmail.com and we will remove you by hand.',
+              'Something went wrong reaching our server. Please try again, or write to hq@swinfosystems.tech and we will remove you by hand.',
           });
         }
       });

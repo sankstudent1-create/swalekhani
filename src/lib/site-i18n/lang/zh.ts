@@ -282,7 +282,7 @@ export const ZH: SiteStrings = {
     methodWebsite: "网站",
     helpTitle: "我们如何提供帮助",
     help1Title: "模板申请",
-    help1Text: "需要某个职业、部门或用途的信头格式，而我们尚未提供？请写信至 advsanket01@gmail.com，附上确切的页眉详情，我们会优先将其纳入模板规划。",
+    help1Text: "需要某个职业、部门或用途的信头格式，而我们尚未提供？请写信至 hq@swinfosystems.tech，附上确切的页眉详情，我们会优先将其纳入模板规划。",
     help2Title: "错误报告与打印问题",
     help2Text: "如果 PDF 导出错位、字体无法显示，或工作室在您的设备上出现异常，请附上浏览器、设备信息和截图。大多数渲染问题会在一周内修复。",
     help3Title: "回复时间",

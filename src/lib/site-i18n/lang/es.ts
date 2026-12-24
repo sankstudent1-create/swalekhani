@@ -315,7 +315,7 @@ export const ES: SiteStrings = {
     helpTitle: "Cómo podemos ayudarte",
     help1Title: "Solicitudes de plantillas",
     help1Text:
-      "¿Necesitas un formato de membrete para una profesión, departamento o caso de uso que aún no cubrimos? Escríbenos a advsanket01@gmail.com con los datos exactos del encabezado y lo priorizaremos en nuestra hoja de ruta de plantillas.",
+      "¿Necesitas un formato de membrete para una profesión, departamento o caso de uso que aún no cubrimos? Escríbenos a hq@swinfosystems.tech con los datos exactos del encabezado y lo priorizaremos en nuestra hoja de ruta de plantillas.",
     help2Title: "Informes de errores y problemas de impresión",
     help2Text:
       "Si una exportación PDF se desalinea, una fuente no se muestra o el estudio se comporta mal en tu dispositivo, incluye tu navegador, tu dispositivo y una captura de pantalla. La mayoría de los problemas de renderizado se corrigen en una semana.",

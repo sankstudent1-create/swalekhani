@@ -72,7 +72,7 @@ export default function TermsOfService() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">9. Contact Us</h2>
- <p>If you have any questions about these Terms of Service, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>If you have any questions about these Terms of Service, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  <address className="not-italic mt-2">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122</address>
  </section>
  </div>

@@ -282,7 +282,7 @@ export const KO: SiteStrings = {
     methodWebsite: "웹사이트",
     helpTitle: "어떻게 도와드릴까요",
     help1Title: "템플릿 요청",
-    help1Text: "아직 다루지 않는 직업, 부서, 용도의 레터패드 서식이 필요하신가요? 정확한 머리글 정보를 advsanket01@gmail.com으로 보내주세요. 템플릿 로드맵에서 우선적으로 반영하겠습니다.",
+    help1Text: "아직 다루지 않는 직업, 부서, 용도의 레터패드 서식이 필요하신가요? 정확한 머리글 정보를 hq@swinfosystems.tech으로 보내주세요. 템플릿 로드맵에서 우선적으로 반영하겠습니다.",
     help2Title: "오류 신고 및 인쇄 문제",
     help2Text: "PDF 내보내기가 어긋나거나, 글꼴이 표시되지 않거나, 스튜디오가 기기에서 제대로 작동하지 않으면 브라우저, 기기, 스크린샷을 함께 보내주세요. 대부분의 렌더링 문제는 일주일 이내에 수정됩니다.",
     help3Title: "응답 시간",

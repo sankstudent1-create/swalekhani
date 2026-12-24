@@ -282,7 +282,7 @@ export const IT: SiteStrings = {
     methodWebsite: "Sito web",
     helpTitle: "Come possiamo aiutarti",
     help1Title: "Richieste di modelli",
-    help1Text: "Ti serve un formato di carta intestata per una professione, un dipartimento o un caso d'uso che non copriamo ancora? Scrivi a advsanket01@gmail.com con i dettagli esatti dell'intestazione e lo inseriremo in priorità nella nostra roadmap dei modelli.",
+    help1Text: "Ti serve un formato di carta intestata per una professione, un dipartimento o un caso d'uso che non copriamo ancora? Scrivi a hq@swinfosystems.tech con i dettagli esatti dell'intestazione e lo inseriremo in priorità nella nostra roadmap dei modelli.",
     help2Title: "Segnalazioni di bug e problemi di stampa",
     help2Text: "Se un'esportazione PDF si disallinea, un font non viene visualizzato o lo Studio non funziona sul tuo dispositivo, includi browser, dispositivo e uno screenshot. La maggior parte dei problemi di rendering viene risolta entro una settimana.",
     help3Title: "Tempi di risposta",

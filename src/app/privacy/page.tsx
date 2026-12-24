@@ -18,7 +18,7 @@ export default function PrivacyPolicy() {
  <div className="space-y-6">
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">Who We Are</h2>
- <p>Swalekhani is operated by Swinfosystems LLP. You can contact us at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>Swalekhani is operated by Swinfosystems LLP. You can contact us at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  </section>
 
  <section>
@@ -71,7 +71,7 @@ export default function PrivacyPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">8. Your Rights (India — DPDP Act, 2023)</h2>
- <p>Under India&apos;s Digital Personal Data Protection Act, 2023, you may ask us about any personal data we hold about you, and ask for it to be corrected or erased. Because we do not collect accounts or store your letters, in practice there is usually no personal data for us to return — but you can still write to us at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> and we will answer. You may also raise a grievance with us at the same email address.</p>
+ <p>Under India&apos;s Digital Personal Data Protection Act, 2023, you may ask us about any personal data we hold about you, and ask for it to be corrected or erased. Because we do not collect accounts or store your letters, in practice there is usually no personal data for us to return — but you can still write to us at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> and we will answer. You may also raise a grievance with us at the same email address.</p>
  </section>
 
  <section>
@@ -81,7 +81,7 @@ export default function PrivacyPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">10. Contact Us</h2>
- <p>If you have any questions about this Privacy Policy, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
+ <p>If you have any questions about this Privacy Policy, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>.</p>
  <address className="not-italic mt-2">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122</address>
  </section>
  </div>

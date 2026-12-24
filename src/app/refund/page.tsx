@@ -59,7 +59,7 @@ export default function RefundPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">5. How to request a refund</h2>
- <p>Email us at <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a> with your registered email address, the payment date, the amount, and the payment ID if you have it. We will check the payment record and reply with the outcome.</p>
+ <p>Email us at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> with your registered email address, the payment date, the amount, and the payment ID if you have it. We will check the payment record and reply with the outcome.</p>
  </section>
 
  <section>
@@ -74,7 +74,7 @@ export default function RefundPolicy() {
 
  <section>
  <h2 className="text-2xl font-semibold text-slate-900 dark:text-white mb-3">8. Contact Us</h2>
- <p>For refund or cancellation questions, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a> or <a href="mailto:advsanket01@gmail.com" className="text-blue-400 hover:underline">advsanket01@gmail.com</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>. See also our <a href="/terms" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</a>.</p>
+ <p>For refund or cancellation questions, contact Swinfosystems LLP at <a href="mailto:hq@swinfosystems.tech" className="text-blue-400 hover:underline">hq@swinfosystems.tech</a>, or through our <a href="/contact" className="text-blue-400 hover:underline">Contact page</a>. See also our <a href="/terms" className="text-blue-400 hover:underline">Terms of Service</a> and <a href="/privacy" className="text-blue-400 hover:underline">Privacy Policy</a>.</p>
  <address className="not-italic mt-2">Swinfosystems HQ, Kalika Nagar, Beed, Maharashtra - 431122</address>
  </section>
  </div>

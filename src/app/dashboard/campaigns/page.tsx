@@ -1709,7 +1709,7 @@ function CampaignBuilder() {
             role="note"
             style={{
               margin: '0 0 14px', padding: '12px 14px', borderRadius: 14,
-              border: '1.5px solid #fdba74', background: '#fff7ed',
+              border: '1.5px solid var(--cd-accent)', background: 'var(--cd-accent-soft)',
               color: '#9a3412', fontSize: 14, lineHeight: 1.55, fontWeight: 600,
             }}
           >
@@ -1802,7 +1802,7 @@ function CampaignBuilder() {
             {dataIssues.length > 0 && (
               <div
                 style={{
-                  background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+                  background: 'var(--cd-warning-bg)', border: '1px solid var(--cd-warning)', borderRadius: 14,
                   padding: '14px 16px', marginBottom: 14, fontSize: 13.5, lineHeight: 1.6,
                 }}
               >
@@ -2583,7 +2583,7 @@ function CampaignBuilder() {
                     {emailJob.failures.length > 0 && (
                       <div
                         style={{
-                          background: '#fef2f2', border: '1px solid #fecaca', borderRadius: 12,
+                          background: 'var(--cd-danger-bg)', border: '1px solid var(--cd-danger)', borderRadius: 12,
                           padding: '10px 13px', marginBottom: 14, fontSize: 13, lineHeight: 1.55,
                           color: '#991b1b', maxHeight: 150, overflowY: 'auto',
                         }}

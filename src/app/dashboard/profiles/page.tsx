@@ -715,7 +715,7 @@ export default function ProfilesPage() {
         </h2>
         {locked && (
           <div style={{
-            background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+            background: 'var(--cd-warning-bg)', border: '1px solid var(--cd-warning)', borderRadius: 14,
             padding: '12px 15px', marginBottom: 16, fontSize: 13.5, lineHeight: 1.6, color: '#92400e',
             display: 'flex', gap: 10, flexWrap: 'wrap', alignItems: 'center',
           }}>

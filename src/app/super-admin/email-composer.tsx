@@ -454,7 +454,7 @@ const MKC_STYLES = `
   border-top:1px solid var(--sa-border-soft,#f3ecdd);
   padding:14px 20px calc(14px + env(safe-area-inset-bottom,0px))}
 .mkc-foot .sa-btn{justify-content:center}
-.mkc-confirm{width:100%;display:grid;gap:11px;background:#fff7ed;
+.mkc-confirm{width:100%;display:grid;gap:11px;background:var(--sa-accent-soft,#fff7ed);
   border:1px solid var(--sa-accent-ring,#fdba9b);border-radius:15px;padding:13px 15px;
   box-sizing:border-box}
 .mkc-confirm-text{display:flex;gap:9px;align-items:flex-start;font-size:14px;

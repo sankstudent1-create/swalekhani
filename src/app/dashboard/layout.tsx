@@ -600,7 +600,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               role="status"
               style={{
                 margin: '14px 18px 0', padding: '11px 16px', borderRadius: 14,
-                background: '#fff7ed', border: '1.5px solid #fed7aa', color: '#9a3412',
+                background: 'var(--cd-accent-soft)', border: '1.5px solid var(--cd-accent)', color: 'var(--cd-accent-ink)',
                 fontSize: 13.5, fontWeight: 700, lineHeight: 1.5,
               }}
             >

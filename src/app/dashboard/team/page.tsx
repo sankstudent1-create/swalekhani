@@ -387,7 +387,7 @@ export default function TeamPage() {
                   style={{
                     display: 'flex', gap: 10, alignItems: 'center', minHeight: 46,
                     padding: '10px 13px', borderRadius: 14, cursor: 'pointer',
-                    border: '1.5px solid var(--cd-border, #e9e1d2)', background: '#fff',
+                    border: '1.5px solid var(--cd-border, #e9e1d2)', background: 'var(--cd-surface)',
                     fontSize: 14, fontWeight: 600,
                   }}
                 >

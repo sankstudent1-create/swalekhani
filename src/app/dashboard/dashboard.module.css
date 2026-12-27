@@ -15,6 +15,8 @@
   --cd-accent-ink: #9a3412;
   --cd-accent-deep: #d9480f;
   --cd-sidebar: #ffffff;
+  --cd-surface-muted: #f6f1e7;
+  --cd-accent-strong: #c2410c;
   --cd-shadow: 0 6px 24px rgba(30, 41, 59, 0.06);
   --cd-shadow-lg: 0 18px 44px rgba(30, 41, 59, 0.12);
   min-height: 100dvh;
@@ -26,10 +28,12 @@
   font-family: var(--font-inter), system-ui, sans-serif;
 }
 :global(.dark) .shell {
-  --cd-bg: #0a0d13;
-  --cd-surface: #12161f;
-  --cd-surface-2: #171c28;
-  --cd-border: #232a3a;
+  --cd-bg: #0d1517;
+  --cd-surface: #152022;
+  --cd-surface-2: #1b2a2c;
+  --cd-surface-muted: #1b2a2c;
+  --cd-sidebar: #111c1e;
+  --cd-border: #26383a;
   --cd-text: #e8ecf4;
   --cd-muted: #9aa7bd;
   --cd-faint: #6b7a92;
@@ -642,6 +646,9 @@
   --font-jakarta: var(--font-sora);
 }
 :global(.dark) .shell {
+  --cd-accent-strong: #fdba9b;
+  --cd-success: #4ade80; --cd-warning: #fbbf24;
+  --cd-danger: #f87171; --cd-info: #60a5fa;
   --cd-success-bg: rgba(22,163,74,.16); --cd-warning-bg: rgba(217,119,6,.16);
   --cd-danger-bg: rgba(220,38,38,.16); --cd-info-bg: rgba(37,99,235,.16);
 }
@@ -1657,3 +1664,22 @@
     padding: 10px 8px; font-size: 13.5px;
   }
 }
+
+
+/* ── Dark mode completion (2026-12-27) ──────────────────────────
+   Sidebar/drawer/bottom-nav/header all read --cd-sidebar /
+   --cd-surface, which now have dark values above. Remaining
+   hard-coded light surfaces get dark equivalents here; letter
+   and email paper stay white (paper is paper). */
+:global(.dark) .btnDanger { background: rgba(220,38,38,.14); border-color: rgba(248,113,113,.45); color: #fca5a5; }
+:global(.dark) .btnDanger:hover { background: rgba(220,38,38,.24); }
+:global(.dark) .pendingBanner { background: rgba(217,119,6,.14); border-color: rgba(251,191,36,.45); color: var(--cd-text); }
+:global(.dark) .filterChipOn { background: var(--cd-accent-soft); border-color: var(--cd-accent); color: var(--cd-accent-ink); }
+:global(.dark) .toast { background: #22393c; color: #e8f1f0; box-shadow: 0 16px 40px rgba(0,0,0,.5); }
+:global(.dark) .toastError { background: #5f1d1d; }
+:global(.dark) .stepPillDone { border-color: rgba(251,146,60,.5); }
+:global(.dark) .stepPillDone .stepPillNum { background: rgba(242,106,54,.22); }
+:global(.dark) .weekBarSoft { background: linear-gradient(180deg, #9a5a36, #7c4526); }
+:global(.dark) .sidebar, :global(.dark) .bottomNav, :global(.dark) .mobileBar, :global(.dark) .topbar { color: var(--cd-text); }
+:global(.dark) .shell input, :global(.dark) .shell select, :global(.dark) .shell textarea { color-scheme: dark; }
+:global(.dark) .shell ::placeholder { color: var(--cd-faint); }

@@ -1219,7 +1219,7 @@ export default function NoticesPage() {
                     </span>
                     <span className={styles.badge} style={n.status === 'published'
                       ? { background: '#dcfce7', color: '#166534' }
-                      : { background: '#fef3c7', color: '#92400e' }}>
+                      : { background: 'var(--cd-warning-bg)', color: 'var(--cd-warning)' }}>
                       {n.status === 'published' ? 'Published' : 'Draft'}
                     </span>
                     <span style={{ fontSize: 12, color: 'var(--cd-muted)' }}>
@@ -1227,7 +1227,7 @@ export default function NoticesPage() {
                     </span>
                     {n.valid_till && (
                       <span className={styles.badge}
-                        style={{ background: '#fef3c7', color: '#92400e' }}>
+                        style={{ background: 'var(--cd-warning-bg)', color: 'var(--cd-warning)' }}>
                         Last date {formatNoticeDate(n.valid_till)}
                       </span>
                     )}
@@ -1298,7 +1298,7 @@ export default function NoticesPage() {
 
           <div style={{
             border: '1.5px solid #eee1cf', borderRadius: 16,
-            padding: 16, marginBottom: 18, background: '#fffdf8',
+            padding: 16, marginBottom: 18, background: 'var(--cd-surface)',
           }}>
             <div className={styles.row} style={{ marginBottom: 4 }}>
               <div className={styles.field} style={{ marginBottom: 0 }}>
@@ -1398,7 +1398,7 @@ export default function NoticesPage() {
                     onChange={(e) => setDraft({ ...draft, accentColor: e.target.value })}
                     style={{
                       width: 44, height: 40, padding: 2, cursor: 'pointer',
-                      border: '1.5px solid #e7dccb', borderRadius: 10, background: '#fff',
+                      border: '1.5px solid var(--cd-border)', borderRadius: 10, background: 'var(--cd-surface)', color: 'var(--cd-text)',
                     }} />
                   Custom
                 </label>
@@ -1442,7 +1442,7 @@ export default function NoticesPage() {
               </p>
               <div aria-label="Font: Poppins" style={{
                 display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap',
-                background: '#fff8f0', borderRadius: 14,
+                background: 'var(--cd-accent-soft)', borderRadius: 14,
                 border: `2px solid ${safeAccent(draft.accentColor, typeMeta(draft.type).defaultAccent)}`,
                 padding: '12px 14px', minHeight: 44,
               }}>
@@ -1501,7 +1501,7 @@ export default function NoticesPage() {
           </div>
 
           <div style={{
-            border: '1.5px solid #f0ddca', background: '#fff8f0',
+            border: '1.5px solid var(--cd-border)', background: 'var(--cd-accent-soft)',
             borderRadius: 16, padding: 16, marginBottom: 18,
           }}>
             <strong style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 15 }}>
@@ -1548,7 +1548,7 @@ export default function NoticesPage() {
             {guided && (
               <div style={{
                 marginTop: 12, padding: '12px 16px', borderRadius: 14,
-                background: '#fff8f0', border: '1.5px solid #f0ddca',
+                background: 'var(--cd-accent-soft)', border: '1.5px solid var(--cd-border)',
                 fontSize: 13.5, lineHeight: 1.6,
               }}>
                 <strong>Before publishing, fill:</strong>
@@ -1701,7 +1701,7 @@ export default function NoticesPage() {
 
           <div style={{
             border: '1.5px solid #eee1cf', borderRadius: 16,
-            padding: 16, marginBottom: 18, background: '#fffdf8',
+            padding: 16, marginBottom: 18, background: 'var(--cd-surface)',
           }}>
             <strong style={{ fontSize: 14.5 }}>
               {typeMeta(draft.type).detailsLabel}

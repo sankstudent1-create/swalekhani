@@ -494,8 +494,8 @@ const MK_CSS = `
 .mk-note{display:flex;gap:9px;align-items:flex-start;border-radius:12px;padding:11px 14px;
   font-size:13px;line-height:1.55;margin-top:12px}
 .mk-note svg{margin-top:2px}
-.mk-note.warn{background:var(--sa-warning-bg,#fffbeb);color:var(--sa-warning-ink,#92400e);border:1px solid #fde68a}
-.mk-note.info{background:var(--sa-info-bg,#eff6ff);color:var(--sa-info-ink,#1d4ed8);border:1px solid #bfdbfe}
+.mk-note.warn{background:var(--sa-warning-bg,#fffbeb);color:var(--sa-warning-ink,#92400e);border:1px solid var(--sa-warning,#fde68a)}
+.mk-note.info{background:var(--sa-info-bg,#eff6ff);color:var(--sa-info-ink,#1d4ed8);border:1px solid var(--sa-info,#bfdbfe)}
 .mk-confirm{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-top:14px;
   background:var(--sa-accent-soft,#fff7ed);border:1.5px dashed var(--sa-accent-ring,#fdba74);
   border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.55}

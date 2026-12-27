@@ -19,7 +19,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
   loading: () => (
     <div style={{
       height: 'min(460px, 72dvh)', display: 'grid', placeItems: 'center', borderRadius: 18,
-      border: '1px solid #e9e1d2', background: '#fdf3e7', color: '#5d6d84',
+      border: '1px solid var(--sa-border)', background: 'var(--sa-soft)', color: 'var(--sa-muted)',
       fontSize: 13.5, fontWeight: 650,
     }}>
       Loading map of India…
@@ -69,24 +69,24 @@ interface Data {
 
 /* ── Colour tokens (single source of truth; mirrored as CSS vars) ────── */
 const C = {
-  bg: '#faf8f3',          // page canvas (warm cream)
-  surface: '#ffffff',     // cards
-  surfaceSoft: '#fbf9f4', // inset panels
-  border: '#e9e1d2',      // warm hairline
-  borderSoft: '#f3ecdd',
-  text: '#1c2434',        // ink
-  muted: '#5d6d84',       // secondary text (readable on cream + white)
-  faint: '#8a97ab',       // decorative / timestamps only
-  accent: '#f26a36',      // brand orange
-  accentDeep: '#ea7c28',
-  accentInk: '#9a3412',   // orange text on light orange
-  accentSoft: '#fdeadd',
-  accentRing: '#fdba9b',
-  success: '#15803d', successBg: '#dcfce7', successInk: '#166534',
-  warning: '#b45309', warningBg: '#fef3c7', warningInk: '#92400e',
-  danger: '#dc2626', dangerBg: '#fee2e2', dangerInk: '#991b1b',
-  info: '#0369a1', infoBg: '#dbeafe', infoInk: '#1e40af',
-  teal: '#0f766e', tealBg: '#ccfbf1', tealInk: '#115e59',
+  bg: 'var(--sa-bg)',          // page canvas (warm cream)
+  surface: 'var(--sa-surface)',     // cards
+  surfaceSoft: 'var(--sa-soft)', // inset panels
+  border: 'var(--sa-border)',      // warm hairline
+  borderSoft: 'var(--sa-border-soft)',
+  text: 'var(--sa-text)',        // ink
+  muted: 'var(--sa-muted)',       // secondary text (readable on cream + white)
+  faint: 'var(--sa-faint)',       // decorative / timestamps only
+  accent: 'var(--sa-accent)',      // brand orange
+  accentDeep: 'var(--sa-accent-deep)',
+  accentInk: 'var(--sa-accent-ink)',   // orange text on light orange
+  accentSoft: 'var(--sa-accent-soft)',
+  accentRing: 'var(--sa-accent-ring)',
+  success: 'var(--sa-success)', successBg: 'var(--sa-success-bg)', successInk: 'var(--sa-success-ink)',
+  warning: 'var(--sa-warning)', warningBg: 'var(--sa-warning-bg)', warningInk: 'var(--sa-warning-ink)',
+  danger: 'var(--sa-danger)', dangerBg: 'var(--sa-danger-bg)', dangerInk: 'var(--sa-danger-ink)',
+  info: 'var(--sa-info)', infoBg: 'var(--sa-info-bg)', infoInk: 'var(--sa-info-ink)',
+  teal: 'var(--sa-teal)', tealBg: 'var(--sa-teal-bg)', tealInk: 'var(--sa-teal-ink)',
 } as const;
 const ORANGE = C.accent;
 const INK = C.text;
@@ -292,7 +292,7 @@ function BrandLogo({ size = 92 }: { size?: number }) {
       width={size}
       height={size}
       className="sa-brand-logo"
-      style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', boxShadow: '0 8px 20px rgba(242,106,54,.25)', background: '#fffaf2' }}
+      style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', boxShadow: '0 8px 20px rgba(242,106,54,.25)', background: 'var(--sa-soft)' }}
     />
   );
 }
@@ -315,7 +315,7 @@ function Avatar({ photo, label, size = 36, round = 11 }: {
         onError={() => setBroken(true)}
         style={{
           width: size, height: size, flex: 'none', borderRadius: round,
-          objectFit: 'cover', display: 'block', background: '#fdeadd',
+          objectFit: 'cover', display: 'block', background: 'var(--sa-accent-soft)',
           border: '1px solid var(--sa-border-soft, #f3ecdd)',
         }}
       />
@@ -588,11 +588,11 @@ function looksSuspicious(v: unknown): boolean {
 /* Soft plan pill colours — light tints only, never a solid block. */
 function planPillStyle(plan: string): React.CSSProperties {
   const map: Record<string, { background: string; color: string; border: string }> = {
-    free: { background: '#f6f1e7', color: '#5d6d84', border: '#e9e1d2' },
-    pro: { background: '#fdeadd', color: '#9a3412', border: '#fdba9b' },
-    business: { background: '#ccfbf1', color: '#115e59', border: '#99f6e4' },
-    multi_branch: { background: '#dbeafe', color: '#1e40af', border: '#bfdbfe' },
-    custom: { background: '#ede9fe', color: '#5b21b6', border: '#ddd6fe' },
+    free: { background: 'var(--sa-soft)', color: 'var(--sa-muted)', border: 'var(--sa-border)' },
+    pro: { background: 'var(--sa-accent-soft)', color: 'var(--sa-accent-ink)', border: 'var(--sa-border)' },
+    business: { background: 'var(--sa-teal-bg)', color: 'var(--sa-teal-ink)', border: 'var(--sa-border)' },
+    multi_branch: { background: 'var(--sa-info-bg)', color: 'var(--sa-info-ink)', border: 'var(--sa-border)' },
+    custom: { background: '#ede9fe', color: '#5b21b6', border: 'var(--sa-border)' },
   };
   const c = map[plan] || map.free;
   return { background: c.background, color: c.color, border: `1px solid ${c.border}`, flex: 'none' };
@@ -698,7 +698,7 @@ function EmailPreviewBody({ body }: { body: string }) {
   }
   flushPara(); flushList();
   if (!blocks.length) {
-    return <p className="sa-email-p" style={{ color: '#8a97ab' }}>Your email preview will appear here as you write.</p>;
+    return <p className="sa-email-p" style={{ color: 'var(--sa-faint)' }}>Your email preview will appear here as you write.</p>;
   }
   return <>{blocks}</>;
 }
@@ -722,15 +722,15 @@ const SECTION_META: Record<Section, { title: string; desc: string }> = {
 
 const STYLES = `
 .sa-root{
-  --sa-bg:${C.bg};--sa-surface:${C.surface};--sa-soft:${C.surfaceSoft};
-  --sa-border:${C.border};--sa-border-soft:${C.borderSoft};
-  --sa-text:${C.text};--sa-muted:${C.muted};--sa-faint:${C.faint};
-  --sa-accent:${C.accent};--sa-accent-deep:${C.accentDeep};
-  --sa-accent-ink:${C.accentInk};--sa-accent-soft:${C.accentSoft};--sa-accent-ring:${C.accentRing};--sa-sidebar:#ffffff;
-  --sa-success:${C.success};--sa-success-bg:${C.successBg};--sa-success-ink:${C.successInk};
-  --sa-warning:${C.warning};--sa-warning-bg:${C.warningBg};--sa-warning-ink:${C.warningInk};
-  --sa-danger:${C.danger};--sa-danger-bg:${C.dangerBg};--sa-danger-ink:${C.dangerInk};
-  --sa-info:${C.info};--sa-info-bg:${C.infoBg};--sa-info-ink:${C.infoInk};
+  --sa-bg:#faf8f3;--sa-surface:#ffffff;--sa-soft:#fbf9f4;
+  --sa-border:#e9e1d2;--sa-border-soft:#f3ecdd;
+  --sa-text:#1c2434;--sa-muted:#5d6d84;--sa-faint:#8a97ab;
+  --sa-accent:#f26a36;--sa-accent-deep:#ea7c28;
+  --sa-accent-ink:#9a3412;--sa-accent-soft:#fdeadd;--sa-accent-ring:#fdba9b;--sa-sidebar:#ffffff;--sa-teal:#0f766e;--sa-teal-bg:#ccfbf1;--sa-teal-ink:#115e59;
+  --sa-success:#15803d;--sa-success-bg:#dcfce7;--sa-success-ink:#166534;
+  --sa-warning:#b45309;--sa-warning-bg:#fef3c7;--sa-warning-ink:#92400e;
+  --sa-danger:#dc2626;--sa-danger-bg:#fee2e2;--sa-danger-ink:#991b1b;
+  --sa-info:#0369a1;--sa-info-bg:#dbeafe;--sa-info-ink:#1e40af;
   min-height:100dvh;color:var(--sa-text);
   font-family:var(--font-manrope),system-ui,-apple-system,"Segoe UI",sans-serif;
   font-size:15px;line-height:1.5;-webkit-font-smoothing:antialiased;
@@ -804,7 +804,7 @@ const STYLES = `
   padding:0 15px;max-width:440px;flex:1;min-width:230px;color:var(--sa-faint);transition:border-color .15s ease,box-shadow .15s ease}
 .sa-search:focus-within{border-color:var(--sa-accent-ring);box-shadow:0 0 0 4px color-mix(in srgb,var(--sa-accent) 12%,transparent);color:var(--sa-accent)}
 .sa-search input{border:none;outline:none;background:none;padding:13px 0;font-size:15px;width:100%;color:var(--sa-text)}
-.sa-table{width:100%;border-collapse:collapse;font-size:14px;min-width:840px}
+.sa-table{width:100%;border-collapse:collapse;font-size:14px;min-width:840px;color:var(--sa-text)}
 .sa-table th{text-align:left;color:var(--sa-muted);font-size:11.5px;letter-spacing:.07em;padding:12px 14px;white-space:nowrap}
 .sa-table td{padding:13px 14px;border-top:1px solid var(--sa-border-soft);vertical-align:middle}
 .sa-table tbody tr{transition:background .15s ease}
@@ -1486,6 +1486,49 @@ html[data-color-scheme="royal"] .sa-root{--sa-bg:#f2f6fd;--sa-surface:#ffffff;--
 html[data-color-scheme="maroon"] .sa-root{--sa-bg:#faf3e7;--sa-surface:#fffdf7;--sa-soft:#f3e9d7;--sa-sidebar:#f7ecd9;--sa-border:#e6d3ba;--sa-border-soft:#efe0cb;--sa-text:#38251f;--sa-muted:#7d6455;--sa-faint:#ab9180;--sa-accent:#8c3b2e;--sa-accent-deep:#a97c2f;--sa-accent-ink:#5f241a;--sa-accent-soft:#f3e0d3;--sa-accent-ring:#dfb99b}
 html[data-color-scheme="slate"] .sa-root{--sa-bg:#f1f5f5;--sa-surface:#ffffff;--sa-soft:#e6eeee;--sa-sidebar:#e8f0f0;--sa-border:#cbdcdc;--sa-border-soft:#dde8e8;--sa-text:#1e293b;--sa-muted:#5b6b7a;--sa-faint:#8ca0ad;--sa-accent:#0f766e;--sa-accent-deep:#115e59;--sa-accent-ink:#134e4a;--sa-accent-soft:#d7ecea;--sa-accent-ring:#a5d3cf}
 html[data-color-scheme="rose"] .sa-root{--sa-bg:#fdf3f5;--sa-surface:#fffcfd;--sa-soft:#f8e7ec;--sa-sidebar:#fbeef2;--sa-border:#eccdd6;--sa-border-soft:#f5dde4;--sa-text:#36202a;--sa-muted:#7d5a68;--sa-faint:#ad8b99;--sa-accent:#be3455;--sa-accent-deep:#8e2a4e;--sa-accent-ink:#6d1f3c;--sa-accent-soft:#fbe0e8;--sa-accent-ring:#efaec2}
+
+/* Dark mode (2026-12-27): calm deep teal/slate, soft accents.
+   Every sa-* surface reads --sa-* vars, so this one block themes
+   sidebar, header, cards, tables, drawer, modals, inputs, chips. */
+html.dark .sa-root{
+  --sa-bg:#0d1517;--sa-surface:#152022;--sa-soft:#1b2a2c;
+  --sa-border:#26383a;--sa-border-soft:#1f3033;--sa-sidebar:#111c1e;
+  --sa-text:#e8f1f0;--sa-muted:#a7bcba;--sa-faint:#7d9492;
+  --sa-accent:#f47a45;--sa-accent-deep:#ea7c28;--sa-accent-ink:#fdba9b;
+  --sa-accent-soft:rgba(242,106,54,.16);--sa-accent-ring:rgba(253,186,155,.55);
+  --sa-success:#4ade80;--sa-success-bg:rgba(22,163,74,.16);--sa-success-ink:#86efac;
+  --sa-warning:#fbbf24;--sa-warning-bg:rgba(217,119,6,.16);--sa-warning-ink:#fcd34d;
+  --sa-danger:#f87171;--sa-danger-bg:rgba(220,38,38,.16);--sa-danger-ink:#fca5a5;
+  --sa-info:#38bdf8;--sa-info-bg:rgba(2,132,199,.18);--sa-info-ink:#7dd3fc;
+  --sa-teal:#2dd4bf;--sa-teal-bg:rgba(13,148,136,.2);--sa-teal-ink:#5eead4;
+  color-scheme:dark}
+html.dark .sa-nav,html.dark .sa-side-foot a,html.dark .sa-chip{color:var(--sa-muted)}
+html.dark .sa-table tbody tr:hover,html.dark .sa-page-row:hover,
+html.dark .sa-log-row:hover,html.dark .sa-gresults button:hover{background:var(--sa-soft)}
+html.dark .sa-table thead th{background:var(--sa-soft)}
+html.dark .sa-card,html.dark .sa-log-list{box-shadow:0 6px 24px rgba(0,0,0,.35)}
+html.dark .sa-lift:hover{box-shadow:0 16px 38px rgba(0,0,0,.5)}
+html.dark .sa-bubble.user{background:var(--sa-surface)}
+html.dark .sa-alert button{background:rgba(255,255,255,.12)}
+html.dark .sa-alert .sa-alert-actions button:hover{background:rgba(255,255,255,.22)}
+html.dark .sa-alert.high{border-color:rgba(248,113,113,.45)}
+html.dark .sa-alert.medium{border-color:rgba(251,191,36,.45)}
+html.dark .sa-alert.info{border-color:rgba(56,189,248,.45)}
+html.dark .sa-critical-box{background:linear-gradient(135deg,rgba(220,38,38,.14),var(--sa-surface));border-color:rgba(248,113,113,.45)}
+html.dark .sa-allclear{background:rgba(22,163,74,.14);border-color:rgba(74,222,128,.45)}
+html.dark .sa-logs{background:var(--sa-soft)}
+html.dark .sa-icon-btn:hover{background:rgba(220,38,38,.16);border-color:rgba(248,113,113,.45)}
+html.dark .sa-danger-btn{background:rgba(220,38,38,.14);border-color:rgba(248,113,113,.45)}
+html.dark .sa-danger-btn:hover{background:rgba(220,38,38,.24)}
+html.dark .sa-danger-zone{background:rgba(220,38,38,.1);border-color:rgba(248,113,113,.45)}
+html.dark .sa-danger-zone h3{color:#fca5a5}
+html.dark .sa-cal2-day.sel{background:var(--sa-accent-soft)}
+html.dark .sa-dot{background:#334155}
+html.dark .sa-quick .sa-quick-go{color:var(--sa-faint)}
+html.dark .sa-root input,html.dark .sa-root select,html.dark .sa-root textarea{color-scheme:dark}
+html.dark .sa-root ::placeholder{color:var(--sa-faint)}
+html.dark .sa-toast{background:#22393c;color:#e8f1f0}
+html.dark .sa-toast.err{background:#5f1d1d}
 `;
 
 export default function SuperAdminPage() {
@@ -3133,7 +3176,7 @@ export default function SuperAdminPage() {
         <style>{STYLES}</style>
         <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/logo4-icon.png" alt="Swalekhani" width={72} height={72} style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
+          <img src="/logo4-icon.png" alt="Swalekhani" width={72} height={72} style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', background: 'var(--sa-soft)', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
           <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
@@ -3479,13 +3522,13 @@ export default function SuperAdminPage() {
                         {stats.letters.toLocaleString('en-IN')} printed/PDF + {stats.sent.toLocaleString('en-IN')} emailed
                         {' = '}{(stats.letters + stats.sent).toLocaleString('en-IN')} outputs, all accounts (loaded rows).
                         <br />
-                        <span style={{ background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% email delivery</span>{' '}
+                        <span style={{ background: 'var(--sa-success-bg)', color: 'var(--sa-success-ink)', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% email delivery</span>{' '}
                         {stats.sent} sent · {stats.failed} failed
                         {stats.emailOther > 0 ? ` · ${stats.emailOther} other status` : ''}
                         {' '}({stats.emailTotal} email rows) · {data.campaigns.length} campaigns created
                       </div>
                     </div>
-                    <span style={{ background: '#fdeadd', color: '#9a3412', borderRadius: 999, padding: '7px 14px', fontWeight: 750, fontSize: 13, height: 'fit-content' }}>12 months</span>
+                    <span style={{ background: 'var(--sa-accent-soft)', color: 'var(--sa-accent-ink)', borderRadius: 999, padding: '7px 14px', fontWeight: 750, fontSize: 13, height: 'fit-content' }}>12 months</span>
                   </div>
                   <svg viewBox="0 0 100 40" preserveAspectRatio="none" style={{ width: '100%', height: 190, marginTop: 14 }}>
                     <polyline points={`0,40 ${points('emails')} 100,40`} fill="rgba(242,106,54,.10)" stroke="none" />
@@ -3497,12 +3540,12 @@ export default function SuperAdminPage() {
                   </div>
                   <div style={{ marginTop: 10, fontSize: 13, color: MUTED }}>
                     <span style={{ color: ORANGE, fontWeight: 900 }}>—</span> Emails sent&nbsp;&nbsp;
-                    <span style={{ color: '#1e40af', fontWeight: 900 }}>- -</span> Campaigns
+                    <span style={{ color: 'var(--sa-info-ink)', fontWeight: 900 }}>- -</span> Campaigns
                   </div>
                 </section>
 
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(240px,100%),1fr))', marginTop: 16 }}>
-                  <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total users"
+                  <StatCard ic={I.users} bg="var(--sa-accent-soft)" color={C.accentInk} label="Total users"
                     value={<CountUp value={users.length} />}
                     sub={`${users.filter((u) => u.plan !== 'free').length} on paid plans`}
                     onOpen={() => setSection('users')} />
@@ -3526,7 +3569,7 @@ export default function SuperAdminPage() {
                       title="Platform health" desc="Email delivery, all accounts (loaded rows). Rate = sent ÷ (sent + failed)." />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
-                        <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
+                        <circle cx="52" cy="52" r="44" fill="none" stroke="var(--sa-soft)" strokeWidth="11" />
                         <circle cx="52" cy="52" r="44" fill="none" stroke={ORANGE} strokeWidth="11" strokeLinecap="round"
                           strokeDasharray={`${(stats.health / 100) * 276} 276`} transform="rotate(-90 52 52)"
                           style={{ transition: 'stroke-dasharray 1s ease' }} />
@@ -3546,8 +3589,8 @@ export default function SuperAdminPage() {
                       title="Next up" desc="Waiting tickets, oldest last in this list — change requests are in Approvals & Support" />
                     {stats.openTickets.slice(0, 3).map((t) => (
                       <button key={String(t.id)} onClick={() => setSection('approvals')}
-                        style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
-                        <span style={{ width: 38, height: 38, flex: 'none', borderRadius: 12, background: '#fdeadd', color: '#9a3412', display: 'grid', placeItems: 'center' }}>{I.ticket}</span>
+                        style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid var(--sa-border-soft)', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
+                        <span style={{ width: 38, height: 38, flex: 'none', borderRadius: 12, background: 'var(--sa-accent-soft)', color: 'var(--sa-accent-ink)', display: 'grid', placeItems: 'center' }}>{I.ticket}</span>
                         <span style={{ flex: 1 }}>
                           <strong style={{ display: 'block', fontSize: 14.5 }}>{String(t.subject)}</strong>
                           <span style={{ color: MUTED, fontSize: 13 }}>{String(t.category)} · {fmtTime(t.created_at)}</span>
@@ -3852,7 +3895,7 @@ export default function SuperAdminPage() {
                   <CardHead ic={I.shield} bg={C.tealBg} color={C.tealInk}
                     title="How to read these reports"
                     desc="Same numbers as the Revenue and AI Audit pages — one source, no separate maths." />
-                  <div style={{ display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.6, color: '#374151' }}>
+                  <div style={{ display: 'grid', gap: 8, fontSize: 14, lineHeight: 1.6, color: 'var(--sa-text)' }}>
                     <p style={{ margin: 0 }}>
                       <strong>Real data only.</strong> Every number comes from records loaded in Super Admin
                       at generation time, with the generated date, time and your email printed on the cover.
@@ -4004,7 +4047,7 @@ export default function SuperAdminPage() {
                         </p>
                       ) : phase4.dues.map((d) => (
                         <button key={d.user.id} onClick={() => setDrawerUserId(d.user.id)}
-                          style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '12px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
+                          style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '12px 2px', border: 'none', borderBottom: '1px solid var(--sa-border-soft)', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
                           <span style={{ flex: '1 1 180px', minWidth: 0 }}>
                             <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>{d.user.email}</strong>
                             <span style={{ color: MUTED, fontSize: 12.5 }}>
@@ -4301,7 +4344,7 @@ export default function SuperAdminPage() {
                         <>
                           {users.filter((u) => u.extraBranches > 0 || u.extraUsers > 0).slice(0, 10).map((u) => (
                             <button key={u.id} onClick={() => setDrawerUserId(u.id)}
-                              style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '11px 2px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
+                              style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 10, padding: '11px 2px', border: 'none', borderBottom: '1px solid var(--sa-border-soft)', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK, flexWrap: 'wrap' }}>
                               <span style={{ flex: '1 1 180px', minWidth: 0 }}>
                                 <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 14 }}>{u.email}</strong>
                                 <span style={{ color: MUTED, fontSize: 12.5 }}>
@@ -4714,7 +4757,7 @@ export default function SuperAdminPage() {
             {section === 'users' && (
               <>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(210px,100%),1fr))', marginBottom: 16 }}>
-                  <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total accounts"
+                  <StatCard ic={I.users} bg="var(--sa-accent-soft)" color={C.accentInk} label="Total accounts"
                     value={<CountUp value={users.length} />}
                     sub={`${users.filter((u) => u.plan === 'free').length} free · ${users.filter((u) => u.plan !== 'free').length} paid`} />
                   <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="On paid plans"
@@ -4851,7 +4894,7 @@ export default function SuperAdminPage() {
                       ? `data:${String(a.mime_type)};base64,${String(a.data_base64)}` : '';
                     const kb = Math.max(1, Math.round(Number(a.size_bytes || 0) / 1024));
                     return (
-                      <div key={String(a.id)} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: '#fff', border: `1px solid ${C.borderSoft}`, borderRadius: 12, padding: '8px 10px', color: INK }}>
+                      <div key={String(a.id)} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap', background: 'var(--sa-surface)', border: `1px solid ${C.borderSoft}`, borderRadius: 12, padding: '8px 10px', color: INK }}>
                         {href && String(a.mime_type).startsWith('image/') ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={href} alt={String(a.file_name)} style={{ width: 44, height: 44, objectFit: 'cover', borderRadius: 9, flexShrink: 0 }} />
@@ -5126,7 +5169,7 @@ export default function SuperAdminPage() {
                     : { bg: C.warningBg, ink: C.warningInk };
                 return (
                   <div style={{
-                    background: '#f7f5ff', border: '1px solid #e3ddfb', borderRadius: 16,
+                    background: 'var(--sa-info-bg)', border: '1px solid var(--sa-border)', borderRadius: 16,
                     padding: '13px 14px', marginBottom: 12,
                   }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
@@ -5141,7 +5184,7 @@ export default function SuperAdminPage() {
                       </span>
                     </div>
                     {a.recommendation === 'Approve with condition' && (
-                      <p style={{ margin: '8px 0 0', fontSize: 13.5, color: '#374151' }}>
+                      <p style={{ margin: '8px 0 0', fontSize: 13.5, color: 'var(--sa-text)' }}>
                         Condition: <strong>{a.condition}</strong>
                       </p>
                     )}
@@ -5149,7 +5192,7 @@ export default function SuperAdminPage() {
                       display: 'grid', gap: 8, marginTop: 11,
                       gridTemplateColumns: 'repeat(auto-fit,minmax(min(140px,100%),1fr))',
                     }}>
-                      <div style={{ background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '9px 11px' }}>
+                      <div style={{ background: 'var(--sa-surface)', border: '1px solid var(--sa-border)', borderRadius: 12, padding: '9px 11px' }}>
                         <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                           {a.approveLabel}
                         </span>
@@ -5157,7 +5200,7 @@ export default function SuperAdminPage() {
                           {a.inr(a.lossApprove)}
                         </strong>
                       </div>
-                      <div style={{ background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '9px 11px' }}>
+                      <div style={{ background: 'var(--sa-surface)', border: '1px solid var(--sa-border)', borderRadius: 12, padding: '9px 11px' }}>
                         <span style={{ display: 'block', color: MUTED, fontSize: 11, fontWeight: 800, letterSpacing: '0.06em', textTransform: 'uppercase' }}>
                           If rejected — churn risk
                         </span>
@@ -5166,7 +5209,7 @@ export default function SuperAdminPage() {
                         </strong>
                       </div>
                     </div>
-                    <ul style={{ margin: '11px 0 0', paddingLeft: 18, display: 'grid', gap: 5, fontSize: 13.5, lineHeight: 1.5, color: '#374151' }}>
+                    <ul style={{ margin: '11px 0 0', paddingLeft: 18, display: 'grid', gap: 5, fontSize: 13.5, lineHeight: 1.5, color: 'var(--sa-text)' }}>
                       {a.reasons.map((r, i) => (
                         <li key={i} style={{ overflowWrap: 'anywhere' }}>
                           <span style={{
@@ -5178,12 +5221,12 @@ export default function SuperAdminPage() {
                       ))}
                     </ul>
                     <button type="button" className="sa-btn sa-btn-ghost"
-                      style={{ width: '100%', justifyContent: 'center', minHeight: 42, marginTop: 11, background: '#fff' }}
+                      style={{ width: '100%', justifyContent: 'center', minHeight: 42, marginTop: 11, background: 'var(--sa-surface)' }}
                       aria-expanded={open} onClick={toggle}>
                       {open ? 'Hide numbers' : 'Show numbers behind this'}
                     </button>
                     {open && (
-                      <div style={{ marginTop: 10, background: '#fff', border: '1px solid #e3ddfb', borderRadius: 12, padding: '4px 12px' }}>
+                      <div style={{ marginTop: 10, background: 'var(--sa-surface)', border: '1px solid var(--sa-border)', borderRadius: 12, padding: '4px 12px' }}>
                         {a.numbers.map(([l, v]) => (
                           <div className="sa-log-row" key={l} style={{ padding: '9px 2px' }}>
                             <span style={{ flex: '0 1 42%', color: MUTED, fontSize: 13 }}>{l}</span>
@@ -5447,7 +5490,7 @@ export default function SuperAdminPage() {
               return (
               <>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', marginBottom: 16 }}>
-                  <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you (all)"
+                  <StatCard ic={I.inbox} bg="var(--sa-accent-soft)" color={C.accentInk} label="Waiting on you (all)"
                     value={<CountUp value={counts.waitingTotal} />}
                     sub={`${counts.waitingTickets} ticket(s) (${counts.open} open + ${counts.answered} answered) + ${counts.waitingChanges} change request(s)`} />
                   <StatCard ic={I.checkCircle} bg={C.tealBg} color={C.tealInk} label="Decided (approved + rejected)"
@@ -5583,7 +5626,7 @@ export default function SuperAdminPage() {
                       return (
                         <article key={rid} className="sa-card sa-lift sa-approval-card">
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                            <span style={{ background: '#fef3c7', color: '#92400e', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5 }}>
+                            <span style={{ background: 'var(--sa-warning-bg)', color: 'var(--sa-warning-ink)', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5 }}>
                               Change request · {String(r.target_type).replace(/_/g, ' ')}
                             </span>
                             <span className="sa-pill wait">{I.clock} {relTime(r.created_at)}</span>
@@ -5605,16 +5648,16 @@ export default function SuperAdminPage() {
                             <span style={{ color: '#c3ccd9' }}>{I.chevron}</span>
                           </button>
                           <div style={{ display: 'grid', gap: 8, margin: '13px 0', fontSize: 14 }}>
-                            <div style={{ background: '#fbf9f4', borderRadius: 12, padding: '10px 13px' }}>
+                            <div style={{ background: 'var(--sa-soft)', borderRadius: 12, padding: '10px 13px' }}>
                               <span style={{ color: MUTED, fontSize: 12, fontWeight: 800 }}>CURRENT</span>
                               <div style={{ overflowWrap: 'anywhere' }}>{String(r.old_value || '—')}</div>
                             </div>
-                            <div style={{ background: '#fff7ed', border: '1px solid #fed7aa', borderRadius: 12, padding: '10px 13px' }}>
+                            <div style={{ background: 'var(--sa-accent-soft)', border: '1px solid #fed7aa', borderRadius: 12, padding: '10px 13px' }}>
                               <span style={{ color: C.accentInk, fontSize: 12, fontWeight: 800 }}>REQUESTED</span>
                               <div style={{ overflowWrap: 'anywhere', fontWeight: 700 }}>{String(r.new_value || '—')}</div>
                             </div>
                             {Boolean(r.reason) && (
-                              <p style={{ margin: 0, color: '#374151' }}>Reason: {String(r.reason)}</p>
+                              <p style={{ margin: 0, color: 'var(--sa-text)' }}>Reason: {String(r.reason)}</p>
                             )}
                           </div>
                           <button type="button" className="sa-btn sa-btn-ghost"
@@ -5684,7 +5727,7 @@ export default function SuperAdminPage() {
                             <input type="checkbox" checked={selectedTickets.has(id)}
                               onChange={() => toggleSelect(id)} aria-label="Select for bulk action"
                               style={{ width: 17, height: 17, accentColor: ORANGE }} />
-                            <span style={{ background: '#ccfbf1', color: '#115e59', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>
+                            <span style={{ background: 'var(--sa-teal-bg)', color: 'var(--sa-teal-ink)', borderRadius: 999, padding: '4px 11px', fontWeight: 800, fontSize: 12.5, textTransform: 'capitalize' }}>
                               {categoryLabel(t)}
                             </span>
                           </label>
@@ -5723,12 +5766,12 @@ export default function SuperAdminPage() {
                           <div className="sa-plan-flow" aria-label={`Plan change from ${planLabel(user.plan)} to ${planLabel(want)}`}>
                             <span className="sa-plan-step">
                               <small>Current plan</small>
-                              <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{planLabel(user.plan)}</span>
+                              <span className="sa-plan" style={{ background: 'var(--sa-soft)', color: MUTED }}>{planLabel(user.plan)}</span>
                             </span>
                             <span className="sa-plan-arrow">{I.arrowRight}</span>
                             <span className="sa-plan-step">
                               <small>Requested</small>
-                              <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>
+                              <span className="sa-plan" style={{ background: 'var(--sa-accent-soft)', color: 'var(--sa-accent-ink)' }}>
                                 {I.crown} {planLabel(want)}
                               </span>
                             </span>
@@ -5746,7 +5789,7 @@ export default function SuperAdminPage() {
                         )}
 
                         <p className={`sa-approval-msg${expanded ? ' open' : ''}`}
-                          style={{ background: '#fbf9f4', borderRadius: 12, padding: 13, color: '#374151', fontSize: 14, lineHeight: 1.55, margin: '13px 0' }}>
+                          style={{ background: 'var(--sa-soft)', borderRadius: 12, padding: 13, color: 'var(--sa-text)', fontSize: 14, lineHeight: 1.55, margin: '13px 0' }}>
                           {String(t.message)}
                         </p>
                         <p style={{ color: MUTED, fontSize: 12.5, margin: '0 0 13px' }}>
@@ -5861,9 +5904,9 @@ export default function SuperAdminPage() {
                             </span>
                             {requestedPlan(t) && user && (
                               <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12.5, fontWeight: 750, color: MUTED, whiteSpace: 'nowrap' }}>
-                                <span className="sa-plan" style={{ background: '#f6f1e7', color: MUTED }}>{planLabel(user.plan)}</span>
+                                <span className="sa-plan" style={{ background: 'var(--sa-soft)', color: MUTED }}>{planLabel(user.plan)}</span>
                                 <span style={{ color: ORANGE, display: 'inline-flex' }}>{I.arrowRight}</span>
-                                <span className="sa-plan" style={{ background: '#fdeadd', color: '#9a3412' }}>{planLabel(String(requestedPlan(t)))}</span>
+                                <span className="sa-plan" style={{ background: 'var(--sa-accent-soft)', color: 'var(--sa-accent-ink)' }}>{planLabel(String(requestedPlan(t)))}</span>
                               </span>
                             )}
                             <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : 'neutral'}`}>
@@ -6099,7 +6142,7 @@ export default function SuperAdminPage() {
                       <StatCard ic={I.gauge} bg={C.infoBg} color={C.infoInk} label="Average response"
                         value={<><CountUp value={avgMs} /> <span style={{ fontSize: 18, color: MUTED }}>ms</span></>}
                         sub={`Across ${checkList.length} pages checked`} />
-                      <StatCard ic={I.rocket} bg="#ffedd5" color={C.accentInk} label="Fastest page"
+                      <StatCard ic={I.rocket} bg="var(--sa-accent-soft)" color={C.accentInk} label="Fastest page"
                         value={<>{checkList.length ? Math.min(...checkList.map((p) => p.result.ms)) : 0} <span style={{ fontSize: 18, color: MUTED }}>ms</span></>}
                         sub={checkList.length ? [...checkList].sort((a, b) => a.result.ms - b.result.ms)[0].path : '—'} />
                       <div className="sa-card sa-lift" style={{ display: 'grid', placeItems: 'center', gap: 10, textAlign: 'center' }}>
@@ -6141,7 +6184,7 @@ export default function SuperAdminPage() {
                       title="Email delivery" desc="All accounts, loaded rows. Rate = sent ÷ (sent + failed); other statuses shown separately." />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
-                        <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
+                        <circle cx="52" cy="52" r="44" fill="none" stroke="var(--sa-soft)" strokeWidth="11" />
                         <circle cx="52" cy="52" r="44" fill="none" stroke={ORANGE} strokeWidth="11" strokeLinecap="round"
                           strokeDasharray={`${(stats.health / 100) * 276} 276`} transform="rotate(-90 52 52)"
                           style={{ transition: 'stroke-dasharray 1s ease' }} />
@@ -6337,11 +6380,11 @@ export default function SuperAdminPage() {
                         </div>
                       </div>
                       <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
-                        <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Newsletter rows in total"
+                        <StatCard ic={I.users} bg="var(--sa-accent-soft)" color={C.accentInk} label="Newsletter rows in total"
                           value={<CountUp value={aud.total} />} sub={`${aud.subscribed} subscribed + ${aud.unsubscribed} unsubscribed${aud.other ? ` + ${aud.other} other status` : ''} = ${aud.total}`} />
                         <StatCard ic={I.checkCircle} bg={C.successBg} color={C.successInk} label="Subscribed (mailed)"
                           value={<CountUp value={aud.subscribed} />} sub="Only these receive the next newsletter" />
-                        <StatCard ic={I.xCircle} bg="#f6f1e7" color={MUTED} label="Unsubscribed"
+                        <StatCard ic={I.xCircle} bg="var(--sa-soft)" color={MUTED} label="Unsubscribed"
                           value={<CountUp value={aud.unsubscribed} />} sub={`Never mailed — do-not-email record${aud.other ? ` · ${aud.other} row(s) have another status and are not mailed either` : ''}`} />
                         <StatCard ic={I.send} bg={cfg?.smtpConfigured ? C.tealBg : C.warningBg}
                           color={cfg?.smtpConfigured ? C.tealInk : C.warningInk} label="Email sender"
@@ -6586,7 +6629,7 @@ export default function SuperAdminPage() {
                         </div>
                       </div>
                       <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
-                        <StatCard ic={I.bell} bg="#ffedd5" color={C.accentInk} label="Push subscriptions"
+                        <StatCard ic={I.bell} bg="var(--sa-accent-soft)" color={C.accentInk} label="Push subscriptions"
                           value={<CountUp value={push.length} />}
                           sub="Browsers that allowed notifications" />
                         <StatCard ic={I.globe} bg={C.infoBg} color={C.infoInk} label="Push services"
@@ -6814,7 +6857,7 @@ export default function SuperAdminPage() {
                           onClick={() => setSelectedDay(d.toDateString())}
                           style={{
                             opacity: d.getMonth() === m ? 1 : 0.42,
-                            background: isToday && !isSel ? '#fff7ed' : undefined,
+                            background: isToday && !isSel ? 'var(--sa-accent-soft)' : undefined,
                             borderColor: isToday && !isSel ? ORANGE : undefined,
                           }}>
                           <strong style={{ fontSize: 13.5, color: isToday ? C.accentInk : undefined }}
@@ -7183,7 +7226,7 @@ export default function SuperAdminPage() {
                           </section>
                           <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))' }}>
                             {barList('Locations', ipAnalysis.locations, '#0369a1', I.pin, C.infoBg)}
-                            {barList('Devices', ipAnalysis.devices, '#f26a36', I.smartphone, '#ffedd5')}
+                            {barList('Devices', ipAnalysis.devices, '#f26a36', I.smartphone, 'var(--sa-accent-soft)')}
                             {barList('Browsers', ipAnalysis.browsers, '#0f766e', I.globe, C.tealBg)}
                             {barList('Operating systems', ipAnalysis.osList, '#b45309', I.layers, C.warningBg)}
                           </div>

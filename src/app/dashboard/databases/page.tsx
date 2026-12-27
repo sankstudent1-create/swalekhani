@@ -963,7 +963,7 @@ export default function DatabasesPage() {
             </div>
             <div
               style={{
-                background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 14,
+                background: 'var(--cd-warning-bg)', border: '1px solid var(--cd-warning)', borderRadius: 14,
                 padding: '12px 15px', marginBottom: 14, fontSize: 13.5, lineHeight: 1.6, color: '#92400e',
               }}
             >
@@ -1171,7 +1171,7 @@ export default function DatabasesPage() {
             {confirmResync === db.id && (
               <div
                 style={{
-                  background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 12,
+                  background: 'var(--cd-warning-bg)', border: '1px solid var(--cd-warning)', borderRadius: 12,
                   padding: '10px 12px', marginBottom: 12, fontSize: 13, lineHeight: 1.55, color: '#92400e',
                 }}
               >

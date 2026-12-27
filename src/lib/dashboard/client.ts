@@ -51,6 +51,9 @@ export interface CdProfile {
   birthday_subject?: string | null;
   birthday_body?: string | null;
   birthday_lang?: string | null;
+  // International (phase 17 — optional/tolerant before migration)
+  billing_country?: string | null; // IN | AE | KE | PH | OTHER
+  dodo_customer_id?: string | null;
 }
 
 export interface CommProfile {

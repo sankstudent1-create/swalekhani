@@ -33,6 +33,8 @@ import { SectionScene } from '../mascot';
 import { IconCrown, IconClock, IconHelp } from '../icons';
 import { toast, humanError } from '../ui';
 import { RazorpayCheckout } from './razorpay-checkout';
+import { InternationalPlan } from './international-plan';
+import { normalizeBillingCountry } from '@/lib/international';
 import { SubscriptionManage } from '../subscription-manage';
 import { fmtDate } from '../format';
 
@@ -77,11 +79,11 @@ const DURATIONS = [
 const HELP: Record<string, { title: string; body: string }> = {
   branch: {
     title: 'What is a branch?',
-    body: '1 branch = 1 office / sender profile, with its own letterhead, logo, address and outward number. Example: Majalgaon office and Beed office = 2 branches. Pro includes 1, Business 5, Multi-Branch 10. Need more? Add a branch for ₹199/month each.',
+    body: '1 branch = 1 office / sender profile, with its own letterhead, logo, address and outward number. Example: Majalgaon office and Beed office = 2 branches. Pro includes 1, Business 5, Multi-Branch 10. Need more? Add a branch from the Add-ons section below.',
   },
   user: {
     title: 'What is a user?',
-    body: '1 user = 1 login person, like manager, clerk or accountant. Users work inside your branches. Pro includes 3 users, Business 15, Multi-Branch 30. Need more? Add a user for ₹49/month each.',
+    body: '1 user = 1 login person, like manager, clerk or accountant. Users work inside your branches. Pro includes 3 users, Business 15, Multi-Branch 30. Need more? Add a user from the Add-ons section below.',
   },
   autopay: {
     title: 'What is autopay?',
@@ -97,7 +99,7 @@ const HELP: Record<string, { title: string; body: string }> = {
   },
   limits: {
     title: 'Letters and email limits',
-    body: 'Letters = print / PDF / email letters you can send in a month. Pro: 5,000 letters and 2,000 emails a month. Business and Multi-Branch: unlimited print/PDF letters, email up to 20,000 / 50,000 a month. Need more letters on Pro? A ₹199 letter pack adds 500 letters.',
+    body: 'Letters = print / PDF / email letters you can send in a month. Pro: 5,000 letters and 2,000 emails a month. Business and Multi-Branch: unlimited print/PDF letters, email up to 20,000 / 50,000 a month. Need more letters on Pro? Upgrade or add a letter pack where available.',
   },
 };
 
@@ -376,6 +378,8 @@ export default function PlanPage() {
 
   const limits = effectiveLimits(profile);
   const current = limits.plan;
+  const billingCountry = normalizeBillingCountry(profile?.billing_country);
+  const isIntl = billingCountry !== 'IN';
   const lowBalance = balance !== null && !balance.unlimited && !balance.postpaid && balance.balance <= Math.max(10, balance.included * 0.1);
 
   return (
@@ -385,7 +389,7 @@ export default function PlanPage() {
         <h1 className={styles.h1}>User Plan</h1>
         <p className={styles.sub}>
           You are on the <strong>{current.name}</strong> plan
-          {current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}.
+          {!isIntl && current.priceInr ? <> (₹{current.priceInr.toLocaleString('en-IN')}/month)</> : null}.
           Every paid plan includes all features. Tap the ? icons anywhere
           for a simple explanation. Your data is never deleted.
         </p>
@@ -442,11 +446,12 @@ export default function PlanPage() {
             </p>
             {lowBalance && (
               <p style={{ margin: '8px 0 0', fontSize: 13.5, fontWeight: 700, color: 'var(--cd-danger, #b91c1c)' }}>
-                Balance is low — add a ₹199 letter pack or upgrade so printing does not stop.
+                Balance is low — add a letter pack or upgrade so printing does not stop.
               </p>
             )}
           </div>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {!isIntl && (
             <RazorpayCheckout
               kind="letter_pack"
               planName="Letter pack"
@@ -456,6 +461,7 @@ export default function PlanPage() {
               oneTimeLabel={`Add ${LETTER_PACK_LETTERS} letters · ₹${LETTER_PACK_PRICE_INR}`}
               onSuccess={() => { void load(); }}
             />
+            )}
             <button type="button" className={styles.btnGhost} onClick={printReport}>
               PDF report
             </button>
@@ -470,13 +476,14 @@ export default function PlanPage() {
             <UsageBar label="Emails sent this month" used={usage.emails} limit={limits.emailsPerMonth} help="limits" />
           ) : (
             <p className={styles.muted} style={{ fontSize: 13.5, margin: 0 }}>
-              Email + WhatsApp are locked on the Free Trial — upgrade to Pro (₹499/month,
-              2,000 emails/month) to unlock.
+              Email + WhatsApp are locked on the Free Trial — upgrade to Pro
+              (2,000 emails/month) to unlock.
             </p>
           )}
         </div>
       </div>
 
+      {!isIntl && (
       <div className={styles.card} style={{ marginBottom: 18 }}>
         <h2 style={{ margin: '0 0 4px', fontFamily: 'var(--font-poppins), sans-serif', fontSize: 18 }}>
           Your autopay <HelpTip topic="autopay" label="Autopay" />
@@ -487,7 +494,17 @@ export default function PlanPage() {
         </p>
         <SubscriptionManage showHistory onChanged={() => { void load(); }} />
       </div>
+      )}
 
+      {isIntl ? (
+        <InternationalPlan
+          billingCountry={billingCountry}
+          currentPlanId={current.id}
+          extraBranches={limits.extraBranches}
+          extraUsers={limits.extraUsers}
+        />
+      ) : (
+      <>
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '0 0 12px' }}>
         <span className={styles.muted} style={{ fontSize: 13.5, fontWeight: 700 }}>
           Pay once duration: <HelpTip topic="payOnce" label="Pay once" />
@@ -668,6 +685,9 @@ export default function PlanPage() {
           </p>
         )}
       </div>
+
+      </>
+      )}
 
       <details className={styles.card} style={{ marginTop: 18 }}>
         <summary style={{ cursor: 'pointer', fontFamily: 'var(--font-outfit), sans-serif', fontWeight: 800, fontSize: 17 }}>

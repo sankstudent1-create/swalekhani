@@ -499,13 +499,13 @@
 .loginFormSide h2 { font-family: var(--font-outfit), sans-serif; font-size: 30px; margin: 0 0 6px; letter-spacing: -0.02em; }
 .floatField { position: relative; margin-bottom: 14px; }
 .floatField svg { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--cd-faint); }
-.floatField input {
+.floatField input, .floatField select {
   width: 100%; box-sizing: border-box; padding: 17px 74px 17px 46px;
   border: 1.5px solid transparent; border-radius: 14px; font-size: 14.5px;
   font-family: inherit; background: var(--cd-surface-2); color: var(--cd-text);
   transition: all 0.15s;
 }
-.floatField input:focus { outline: none; background: var(--cd-surface); border-color: var(--cd-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cd-accent) 17%, transparent); }
+.floatField input:focus, .floatField select:focus { outline: none; background: var(--cd-surface); border-color: var(--cd-accent); box-shadow: 0 0 0 4px color-mix(in srgb, var(--cd-accent) 17%, transparent); }
 .floatField input::placeholder { color: var(--cd-faint); }
 .showBtn {
   position: absolute; right: 14px; top: 50%; transform: translateY(-50%);

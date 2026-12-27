@@ -93,6 +93,12 @@ export default function PricingPage() {
  <p className="mt-2 font-semibold text-orange-800 dark:text-orange-300">Example: 25 branches = Multi-Branch ₹1,999 + 15 extra × ₹199 = ₹4,984 / month</p>
  </section>
 
+ <section className="mt-8 rounded-3xl border-2 border-teal-700/30 bg-teal-50 dark:bg-white/5 p-6 text-center">
+ <h2 className="text-xl font-bold text-slate-900 dark:text-white">Outside India?</h2>
+ <p className="mt-2 text-sm sm:text-base">UAE, Kenya and Philippines pricing is in USD, with annual billing and Merchant-of-Record checkout.</p>
+ <Link href="/international" className="mt-4 inline-flex justify-center rounded-xl bg-teal-800 px-6 py-3 font-semibold text-white">See international pricing</Link>
+ </section>
+
  <section className="mt-8 text-center">
  <p className="text-slate-600 dark:text-white/60">Already have an account? <Link href="/dashboard/login" className="underline underline-offset-2 font-semibold">Log in</Link> and upgrade from your plan page. Monthly autopay can be cancelled anytime.</p>
  <p className="mt-4 text-sm text-slate-500 dark:text-white/50">

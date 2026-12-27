@@ -13,6 +13,7 @@ import { IconUser, IconMail, IconKey, IconCheck, IconMagicPen, IconPaperPlane, I
 import { CdLogo } from '../logo';
 import { Mascot } from '../mascot';
 import { friendlyAuthError } from '../auth-shell';
+import { SIGNUP_COUNTRIES, normalizeBillingCountry, type BillingCountry } from '@/lib/international';
 
 export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
   const router = useRouter();
@@ -26,6 +27,18 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [country, setCountry] = useState<BillingCountry>('IN');
+  const [intendedPlan, setIntendedPlan] = useState('');
+
+  // Country landing pages link here with ?country=AE&plan=business.
+  useEffect(() => {
+    try {
+      const q = new URLSearchParams(window.location.search);
+      if (q.get('country')) setCountry(normalizeBillingCountry(q.get('country')));
+      const plan = q.get('plan') || '';
+      if (['pro', 'business', 'multi_branch'].includes(plan)) setIntendedPlan(plan);
+    } catch {}
+  }, []);
 
   // Already signed in? Straight to the dashboard.
   useEffect(() => {
@@ -65,7 +78,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           email: email.trim(),
           password,
           options: {
-            data: { full_name: name.trim() },
+            data: { full_name: name.trim(), billing_country: country, intended_plan: intendedPlan || undefined },
             emailRedirectTo: `${window.location.origin}/dashboard/auth/confirm`,
           },
         });
@@ -193,6 +206,20 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
               autoComplete="name"
               aria-label="Full name"
             />
+          </div>
+        )}
+        {mode === 'signup' && (
+          <div className={styles.floatField}>
+            <IconUser size={17} />
+            <select
+              value={country}
+              onChange={(e) => setCountry(normalizeBillingCountry(e.target.value))}
+              aria-label="Billing country"
+            >
+              {SIGNUP_COUNTRIES.map((c) => (
+                <option key={c.code} value={c.code}>{c.label}</option>
+              ))}
+            </select>
           </div>
         )}
         <div className={styles.floatField}>

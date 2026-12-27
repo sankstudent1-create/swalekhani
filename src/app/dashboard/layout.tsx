@@ -264,15 +264,25 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       })();
       if (!sessionStorage.getItem('cd-login-logged')) {
         sessionStorage.setItem('cd-login-logged', '1');
-        await supabase.from('cd_profiles').upsert(
-          {
-            id: user.id,
-            full_name:
-              (user.user_metadata?.full_name as string) ||
-              (user.email ? user.email.split('@')[0] : ''),
-          },
+        const profileRow = {
+          id: user.id,
+          full_name:
+            (user.user_metadata?.full_name as string) ||
+            (user.email ? user.email.split('@')[0] : ''),
+        };
+        const billingCountry = String(user.user_metadata?.billing_country || 'IN');
+        // billing_country arrives with phase-17 SQL; retry without
+        // it so profile creation never breaks before the migration.
+        const { error: profileErr } = await supabase.from('cd_profiles').upsert(
+          { ...profileRow, billing_country: billingCountry },
           { onConflict: 'id', ignoreDuplicates: true }
         );
+        if (profileErr) {
+          await supabase.from('cd_profiles').upsert(profileRow, {
+            onConflict: 'id',
+            ignoreDuplicates: true,
+          });
+        }
         // Server route records IP / device / location headers too
         // (Super Admin activity analysis); best-effort, never blocks UI.
         await dashboardApi('/api/dashboard/login-log', { method: 'POST' }).catch(() => {});

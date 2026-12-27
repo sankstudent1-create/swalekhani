@@ -353,6 +353,19 @@ export default function EngagementPrompts() {
 
   if (active === null) return null;
 
+  const title =
+    active === "install"
+      ? "Add Swalekhani to your home screen"
+      : active === "newsletter"
+        ? "Letter tips by email, once a month"
+        : "Continue your draft?";
+  const primaryBtn =
+    "inline-flex min-h-[44px] flex-1 items-center justify-center rounded-xl bg-[#0f766e] px-4 py-2.5 text-sm font-semibold text-white shadow-[0_8px_20px_-8px_rgba(15,118,110,0.7)] transition hover:bg-[#115e59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 active:scale-[0.99]";
+  const secondaryBtn =
+    "inline-flex min-h-[44px] items-center justify-center rounded-xl border border-[#0f766e]/20 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:border-[#0f766e]/40 hover:text-[#115e59] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] focus-visible:ring-offset-2 dark:bg-white/5 dark:text-slate-100";
+  const bodyText =
+    "mt-2 text-[13.5px] leading-relaxed text-slate-600 dark:text-slate-300";
+
   return (
     <div
       role="dialog"
@@ -364,113 +377,126 @@ export default function EngagementPrompts() {
             ? "Newsletter"
             : "Continue your draft"
       }
-      className="fixed bottom-4 inset-x-4 z-50 sm:inset-x-auto sm:right-4 sm:w-[22rem] rounded-2xl border border-slate-200 bg-white p-4 text-slate-800 shadow-[0_12px_32px_rgba(15,23,42,0.12)] dark:border-white/10 dark:bg-[#141924] dark:text-slate-100"
+      style={{ fontFamily: "var(--font-poppins), Poppins, sans-serif" }}
+      className="fixed bottom-4 inset-x-4 z-50 mx-auto w-auto max-w-[calc(100vw-2rem)] overflow-hidden rounded-[1.4rem] border border-[#0f766e]/15 bg-[#fff8ee] text-slate-800 shadow-[0_20px_45px_-18px_rgba(15,60,55,0.35)] sm:inset-x-auto sm:right-4 sm:mx-0 sm:w-[23rem] dark:border-white/10 dark:bg-[#12211f] dark:text-slate-100"
     >
-      <div className="flex items-start justify-between gap-3">
-        <p className="text-sm font-semibold leading-snug">
-          {active === "install"
-            ? "Add Swalekhani to your home screen"
-            : active === "newsletter"
-              ? "Letter tips by email, once a month"
-              : "Continue your draft?"}
-        </p>
-        <button
-          type="button"
-          onClick={() => dismiss(active)}
-          aria-label="Dismiss"
-          className="shrink-0 rounded-full px-2 py-0.5 text-lg leading-none text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-slate-200"
-        >
-          ×
-        </button>
-      </div>
-
-      {active === "install" && !isIos && (
-        <>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-            Open letters faster, even offline. No account, nothing to
-            download from a store.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={installNow}
-              className="ui-btn-primary flex-1"
-            >
-              Install app
-            </button>
-            <button
-              type="button"
-              onClick={() => dismiss("install")}
-              className="ui-btn-secondary"
-            >
-              Not now
-            </button>
+      <div className="h-1 bg-gradient-to-r from-[#0f766e] via-[#14b8a6] to-[#f4a259]" />
+      <div className="p-4 sm:p-5">
+        <div className="flex items-start gap-3">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/logo4-icon-192.png"
+            alt=""
+            className="h-12 w-12 shrink-0 rounded-2xl bg-white object-contain p-1 ring-1 ring-[#0f766e]/15"
+          />
+          <div className="min-w-0 flex-1 pt-0.5">
+            <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#0f766e] dark:text-teal-300">
+              Swalekhani
+            </p>
+            <p className="mt-0.5 text-[15px] font-semibold leading-snug">
+              {title}
+            </p>
           </div>
-        </>
-      )}
+          <button
+            type="button"
+            onClick={() => dismiss(active)}
+            aria-label="Dismiss"
+            className="-mr-1 -mt-1 flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-xl leading-none text-slate-400 transition hover:bg-white hover:text-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0f766e] dark:hover:bg-white/10 dark:hover:text-slate-100"
+          >
+            ×
+          </button>
+        </div>
 
-      {active === "install" && isIos && (
-        <>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-            On iPhone or iPad, tap <strong>Share</strong> in Safari, then{" "}
-            <strong>Add to Home Screen</strong>. That is all — there is no
-            App Store download.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={() => dismiss("install")}
-              className="ui-btn-primary flex-1"
-            >
-              Got it
-            </button>
-          </div>
-        </>
-      )}
+        {active === "install" && !isIos && (
+          <>
+            <p className={bodyText}>
+              Open letters faster, even offline. No account, nothing to
+              download from a store.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button type="button" onClick={installNow} className={primaryBtn}>
+                Install app
+              </button>
+              <button
+                type="button"
+                onClick={() => dismiss("install")}
+                className={secondaryBtn}
+              >
+                Not now
+              </button>
+            </div>
+          </>
+        )}
 
-      {active === "newsletter" && (
-        <>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-            One short email a month — new letter templates and writing
-            tips. Nothing else, and you can unsubscribe in one click.
-          </p>
-          <div className="mt-3 flex gap-2">
-            <a href="/settings" className="ui-btn-primary flex-1">
-              See settings
-            </a>
-            <button
-              type="button"
-              onClick={() => dismiss("newsletter")}
-              className="ui-btn-secondary"
-            >
-              Not now
-            </button>
-          </div>
-        </>
-      )}
+        {active === "install" && isIos && (
+          <>
+            <p className={bodyText}>
+              On iPhone or iPad, tap{" "}
+              <span className="rounded-md bg-white px-1.5 py-0.5 font-semibold text-[#115e59] ring-1 ring-[#0f766e]/15 dark:bg-white/10 dark:text-teal-200">
+                Share
+              </span>{" "}
+              in Safari, then{" "}
+              <span className="rounded-md bg-white px-1.5 py-0.5 font-semibold text-[#115e59] ring-1 ring-[#0f766e]/15 dark:bg-white/10 dark:text-teal-200">
+                Add to Home Screen
+              </span>
+              . That is all — there is no App Store download.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <button
+                type="button"
+                onClick={() => dismiss("install")}
+                className={primaryBtn}
+              >
+                Got it
+              </button>
+            </div>
+          </>
+        )}
 
-      {active === "draft" && (
-        <>
-          <p className="mt-1.5 text-[13px] leading-relaxed text-slate-500 dark:text-slate-400">
-            You have an unsent draft saved in this browser:{" "}
-            <span className="text-slate-700 dark:text-slate-200">
+        {active === "newsletter" && (
+          <>
+            <p className={bodyText}>
+              One short email a month — new letter templates and writing
+              tips. Nothing else, and you can unsubscribe in one click.
+            </p>
+            <div className="mt-4 flex gap-2">
+              <a href="/settings" className={primaryBtn}>
+                See settings
+              </a>
+              <button
+                type="button"
+                onClick={() => dismiss("newsletter")}
+                className={secondaryBtn}
+              >
+                Not now
+              </button>
+            </div>
+          </>
+        )}
+
+        {active === "draft" && (
+          <>
+            <p className={bodyText}>
+              You have an unsent draft saved in this browser:
+            </p>
+            <p className="mt-2 line-clamp-2 rounded-xl bg-white px-3 py-2.5 text-[13.5px] font-medium leading-relaxed text-slate-700 ring-1 ring-[#0f766e]/10 dark:bg-white/5 dark:text-slate-100">
               {draftSummary}
-            </span>
-          </p>
-          <div className="mt-3 flex gap-2">
-            <a href={STUDIO_PATH} className="ui-btn-primary flex-1">
-              Continue draft
-            </a>
-            <button
-              type="button"
-              onClick={() => dismiss("draft")}
-              className="ui-btn-secondary"
-            >
-              Not now
-            </button>
-          </div>
-        </>
-      )}
+            </p>
+            <div className="mt-4 flex gap-2">
+              <a href={STUDIO_PATH} className={primaryBtn}>
+                Continue draft
+              </a>
+              <button
+                type="button"
+                onClick={() => dismiss("draft")}
+                className={secondaryBtn}
+              >
+                Not now
+              </button>
+            </div>
+          </>
+        )}
+      </div>
     </div>
   );
 }

@@ -50,9 +50,6 @@ export default function manifest(): MetadataRoute.Manifest {
 // site's light #faf8f3 (was dark #07090f, kept deliberately until
 // Sanket's call — the light site is the brand direction, so the
 // splash matches the light theme; layout.tsx `viewport.themeColor`
-// changed the same way). Also note: icon-192.png / icon-512.png
-// have fully transparent corners, so as maskable icons the artwork
-// is cropped to the safe zone and the corners show the background
-// colour. For a proper maskable icon the artwork should fill the
-// full bleed with an opaque background; the files were NOT
-// regenerated here — that needs a design export, not a code change.
+// changed the same way). Icons are Logo 4 (2026-12-27): manifest
+// uses logo4-icon-192/512.png, and the conventional icon-192.png /
+// icon-512.png / favicon files now contain the same Logo 4 artwork.

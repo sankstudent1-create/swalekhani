@@ -1,7 +1,7 @@
 // v3 (security hardening): private areas are network-only and the
 // version bump purges every older cache on activate, including any
 // dashboard/admin/API responses an older worker may have stored.
-const CACHE_NAME = "swalekhani-shell-v3";
+const CACHE_NAME = "swalekhani-shell-v4-logo4";
 const OFFLINE_URL = "/offline";
 const APP_SHELL = [
   "/",
@@ -82,7 +82,7 @@ self.addEventListener("fetch", (event) => {
           caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
           return response;
         })
-        .catch(() => caches.match("/icon-192.png"));
+        .catch(() => caches.match("/logo4-icon-192.png"));
     })
   );
 });
@@ -124,8 +124,8 @@ self.addEventListener("push", (event) => {
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      icon: "/logo4-icon-192.png",
+      badge: "/logo4-icon-192.png",
       data: { url },
     })
   );

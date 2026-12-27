@@ -81,13 +81,13 @@ export const metadata: Metadata = {
  ],
  icons: {
  icon: [
- { url: "/favicon.ico" },
+ { url: "/favicon.ico?v=logo4" },
  { url: "/logo4-favicon-16x16.png", sizes: "16x16", type: "image/png" },
  { url: "/logo4-favicon-32x32.png", sizes: "32x32", type: "image/png" },
  { url: "/logo4-icon-192.png", sizes: "192x192", type: "image/png" },
  { url: "/logo4-og.png", sizes: "512x512", type: "image/png" },
  ],
- shortcut: "/favicon.ico",
+ shortcut: "/favicon.ico?v=logo4",
  apple: "/logo4-apple-touch-icon.png",
  },
  manifest: "/manifest.webmanifest",

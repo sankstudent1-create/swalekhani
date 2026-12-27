@@ -41,18 +41,20 @@ interface IntlStatus {
 export function InternationalPlan({
   billingCountry,
   currentPlanId,
+  intendedPlanId,
   extraBranches,
   extraUsers,
 }: {
   billingCountry: string;
   currentPlanId: string;
+  intendedPlanId?: string;
   extraBranches: number;
   extraUsers: number;
 }) {
   const country = normalizeBillingCountry(billingCountry);
   const pricing = pricingForCountry(country);
   const [status, setStatus] = useState<IntlStatus | null>(null);
-  const [interval, setInterval] = useState<BillingInterval>('annual');
+  const [interval, setInterval] = useState<BillingInterval>('monthly');
   const [busy, setBusy] = useState('');
   const [addBranches, setAddBranches] = useState(0);
   const [addUsers, setAddUsers] = useState(0);
@@ -73,7 +75,7 @@ export function InternationalPlan({
     try {
       const q = new URLSearchParams(window.location.search);
       if (q.get('intl') === 'return') {
-        toast('Payment received by checkout. Your plan activates as soon as Dodo confirms — reload in a minute if it does not show yet.');
+        toast('Checkout complete. We are confirming your payment — your plan will appear here within a minute.');
       } else if (q.get('intl') === 'cancelled') {
         toast('Checkout cancelled. Nothing was charged.', true);
       }
@@ -150,7 +152,8 @@ export function InternationalPlan({
         </h2>
         <p className={styles.muted} style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.6 }}>
           Prices in USD. Checkout is handled by our Merchant of Record, who is the
-          legal seller for foreign orders and handles customer-side tax. Annual
+          legal seller for foreign orders and handles customer-side tax. Taxes
+          are calculated at checkout — no surprise charges after. Annual
           billing is 10× monthly — 2 months free. Cancel anytime from the billing
           portal; access stays till the period ends.
         </p>
@@ -207,18 +210,38 @@ export function InternationalPlan({
       <div className={styles.planSwipe}>
         {pricing.plans.map((p) => {
           const isCurrent = p.planId === currentPlanId;
+          const isIntended = p.planId === intendedPlanId && !isCurrent;
           const price = interval === 'annual' ? p.annualUsd : p.monthlyUsd;
+          const perBranch = (p.monthlyUsd / p.branches).toFixed(2).replace(/\.00$/, '');
           return (
-            <div key={p.planId} className={styles.card}>
+            <div
+              key={p.planId}
+              className={styles.card}
+              style={
+                isCurrent || isIntended
+                  ? { borderColor: 'var(--cd-accent)', borderWidth: 2 }
+                  : undefined
+              }
+            >
               <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
                 {p.name}{' '}
                 {isCurrent && <span className={`${styles.pill} ${styles.pillSuccess}`}>Current plan</span>}
+                {isIntended && <span className={`${styles.pill} ${styles.pillSuccess}`}>You chose this</span>}
+                {p.planId === 'business' && !isCurrent && (
+                  <span className={`${styles.pill} ${styles.pillSuccess}`}>Most popular</span>
+                )}
               </h3>
               <p style={{ margin: '0 0 2px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 26, fontWeight: 800 }}>
                 {formatUsd(price)}
                 <span className={styles.muted} style={{ fontSize: 14, fontWeight: 600 }}>
                   {' '}/{interval === 'annual' ? 'year' : 'month'}
                 </span>
+              </p>
+              <p className={styles.muted} style={{ margin: '0 0 6px', fontSize: 13 }}>
+                {interval === 'annual'
+                  ? `${formatUsd(p.monthlyUsd)}/month billed yearly`
+                  : `or ${formatUsd(p.annualUsd)}/year (2 months free)`}
+                {p.branches > 1 ? ` · about $${perBranch} per branch/month` : ''}
               </p>
               <p style={{ fontSize: 13.5, lineHeight: 1.8 }}>
                 {p.branches} branch{p.branches === 1 ? '' : 'es'} · {p.users} users
@@ -235,9 +258,11 @@ export function InternationalPlan({
               >
                 {busy === p.planId
                   ? 'Opening checkout…'
-                  : isCurrent
-                    ? `Renew ${p.name} — ${formatUsd(price)}`
-                    : `Choose ${p.name} — ${formatUsd(price)}`}
+                  : !ready
+                    ? 'Pilot checkout opening soon'
+                    : isCurrent
+                      ? `Renew ${p.name} — ${formatUsd(price)}`
+                      : `Choose ${p.name} — ${formatUsd(price)}`}
               </button>
             </div>
           );

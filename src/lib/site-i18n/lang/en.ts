@@ -280,7 +280,7 @@ export const EN: SiteStrings = {
     subtitle: "Have questions or suggestions? We'd love to hear from you.",
     methodEmail: "Email",
     methodSupport: "Support",
-    methodSupportText: "Available 24/7",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "Website",
     helpTitle: "How we can help",
     help1Title: "Template requests",

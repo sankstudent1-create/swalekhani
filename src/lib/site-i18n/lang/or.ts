@@ -278,7 +278,7 @@ export const OR: SiteStrings = {
     subtitle: "ପ୍ରଶ୍ନ କିମ୍ବା ପରାମର୍ଶ ଅଛି କି? ଆମେ ଆପଣଙ୍କଠାରୁ ଶୁଣିବାକୁ ଚାହୁଁ।",
     methodEmail: "ଇମେଲ୍",
     methodSupport: "ସହାୟତା",
-    methodSupportText: "24/7 ଉପଲବ୍ଧ",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "ୱେବସାଇଟ୍",
     helpTitle: "ଆମେ କିପରି ସାହାଯ୍ୟ କରିପାରିବୁ",
     help1Title: "ଟେମ୍ପ୍ଲେଟ୍ ଅନୁରୋଧ",

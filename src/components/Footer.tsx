@@ -30,6 +30,7 @@ export default function Footer() {
               { href: '/formats', label: t.chrome.navFormats },
               { href: '/tools/letterpad-generator', label: t.chrome.navStudio },
               { href: '/pricing', label: 'Pricing' },
+              { href: '/international', label: 'International' },
               { href: '/about', label: t.chrome.navAbout },
               { href: '/contact', label: t.chrome.navContact },
             ].map((l) => (
@@ -42,6 +43,7 @@ export default function Footer() {
             <Link href="/privacy" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.privacyTitle}</Link>
             <Link href="/terms" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.termsTitle}</Link>
             <Link href="/refund" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Refund Policy</Link>
+            <Link href="/security" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Security</Link>
             <Link href="/cookies" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.cookiesTitle}</Link>
             <Link href="/disclaimer" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">{t.legal.disclaimerTitle}</Link>
             <Link href="/settings" className="text-slate-600 dark:text-white/60 hover:text-slate-900 dark:hover:text-white transition-colors">Settings</Link>

@@ -278,7 +278,7 @@ export const TA: SiteStrings = {
     subtitle: "கேள்விகள் அல்லது பரிந்துரைகள் உள்ளதா? உங்களிடமிருந்து கேட்க நாங்கள் விரும்புகிறோம்.",
     methodEmail: "மின்னஞ்சல்",
     methodSupport: "ஆதரவு",
-    methodSupportText: "24/7 கிடைக்கும்",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "வலைத்தளம்",
     helpTitle: "நாங்கள் எப்படி உதவ முடியும்",
     help1Title: "வார்ப்புரு கோரிக்கைகள்",

@@ -41,9 +41,10 @@ const routes: { path: string; priority: number; changeFrequency: "always" | "hou
   { path: "/international/philippines", priority: 0.9, changeFrequency: "weekly", lastModified: "2026-12-27" },
   { path: "/about", priority: 0.7, changeFrequency: "monthly", lastModified: "2026-12-23" },
   { path: "/contact", priority: 0.6, changeFrequency: "monthly", lastModified: "2026-12-23" },
-  { path: "/privacy", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
+  { path: "/security", priority: 0.6, changeFrequency: "monthly", lastModified: "2026-12-27" },
+  { path: "/privacy", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-27" },
   { path: "/terms", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
-  { path: "/refund", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-23" },
+  { path: "/refund", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-27" },
   { path: "/disclaimer", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
   { path: "/cookies", priority: 0.5, changeFrequency: "monthly", lastModified: "2026-12-04" },
 ];

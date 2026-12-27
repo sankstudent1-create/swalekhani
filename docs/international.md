@@ -1,7 +1,8 @@
 # Swalekhani International — workflow (branch `international`)
 
-Base: `main` @ `852a2bc` (production, 2026-12-27). This branch is **not
-pushed** until Sanket checks the files and gives the push word.
+Base: `main` @ `852a2bc` (production, 2026-12-27). Branch pushed for
+preview as `c978763` on Sanket's word (2026-12-27); viewer-test fixes
+(2026-12-27) are local on top, uncommitted, until Sanket checks files.
 
 ## The workflow change in one line
 
@@ -22,7 +23,13 @@ workflows never mix on one account.
 3. First dashboard login creates the profile with `billing_country`
    (tolerant retry if phase-17 SQL has not run yet). After signup the
    country is locked by the DB guard — change is admin-only, so nobody
-   can arbitrage India vs USD pricing by flipping country.
+   can arbitrage India vs USD pricing by flipping country. Repair path:
+   if the profile was created before phase-17 SQL (stuck on `IN`) but
+   auth metadata says a foreign country, `POST
+   /api/dashboard/billing-country-repair` fixes it server-side once —
+   only for a Free account with no Razorpay subscription/payment and
+   no international subscription. It never changes a paid account and
+   never moves a foreign account back to India.
 4. Plan page: non-India accounts see the International panel instead
    of Razorpay — USD plans, monthly/annual toggle, add-on steppers,
    subscription list, billing-portal button. India accounts see zero
@@ -99,8 +106,8 @@ pilot email message and the free account works normally.
 ## 30-day country test (after switch-on)
 
 UAE SMEs (fastest money), Kenya SACCOs (closest fit), Philippines
-cooperatives (volume). 100 verified prospects per country, demo +
-paid annual pilot offer. Go = ≥10 replies, ≥5 demos, ≥2 paid pilots
+cooperatives (volume). 100 verified prospects per country, free pilot +
+paid annual pilot offer (no live demos — no executives to run them; self-serve only). Go = ≥10 replies, ≥5 free pilots started, ≥2 paid pilots
 (or 1 Multi-Branch) per country. Follow paid pilots, not opinions.
 
 ## Known gaps before selling
@@ -112,5 +119,12 @@ paid annual pilot offer. Go = ≥10 replies, ≥5 demos, ≥2 paid pilots
 - Letterhead fields are still India-flavoured in places (GSTIN/CIN
   labels); generic Tax ID / Registration No. labels are the next
   product pass after pilot replies.
-- Existing foreign users created before this branch default to
-  `billing_country='IN'`; admin sets their country once in Supabase.
+- Existing foreign users created before this branch (no
+  `billing_country` in auth metadata) default to `'IN'`; the repair
+  route cannot help them — admin sets their country once in Supabase
+  (service role bypasses the guard) after verifying they are foreign
+  and unpaid.
+- Public pages do not name the Merchant of Record until the provider
+  approves the account; wording stays generic + tax-at-checkout line.
+- M-Pesa/GCash/AED/Arabic are not promised anywhere; country pages say
+  card at launch and ask about annual-pilot payment options.

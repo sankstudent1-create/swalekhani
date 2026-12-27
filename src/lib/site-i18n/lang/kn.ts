@@ -307,7 +307,7 @@ export const KN: SiteStrings = {
     subtitle: "ಪ್ರಶ್ನೆಗಳು ಅಥವಾ ಸಲಹೆಗಳಿವೆಯೇ? ನಿಮ್ಮಿಂದ ಕೇಳಲು ನಾವು ಇಷ್ಟಪಡುತ್ತೇವೆ.",
     methodEmail: "ಇಮೇಲ್",
     methodSupport: "ಬೆಂಬಲ",
-    methodSupportText: "24/7 ಲಭ್ಯ",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "ವೆಬ್‌ಸೈಟ್",
     helpTitle: "ನಾವು ಹೇಗೆ ಸಹಾಯ ಮಾಡಬಹುದು",
     help1Title: "ಟೆಂಪ್ಲೇಟ್ ವಿನಂತಿಗಳು",

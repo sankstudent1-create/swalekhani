@@ -23,6 +23,7 @@ export async function requireDashboardUser(req: Request): Promise<{
   userId: string;
   email: string;
   emailConfirmedAt: string | null;
+  userMetadata: Record<string, unknown>;
 }> {
   const auth = req.headers.get('authorization') || '';
   const token = auth.replace(/^Bearer\s+/i, '');
@@ -47,6 +48,7 @@ export async function requireDashboardUser(req: Request): Promise<{
     userId: data.user.id,
     email: data.user.email || '',
     emailConfirmedAt: data.user.email_confirmed_at ?? null,
+    userMetadata: (data.user.user_metadata ?? {}) as Record<string, unknown>,
   };
 }
 

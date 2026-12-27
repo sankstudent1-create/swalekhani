@@ -278,7 +278,7 @@ export const HI: SiteStrings = {
     subtitle: "कोई प्रश्न या सुझाव है? हमें सुनकर खुशी होगी।",
     methodEmail: "ईमेल",
     methodSupport: "सहायता",
-    methodSupportText: "24/7 उपलब्ध",
+    methodSupportText: "2 कार्यदिवसों में जवाब",
     methodWebsite: "वेबसाइट",
     helpTitle: "हम आपकी कैसे मदद कर सकते हैं",
     help1Title: "टेम्पलेट अनुरोध",

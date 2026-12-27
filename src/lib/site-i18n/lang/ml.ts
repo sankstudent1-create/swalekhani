@@ -278,7 +278,7 @@ export const ML: SiteStrings = {
     subtitle: "ചോദ്യങ്ങളോ നിർദ്ദേശങ്ങളോ ഉണ്ടോ? നിങ്ങളിൽ നിന്ന് കേൾക്കാൻ ഞങ്ങൾ ആഗ്രഹിക്കുന്നു.",
     methodEmail: "ഇമെയിൽ",
     methodSupport: "പിന്തുണ",
-    methodSupportText: "24/7 ലഭ്യം",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "വെബ്സൈറ്റ്",
     helpTitle: "ഞങ്ങൾക്ക് എങ്ങനെ സഹായിക്കാം",
     help1Title: "ടെംപ്ലേറ്റ് അഭ്യർത്ഥനകൾ",

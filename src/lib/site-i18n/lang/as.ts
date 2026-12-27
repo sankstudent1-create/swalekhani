@@ -279,7 +279,7 @@ export const AS: SiteStrings = {
     subtitle: "প্ৰশ্ন বা পৰামৰ্শ আছে নেকি? আমি আপোনাৰ পৰা শুনিবলৈ ভাল পাম।",
     methodEmail: "ইমেইল",
     methodSupport: "সহায়",
-    methodSupportText: "24/7 উপলব্ধ",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "ৱেবছাইট",
     helpTitle: "আমি কেনেকৈ সহায় কৰিব পাৰোঁ",
     help1Title: "টেমপ্লেটৰ অনুৰোধ",

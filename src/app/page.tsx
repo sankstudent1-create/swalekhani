@@ -301,6 +301,43 @@ export default function HomePage() {
 
       {adsEnabled && <AdSlot slotKey="home-top" label="Sponsored Content" />}
 
+      {/* ── DASHBOARD STRIP (institutions) ── */}
+      <section className="pb-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex flex-col sm:flex-row items-center gap-5 rounded-3xl border-2 border-teal-700/25 bg-teal-50/70 dark:bg-white/5 dark:border-white/10 px-6 py-6">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/mascots/section-plan.webp"
+              alt=""
+              className="h-20 w-auto object-contain shrink-0"
+            />
+            <div className="flex-1 text-center sm:text-left">
+              <h2 className="font-heading font-bold text-xl sm:text-2xl tracking-tight">
+                For cooperative banks, SACCOs and businesses
+              </h2>
+              <p className="mt-1 text-sm sm:text-base text-slate-600 dark:text-white/60 leading-relaxed">
+                Bulk member letters with outward numbers, branch sender profiles,
+                notices and team logins — the Creative Director dashboard.
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-3 shrink-0">
+              <Link
+                href="/pricing"
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-teal-700 text-white font-semibold text-sm hover:bg-teal-800 transition-colors"
+              >
+                See dashboard pricing <ArrowRight className="w-4 h-4" />
+              </Link>
+              <Link
+                href="/international"
+                className="inline-flex items-center gap-1.5 px-5 py-3 rounded-xl bg-white dark:bg-white/5 border-2 border-teal-700/30 font-semibold text-sm text-teal-800 dark:text-teal-200 hover:border-teal-600 transition-colors"
+              >
+                Outside India?
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* ── TEMPLATES ── */}
       <section className="py-16 sm:py-20 border-t border-slate-200/70 dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">

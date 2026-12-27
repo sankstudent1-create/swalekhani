@@ -278,7 +278,7 @@ export const MR: SiteStrings = {
     subtitle: "प्रश्न किंवा सूचना आहेत? आम्हाला ऐकायला आवडेल.",
     methodEmail: "ईमेल",
     methodSupport: "सहाय्य",
-    methodSupportText: "24/7 उपलब्ध",
+    methodSupportText: "2 कामकाजाच्या दिवसांत उत्तर",
     methodWebsite: "वेबसाइट",
     helpTitle: "आम्ही तुम्हाला कशी मदत करू शकतो",
     help1Title: "टेम्पलेट विनंत्या",

@@ -62,17 +62,23 @@ export default function Navigation() {
  </Link>
 
  {/* Desktop Nav */}
- <nav className="hidden md:flex items-center space-x-1.5 p-1.5 rounded-full bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 shadow-sm">
- <Link href="/tools/letterpad-generator" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/tools/letterpad-generator" || pathname === "/" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <nav className="hidden lg:flex items-center space-x-1 p-1.5 rounded-full bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 shadow-sm">
+ <Link href="/tools/letterpad-generator" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/tools/letterpad-generator" || pathname === "/" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
  {t.chrome.navStudio}
  </Link>
- <Link href="/templates" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/templates") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/templates" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/templates") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
  {t.chrome.navTemplates}
  </Link>
- <Link href="/formats" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/formats") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/formats" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/formats") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
  {t.chrome.navFormats}
  </Link>
- <Link href="/about" className={`px-5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/about" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/pricing" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/pricing" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ Pricing
+ </Link>
+ <Link href="/international" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/international") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ International
+ </Link>
+ <Link href="/about" className={`px-3.5 py-2 rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/about" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
  {t.chrome.navAbout}
  </Link>
  </nav>
@@ -91,13 +97,13 @@ export default function Navigation() {
      Dashboard when a session exists in this browser. */}
  <Link
  href={signedIn ? "/dashboard" : "/dashboard/login"}
- className="hidden md:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-orange text-white text-sm font-semibold shadow-[0_8px_20px_-8px_rgba(234,124,40,0.8)] hover:brightness-105 hover:-translate-y-px transition-all"
+ className="hidden lg:inline-flex items-center gap-1.5 px-5 py-2.5 rounded-full bg-brand-orange text-white text-sm font-semibold shadow-[0_8px_20px_-8px_rgba(234,124,40,0.8)] hover:brightness-105 hover:-translate-y-px transition-all"
  >
  {signedIn ? <LayoutDashboard className="w-4 h-4" /> : <LogIn className="w-4 h-4" />}
  {signedIn ? t.chrome.navDashboard : t.chrome.navLogin}
  </Link>
  {/* Mobile Menu Toggle */}
- <div className="md:hidden">
+ <div className="lg:hidden">
  <button
  type="button"
  aria-expanded={isOpen}
@@ -119,7 +125,7 @@ export default function Navigation() {
      the header (with the close toggle) must stay reachable
      above the menu. */}
  {isOpen && (
- <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Site menu" className="fixed inset-0 z-40 bg-[#faf8f3]/98 dark:bg-[#0a0d13]/98 backdrop-blur-3xl pt-24 pb-6 px-6 md:hidden overflow-y-auto border-t border-slate-200 dark:border-white/10">
+ <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Site menu" className="fixed inset-0 z-40 bg-[#faf8f3]/98 dark:bg-[#0a0d13]/98 backdrop-blur-3xl pt-24 pb-6 px-6 lg:hidden overflow-y-auto border-t border-slate-200 dark:border-white/10">
  <nav className="flex flex-col space-y-2 mt-4">
  <Link 
  href="/tools/letterpad-generator" 
@@ -148,6 +154,20 @@ export default function Navigation() {
  className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/about" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
  >
  {t.chrome.navAbout}
+ </Link>
+ <Link
+ href="/pricing"
+ onClick={() => setIsOpen(false)}
+ className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/pricing" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
+ >
+ Pricing
+ </Link>
+ <Link
+ href="/international"
+ onClick={() => setIsOpen(false)}
+ className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname.startsWith("/international") ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}
+ >
+ International
  </Link>
  <Link
  href={signedIn ? "/dashboard" : "/dashboard/login"}

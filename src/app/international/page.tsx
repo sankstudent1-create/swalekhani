@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { INTL_COUNTRIES, formatUsd, pricingForCountry } from '@/lib/international';
 
 export const metadata: Metadata = {
-  title: 'Swalekhani International — Letters, Notices & Bulk Campaigns',
+  title: 'International — Letters, Notices & Bulk Campaigns',
   description:
     'Swalekhani for UAE businesses, Kenyan SACCOs and Philippine cooperatives. Bulk personalised letters, public notices, branch sender profiles and USD pricing.',
   alternates: { canonical: '/international' },
@@ -63,7 +63,8 @@ export default function InternationalPage() {
           <h2 className="text-xl font-bold text-slate-900 dark:text-white">How international billing works</h2>
           <ul className="mt-3 space-y-2 text-sm sm:text-base">
             <li>• Prices are in USD. Annual billing is 10× monthly — 2 months free.</li>
-            <li>• Checkout is handled by our Merchant of Record, who is the legal seller for foreign orders and handles customer-side tax.</li>
+            <li>• Checkout is handled by our Merchant of Record, who is the legal seller for foreign orders and handles customer-side tax. Taxes are calculated at checkout — no surprise charges after.</li>
+            <li>• Start on the free plan, no card needed. Cancel anytime; your data is never deleted.</li>
             <li>• Your plan activates online after successful payment. No physical goods, no shipping.</li>
             <li>• India customers keep INR pricing on the <Link href="/pricing" className="underline underline-offset-2 font-semibold">India pricing page</Link>.</li>
           </ul>
@@ -71,6 +72,7 @@ export default function InternationalPage() {
 
         <p className="mt-8 text-center text-sm text-slate-500 dark:text-white/50">
           Questions? <a href="mailto:hq@swinfosystems.tech" className="underline underline-offset-2 font-semibold">hq@swinfosystems.tech</a>
+          {' · '}<Link href="/security" className="underline underline-offset-2">Security</Link>
           {' · '}<Link href="/refund" className="underline underline-offset-2">Refund Policy</Link>
           {' · '}<Link href="/terms" className="underline underline-offset-2">Terms</Link>
           {' · '}<Link href="/privacy" className="underline underline-offset-2">Privacy</Link>

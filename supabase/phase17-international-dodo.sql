@@ -114,6 +114,11 @@ create policy cd_intl_subscriptions_owner_read on public.cd_intl_subscriptions
 -- Replaces the phase-16 guard, adding billing_country (allowed on
 -- INSERT so signup can set it, locked on UPDATE) and
 -- dodo_customer_id (server-written only).
+-- Repair path: cd_is_privileged() lets the service role through, so
+-- POST /api/dashboard/billing-country-repair can fix a pre-migration
+-- foreign profile stuck on 'IN' (Free + no payment history only,
+-- enforced in the route). Admins can likewise set a pre-branch
+-- foreign user's country once from the SQL editor.
 create or replace function public.cd_guard_profile_privileged()
 returns trigger language plpgsql as $$
 begin

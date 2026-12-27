@@ -303,7 +303,7 @@ export const GU: SiteStrings = {
     subtitle: "પ્રશ્નો કે સૂચનો છે? અમે તમારી પાસેથી સાંભળવા આતુર છીએ.",
     methodEmail: "ઇમેઇલ",
     methodSupport: "સપોર્ટ",
-    methodSupportText: "24/7 ઉપલબ્ધ",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "વેબસાઇટ",
     helpTitle: "અમે કેવી રીતે મદદ કરી શકીએ",
     help1Title: "ટેમ્પલેટ વિનંતીઓ",

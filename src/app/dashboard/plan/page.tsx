@@ -34,7 +34,7 @@ import { IconCrown, IconClock, IconHelp } from '../icons';
 import { toast, humanError } from '../ui';
 import { RazorpayCheckout } from './razorpay-checkout';
 import { InternationalPlan } from './international-plan';
-import { normalizeBillingCountry } from '@/lib/international';
+import { formatUsd, normalizeBillingCountry, pricingForCountry } from '@/lib/international';
 import { SubscriptionManage } from '../subscription-manage';
 import { fmtDate } from '../format';
 
@@ -181,6 +181,7 @@ export default function PlanPage() {
   const [addBranches, setAddBranches] = useState(0);
   const [addUsers, setAddUsers] = useState(0);
   const [busy, setBusy] = useState('');
+  const [intendedPlan, setIntendedPlan] = useState('');
   const [loadError, setLoadError] = useState('');
   const [custom, setCustom] = useState({
     databases: 10,
@@ -195,6 +196,8 @@ export default function PlanPage() {
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return;
+    const intended = String(auth.user.user_metadata?.intended_plan || '');
+    setIntendedPlan(['pro', 'business', 'multi_branch'].includes(intended) ? intended : '');
     const monthStart = new Date();
     monthStart.setDate(1);
     monthStart.setHours(0, 0, 0, 0);
@@ -405,6 +408,34 @@ export default function PlanPage() {
         </div>
       )}
 
+      {intendedPlan && intendedPlan !== current.id && (() => {
+        const chosen = CD_PLANS.find((p) => p.id === intendedPlan);
+        const usd = isIntl
+          ? pricingForCountry(billingCountry)?.plans.find((p) => p.planId === intendedPlan)
+          : null;
+        if (!chosen) return null;
+        return (
+          <div className={styles.pendingBanner} role="status" style={{ marginBottom: 18 }}>
+            <IconCrown size={22} />
+            <div style={{ flex: 1, minWidth: 'min(220px, 100%)' }}>
+              <strong>
+                You chose {chosen.name}
+                {usd
+                  ? ` (${formatUsd(usd.monthlyUsd)}/month or ${formatUsd(usd.annualUsd)}/year)`
+                  : chosen.priceInr
+                    ? ` (₹${chosen.priceInr.toLocaleString('en-IN')}/month)`
+                    : ''}
+                .
+              </strong>
+              <p className={styles.muted} style={{ margin: '4px 0 0', fontSize: 13.5 }}>
+                You are on {current.name} now — start free, upgrade when your
+                pilot proves it. The {chosen.name} card is highlighted below.
+              </p>
+            </div>
+          </div>
+        );
+      })()}
+
       {otherPending.length > 0 && (
         <div className={styles.pendingBanner} role="status">
           <IconClock size={22} />
@@ -500,6 +531,7 @@ export default function PlanPage() {
         <InternationalPlan
           billingCountry={billingCountry}
           currentPlanId={current.id}
+          intendedPlanId={intendedPlan}
           extraBranches={limits.extraBranches}
           extraUsers={limits.extraUsers}
         />
@@ -528,13 +560,14 @@ export default function PlanPage() {
       <div className={styles.planSwipe}>
         {CD_PLANS.map((p) => {
           const isCurrent = p.id === current.id;
+          const isIntended = p.id === intendedPlan && !isCurrent;
           const isUpgrade = (PLAN_RANK[p.id] ?? 0) > (PLAN_RANK[current.id] ?? 0);
           return (
             <div
               key={p.id}
               className={styles.card}
               style={
-                isCurrent
+                isCurrent || isIntended
                   ? {
                       borderColor: 'var(--cd-accent)',
                       borderWidth: 2,
@@ -550,6 +583,7 @@ export default function PlanPage() {
               <h3 style={{ margin: '0 0 4px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 19 }}>
                 {p.name}{' '}
                 {isCurrent && <span className={`${styles.pill} ${styles.pillSuccess}`}>Current plan</span>}
+                {isIntended && <span className={`${styles.pill} ${styles.pillSuccess}`}>You chose this</span>}
               </h3>
               <p style={{ margin: '0 0 2px', fontFamily: 'var(--font-outfit), sans-serif', fontSize: 26, fontWeight: 800 }}>
                 {p.priceInr ? `₹${p.priceInr.toLocaleString('en-IN')}` : 'Free'}

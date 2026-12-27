@@ -310,7 +310,7 @@ export const ES: SiteStrings = {
     subtitle: "¿Tienes preguntas o sugerencias? Nos encantaría escucharte.",
     methodEmail: "Correo electrónico",
     methodSupport: "Soporte",
-    methodSupportText: "Disponible 24/7",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "Sitio web",
     helpTitle: "Cómo podemos ayudarte",
     help1Title: "Solicitudes de plantillas",

@@ -311,7 +311,7 @@ export const TE: SiteStrings = {
     subtitle: "ప్రశ్నలు లేదా సూచనలు ఉన్నాయా? మీ నుండి వినడానికి మేము ఇష్టపడతాము.",
     methodEmail: "ఇమెయిల్",
     methodSupport: "మద్దతు",
-    methodSupportText: "24/7 అందుబాటులో ఉంది",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "వెబ్‌సైట్",
     helpTitle: "మేము ఎలా సహాయం చేయగలము",
     help1Title: "టెంప్లేట్ అభ్యర్థనలు",

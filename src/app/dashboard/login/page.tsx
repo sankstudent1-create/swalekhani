@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
-import { IconUser, IconMail, IconKey, IconCheck, IconMagicPen, IconPaperPlane, IconDatabase, IconCake, IconSend } from '../icons';
+import { IconUser, IconMail, IconKey, IconCheck, IconMagicPen, IconPaperPlane, IconDatabase, IconCake, IconSend, IconGlobe } from '../icons';
 import { CdLogo } from '../logo';
 import { Mascot } from '../mascot';
 import { friendlyAuthError } from '../auth-shell';
@@ -209,17 +209,33 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           </div>
         )}
         {mode === 'signup' && (
-          <div className={styles.floatField}>
-            <IconUser size={17} />
-            <select
-              value={country}
-              onChange={(e) => setCountry(normalizeBillingCountry(e.target.value))}
-              aria-label="Billing country"
+          <div style={{ marginBottom: 14 }}>
+            <label
+              htmlFor="signup-billing-country"
+              style={{ display: 'block', fontSize: 13, fontWeight: 700, margin: '0 0 6px 2px' }}
             >
-              {SIGNUP_COUNTRIES.map((c) => (
-                <option key={c.code} value={c.code}>{c.label}</option>
-              ))}
-            </select>
+              Billing country
+            </label>
+            <div className={styles.floatField} style={{ marginBottom: 6 }}>
+              <IconGlobe size={17} />
+              <select
+                id="signup-billing-country"
+                value={country}
+                onChange={(e) => setCountry(normalizeBillingCountry(e.target.value))}
+                aria-describedby="signup-billing-country-help"
+              >
+                {SIGNUP_COUNTRIES.map((c) => (
+                  <option key={c.code} value={c.code}>{c.label}</option>
+                ))}
+              </select>
+            </div>
+            <p
+              id="signup-billing-country-help"
+              style={{ fontSize: 12.5, lineHeight: 1.5, margin: '0 2px', color: 'var(--cd-muted)' }}
+            >
+              Sets your pricing currency. Cannot be changed later — choose your
+              organisation&apos;s country.
+            </p>
           </div>
         )}
         <div className={styles.floatField}>

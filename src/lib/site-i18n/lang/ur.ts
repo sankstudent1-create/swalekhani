@@ -280,7 +280,7 @@ export const UR: SiteStrings = {
     subtitle: "سوالات یا تجاویز ہیں؟ ہم آپ سے سننا چاہیں گے۔",
     methodEmail: "ای میل",
     methodSupport: "معاونت",
-    methodSupportText: "24/7 دستیاب",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "ویب سائٹ",
     helpTitle: "ہم کیسے مدد کر سکتے ہیں",
     help1Title: "ٹیمپلیٹ کی درخواستیں",

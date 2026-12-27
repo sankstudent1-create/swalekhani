@@ -278,7 +278,7 @@ export const NL: SiteStrings = {
     subtitle: "Vragen of suggesties? We horen graag van je.",
     methodEmail: "E-mail",
     methodSupport: "Ondersteuning",
-    methodSupportText: "24/7 beschikbaar",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "Website",
     helpTitle: "Hoe we kunnen helpen",
     help1Title: "Sjabloonaanvragen",

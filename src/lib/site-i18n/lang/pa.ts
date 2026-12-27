@@ -298,7 +298,7 @@ export const PA: SiteStrings = {
     subtitle: "ਸਵਾਲ ਜਾਂ ਸੁਝਾਅ ਹਨ? ਅਸੀਂ ਤੁਹਾਡੇ ਤੋਂ ਸੁਣਨਾ ਚਾਹੁੰਦੇ ਹਾਂ।",
     methodEmail: "ਈਮੇਲ",
     methodSupport: "ਸਹਾਇਤਾ",
-    methodSupportText: "24/7 ਉਪਲਬਧ",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "ਵੈੱਬਸਾਈਟ",
     helpTitle: "ਅਸੀਂ ਕਿਵੇਂ ਮਦਦ ਕਰ ਸਕਦੇ ਹਾਂ",
     help1Title: "ਟੈਂਪਲੇਟ ਬੇਨਤੀਆਂ",

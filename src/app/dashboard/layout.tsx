@@ -287,6 +287,15 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         // (Super Admin activity analysis); best-effort, never blocks UI.
         await dashboardApi('/api/dashboard/login-log', { method: 'POST' }).catch(() => {});
       }
+      // Billing-country repair: a foreign signup whose profile was
+      // created before phase-17 SQL is stuck on 'IN'. The server
+      // route fixes it once, only for a Free account with no payment
+      // history. Once per session; best-effort, never blocks UI.
+      const metaCountry = String(user.user_metadata?.billing_country || 'IN').toUpperCase();
+      if (metaCountry !== 'IN' && !sessionStorage.getItem('cd-country-repair-checked')) {
+        sessionStorage.setItem('cd-country-repair-checked', '1');
+        dashboardApi('/api/dashboard/billing-country-repair', { method: 'POST' }).catch(() => {});
+      }
     });
     return () => {
       alive = false;
@@ -373,6 +382,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   async function signOut() {
     setIsAdmin(false);
     sessionStorage.removeItem('cd-login-logged');
+    sessionStorage.removeItem('cd-country-repair-checked');
     sessionStorage.removeItem('cd-welcome-shown');
     try { localStorage.removeItem('cd-effective-owner'); localStorage.removeItem('cd-member-context'); } catch {}
     await getDashboardClient().auth.signOut();

@@ -278,7 +278,7 @@ export const IT: SiteStrings = {
     subtitle: "Domande o suggerimenti? Ci piacerebbe sentirti.",
     methodEmail: "Email",
     methodSupport: "Assistenza",
-    methodSupportText: "Disponibile 24/7",
+    methodSupportText: "Replies within 2 business days",
     methodWebsite: "Sito web",
     helpTitle: "Come possiamo aiutarti",
     help1Title: "Richieste di modelli",

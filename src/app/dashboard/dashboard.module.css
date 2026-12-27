@@ -1621,3 +1621,39 @@
    give the pill a real basis and drop the user name first. */
 .searchPill { flex: 1 1 280px; min-width: 200px; }
 @media (max-width: 1180px) { .userEmail { display: none; } }
+
+/* Campaign Preview & output: meta row + action row. Desktop keeps
+   the sticky bar; phones get a compact in-flow bar (below) so the
+   buttons can never cover the letter preview while scrolling. */
+.outputMeta { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; flex: 1 1 auto; }
+.outputActions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.outputShort { display: none; }
+@media (max-width: 640px) {
+  .outputBar {
+    position: static; /* in flow after the preview: zero overlap */
+    flex-direction: column; align-items: stretch; gap: 10px;
+    padding: 12px; border-radius: 16px;
+  }
+  .outputMeta { flex-wrap: nowrap; justify-content: space-between; }
+  .outputMeta .spacer { display: none; }
+  .outputActions {
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .outputActions .btn, .outputActions .btnGhost {
+    flex: none; flex-direction: column; min-height: 52px; min-width: 0;
+    padding: 7px 2px; border-radius: 12px;
+    font-size: 11.5px; letter-spacing: -0.2px; gap: 3px; white-space: nowrap;
+  }
+  .outputActions .outputSave {
+    grid-column: 1 / -1; flex-direction: row; min-height: 44px; font-size: 13.5px;
+  }
+  .outputLong { display: none; }
+  .outputShort { display: inline; }
+  /* Wizard back/next rows: equal 44px+ targets, no tall wrap */
+  .wizardNav { gap: 8px; }
+  .wizardNav .btn, .wizardNav .btnGhost {
+    flex: 1 1 0; min-height: 48px; min-width: 0;
+    padding: 10px 8px; font-size: 13.5px;
+  }
+}

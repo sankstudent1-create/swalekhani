@@ -2253,42 +2253,47 @@ function CampaignBuilder() {
           </p>
         )}
         <div className={styles.outputBar}>
-          <strong style={{ fontSize: 14 }}>
-            {recipients.length} letter{recipients.length === 1 ? '' : 's'} ready
-          </strong>
-          <div className={styles.spacer} />
-          {!emailWhatsappLocked && (
-            <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5, fontWeight: 600 }}>
-              <input type="checkbox" checked={attachPdf} onChange={(e) => setAttachPdf(e.target.checked)} />
-              Attach PDF in email
-            </label>
-          )}
-          <button className={styles.btn} disabled={!!busy} onClick={() => output('print')}>
-            {busy === 'print' ? 'Preparing…' : <><IconPrinter size={16} /> Print all ({recipients.length})</>}
+          <div className={styles.outputMeta}>
+            <strong style={{ fontSize: 14 }}>
+              {recipients.length} letter{recipients.length === 1 ? '' : 's'} ready
+            </strong>
+            <div className={styles.spacer} />
+            {!emailWhatsappLocked && (
+              <label style={{ display: 'flex', gap: 7, alignItems: 'center', fontSize: 13.5, fontWeight: 600 }}>
+                <input type="checkbox" checked={attachPdf} onChange={(e) => setAttachPdf(e.target.checked)} />
+                Attach PDF in email
+              </label>
+            )}
+          </div>
+          <div className={styles.outputActions}>
+          <button className={styles.btn} disabled={!!busy} onClick={() => output('print')} aria-label={`Print all ${recipients.length} letters`}>
+            {busy === 'print' ? 'Preparing…' : <><IconPrinter size={16} /> <span className={styles.outputLong}>Print all ({recipients.length})</span><span className={styles.outputShort}>Print ({recipients.length})</span></>}
           </button>
-          <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
-            {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
+          <button className={styles.btn} disabled={!!busy} onClick={() => output('download')} aria-label={`Download PDF of ${recipients.length} letters`}>
+            {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> <span className={styles.outputLong}>Download PDF ({recipients.length})</span><span className={styles.outputShort}>PDF ({recipients.length})</span></>}
           </button>
-          <button className={styles.btn} disabled={!!busy} aria-busy={busy === 'email-open' || busy === 'email'} onClick={openEmailPopup}>
+          <button className={styles.btn} disabled={!!busy} aria-busy={busy === 'email-open' || busy === 'email'} onClick={openEmailPopup} aria-label={`Email all ${emailable.length} letters`}>
             {busy === 'email-open'
               ? <><span className={styles.spinner} aria-hidden="true" /> Preparing email…</>
               : busy === 'email'
                 ? <><span className={styles.spinner} aria-hidden="true" /> Emailing…</>
-                : <><IconSend size={16} /> Email all ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</>}
+                : <><IconSend size={16} /> <span className={styles.outputLong}>Email all ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</span><span className={styles.outputShort}>Email ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</span></>}
           </button>
           <button
             className={styles.btnGhost}
             disabled={!!busy}
+            aria-label={`WhatsApp ${whatsappable.length} people`}
             onClick={() => {
               if (emailWhatsappLocked) { lockedFeature('WhatsApp sending'); return; }
               setShowWhatsApp((v) => !v);
             }}
           >
-            <IconChat size={16} /> WhatsApp ({whatsappable.length}){emailWhatsappLocked ? ' · Pro' : ''}
+            <IconChat size={16} /> <span className={styles.outputLong}>WhatsApp ({whatsappable.length}){emailWhatsappLocked ? ' · Pro' : ''}</span><span className={styles.outputShort}>WhatsApp ({whatsappable.length})</span>
           </button>
-          <button className={styles.btnGhost} disabled={!!busy} onClick={onSave}>
-            {busy === 'save' ? 'Saving…' : 'Save campaign'}
+          <button className={`${styles.btnGhost} ${styles.outputSave}`} disabled={!!busy} onClick={onSave}>
+            {busy === 'save' ? 'Saving…' : <><span className={styles.outputLong}>Save campaign</span><span className={styles.outputShort}>Save</span></>}
           </button>
+          </div>
         </div>
 
         <div

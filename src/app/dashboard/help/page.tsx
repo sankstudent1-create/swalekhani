@@ -21,14 +21,13 @@ const SECTIONS: {
   tips?: string[];
 }[] = [
   {
-    id: 'start', title: 'Start here — the full flow in 4 steps', Icon: IconPaperPlane,
+    id: 'start', title: 'Start here — the full flow in 3 steps', Icon: IconPaperPlane,
     href: '/dashboard/campaigns',
     intro: 'Write once, reach everyone. The whole dashboard works in this order:',
     steps: [
-      'Import your people in Databases (CSV, Excel or SQL) — or tap "Try sample data" to practise.',
-      'Save your sender identity once in Communication Profiles (name, designation, organisation, header, footer, signature).',
-      'Create a Campaign: write the letter (or let AI write it), attach the database, apply filters.',
-      'Print all, Download PDF, Email all or WhatsApp — every letter is personalised automatically.',
+      'Step 1 — People & sender: import your people in Databases (CSV, Excel or SQL — or tap "Try sample data" to practise) and save your sender identity once in Communication Profiles (name, designation, organisation, header, footer, signature).',
+      'Step 2 — Write: create a Campaign and write the letter, start from a template, or let AI write it. Use {name} style fields for personal details.',
+      'Step 3 — Preview & send: check the personalised letters, then Print all, Download PDF, Email all or WhatsApp — every letter is personalised automatically.',
     ],
     tips: ['Use {name}, {loan_amount} style fields anywhere in the letter — they are replaced per person.'],
   },
@@ -65,12 +64,11 @@ const SECTIONS: {
     href: '/dashboard/campaigns',
     intro: 'The heart of Creative Director: one letter, personalised for everyone.',
     steps: [
-      'Step 1 — Write: pick a starter (Loan reminder, Birthday wishes, Fee reminder, Meeting invitation, Welcome, Thank you), write your own, or describe the letter and tap AI write.',
-      'Insert fields with the chips below the letter, e.g. Dear {name}, your amount ₹{loan_amount} was due on {due_date}. Amounts print as ₹50,000 and dates as 15 June 2025 automatically.',
-      'Step 2 — People: choose the database and sender profile. Add conditions to filter, e.g. gender is male, loan_amount greater than 50000, village is Example Village.',
+      'Step 1 — People & sender: choose the database and sender profile. Add conditions to filter, e.g. gender is male, loan_amount greater than 50000, village is Example Village.',
       'Tap "AI analyse this data" — AI reads your data and suggests useful filters (defaulters, high amounts, birthdays). You approve; AI never sends anything itself.',
-      'Step 3 — Preview each person with Previous/Next to check the merged letter.',
-      'Step 4 — Output: Print all, Download PDF (one A4 page per person), Email all, or WhatsApp. Save the campaign to reuse it later.',
+      'Step 2 — Write: pick a starter (Loan reminder, Birthday wishes, Fee reminder, Meeting invitation, Welcome, Thank you), write your own, or describe the letter and tap AI write.',
+      'Insert fields with the chips below the letter, e.g. Dear {name}, your amount ₹{loan_amount} was due on {due_date}. Amounts print as ₹50,000 and dates as 15 June 2025 automatically.',
+      'Step 3 — Preview & send: preview each person with Previous/Next to check the merged letter, then Print all, Download PDF (one A4 page per person), Email all, or WhatsApp. Save the campaign to reuse it later.',
     ],
     tips: [
       'Unknown fields stay visible like {field} in the preview — fix the spelling to match your column name.',

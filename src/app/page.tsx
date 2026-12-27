@@ -251,7 +251,7 @@ export default function HomePage() {
               </div>
               <h1 className="font-heading font-extrabold tracking-tight text-4xl sm:text-5xl lg:text-[3.6rem] leading-[1.08] mb-6">
                 {t.home.heroTitleA}{' '}
-                <span className="text-brand-orange">{t.home.heroTitleB}</span>
+                <span className="text-brand-orange ms-[0.22em]">{t.home.heroTitleB}</span>
               </h1>
               <p className="text-base sm:text-lg text-slate-600 dark:text-white/60 leading-relaxed max-w-lg mb-8">
                 {t.home.heroSubtitle}

@@ -337,7 +337,11 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
           >
             {busy === 'subscribe'
               ? 'Opening payment…'
-              : subscribeLabel ||
+              : !status
+                ? 'Checking payments…'
+                : !ready
+                  ? 'Payments opening soon'
+                  : subscribeLabel ||
                 `Subscribe monthly (autopay)${monthlyInr ? ` — ${inr(monthlyInr)}/mo` : ''}`}
           </button>
         )}
@@ -350,7 +354,11 @@ export function RazorpayCheckout(props: RazorpayCheckoutProps) {
           >
             {busy === 'one-time'
               ? 'Opening payment…'
-              : oneTimeLabel ||
+              : !status
+                ? 'Checking payments…'
+                : !ready
+                  ? 'Payments opening soon'
+                  : oneTimeLabel ||
                 (kind === 'letter_pack'
                   ? `Pay once — ${inr(letterPacks * 199)} (${letterPacks * 500} letters)`
                   : `Pay once${oneTimeInr ? ` — ${inr(oneTimeInr)}` : ''}${months > 1 ? ` for ${months} months` : ''}`)}

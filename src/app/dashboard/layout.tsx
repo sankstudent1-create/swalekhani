@@ -410,6 +410,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       key={n.href}
       href={n.href}
       title={n.label}
+      onClick={() => setNavOpen(false)}
       className={
         pathname === n.href || (n.href !== '/dashboard' && pathname.startsWith(n.href + '/'))
           ? styles.active
@@ -434,6 +435,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           className={styles.menuBtn}
           onClick={() => setNavOpen(true)}
           aria-label="Open dashboard menu"
+          title="Menu"
           aria-expanded={navOpen}
         >
           <IconMenu size={21} />
@@ -448,7 +450,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         <div className={styles.spacer} />
         <ColorSchemePicker />
         <LayoutSwitcher />
-        <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile — change photo">
+        <Link href="/dashboard/profile" className={styles.avatar} aria-label="My profile — change photo" title="My profile — change photo">
           {photoUrl ? (
             // eslint-disable-next-line @next/next/no-img-element
             <img src={photoUrl} alt="" />
@@ -478,6 +480,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               className={styles.drawerClose}
               onClick={() => setNavOpen(false)}
               aria-label="Close dashboard menu"
+              title="Close menu"
             >
               <IconX size={18} />
             </button>
@@ -505,6 +508,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               className={styles.focusMenuBtn}
               onClick={() => setNavOpen(true)}
               aria-label="Open dashboard menu"
+              title="Menu"
               aria-expanded={navOpen}
             >
               <IconMenu size={20} />
@@ -529,8 +533,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 autoComplete="off"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search people & databases"
-                aria-label="Search people"
+                placeholder="Search people…"
+                title="Search people & databases"
+                aria-label="Search people and databases"
               />
               <kbd>⌘ K</kbd>
             </form>
@@ -545,10 +550,10 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
             >
               <IconHelp size={18} />
             </Link>
-            <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data support">
+            <Link href="/dashboard/support" className={styles.topIconBtn} aria-label="Data Support — get help" title="Data Support — get help">
               <IconLifeBuoy size={18} />
             </Link>
-            <Link href="/dashboard/profile" className={styles.topUser} title="My profile — change photo" style={{ textDecoration: 'none', color: 'inherit' }}>
+            <Link href="/dashboard/profile" className={styles.topUser} aria-label="My profile — change photo" title="My profile — change photo" style={{ textDecoration: 'none', color: 'inherit' }}>
               <span className={styles.avatar}>
                 {photoUrl ? (
                   // eslint-disable-next-line @next/next/no-img-element
@@ -578,7 +583,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
                 <input
                   type="search" enterKeyHint="search" autoComplete="off"
                   value={search} onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search people & databases…" aria-label="Command search people"
+                  placeholder="Search people…" title="Search people & databases" aria-label="Command search people and databases"
                 />
                 <kbd>⌘ K</kbd>
               </form>
@@ -639,7 +644,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
               )}
             </Link>
           ))}
-        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu" title="More — full menu">
           <IconMenu size={21} />
           <span>More</span>
         </button>
@@ -648,13 +653,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
       {/* Phone bottom navigation: the five jobs a user does daily,
           one thumb-tap away. Full menu stays in the drawer (More). */}
       <nav className={styles.bottomNav} aria-label="Quick navigation">
-        <Link href="/dashboard" className={pathname === '/dashboard' ? styles.bottomActive : ''}>
+        <Link href="/dashboard" onClick={() => setNavOpen(false)} className={pathname === '/dashboard' ? styles.bottomActive : ''}>
           <IconHome size={21} />
           <span>Home</span>
         </Link>
         {memberCan('/dashboard/databases') && (
           <Link
             href="/dashboard/databases"
+            onClick={() => setNavOpen(false)}
             className={pathname.startsWith('/dashboard/databases') ? styles.bottomActive : ''}
           >
             <IconDatabase size={21} />
@@ -662,7 +668,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           </Link>
         )}
         {memberCan('/dashboard/campaigns') && (
-          <Link href="/dashboard/campaigns" className={styles.bottomCreate} aria-label="Create campaign">
+          <Link href="/dashboard/campaigns" onClick={() => setNavOpen(false)} className={styles.bottomCreate} aria-label="Create campaign">
             <span className={styles.bottomCreateBtn}>
               <IconPaperPlane size={23} />
             </span>
@@ -672,13 +678,14 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         {memberCan('/dashboard/people') && (
           <Link
             href="/dashboard/people"
+            onClick={() => setNavOpen(false)}
             className={pathname.startsWith('/dashboard/people') ? styles.bottomActive : ''}
           >
             <IconUsers size={21} />
             <span>People</span>
           </Link>
         )}
-        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu">
+        <button type="button" onClick={() => setNavOpen(true)} aria-label="Open full menu" title="More — full menu">
           <span className={styles.bottomIconWrap}>
             <IconMenu size={21} />
             {supportBadge > 0 && <span className={styles.bottomBadge}>{supportBadge}</span>}

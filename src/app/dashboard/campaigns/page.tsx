@@ -19,6 +19,8 @@ import {
   mergeFields,
   resolveWorkspace,
   deptAllowed,
+  pickSenderProfile,
+  rememberSenderProfile,
   suggestFilters,
   type Campaign,
   type CampaignFilter,
@@ -34,10 +36,10 @@ import {
   IconArrowLeft, IconArrowRight, IconLandmark, IconCake, IconGradCap, IconSend, IconChat, IconUsers, IconCheck,
   IconSearch, IconChevronDown, IconX as IconClose, IconTrash, IconLayers, IconPencil,
 } from '../icons';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
+import { ConfirmDialog, toast, humanError, PageSkeleton, type ConfirmRequest, useMessageToasts } from '../ui';
 import { BrandLogo } from '../logo';
 import { Mascot } from '../mascot';
-import { fmtDate, fmtDateTime, statusPill } from '../format';
+import { fmtDate, fmtDateTime, statusPill, peopleLabel, humanSendError } from '../format';
 
 const STARTERS: { label: string; Icon: typeof IconLandmark; subject: string; body: string }[] = [
   {
@@ -177,7 +179,9 @@ function CampaignBuilder() {
   // Team member (not owner): empty database/sender lists usually mean
   // the owner has not allotted that department — say so clearly.
   const [isMember, setIsMember] = useState(false);
+  const ownerIdRef = useRef('');
   const [dataLoaded, setDataLoaded] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [aiInsights, setAiInsights] = useState<string[]>([]);
   const [aiSuggestions, setAiSuggestions] = useState<
     { label: string; reason: string; filter: CampaignFilter }[]
@@ -185,9 +189,11 @@ function CampaignBuilder() {
 
   useEffect(() => {
     (async () => {
+     try {
       const supabase = getDashboardClient();
       const ws = await resolveWorkspace();
       const ownerId = ws?.ownerId ?? '';
+      ownerIdRef.current = ownerId;
       setIsMember(Boolean(ws?.isMember));
       const [c, p, d, t] = await Promise.all([
         supabase.from('cd_campaigns').select('*').eq('user_id', ownerId).order('updated_at', { ascending: false }),
@@ -195,6 +201,11 @@ function CampaignBuilder() {
         supabase.from('cd_databases').select('*').eq('user_id', ownerId).order('created_at', { ascending: false }),
         supabase.from('cd_templates').select('*').eq('owner_id', ownerId).order('updated_at', { ascending: false }),
       ]);
+      const loadErr = c.error || p.error || d.error;
+      if (loadErr) {
+        setLoadFailed(true);
+        setError(humanError(loadErr, 'Could not load your campaigns. Please reload the page.'));
+      }
       fetchLetterBalance().then((r) => { if (r) setLetterBal(r.balance); }).catch(() => {});
       const cs = ((c.data as Campaign[]) ?? []).filter((x) => deptAllowed(ws, x.department));
       const ps = ((p.data as CommProfile[]) ?? []).filter((x) => deptAllowed(ws, x.department));
@@ -215,7 +226,10 @@ function CampaignBuilder() {
         if (tpl.lang === 'hi' || tpl.lang === 'mr' || tpl.lang === 'en') setLetterLang(tpl.lang);
         setStep(1);
       }
-      const def = ps.find((x) => x.is_default) ?? ps[0];
+      // Default sender: last used → most recent campaign's profile
+      // → marked Default → oldest (own organisation). Never simply
+      // the first/newest row in query order.
+      const def = pickSenderProfile(ps, ownerId, cs.map((c) => c.comm_profile_id));
       if (def) setProfileId((cur) => cur || def.id);
       const existing = cs.find((x) => x.id === params.get('id'));
       if (existing) loadCampaign(existing);
@@ -232,6 +246,12 @@ function CampaignBuilder() {
         const dobCol = target?.columns.find((c) => /birth|dob/i.test(c.label + c.key));
         if (dobCol) setFilters([{ column: dobCol.key, op: 'birthday_today', value: '' }]);
       }
+     } catch (err) {
+      setLoadFailed(true);
+      setError(humanError(err, 'Could not load your campaigns. Please reload the page.'));
+     } finally {
+      setDataLoaded(true);
+     }
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -243,6 +263,7 @@ function CampaignBuilder() {
     setSubject(c.subject);
     setBody(c.body);
     setProfileId(c.comm_profile_id ?? '');
+    if (c.comm_profile_id) rememberSenderProfile(ownerIdRef.current, c.comm_profile_id);
     setDatabaseId(c.database_id ?? '');
     setFilters(c.filters ?? []);
     setScheduleAt(toLocalInputValue(c.scheduled_at));
@@ -261,6 +282,8 @@ function CampaignBuilder() {
     setSubject('');
     setBody('');
     setFilters([]);
+    const def = pickSenderProfile(profiles, ownerIdRef.current, campaigns.map((c) => c.comm_profile_id));
+    if (def) setProfileId(def.id);
     setScheduleAt('');
     setScheduleChannel('email');
     setPreviewIdx(0);
@@ -915,6 +938,11 @@ function CampaignBuilder() {
    *  double-clicks and retries, and "Retry failed" only re-sends
    *  letters that actually failed. */
   async function openEmailPopup() {
+    if (busy) return;
+    // Instant feedback: the balance + SMTP lookups below can take
+    // seconds — the button must never look dead after a click.
+    setBusy('email-open');
+    try {
     const fresh = await fetchLetterBalance().catch(() => null);
     if (fresh) setLetterBal(fresh.balance);
     const bal = fresh?.balance ?? letterBal;
@@ -980,6 +1008,9 @@ function CampaignBuilder() {
       stopped: false,
       remaining: letters.length,
     });
+    } finally {
+      setBusy((cur) => (cur === 'email-open' ? '' : cur));
+    }
   }
 
   async function runEmailChunks(job: EmailJob) {
@@ -987,6 +1018,9 @@ function CampaignBuilder() {
     emailRunRef.current = { running: true, stop: false, doneChunks: new Set() };
     setBusy('email');
     setError('');
+    // Show progress at once — saving the campaign first must not
+    // leave the confirm popup looking frozen.
+    setEmailJob((j) => (j ? { ...j, phase: 'sending', minimised: false } : j));
     const CHUNK = 10;
     const chunks: EmailLetter[][] = [];
     for (let i = 0; i < job.letters.length; i += CHUNK)
@@ -998,7 +1032,6 @@ function CampaignBuilder() {
     let stopped = false;
     try {
       const id = await save('ready', { scheduled_at: null, schedule_channel: null, schedule_note: '' });
-      setEmailJob((j) => (j ? { ...j, phase: 'sending', minimised: false } : j));
       for (let ci = 0; ci < chunks.length; ci++) {
         if (emailRunRef.current.doneChunks.has(ci)) continue;
         const chunk = chunks[ci];
@@ -1012,7 +1045,7 @@ function CampaignBuilder() {
           });
           emailRunRef.current.doneChunks.add(ci);
           sent += result.sent;
-          failed += result.failed;
+          failed += Math.max(result.failed, chunk.length - result.sent);
           const chunkFailures = result.failures ?? [];
           failures.push(...chunkFailures);
           const failedEmails = new Set(chunkFailures.map((f) => f.email.toLowerCase()));
@@ -1140,8 +1173,8 @@ function CampaignBuilder() {
           >
             {letterBal.plan.name} ·{' '}
             {letterBal.unlimited
-              ? 'Unlimited letters'
-              : `${letterBal.balance.toLocaleString('en-IN')} letters left`}
+              ? 'Unlimited print / PDF letters'
+              : `${letterBal.balance.toLocaleString('en-IN')} letters left${letterBal.overLimit > 0 ? ` · ${letterBal.overLimit.toLocaleString('en-IN')} over this month's limit` : ''}`}
             {letterBal.postpaid ? ' · postpaid billing' : ''}
           </Link>
         </p>
@@ -1149,7 +1182,10 @@ function CampaignBuilder() {
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}>{notice}</div>}
 
-      {campaigns.length > 0 && (() => {
+      {!dataLoaded && (
+        <div style={{ marginBottom: 16 }}><PageSkeleton label="Loading your campaigns, databases and sender profiles…" cards={3} /></div>
+      )}
+      {dataLoaded && campaigns.length > 0 && (() => {
         const q = campaignSearch.trim().toLowerCase();
         const filtered = campaigns.filter(
           (c) =>
@@ -1237,8 +1273,7 @@ function CampaignBuilder() {
                   style={{ paddingLeft: 38, paddingTop: 9, paddingBottom: 9 }}
                   value={campaignSearch}
                   onChange={(e) => { setCampaignSearch(e.target.value); setOpenGroups(null); setVisibleCampaignCount(5); }}
-                  placeholder="Search campaigns…"
-                  aria-label="Search campaigns"
+                  placeholder="Search campaigns…" aria-label="Search campaigns by name or subject"
                 />
                 <span style={{ position: 'absolute', left: 13, top: '50%', transform: 'translateY(-50%)', color: 'var(--cd-faint)', display: 'grid' }}>
                   <IconSearch size={15} />
@@ -1459,6 +1494,7 @@ function CampaignBuilder() {
             key={label}
             className={`${styles.stepPill} ${step === i + 1 ? styles.stepPillActive : ''} ${step > i + 1 ? styles.stepPillDone : ''}`}
             onClick={() => {
+              if (!dataLoaded) return;
               const target = i + 1;
               if (target <= step) setStep(target);
               else if (target === step + 1 && (target !== 2 || db)) setStep(target);
@@ -1689,15 +1725,15 @@ function CampaignBuilder() {
         <div className={styles.row}>
           <div className={styles.field}>
             <label className={styles.label}>Database</label>
-            <select className={styles.select} value={databaseId} onChange={(e) => { setDatabaseId(e.target.value); setFilters([]); setPreviewIdx(0); }}>
-              <option value="">— Choose database —</option>
+            <select className={styles.select} value={databaseId} disabled={!dataLoaded} onChange={(e) => { setDatabaseId(e.target.value); setFilters([]); setPreviewIdx(0); }}>
+              <option value="">{dataLoaded ? '— Choose database —' : 'Loading databases…'}</option>
               {databases.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({d.row_count} people)
+                  {d.name} ({peopleLabel(d.row_count)})
                 </option>
               ))}
             </select>
-            {databases.length === 0 && !isMember && (
+            {dataLoaded && !loadFailed && databases.length === 0 && !isMember && (
               <div style={{ textAlign: 'center', padding: '10px 6px 2px' }}>
                 <BrandLogo size={64} />
                 <p className={styles.muted} style={{ margin: '6px 0 0' }}>
@@ -1708,8 +1744,8 @@ function CampaignBuilder() {
           </div>
           <div className={styles.field}>
             <label className={styles.label}>Communication profile (sender)</label>
-            <select className={styles.select} value={profileId} onChange={(e) => setProfileId(e.target.value)}>
-              <option value="">— No sender profile —</option>
+            <select className={styles.select} value={profileId} disabled={!dataLoaded} onChange={(e) => { setProfileId(e.target.value); rememberSenderProfile(ownerIdRef.current, e.target.value); }}>
+              <option value="">{dataLoaded ? '— No sender profile —' : 'Loading sender profiles…'}</option>
               {profiles.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.organisation || p.name || 'Profile'}
@@ -1717,7 +1753,7 @@ function CampaignBuilder() {
                 </option>
               ))}
             </select>
-            {profiles.length === 0 && !isMember && (
+            {dataLoaded && !loadFailed && profiles.length === 0 && !isMember && (
               <p className={styles.muted}>
                 <Link href="/dashboard/profiles">Create a sender profile</Link> for header, footer and signature.
               </p>
@@ -1740,7 +1776,7 @@ function CampaignBuilder() {
                   minHeight: 48, display: 'flex', alignItems: 'center',
                 }}
               >
-                Filters &amp; conditions — {recipients.length} of {db.row_count} people selected
+                Filters &amp; conditions — {recipients.length} of {peopleLabel(db.row_count)} selected
                 {filters.length ? ` · ${filters.length} filter${filters.length === 1 ? '' : 's'} on` : ' · tap to narrow the list'}
               </summary>
             {suggestions.length > 0 && (
@@ -1863,7 +1899,7 @@ function CampaignBuilder() {
 
       <div className={styles.wizardNav}>
         <span className={styles.muted}>
-          {db ? `${recipients.length} people selected` : 'Choose a database to continue'}
+          {db ? `${peopleLabel(recipients.length)} selected` : dataLoaded ? 'Choose a database to continue' : 'Loading…'}
         </span>
         <button className={styles.btn} disabled={!db} onClick={() => setStep(2)}>
           Next: Write letter →
@@ -1923,9 +1959,9 @@ function CampaignBuilder() {
                   <span className={styles.avatar}>
                     {(profile?.name || profile?.organisation || 'S').charAt(0).toUpperCase()}
                   </span>
-                  <div style={{ minWidth: 0 }}>
+                  <div style={{ minWidth: 0, lineHeight: 1.45 }}>
                     <strong>{profile?.name || profile?.organisation || 'Your Name'}</strong>
-                    <div className={styles.muted} style={{ fontSize: 12 }}>
+                    <div className={styles.muted} style={{ fontSize: 12, marginTop: 2, overflowWrap: 'anywhere' }}>
                       to {nameColumn ? previewRow[nameColumn.key] : 'recipient'}
                       {emailColumn ? ` <${previewRow[emailColumn.key] || ''}>` : ''}
                     </div>
@@ -2040,6 +2076,9 @@ function CampaignBuilder() {
               {profile?.header_mode === 'html' || profile?.footer_mode === 'html'
                 ? 'Preview — note: a pasted ready header/footer is simplified to clean text lines in the PDF/print, so colours and layout of that part may differ.'
                 : 'Preview — this is how the PDF and print will look.'}
+              {profile?.outward_next
+                ? ' The outward number shown is provisional — the final number is allotted when the letter is sent/printed, so it can differ if other letters go first.'
+                : ''}
             </p>
             <div className={`${styles.letterPreview} ${letterLang !== 'en' ? styles.letterDeva : ''}`}>
               {profile?.header_mode === 'image' && profile.header_image_url ? (
@@ -2112,12 +2151,12 @@ function CampaignBuilder() {
               <div
                 style={{
                   display: 'flex', justifyContent: 'space-between', gap: 12,
-                  fontSize: 13, marginBottom: 16, color: '#44403c',
+                  fontSize: 13, marginBottom: 18, color: '#44403c', lineHeight: 1.55,
                 }}
               >
-                <span>
+                <span title="Provisional — final outward number is allotted when sent/printed">
                   {profile?.outward_next
-                    ? `${L.outward}: ${profile.outward_prefix || ''}${profile.outward_next + Math.min(previewIdx, Math.max(recipients.length - 1, 0))}`
+                    ? `${L.outward}: ${profile.outward_prefix || ''}${profile.outward_next + Math.min(previewIdx, Math.max(recipients.length - 1, 0))} (provisional)`
                     : ''}
                 </span>
                 <span>
@@ -2128,8 +2167,8 @@ function CampaignBuilder() {
                 </span>
               </div>
               {(previewRow.name || previewRow.address) && (
-                <div style={{ marginBottom: 14 }}>
-                  <div>{L.to}</div>
+                <div style={{ marginBottom: 18, lineHeight: 1.55 }}>
+                  <div style={{ marginBottom: 2 }}>{L.to}</div>
                   {previewRow.name && <div style={{ fontWeight: 700 }}>{previewRow.name}</div>}
                   {previewRow.address && <div>{previewRow.address}</div>}
                   {previewRow.city && !String(previewRow.address || '').includes(previewRow.city) && (
@@ -2144,7 +2183,7 @@ function CampaignBuilder() {
                     textDecoration: 'underline', textDecorationColor: '#fdba74',
                   }}
                 >
-                  {L.subject}: {mergeFields(subject, previewRow)}
+                  {`${L.subject}: ${mergeFields(subject, previewRow)}`}
                 </div>
               )}
               {mergeFields(body || '(letter body is empty)', previewRow)
@@ -2230,8 +2269,12 @@ function CampaignBuilder() {
           <button className={styles.btn} disabled={!!busy} onClick={() => output('download')}>
             {busy === 'download' ? 'Preparing…' : <><IconDownload size={16} /> Download PDF ({recipients.length})</>}
           </button>
-          <button className={styles.btn} disabled={!!busy} onClick={openEmailPopup}>
-            {busy === 'email' ? 'Emailing…' : <><IconSend size={16} /> Email all ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</>}
+          <button className={styles.btn} disabled={!!busy} aria-busy={busy === 'email-open' || busy === 'email'} onClick={openEmailPopup}>
+            {busy === 'email-open'
+              ? <><span className={styles.spinner} aria-hidden="true" /> Preparing email…</>
+              : busy === 'email'
+                ? <><span className={styles.spinner} aria-hidden="true" /> Emailing…</>
+                : <><IconSend size={16} /> Email all ({emailable.length}){emailWhatsappLocked ? ' · Pro' : ''}</>}
           </button>
           <button
             className={styles.btnGhost}
@@ -2432,6 +2475,12 @@ function CampaignBuilder() {
                     Closing: {profile?.closing_style === 'notice' ? 'Notice (For organisation + Authorised Signatory)' : profile?.closing_style === 'custom' ? 'Custom closing from your profile' : 'Letter (Yours faithfully)'}
                     {attachPdf ? ' · PDF attached to each email' : ' · no PDF attachment'}
                   </div>
+                  {profile?.outward_next ? (
+                    <div className={styles.muted}>
+                      Outward numbers in the preview are provisional — final numbers are
+                      allotted as each letter is sent, so they can differ if other letters go first.
+                    </div>
+                  ) : null}
                 </div>
                 {!emailJob.from && (
                   <p className={styles.muted}>
@@ -2446,8 +2495,9 @@ function CampaignBuilder() {
                     disabled={!emailJob.from || !!busy}
                     onClick={() => runEmailChunks(emailJob)}
                   >
-                    <IconSend size={16} /> Send {emailJob.letters.length} email
-                    {emailJob.letters.length === 1 ? '' : 's'}
+                    {busy === 'email'
+                      ? <><span className={styles.spinner} aria-hidden="true" /> Sending…</>
+                      : <><IconSend size={16} /> Send {emailJob.letters.length} email{emailJob.letters.length === 1 ? '' : 's'}</>}
                   </button>
                   <button className={styles.btnGhost} onClick={() => setEmailJob(null)}>
                     Cancel
@@ -2480,6 +2530,9 @@ function CampaignBuilder() {
                     {emailJob.phase === 'sending' && emailJob.remaining > 0
                       ? ` · ${emailJob.remaining} to go`
                       : ''}
+                    {' '}· {emailJob.letters.length
+                      ? Math.round(((emailJob.sent + emailJob.failed) / emailJob.letters.length) * 100)
+                      : 100}%
                   </p>
                 </div>
                 {emailJob.phase === 'sending' && (
@@ -2532,7 +2585,7 @@ function CampaignBuilder() {
                       >
                         {emailJob.failures.slice(0, 8).map((f, i) => (
                           <div key={i} style={{ overflowWrap: 'anywhere' }}>
-                            {f.email ? `${f.email}: ` : ''}{f.error}
+                            {f.email ? `${f.email}: ` : ''}{humanSendError(f.error)}
                           </div>
                         ))}
                         {emailJob.failures.length > 8 && (

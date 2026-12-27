@@ -210,9 +210,9 @@ export default function CredentialsPage() {
         <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <h1 className={styles.h1}>Manage Credentials</h1>
         <p className={styles.sub}>
-          Connect your own email (SMTP) so campaigns can be emailed directly. Settings
-          auto-detect from your email address. Your password is encrypted on the server
-          and never shown again — not even to you.
+          Campaign letters are emailed through <strong>your own email (SMTP)</strong> — connect it
+          here so letters go from your address. Settings auto-detect from your email address.
+          Your password is encrypted on the server and never shown again — not even to you.
         </p>
         </div>
         <SectionScene scene="credentials" />
@@ -225,12 +225,30 @@ export default function CredentialsPage() {
         </div>
       )}
 
+      <div className={styles.card} style={{ marginBottom: 18, lineHeight: 1.65, fontSize: 14.5 }}>
+        <strong>Two different senders — please read:</strong>
+        <ul style={{ margin: '8px 0 0', paddingLeft: 20 }}>
+          <li>
+            <strong>Swalekhani platform sender</strong> (e.g. “Team Swalekhani Developers”) sends
+            only Swalekhani&apos;s own emails — account notices, support replies and the newsletter.
+            It does <strong>not</strong> send your campaign letters, so a campaign email from the
+            platform sender does not mean your own sending is set up.
+          </li>
+          <li>
+            <strong>Your own SMTP</strong> (this page) sends your campaign letters from your own
+            address. Campaign email needs a paid plan (Pro or above — email is locked on Free)
+            <em> and</em> one saved credential here. Print/PDF letters work without it.
+          </li>
+        </ul>
+      </div>
+
       {creds.length === 0 ? (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginBottom: 18 }}>
           <BrandLogo size={84} />
           <p style={{ margin: '10px 0 0' }}>
-            No email credential yet — add your Gmail, Zoho or domain email below,
-            send a test, and campaign emailing unlocks.
+            No email credential yet — campaign letters cannot be emailed until you add your
+            Gmail, Zoho or domain email below and send a test. (Print/PDF letters still work,
+            and Swalekhani&apos;s own platform emails are unaffected.)
           </p>
         </div>
       ) : (

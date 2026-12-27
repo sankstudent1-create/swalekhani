@@ -10,7 +10,10 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getDashboardClient } from '@/lib/dashboard/client';
+import {
+  effectiveLimits, formatLimit, getDashboardClient, letterBalance,
+  resolveWorkspace, type CdProfile, type LetterBalance,
+} from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import {
   IconCheck, IconPlus, IconTrash, IconMail, IconDatabase, IconCrown,
@@ -19,24 +22,23 @@ import {
 import { toast, humanError } from '../ui';
 
 const BASE_DEPARTMENTS = ['Loan', 'KYC', 'Customer Management', 'Recovery', 'General'];
-/** Included letters / month + team seats per plan (phase-4 spec). */
-// letters -1 = unlimited; seats = invited team seats (users incl.
-// owner minus 1); profiles = branches (1 sender profile = 1 branch).
-const PLAN_FACTS: Record<string, { label: string; letters: number; seats: number; profiles: string }> = {
-  free: { label: 'Free Trial', letters: 25, seats: 0, profiles: '1' },
-  pro: { label: 'Pro', letters: 5000, seats: 2, profiles: '1' },
-  business: { label: 'Business', letters: -1, seats: 14, profiles: '5' },
-  multi_branch: { label: 'Multi-Branch', letters: -1, seats: 29, profiles: '10' },
-  custom: { label: 'Custom', letters: -1, seats: 25, profiles: 'As agreed' },
-};
-
+/* Plan facts come from effectiveLimits() + letterBalance()
+   (src/lib/dashboard/client.ts) — the same source as the Plan
+   page, including custom_letters_per_month overrides and add-ons.
+   A hard-coded copy here is how Setup said "Unlimited" while the
+   Plan page said 5,000/month for the same account. */
 interface SetupState {
   plan: string;
-  credits: number | null; // null = column not there yet
-  lettersUsedMonth: number | null;
+  planLabel: string;
+  profileLimit: string;
+  teamSeats: number;
+  balance: LetterBalance | null;
   profileCount: number;
-  lockedCount: number | null; // null = locked_at column not there yet
-  profilesInUse: number;
+  /** Locked = already used for a campaign — the exact definition
+   *  the Profiles page enforces ("Locked — in use"). The old
+   *  locked_at column is never written anywhere, so counting it
+   *  always showed 0. */
+  lockedCount: number;
   teamCount: number | null; // null = team table not there yet
   databaseCount: number;
 }
@@ -96,86 +98,69 @@ export default function SetupPage() {
       const { data: sessionData } = await supabase.auth.getSession();
       const uid = sessionData.session?.user.id;
       if (!uid) throw new Error('Please log in again.');
+      // Workspace owner — same account the Plan/Profiles pages read.
+      const ownerId = (await resolveWorkspace().catch(() => null))?.ownerId ?? uid;
 
       const { data: profile } = await supabase
         .from('cd_profiles')
-        .select('plan')
-        .eq('id', uid)
+        .select('*')
+        .eq('id', ownerId)
         .maybeSingle();
-      const plan = String(profile?.plan || 'free');
+      const prof = (profile as CdProfile | null) ?? null;
+      const limits = effectiveLimits(prof);
+      const plan = limits.plan.id;
 
-      // Letter-credit balance (phase-4 column; tolerant if missing).
-      let credits: number | null = null;
-      const creditsRes = await supabase
-        .from('cd_profiles')
-        .select('letter_credits')
-        .eq('id', uid)
-        .maybeSingle();
-      if (!creditsRes.error && creditsRes.data) {
-        credits = Number(creditsRes.data.letter_credits ?? 0);
-      }
-
-      // Letters used this calendar month from usage events.
-      let lettersUsedMonth: number | null = null;
-      const monthStart = new Date();
-      monthStart.setDate(1);
-      monthStart.setHours(0, 0, 0, 0);
+      // Letter balance: shared letterBalance() — included/month
+      // (with custom override) + top-up − used this month
+      // (print + PDF + email), clamped at 0 with overLimit shown.
       const usageRes = await supabase
         .from('cd_usage_events')
-        .select('kind, count')
-        .eq('user_id', uid)
-        .in('kind', ['letters_printed', 'letters_downloaded'])
-        .gte('created_at', monthStart.toISOString())
-        .limit(1000);
-      if (!usageRes.error) {
-        lettersUsedMonth = (usageRes.data ?? []).reduce(
-          (sum, r) => sum + Number(r.count || 0),
-          0
-        );
-      }
+        .select('kind, count, created_at')
+        .eq('user_id', ownerId)
+        .in('kind', ['letters_printed', 'letters_downloaded', 'emails_sent'])
+        .order('created_at', { ascending: false })
+        .limit(2000);
+      const balance = usageRes.error ? null : letterBalance(prof, usageRes.data ?? []);
 
-      // Sender profiles + lock status.
+      // Sender profiles + lock status (locked = used in a campaign,
+      // exactly as the Profiles page decides it).
       const { data: commProfiles } = await supabase
         .from('cd_communication_profiles')
         .select('id')
-        .eq('user_id', uid);
-      const profileCount = commProfiles?.length ?? 0;
-      let lockedCount: number | null = null;
-      const lockRes = await supabase
-        .from('cd_communication_profiles')
-        .select('id, locked_at')
-        .eq('user_id', uid);
-      if (!lockRes.error) {
-        lockedCount = (lockRes.data ?? []).filter((p) => p.locked_at).length;
-      }
+        .eq('user_id', ownerId);
+      const profileIds = new Set((commProfiles ?? []).map((x) => String(x.id)));
+      const profileCount = profileIds.size;
       const { data: campaigns } = await supabase
         .from('cd_campaigns')
         .select('comm_profile_id')
-        .eq('user_id', uid)
+        .eq('user_id', ownerId)
         .not('comm_profile_id', 'is', null)
         .limit(1000);
-      const profilesInUse = new Set((campaigns ?? []).map((c) => c.comm_profile_id)).size;
+      const lockedCount = new Set(
+        (campaigns ?? []).map((c) => String(c.comm_profile_id)).filter((id) => profileIds.has(id))
+      ).size;
 
       // Team seats + databases.
       let teamCount: number | null = null;
       const teamRes = await supabase
         .from('cd_team_members')
         .select('id', { count: 'exact', head: true })
-        .eq('owner_id', uid);
+        .eq('owner_id', ownerId);
       if (!teamRes.error) teamCount = teamRes.count ?? 0;
 
       const { count: databaseCount } = await supabase
         .from('cd_databases')
         .select('id', { count: 'exact', head: true })
-        .eq('user_id', uid);
+        .eq('user_id', ownerId);
 
       setState({
         plan,
-        credits,
-        lettersUsedMonth,
+        planLabel: limits.plan.name,
+        profileLimit: formatLimit(limits.branches),
+        teamSeats: limits.teamUsers,
+        balance,
         profileCount,
         lockedCount,
-        profilesInUse,
         teamCount,
         databaseCount: databaseCount ?? 0,
       });
@@ -228,14 +213,23 @@ export default function SetupPage() {
     );
   }
 
-  const facts = PLAN_FACTS[state?.plan ?? 'free'] ?? PLAN_FACTS.free;
-  const unlimitedLetters = facts.letters < 0;
-  const includedLeft =
-    state?.lettersUsedMonth == null || unlimitedLetters
-      ? null
-      : Math.max(0, facts.letters - state.lettersUsedMonth);
-  const totalLeft =
-    includedLeft == null ? null : includedLeft + (state?.credits ?? 0);
+  if (loadError && !state) {
+    return (
+      <div>
+        <h1 className={styles.h1}>Setup</h1>
+        <div className={styles.card}>
+          <p style={{ margin: '0 0 10px' }}>{loadError}</p>
+          <p className={styles.muted} style={{ margin: '0 0 14px' }}>
+            Setup details could not be loaded, so no plan or counts are shown until they load.
+          </p>
+          <button type="button" className={styles.btn} onClick={load}>Try again</button>
+        </div>
+      </div>
+    );
+  }
+
+  const balance = state?.balance ?? null;
+  const seats = state?.teamSeats ?? 0;
 
   const checklist: { done: boolean; title: string; detail: string; href: string; cta: string }[] = [
     {
@@ -243,7 +237,7 @@ export default function SetupPage() {
       title: 'Sender profile (letterhead)',
       detail:
         (state?.profileCount ?? 0) > 0
-          ? `${state?.profileCount} profile${state?.profileCount === 1 ? '' : 's'} created · plan allows ${facts.profiles}`
+          ? `${state?.profileCount} profile${state?.profileCount === 1 ? '' : 's'} created · plan allows ${state?.profileLimit}`
           : 'Create your organisation letterhead — one per department.',
       href: '/dashboard/profiles',
       cta: 'Open profiles',
@@ -259,16 +253,16 @@ export default function SetupPage() {
       cta: 'Open databases',
     },
     {
-      done: facts.seats > 0 && (state?.teamCount ?? 0) > 0,
+      done: seats > 0 && (state?.teamCount ?? 0) > 0,
       title: 'Team logins',
       detail:
         state?.teamCount == null
           ? 'Available after the Phase 4 database setup is run once.'
-          : facts.seats === 0
+          : seats === 0
             ? 'Free plan is single-user. Pro includes 3 users (you + 2 team logins).'
-            : `${state.teamCount} / ${facts.seats} seats used.`,
-      href: facts.seats === 0 ? '/dashboard/plan' : '/dashboard/team',
-      cta: facts.seats === 0 ? 'See plans' : 'Manage team',
+            : `${state.teamCount} / ${seats} seats used.`,
+      href: seats === 0 ? '/dashboard/plan' : '/dashboard/team',
+      cta: seats === 0 ? 'See plans' : 'Manage team',
     },
     {
       done: state?.plan !== 'free',
@@ -276,7 +270,7 @@ export default function SetupPage() {
       detail:
         state?.plan === 'free'
           ? 'Free Trial: 25 letters/month, email & WhatsApp locked.'
-          : `${facts.label} plan active.`,
+          : `${state?.planLabel} plan active.`,
       href: '/dashboard/plan',
       cta: 'Open plan',
     },
@@ -305,25 +299,26 @@ export default function SetupPage() {
           </span>
           <div style={{ flex: '1 1 240px', minWidth: 0 }}>
             <h3 style={{ margin: '0 0 4px' }}>Letter balance</h3>
-            {totalLeft == null && !unlimitedLetters ? (
+            {!balance ? (
               <p className={styles.muted} style={{ margin: 0, lineHeight: 1.6 }}>
-                Your {facts.label} plan includes{' '}
-                <strong>{unlimitedLetters ? 'unlimited print / PDF letters' : `${facts.letters.toLocaleString('en-IN')} letters every month`}</strong>.
-                Exact live balance appears after the Phase 4 database setup is run once.
+                Letter balance could not be loaded right now — see the Plan page for the live balance.
               </p>
             ) : (
               <p className={styles.muted} style={{ margin: 0, lineHeight: 1.6 }}>
                 <strong style={{ color: 'inherit', fontSize: 20 }}>
-                  {unlimitedLetters ? 'Unlimited letters' : `${(totalLeft ?? 0).toLocaleString('en-IN')} letters left`}
+                  {balance.unlimited ? 'Unlimited print / PDF letters' : `${balance.balance.toLocaleString('en-IN')} letters left`}
                 </strong>
                 <br />
-                {unlimitedLetters
-                  ? 'Unlimited print / PDF letters included'
-                  : `${includedLeft?.toLocaleString('en-IN')} of ${facts.letters.toLocaleString('en-IN')} included this month`}
-                {state?.credits ? ` + ${state.credits.toLocaleString('en-IN')} top-up credits` : ''}
+                {balance.unlimited
+                  ? `${state?.planLabel} plan — unlimited print / PDF letters included`
+                  : `${balance.included.toLocaleString('en-IN')} included/month on ${state?.planLabel}`}
+                {balance.topUp ? ` + ${balance.topUp.toLocaleString('en-IN')} top-up credits` : ''}
                 {' · '}
-                {(state?.lettersUsedMonth ?? 0).toLocaleString('en-IN')} letters used this month.
-                1 letter = 1 printed, PDF or emailed letter, per person.
+                {balance.used.toLocaleString('en-IN')} letters used this month.
+                {balance.overLimit > 0
+                  ? ` ${balance.overLimit.toLocaleString('en-IN')} over this month's limit — balance shows 0; new letters are blocked until next month, a letter pack, or an upgrade.`
+                  : ''}
+                {' '}1 letter = 1 printed, PDF or emailed letter, per person. Same balance as the Plan page.
               </p>
             )}
           </div>
@@ -419,9 +414,7 @@ export default function SetupPage() {
           </span>
           <h3 style={{ margin: '0 0 6px' }}>Sender profile lock</h3>
           <p className={styles.muted} style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
-            {state?.lockedCount == null
-              ? `${state?.profilesInUse ?? 0} of ${state?.profileCount ?? 0} profiles already used for letters. After the Phase 4 setup, a used profile locks its organisation, address, header/footer and designation — phone, email and signatory name stay editable, locked changes go through a request.`
-              : `${state.lockedCount} of ${state.profileCount} profiles locked (already used for letters). Phone, email and signatory name stay editable; locked changes need a request.`}
+            {`${state?.lockedCount ?? 0} of ${state?.profileCount ?? 0} profiles locked — already used for letters (same “Locked — in use” mark as the Profiles page). A locked profile keeps its organisation, address, header/footer and designation fixed; phone, email and signatory name stay editable, locked changes need a request.`}
           </p>
           <Link href="/dashboard/profiles" className={styles.btnGhost}>Open profiles</Link>
         </div>
@@ -433,12 +426,12 @@ export default function SetupPage() {
           <p className={styles.muted} style={{ margin: '0 0 12px', lineHeight: 1.6 }}>
             {state?.teamCount == null
               ? 'Team logins appear after the Phase 4 database setup is run once.'
-              : facts.seats === 0
-                ? 'Free plan is single-user. Pro gives 5 department logins, Business 25.'
-                : `${state.teamCount} / ${facts.seats} seats used on ${facts.label}.`}
+              : seats === 0
+                ? 'Free plan is single-user. Pro includes 3 users (you + 2 team logins), Business 15, Multi-Branch 30.'
+                : `${state.teamCount} / ${seats} seats used on ${state?.planLabel}.`}
           </p>
-          <Link href={facts.seats === 0 ? '/dashboard/plan' : '/dashboard/team'} className={styles.btnGhost}>
-            {facts.seats === 0 ? 'See plans' : 'Manage team'}
+          <Link href={seats === 0 ? '/dashboard/plan' : '/dashboard/team'} className={styles.btnGhost}>
+            {seats === 0 ? 'See plans' : 'Manage team'}
           </Link>
         </div>
       </div>

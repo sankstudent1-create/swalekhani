@@ -52,6 +52,19 @@ export default function Navigation() {
  const FULLSCREEN_TOOLS = ['/tools/letterpad-generator', '/dashboard', '/super-admin'];
  const isFullscreen = FULLSCREEN_TOOLS.some(p => pathname === p || pathname.startsWith(p + '/'));
  if (isFullscreen) return null;
+ // Exactly one nav pill can be active: resolve the section once
+ // instead of letting each link decide (Templates + International
+ // could both look outlined).
+ const activeNav =
+ pathname.startsWith("/templates") ? "templates"
+ : pathname.startsWith("/international") ? "international"
+ : pathname === "/pricing" ? "pricing"
+ : pathname === "/" && hash === "#bulk-letters" ? "bulk"
+ : null;
+ const navPill = (id: string) =>
+ `px-3.5 py-2.5 min-h-11 inline-flex items-center rounded-full text-sm font-medium transition-all duration-300 border ${activeNav === id ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border-slate-200 dark:border-white/10" : "border-transparent text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`;
+ const navRow = (id: string) =>
+ `p-4 rounded-2xl text-xl font-medium transition-colors border ${activeNav === id ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border-slate-200 dark:border-white/10" : "border-transparent text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`;
 
  return (
  <>
@@ -75,16 +88,16 @@ export default function Navigation() {
 
  {/* Desktop Nav */}
  <nav className="hidden lg:flex items-center space-x-1 p-1.5 rounded-full bg-white dark:bg-white/[0.03] border border-slate-200 dark:border-white/10 shadow-sm">
- <Link href="/templates" aria-current={pathname.startsWith("/templates") ? "page" : undefined} className={`px-3.5 py-2.5 min-h-11 inline-flex items-center rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/templates") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/templates" aria-current={activeNav === "templates" ? "page" : undefined} className={navPill("templates")}>
  {t.chrome.navTemplates}
  </Link>
- <Link href="/#bulk-letters" className={`px-3.5 py-2.5 min-h-11 inline-flex items-center rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/" && hash === "#bulk-letters" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/#bulk-letters" aria-current={activeNav === "bulk" ? "page" : undefined} className={navPill("bulk")}>
  Bulk letters
  </Link>
- <Link href="/pricing" aria-current={pathname === "/pricing" ? "page" : undefined} className={`px-3.5 py-2.5 min-h-11 inline-flex items-center rounded-full text-sm font-medium transition-all duration-300 ${pathname === "/pricing" ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/pricing" aria-current={activeNav === "pricing" ? "page" : undefined} className={navPill("pricing")}>
  Pricing
  </Link>
- <Link href="/international" aria-current={pathname.startsWith("/international") ? "page" : undefined} className={`px-3.5 py-2.5 min-h-11 inline-flex items-center rounded-full text-sm font-medium transition-all duration-300 ${pathname.startsWith("/international") ? "bg-slate-100 dark:bg-white/10 text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-white/5"}`}>
+ <Link href="/international" aria-current={activeNav === "international" ? "page" : undefined} className={navPill("international")}>
  International
  </Link>
  </nav>
@@ -138,19 +151,19 @@ export default function Navigation() {
  {isOpen && (
  <div id="mobile-menu" role="dialog" aria-modal="true" aria-label="Site menu" className="fixed inset-0 z-40 bg-[#faf8f3]/98 dark:bg-[#0a0d13]/98 backdrop-blur-3xl pt-20 lg:pt-24 pb-6 px-6 lg:hidden overflow-y-auto border-t border-slate-200 dark:border-white/10">
  <nav className="flex flex-col space-y-2 mt-4">
- <Link href="/templates" onClick={() => setIsOpen(false)} className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname.startsWith("/templates") ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}>
+ <Link href="/templates" onClick={() => setIsOpen(false)} aria-current={activeNav === "templates" ? "page" : undefined} className={navRow("templates")}>
  {t.chrome.navTemplates}
  </Link>
- <Link href="/#bulk-letters" onClick={() => setIsOpen(false)} className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/" && hash === "#bulk-letters" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}>
+ <Link href="/#bulk-letters" onClick={() => setIsOpen(false)} aria-current={activeNav === "bulk" ? "page" : undefined} className={navRow("bulk")}>
  Bulk letters
  </Link>
- <Link href="/pricing" onClick={() => setIsOpen(false)} className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/pricing" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}>
+ <Link href="/pricing" onClick={() => setIsOpen(false)} aria-current={activeNav === "pricing" ? "page" : undefined} className={navRow("pricing")}>
  Pricing
  </Link>
- <Link href="/international" onClick={() => setIsOpen(false)} className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname.startsWith("/international") ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}>
+ <Link href="/international" onClick={() => setIsOpen(false)} aria-current={activeNav === "international" ? "page" : undefined} className={navRow("international")}>
  International
  </Link>
- <Link href="/tools/letterpad-generator" onClick={() => setIsOpen(false)} className={`p-4 rounded-2xl text-xl font-medium transition-colors ${pathname === "/" && hash === "#bulk-letters" ? "bg-slate-900/[0.04] dark:bg-white/[0.08] text-slate-900 dark:text-white border border-slate-200 dark:border-white/10" : "text-slate-600 dark:text-white/70 hover:text-slate-900 dark:hover:text-white hover:bg-white dark:hover:bg-white/5"}`}>
+ <Link href="/tools/letterpad-generator" onClick={() => setIsOpen(false)} className={navRow("letterpad")}>
  Write a letter free
  </Link>
  <Link href={signedIn ? "/dashboard" : "/dashboard/login"} onClick={() => setIsOpen(false)} className="p-4 rounded-2xl text-xl font-medium text-slate-700 dark:text-white/80 flex items-center gap-2.5">

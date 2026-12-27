@@ -16,6 +16,7 @@ import {
   CD_PLANS,
   dashboardApi,
   effectiveLimits,
+  peopleCapacityText,
   type CdProfile,
   getDashboardClient,
   isMissingColumnError,
@@ -38,8 +39,8 @@ import {
   IconPlus, IconCheck, IconLink, IconRefresh, IconTable, IconPencil, IconX,
 } from '../icons';
 import { BrandLogo } from '../logo';
-import { fmtDate, fmtDateTime, relTime } from '../format';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
+import { fmtDate, fmtDateTime, relTime, peopleLabel } from '../format';
+import { ConfirmDialog, toast, humanError, PageSkeleton, type ConfirmRequest, useMessageToasts } from '../ui';
 
 const SAMPLE_CSV = `name,gender,phone,email,village,loan_amount,due_date,date_of_birth
 John Smith,male,9000000001,john.smith@example.com,Example Village,50000,2025-06-15,1990-12-12
@@ -85,6 +86,8 @@ interface EditorDraft {
 
 export default function DatabasesPage() {
   const [databases, setDatabases] = useState<DbRow2[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [newDept, setNewDept] = useState('General');
   const [deptFilter, setDeptFilter] = useState('All');
   const deptNoteShown = useRef(false);
@@ -104,7 +107,6 @@ export default function DatabasesPage() {
 
   // Manual create
   const [showManual, setShowManual] = useState(false);
-  const [manualName, setManualName] = useState('');
   const [manualCols, setManualCols] = useState<{ label: string; type: DbColumn['type'] }[]>([
     { label: 'Name', type: 'text' },
     { label: 'Phone', type: 'phone' },
@@ -122,6 +124,7 @@ export default function DatabasesPage() {
 
   // Editor
   const [draft, setDraft] = useState<EditorDraft | null>(null);
+  const editorRef = useRef<HTMLDivElement>(null);
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rowSearch, setRowSearch] = useState('');
@@ -143,6 +146,7 @@ export default function DatabasesPage() {
   const totalPeople = totals.people;
 
   async function load(): Promise<{ list: DbRow2[]; planObj: (typeof CD_PLANS)[number] } | null> {
+    try {
     const supabase = getDashboardClient();
     const ws = await resolveWorkspace();
     const { data: auth } = await supabase.auth.getUser();
@@ -153,9 +157,11 @@ export default function DatabasesPage() {
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
     if (err) {
+      setLoadFailed(true);
       setError(humanError(err, 'Could not load. Please try again.'));
       return null;
     }
+    setLoadFailed(false);
     const all = (data as DbRow2[]) ?? [];
     const list = all.filter((d) =>
       deptAllowed(ws, (d as { department?: string }).department)
@@ -183,6 +189,13 @@ export default function DatabasesPage() {
       };
     }
     return { list, planObj };
+    } catch (err) {
+      setLoadFailed(true);
+      setError(humanError(err, 'Could not load your databases. Please try again.'));
+      return null;
+    } finally {
+      setLoading(false);
+    }
   }
   useEffect(() => {
     (async () => {
@@ -298,6 +311,11 @@ export default function DatabasesPage() {
     setRowSearch('');
     setPage(0);
     setConfirmColDelete('');
+    // Editor renders below the cards — bring it into view so the
+    // tap visibly does something (mobile especially).
+    requestAnimationFrame(() => {
+      editorRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
     setConfirmRowDelete(-1);
   }
 
@@ -339,7 +357,7 @@ export default function DatabasesPage() {
     });
     await logUsage('database_imported');
     setNotice(
-      `Imported ${rows.length} people with ${columns.length} columns (${columns
+      `Imported ${peopleLabel(rows.length)} with ${columns.length} columns (${columns
         .map((c) => c.label)
         .join(', ')}).${syncNote}`
     );
@@ -444,7 +462,7 @@ export default function DatabasesPage() {
       });
       audit('database.duplicate', inserted.id, { from: db.id, department: deptOf(db) });
       await load();
-      toast(`Duplicated as “${inserted.name}” — ${rows.length.toLocaleString('en-IN')} people copied.`);
+      toast(`Duplicated as “${inserted.name}” — ${peopleLabel(rows.length)} copied.`);
     } catch (err) {
       const msg = humanError(err, 'Could not duplicate this database.');
       toast(msg, true);
@@ -514,7 +532,7 @@ export default function DatabasesPage() {
     setNotice('');
     try {
       const cols = manualCols.filter((c) => c.label.trim());
-      if (!manualName.trim()) throw new Error('Give the database a name.');
+      if (!name.trim()) throw new Error('Give the database a name in the Database name field above.');
       if (!cols.length) throw new Error('Add at least one column.');
       const limitError = await freshDatabaseLimit(0);
       if (limitError) throw new Error(limitError);
@@ -529,7 +547,7 @@ export default function DatabasesPage() {
       if (!auth.user) throw new Error('Please log in again.');
       const inserted = await insertDatabase({
         user_id: (await resolveWorkspace())?.ownerId ?? auth.user.id,
-        name: manualName.trim(),
+        name: name.trim(),
         source: 'manual',
         columns,
         rows: [],
@@ -539,8 +557,8 @@ export default function DatabasesPage() {
       audit('database.create', inserted.id, {
         name: inserted.name, source: 'manual', department: newDept.trim() || 'General',
       });
-      setNotice(`Database “${manualName.trim()}” created. Add people in the editor below, then Save.`);
-      setManualName('');
+      setNotice(`Database “${name.trim()}” created. Add people in the editor below, then Save.`);
+      setName('');
       setShowManual(false);
       await load();
       openEditor(inserted);
@@ -646,8 +664,8 @@ export default function DatabasesPage() {
     setNotice('');
     try {
       const { columns, rows } = await performResync(db, plan, totalPeople);
-      setNotice(`Re-synced “${db.name}”: now ${rows.length} people, ${columns.length} columns.`);
-      toast(`Re-synced “${db.name}” — ${rows.length} people`);
+      setNotice(`Re-synced “${db.name}”: now ${peopleLabel(rows.length)}, ${columns.length} column${columns.length === 1 ? '' : 's'}.`);
+      toast(`Re-synced “${db.name}” — ${peopleLabel(rows.length)}`);
       if (draft?.id === db.id) setDirty(false);
       await load();
       const fresh = { ...db, columns, rows, row_count: rows.length };
@@ -683,7 +701,7 @@ export default function DatabasesPage() {
       try {
         const { rows } = await performResync(db, planObj, total);
         total += rows.length - (db.row_count || 0);
-        done.push(`“${db.name}” (${rows.length} people)`);
+        done.push(`“${db.name}” (${peopleLabel(rows.length)})`);
       } catch {
         failed.push(`“${db.name}”`);
       } finally {
@@ -801,7 +819,13 @@ export default function DatabasesPage() {
       });
       setDraft({ ...draft, name: draft.name.trim(), columns });
       setDirty(false);
-      setNotice(`Saved “${draft.name.trim()}” — ${draft.rows.length} people, ${columns.length} columns.`);
+      // Refresh the card + totals immediately — never leave a stale
+      // "0 people" on the card while the refetch runs.
+      setDatabases((cur) => cur.map((d) => (d.id === draft.id
+        ? { ...d, name: draft.name.trim(), columns, rows: draft.rows, row_count: draft.rows.length, department: draft.department.trim() || 'General', updated_at: new Date().toISOString() }
+        : d)));
+      setTotals((cur) => ({ ...cur, people: Math.max(0, others + draft.rows.length) }));
+      setNotice(`Saved “${draft.name.trim()}” — ${peopleLabel(draft.rows.length)}, ${columns.length} column${columns.length === 1 ? '' : 's'}.`);
       await load();
     } catch (err) {
       setError(humanError(err, 'Could not save changes.'));
@@ -839,6 +863,9 @@ export default function DatabasesPage() {
         </div>
       )}
 
+      {loading ? (
+        <div style={{ marginBottom: 16 }}><PageSkeleton label="Loading your databases…" cards={3} /></div>
+      ) : (
       <div
         className={styles.card}
         style={{ marginBottom: 16, display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}
@@ -847,7 +874,10 @@ export default function DatabasesPage() {
           <strong>{plan.name} plan</strong>
           <div className={styles.muted} style={{ fontSize: 12.5 }}>
             {totals.databases} of {plan.databases} databases ·{' '}
-            {totalPeople.toLocaleString('en-IN')} of {plan.people.toLocaleString('en-IN')} people
+            {totalPeople.toLocaleString('en-IN')} of {plan.people.toLocaleString('en-IN')} people in total
+            <br />
+            Capacity: {peopleCapacityText(plan.databases, plan.peoplePerDb, plan.people)} —
+            each single database holds up to {plan.peoplePerDb.toLocaleString('en-IN')} people.
           </div>
           <div className={styles.usageTrack} style={{ marginTop: 8 }}>
             <div
@@ -860,6 +890,7 @@ export default function DatabasesPage() {
           View plans
         </Link>
       </div>
+      )}
 
       <div className={styles.card} style={{ marginBottom: 22 }}>
         <h2 style={{ marginTop: 0, fontSize: 18 }}>Add a database</h2>
@@ -873,7 +904,7 @@ export default function DatabasesPage() {
         </div>
         <div className={styles.row}>
           <div className={styles.field}>
-            <label className={styles.label}>Database name (optional)</label>
+            <label className={styles.label}>Database name{showManual ? ' *' : ' (optional)'}</label>
             <input
               className={styles.input}
               value={name}
@@ -952,15 +983,11 @@ export default function DatabasesPage() {
 
         {showManual && (
           <div style={{ marginTop: 16 }}>
-            <div className={styles.field}>
-              <label className={styles.label}>Database name *</label>
-              <input
-                className={styles.input}
-                value={manualName}
-                onChange={(e) => setManualName(e.target.value)}
-                placeholder="e.g. Village members"
-              />
-            </div>
+            <p className={styles.muted} style={{ margin: '0 0 12px' }}>
+              {name.trim()
+                ? <>This database will be named <strong>“{name.trim()}”</strong> (from the Database name field above).</>
+                : 'Type the database name in the Database name field above, then choose its columns here.'}
+            </p>
             <label className={styles.label}>Columns</label>
             <div style={{ display: 'grid', gap: 9, marginBottom: 12 }}>
               {manualCols.map((c, i) => (
@@ -1060,7 +1087,7 @@ export default function DatabasesPage() {
               className={styles.input}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by database name…"
+              placeholder="Search databases…" aria-label="Search by database name"
             />
           </div>
           <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'end' }}>
@@ -1091,7 +1118,7 @@ export default function DatabasesPage() {
             <h3 style={{ margin: '0 0 8px', overflowWrap: 'anywhere' }}>{db.name}</h3>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 10 }}>
               <span className={`${styles.pill} ${styles.pillInfo}`}>
-                {db.row_count.toLocaleString('en-IN')} people
+                {peopleLabel(db.row_count)}
               </span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.columns.length} columns</span>
               <span className={`${styles.pill} ${styles.pillNeutral}`}>{db.source.toUpperCase()}</span>
@@ -1209,7 +1236,7 @@ export default function DatabasesPage() {
             </div>
           </div>
         ))}
-        {databases.length === 0 && (
+        {!loading && !loadFailed && databases.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
             <BrandLogo size={84} />
             <p style={{ margin: '12px 0 16px' }}>
@@ -1244,7 +1271,7 @@ export default function DatabasesPage() {
       </div>
 
       {draft && (
-        <div className={styles.card} style={{ marginBottom: 22 }}>
+        <div ref={editorRef} className={styles.card} style={{ marginBottom: 22, scrollMarginTop: 76 }}>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'end', marginBottom: 14 }}>
             <div className={styles.field} style={{ flex: '1 1 240px', marginBottom: 0 }}>
               <label className={styles.label}>
@@ -1265,7 +1292,7 @@ export default function DatabasesPage() {
               {dirty ? 'Unsaved changes' : 'All changes saved'}
             </span>
             <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ marginBottom: 12 }}>
-              {draft.rows.length.toLocaleString('en-IN')} people · {draft.columns.length} columns
+              {peopleLabel(draft.rows.length)} · {draft.columns.length} column{draft.columns.length === 1 ? '' : 's'}
             </span>
           </div>
 
@@ -1278,7 +1305,7 @@ export default function DatabasesPage() {
                 className={styles.input}
                 value={rowSearch}
                 onChange={(e) => { setRowSearch(e.target.value); setPage(0); }}
-                placeholder="Search any column…"
+                placeholder="Search rows…" aria-label="Search any column"
               />
             </div>
             <div className={styles.field} style={{ flex: '1 1 170px', marginBottom: 0 }}>
@@ -1345,6 +1372,9 @@ export default function DatabasesPage() {
             Nothing is stored until you press Save changes.
           </p>
 
+          {draft.columns.length > 2 && (
+            <p className={styles.sheetScrollHint}>Swipe sideways to see all columns →</p>
+          )}
           <div className={styles.sheetWrap}>
             <table className={styles.sheetTable}>
               <thead>
@@ -1519,7 +1549,7 @@ export default function DatabasesPage() {
                   Previous
                 </button>
                 <span className={styles.muted} style={{ fontSize: 13 }}>
-                  Page {safePage + 1} of {pageCount} · {filteredRows.length.toLocaleString('en-IN')} people
+                  Page {safePage + 1} of {pageCount} · {peopleLabel(filteredRows.length)}
                 </span>
                 <button
                   className={`${styles.btnGhost} ${styles.btnSmall}`}

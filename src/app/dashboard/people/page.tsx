@@ -19,8 +19,8 @@ import {
   IconSmartphone, IconMail, IconChat,
 } from '../icons';
 import { BrandLogo } from '../logo';
-import { fmtDate, statusPill } from '../format';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest, useMessageToasts } from '../ui';
+import { fmtDate, statusPill, peopleLabel } from '../format';
+import { ConfirmDialog, toast, humanError, PageSkeleton, type ConfirmRequest, useMessageToasts } from '../ui';
 
 interface PersonRef {
   db: PeopleDatabase;
@@ -64,6 +64,7 @@ function personKey(db: PeopleDatabase, row: DbRow): string {
 
 export default function PeoplePage() {
   const [databases, setDatabases] = useState<PeopleDatabase[]>([]);
+  const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<PersonRef | null>(null);
   const [notes, setNotes] = useState<{ id: number; note: string; created_at: string }[]>([]);
@@ -79,6 +80,7 @@ export default function PeoplePage() {
     const q = new URLSearchParams(window.location.search).get('q');
     if (q) setQuery(q);
     (async () => {
+     try {
       const ws = await resolveWorkspace();
       const { data, error: err } = await getDashboardClient()
         .from('cd_databases')
@@ -90,6 +92,11 @@ export default function PeoplePage() {
         return;
       }
       setDatabases(((data as PeopleDatabase[]) ?? []).filter((x) => deptAllowed(ws, x.department)));
+     } catch (err) {
+      setError(humanError(err, 'Could not load your people. Please try again.'));
+     } finally {
+      setLoading(false);
+     }
     })();
   }, []);
 
@@ -212,7 +219,7 @@ export default function PeoplePage() {
         <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <h1 className={styles.h1}>Relationship Manager</h1>
         <p className={styles.sub}>
-          Every person from all your databases in one place — {totalPeople.toLocaleString('en-IN')} people.
+          Every person from all your databases in one place{loading ? '' : <> — {peopleLabel(totalPeople)}</>}.
           Search, open a record, keep notes, see letter history.
         </p>
         </div>
@@ -239,7 +246,9 @@ export default function PeoplePage() {
         )}
       </div>
 
-      {databases.length === 0 ? (
+      {loading ? (
+        <PageSkeleton label="Loading your people…" cards={3} />
+      ) : databases.length === 0 && !error ? (
         <div className={`${styles.card} ${styles.emptyState}`}>
           <BrandLogo size={84} />
           <p style={{ margin: '12px 0 16px' }}>

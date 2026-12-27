@@ -139,7 +139,11 @@ export function InternationalPlan({
       >
         {busy === `addon-${addonType}`
           ? 'Opening checkout…'
-          : `Add ${value || ''} ${addonType}${value === 1 ? '' : 's'} — ${formatUsd(unitUsd * value * (interval === 'annual' ? 10 : 1))}/${interval === 'annual' ? 'year' : 'month'}`}
+          : !ready
+            ? 'Pilot checkout opening soon'
+            : value < 1
+              ? `Select ${addonType}s first`
+              : `Add ${value} ${addonType}${value === 1 ? '' : 's'} — ${formatUsd(unitUsd * value * (interval === 'annual' ? 10 : 1))}/${interval === 'annual' ? 'year' : 'month'}`}
       </button>
     </div>
   );

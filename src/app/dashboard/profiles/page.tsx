@@ -14,7 +14,7 @@ import styles from '../dashboard.module.css';
 import { IconTrash, IconMail, IconUpload, IconEye, IconCheck, IconSearch } from '../icons';
 import { BrandLogo } from '../logo';
 import { fmtDate } from '../format';
-import { toast, humanError, useMessageToasts } from '../ui';
+import { toast, humanError, useMessageToasts, PageSkeleton } from '../ui';
 
 const EMPTY = {
   name: '', designation: '', organisation: '', email: '', phone: '',
@@ -126,6 +126,8 @@ function signatureToBlackWhite(dataUrl: string, strength: number): Promise<strin
 
 export default function ProfilesPage() {
   const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [planName, setPlanName] = useState('Free Trial');
   const [branchLimit, setBranchLimit] = useState(1);
   const [profileTotal, setProfileTotal] = useState(0);
@@ -155,6 +157,7 @@ export default function ProfilesPage() {
   const footerHtmlRef = useRef<HTMLInputElement>(null);
 
   async function load() {
+    try {
     const supabase = getDashboardClient();
     const ws = await resolveWorkspace();
     const ownerId = ws?.ownerId ?? '';
@@ -163,7 +166,7 @@ export default function ProfilesPage() {
       .select('*')
       .eq('user_id', ownerId)
       .order('created_at', { ascending: false });
-    if (err) setError(humanError(err, 'Could not load. Please try again.'));
+    if (err) { setLoadFailed(true); setError(humanError(err, 'Could not load. Please try again.')); }
     else {
       setProfiles(((data as ProfileRow[]) ?? []).filter((x) => deptAllowed(ws, (x as { department?: string }).department)));
       // Limit counts every branch profile of the workspace, even
@@ -187,6 +190,12 @@ export default function ProfilesPage() {
         .select('comm_profile_id').not('comm_profile_id', 'is', null).limit(1000);
       if (used) setLockedIds(new Set(used.map((c) => String(c.comm_profile_id))));
     } catch { /* limits/lock simply stay at defaults */ }
+    } catch (err) {
+      setLoadFailed(true);
+      setError(humanError(err, 'Could not load your profiles. Please try again.'));
+    } finally {
+      setLoading(false);
+    }
   }
 
   /** Best-effort audit trail — never blocks or breaks the action. */
@@ -459,6 +468,13 @@ export default function ProfilesPage() {
   }
 
   async function remove(id: string) {
+    // Locked = letters already sent with this profile. Deleting it
+    // would orphan that letterhead history, so it is blocked here
+    // as well as disabled in the card below.
+    if (lockedIds.has(id)) {
+      toast('This profile is locked — in use. It cannot be deleted because letters were already sent with it.', true);
+      return;
+    }
     if (confirmDelete !== id) { setConfirmDelete(id); return; }
     setConfirmDelete('');
     const victim = profiles.find((p) => p.id === id);
@@ -534,7 +550,7 @@ export default function ProfilesPage() {
       {error && <div className={styles.error}>{error}</div>}
       {notice && <div className={styles.notice}><IconCheck size={16} /><span>{notice}</span></div>}
 
-      {profiles.length > 0 && (
+      {!loading && profiles.length > 0 && (
         <div className={styles.searchRow} style={{ marginBottom: 16 }}>
           <div className={styles.field} style={{ flex: '1 1 220px', minWidth: 0, maxWidth: 420, marginBottom: 0 }}>
             <label className={styles.label}>
@@ -544,7 +560,7 @@ export default function ProfilesPage() {
               className={styles.input}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by organisation, name or email…"
+              placeholder="Search profiles…" aria-label="Search by organisation, name or email"
             />
           </div>
           <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'end' }}>
@@ -553,7 +569,7 @@ export default function ProfilesPage() {
         </div>
       )}
 
-      {profiles.length > 0 && (
+      {!loading && profiles.length > 0 && (
         <div className={styles.filterChips} role="group" aria-label="Filter by department">
           {['All', ...departmentsPresent].map((d) => (
             <button key={d} type="button"
@@ -565,9 +581,13 @@ export default function ProfilesPage() {
           <span className={`${styles.pill} ${styles.pillNeutral}`} style={{ alignSelf: 'center' }}>
             {profileTotal} of {formatLimit(profileLimit)} branch profiles ({planName})
           </span>
+          <span className={`${styles.pill} ${styles.pillWarning}`} style={{ alignSelf: 'center' }}>
+            {profiles.filter((p) => lockedIds.has(p.id)).length} of {profiles.length} locked — in use
+          </span>
         </div>
       )}
 
+      {loading && <div style={{ marginBottom: 22 }}><PageSkeleton label="Loading your sender profiles…" cards={3} /></div>}
       <div className={styles.grid} style={{ marginBottom: 22 }}>
         {shown.map((p) => (
           <div key={p.id} className={styles.card} style={{ minWidth: 0 }}>
@@ -652,14 +672,25 @@ export default function ProfilesPage() {
               </button>
               <button
                 className={`${confirmDelete === p.id ? styles.btnDanger : styles.btnGhost} ${styles.btnSmall}`}
+                disabled={lockedIds.has(p.id)}
+                aria-disabled={lockedIds.has(p.id)}
+                title={lockedIds.has(p.id)
+                  ? 'Locked — in use: letters were already sent with this profile, so it cannot be deleted.'
+                  : undefined}
                 onClick={() => remove(p.id)}
               >
-                <IconTrash /> {confirmDelete === p.id ? 'Tap again to delete' : 'Delete'}
+                <IconTrash /> {lockedIds.has(p.id) ? 'Delete locked' : confirmDelete === p.id ? 'Tap again to delete' : 'Delete'}
               </button>
             </div>
+            {lockedIds.has(p.id) && (
+              <p className={styles.muted} style={{ margin: '10px 0 0', fontSize: 12.5 }}>
+                Locked — in use: letters were already sent with this profile, so Delete is
+                disabled to protect that letterhead history. You can still edit contact details.
+              </p>
+            )}
           </div>
         ))}
-        {profiles.length === 0 && (
+        {!loading && !loadFailed && profiles.length === 0 && (
           <div className={`${styles.card} ${styles.emptyState}`}>
             <BrandLogo size={84} />
             <p style={{ margin: '12px 0 0' }}>
@@ -702,7 +733,7 @@ export default function ProfilesPage() {
             </button>
           </div>
         )}
-        {!editingId && atProfileLimit && (
+        {!loading && !editingId && atProfileLimit && (
           <div className={styles.notice} style={{ marginBottom: 16 }}>
             <span>
               Your {planName} plan allows {formatLimit(profileLimit)} branch / sender

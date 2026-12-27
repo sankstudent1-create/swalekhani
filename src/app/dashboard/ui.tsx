@@ -67,6 +67,24 @@ export function useMessageToasts(error: string, notice = '') {
   }, [notice]);
 }
 
+/** Loading placeholder for a dashboard page section. Render this
+ *  instead of empty lists / Free-plan defaults while the first
+ *  fetch is still in flight — never flash "nothing here" first. */
+export function PageSkeleton({ label = 'Loading…', cards = 3 }: { label?: string; cards?: number }) {
+  return (
+    <div aria-busy="true" aria-label={label}>
+      <div className={styles.skeleton} style={{ height: 30, width: 'min(320px, 70%)', marginBottom: 12 }} />
+      <div className={styles.skeleton} style={{ height: 16, width: 'min(460px, 90%)', marginBottom: 26 }} />
+      <div className={styles.grid}>
+        {Array.from({ length: cards }, (_, i) => (
+          <div key={i} className={styles.skeleton} style={{ height: 150 }} />
+        ))}
+      </div>
+      <p className={styles.muted} style={{ marginTop: 14 }}>{label}</p>
+    </div>
+  );
+}
+
 export type ConfirmRequest = {
   title: string;
   body: string;
@@ -144,6 +162,11 @@ export function humanError(err: unknown, fallback = 'Something went wrong. Pleas
     : '';
   const m = raw.toLowerCase();
   if (!raw) return fallback;
+  // Never surface stack traces, module names or raw IDs.
+  if (m.includes('pdfkit') || m.includes('cannot find module') || m.includes('module not found'))
+    return 'Something could not be prepared on the server. Please try again; if it repeats, contact Data Support.';
+  if (/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i.test(raw) || raw.includes('\n    at '))
+    return fallback;
   if (m.includes('failed to fetch') || m.includes('network') || m.includes('load failed') || m.includes('timeout') || m.includes('timed out'))
     return 'No internet connection, or the server took too long. Check your network and try again.';
   if (m.includes('rate limit') || m.includes('too many'))
@@ -170,5 +193,6 @@ export function humanError(err: unknown, fallback = 'Something went wrong. Pleas
     return 'That file is too large. Use a smaller file and try again.';
   if (m.includes('violates') || m.includes('constraint') || m.includes('column') || m.includes('relation') || m.includes('syntax') || m.includes('invalid input'))
     return fallback;
-  return raw.length <= 160 ? raw : fallback;
+  const firstLine = raw.split('\n')[0];
+  return firstLine.length <= 160 ? firstLine : fallback;
 }

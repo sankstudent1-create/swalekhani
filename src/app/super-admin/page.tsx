@@ -26,7 +26,7 @@ const LocationMap = dynamic(() => import('./location-map'), {
     </div>
   ),
 });
-import { CD_PLANS, dashboardApi, getDashboardClient } from '@/lib/dashboard/client';
+import { CD_PLANS, dashboardApi, effectiveLimits, emailDeliveryStats, getDashboardClient, isUnlimited, peopleCapacityText } from '@/lib/dashboard/client';
 import { csvCell } from '@/lib/security/csv';
 import { parsePlanRequest } from '@/lib/dashboard/plan-request';
 import type { ReportSection } from './report-pdf';
@@ -137,6 +137,13 @@ const SITE_GROUPS: SiteGroup[] = [
     title: 'Main',
     pages: [
       { name: 'Homepage', path: '/' },
+      { name: 'Pricing', path: '/pricing' },
+      { name: 'International', path: '/international' },
+      { name: 'International — UAE', path: '/international/uae' },
+      { name: 'International — Kenya', path: '/international/kenya' },
+      { name: 'International — Philippines', path: '/international/philippines' },
+      { name: 'Public notices', path: '/notices' },
+      { name: 'Security', path: '/security' },
       { name: 'About', path: '/about' },
       { name: 'Contact', path: '/contact' },
       { name: 'Settings', path: '/settings' },
@@ -322,20 +329,9 @@ function Avatar({ photo, label, size = 36, round = 11 }: {
 }
 
 function CountUp({ value }: { value: number }) {
-  const [shown, setShown] = useState(0);
-  const raf = useRef(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setShown(value); return; }
-    const start = performance.now();
-    const tick = (t: number) => {
-      const p = Math.min(1, (t - start) / 750);
-      setShown(Math.round(value * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf.current = requestAnimationFrame(tick);
-    };
-    raf.current = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf.current);
-  }, [value]);
-  return <>{shown.toLocaleString('en-IN')}</>;
+  // Final KPI number immediately — no count-up animation, so the
+  // panel never shows a wrong (climbing) number.
+  return <>{value.toLocaleString('en-IN')}</>;
 }
 
 /* Shared stat card: tinted icon tile, label, value, sub, hover lift. */
@@ -392,6 +388,92 @@ function fmtDateTime(v: unknown) {
     day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit',
   });
 }
+/** "1 person" / "2 people" — never "1 people". */
+function peopleLabel(n: number): string {
+  const v = Number(n) || 0;
+  return `${v.toLocaleString('en-IN')} ${v === 1 ? 'person' : 'people'}`;
+}
+
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** Humanise a stored admin event ("superadmin:notice-unpublish
+ *  id=<uuid>") for display: plain action + meaningful details,
+ *  never raw IDs. */
+function humanAdminEvent(event: unknown): string {
+  const raw = String(event ?? '').replace(/^superadmin:/, '').trim();
+  if (!raw) return 'Admin action';
+  const [verb, ...rest] = raw.split(/\s+/);
+  const ACTIONS: Record<string, string> = {
+    'notice-unpublish': 'Unpublished a public notice',
+    'notice-publish': 'Published a public notice',
+    'set-plan': 'Changed a user plan',
+    'set-custom-plan': 'Set a custom plan',
+    'grant-letters': 'Granted letter credits',
+    'review-change-request': 'Reviewed a change request',
+    'ticket-status': 'Changed a ticket status',
+    'bulk-ticket-status': 'Changed ticket statuses in bulk',
+    'ticket-reply': 'Replied to a ticket',
+    'update-profile': 'Updated a user profile',
+    'delete-user': 'Deleted a user',
+    'reset-password': 'Reset a user password',
+    'update-row': 'Edited a record',
+    'delete-row': 'Deleted a record',
+    'newsletter-delete': 'Removed a newsletter subscriber',
+    'push-delete': 'Removed a push device',
+    'ai-email': 'Drafted an email with AI',
+    'marketing-send': 'Sent a marketing email',
+    'suspend-user': 'Suspended a user',
+    'reactivate-user': 'Reactivated a user',
+  };
+  const title = ACTIONS[verb]
+    ?? verb.replace(/[-_]/g, ' ').replace(/^./, (c) => c.toUpperCase());
+  const details: string[] = [];
+  for (const part of rest) {
+    const eq = part.indexOf('=');
+    if (eq < 0) continue;
+    const key = part.slice(0, eq);
+    const val = part.slice(eq + 1);
+    if (!val || UUID_RE.test(val)) continue;
+    if (['id', 'user', 'key', 'model', 'promptChars'].includes(key)) continue;
+    if (key === 'email') details.push(val);
+    else if (key === 'plan') details.push(`plan: ${val.replace(/_/g, ' ')}`);
+    else if (key === 'status') details.push(`status: ${val}`);
+    else if (key === 'decision') details.push(`decision: ${val}`);
+    else if (key === 'letters') details.push(`${val} letters`);
+    else if (key === 'count') details.push(`${val} items`);
+    else if (key === 'label') details.push(`“${val}”`);
+    else if (key === 'table') details.push(val.replace(/^cd_/, '').replace(/_/g, ' '));
+    else if (key === 'fields') details.push(`fields: ${val.replace(/,/g, ', ')}`);
+    else if (key === 'billing') details.push(`billing: ${val}`);
+  }
+  return details.length ? `${title} — ${details.join(' · ')}` : title;
+}
+
+/** Humanise an audit-log row: plain action + target kind/name,
+ *  never the target UUID. */
+function humanAuditAction(a: Row): string {
+  const action = String(a.action || 'change')
+    .replace(/[._]/g, ' ')
+    .replace(/^./, (c) => c.toUpperCase());
+  const detail = (a.detail && typeof a.detail === 'object')
+    ? (a.detail as Record<string, unknown>) : {};
+  const name = typeof detail.name === 'string' && detail.name ? `“${detail.name}”` : '';
+  const kind = String(a.target_type || '').replace(/_/g, ' ');
+  return [action, name || kind].filter(Boolean).join(' · ');
+}
+
+/** Humanise a stored send error: no stack/module/UUID text. */
+function humanSendError(raw: unknown): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  const m = text.toLowerCase();
+  if (m.includes('pdfkit') || m.includes('cannot find module') || m.includes('module not found'))
+    return 'letter PDF could not be prepared on the server';
+  if (UUID_RE.test(text) || text.includes('\n    at ') || text.length > 120)
+    return 'sending failed on the server';
+  return text.split('\n')[0];
+}
+
 function relTime(v: unknown) {
   if (!v) return '';
   const then = new Date(String(v)).getTime();
@@ -420,12 +502,22 @@ function dayLabel(v: unknown) {
    Free ₹0 · Pro ₹499 · Business ₹999 · Multi-Branch ₹1,999, plus
    add-ons: extra branch/profile ₹199/mo, extra user ₹49/mo.
    All paid plans include all features; tiers differ by limits. */
-const SA_PLANS = [
-  { id: 'free', name: 'Free', price: 0, profiles: 1, users: 1, letters: '25 letters', email: '—' },
-  { id: 'pro', name: 'Pro', price: 499, profiles: 1, users: 3, letters: '5,000 letters/mo', email: '2,000/mo' },
-  { id: 'business', name: 'Business', price: 999, profiles: 5, users: 15, letters: 'Unlimited print', email: '20,000/mo' },
-  { id: 'multi_branch', name: 'Multi-Branch', price: 1999, profiles: 10, users: 30, letters: 'Unlimited print', email: '50,000/mo' },
-] as const;
+/* Derived from CD_PLANS (src/lib/dashboard/client.ts) — the one
+   plan source of truth. Never re-type plan limits here: a second
+   copy is how "Business includes only 25 letters" happened (the
+   old INCLUDED_LETTERS map stored null for unlimited, and
+   `null ?? 25` silently turned Business/Multi-Branch into 25). */
+const SA_PLANS = CD_PLANS.map((pl) => ({
+  id: pl.id,
+  name: pl.id === 'free' ? 'Free' : pl.name,
+  price: pl.priceInr,
+  profiles: pl.branches,
+  users: pl.users,
+  letters: isUnlimited(pl.lettersPerMonth)
+    ? 'Unlimited print'
+    : `${pl.lettersPerMonth.toLocaleString('en-IN')} letters/mo`,
+  email: pl.emailsPerMonth > 0 ? `${pl.emailsPerMonth.toLocaleString('en-IN')}/mo` : '—',
+}));
 const ADDON_BRANCH_INR = 199;
 const ADDON_USER_INR = 49;
 function planLabel(plan: string): string {
@@ -437,10 +529,61 @@ function planPriceInr(plan: string): number | null {
   const found = SA_PLANS.find((pl) => pl.id === plan);
   return found ? found.price : null;
 }
-/* Included printed letters per month; null = unlimited print. */
-const INCLUDED_LETTERS: Record<string, number | null> = {
-  free: 25, pro: 5000, business: null, multi_branch: null,
-};
+/** Included letters/month for an account, from effectiveLimits()
+ *  (plan + custom_letters_per_month override). null = unlimited. */
+function includedLettersFor(plan: string, customLettersPerMonth: number): number | null {
+  const limits = effectiveLimits({ plan, custom_letters_per_month: customLettersPerMonth });
+  return isUnlimited(limits.lettersPerMonth) ? null : limits.lettersPerMonth;
+}
+
+/** ── Approvals: one dataset, one set of definitions ─────────────
+ *  waiting  = tickets open/answered + pending change requests
+ *  decided  = tickets approved + rejected
+ *  closed   = tickets closed without a decision
+ *  finished = decided + closed (+ any unknown legacy status)
+ *  Every badge/card/chip/report derives from this, so the
+ *  arithmetic always adds up: waitingTickets + finished = all. */
+function approvalCounts(tickets: Row[], changeRequests: Row[] | undefined) {
+  const by = (status: string) => tickets.filter((t) => t.status === status).length;
+  const open = by('open');
+  const answered = by('answered');
+  const approved = by('approved');
+  const rejected = by('rejected');
+  const closed = by('closed');
+  const waitingTickets = open + answered;
+  const decided = approved + rejected;
+  const otherFinished = Math.max(0, tickets.length - waitingTickets - decided - closed);
+  const finished = decided + closed + otherFinished;
+  const waitingChanges = (changeRequests ?? []).filter((r) => String(r.status) === 'pending').length;
+  return {
+    open, answered, approved, rejected, closed, otherFinished,
+    waitingTickets, decided, finished, waitingChanges,
+    waitingTotal: waitingTickets + waitingChanges,
+    allTickets: tickets.length,
+  };
+}
+
+/** ── Audience: one set of definitions ───────────────────────────
+ *  total = every newsletter row loaded; subscribed = status
+ *  'subscribed' (the only rows ever mailed); unsubscribed =
+ *  status 'unsubscribed'; other = any other/legacy status.
+ *  Push devices are a separate channel, never added in. */
+function audienceCounts(newsletter: Row[]) {
+  const subscribed = newsletter.filter((n) => n.status === 'subscribed').length;
+  const unsubscribed = newsletter.filter((n) => n.status === 'unsubscribed').length;
+  return {
+    total: newsletter.length, subscribed, unsubscribed,
+    other: Math.max(0, newsletter.length - subscribed - unsubscribed),
+  };
+}
+
+/* Audience rows are attacker-controlled text (a subscriber once
+   arrived named "<script>alert(1)</script>"). React escapes it, so
+   it can never run — but flag it plainly instead of presenting it
+   as a normal name/address. UI only; the row is never auto-deleted. */
+function looksSuspicious(v: unknown): boolean {
+  return /<\/?[a-z][^>]*>|javascript:|\bon\w+\s*=/i.test(String(v ?? ''));
+}
 
 /* Soft plan pill colours — light tints only, never a solid block. */
 function planPillStyle(plan: string): React.CSSProperties {
@@ -563,8 +706,8 @@ function EmailPreviewBody({ body }: { body: string }) {
 const SECTION_META: Record<Section, { title: string; desc: string }> = {
   overview: { title: 'Overview', desc: 'Your whole platform at a glance — users, letters, health.' },
   users: { title: 'Users', desc: 'Every Creative Director account. Search, filter by plan, change any plan.' },
-  approvals: { title: 'Approvals', desc: 'Plan upgrades and support requests waiting for your sign-off.' },
-  reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR plus six focused reports.' },
+  approvals: { title: 'Approvals & Support', desc: 'Plan upgrades, change requests and support tickets waiting for your sign-off.' },
+  reports: { title: 'Reports', desc: 'Designed PDF reports from real loaded data — Full MDR (Monthly Data Report) plus six focused reports.' },
   revenue: { title: 'Revenue', desc: 'MRR estimate, plan mix, dues and letter usage. Estimates, not receipts.' },
   payments: { title: 'Payments', desc: 'Plans & pricing, Razorpay payments and subscriptions, and gateway status.' },
   notices: { title: 'Notices & Announcements', desc: 'Customer notices, press releases, advisories, statements, circulars and announcements — moderate anything that should not be public.' },
@@ -792,6 +935,14 @@ const STYLES = `
 .sa-icon-btn{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:10px;border:1px solid var(--sa-border);background:var(--sa-surface);cursor:pointer;color:var(--sa-muted);transition:all .15s ease;flex:none}
 .sa-icon-btn:hover{color:var(--sa-danger);border-color:#fecaca;background:#fff5f5}
 .sa-icon-btn.safe:hover{color:var(--sa-accent-ink);border-color:var(--sa-accent-ring);background:var(--sa-accent-soft)}
+.sa-danger-btn{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:8px 14px;border-radius:11px;border:1px solid #fecaca;background:#fff5f5;color:var(--sa-danger-ink,#991b1b);cursor:pointer;font-family:inherit;font-size:13px;font-weight:750;flex:none}
+.sa-danger-btn:hover{background:#fee2e2}
+.sa-danger-btn:disabled{opacity:.55;cursor:not-allowed}
+.sa-danger-zone{margin-top:22px;border:1.5px solid #fecaca;background:#fff7f5;border-radius:18px;padding:16px}
+.sa-danger-zone h3{margin:0 0 6px;font-size:15px;color:#991b1b}
+.sa-danger-zone p{margin:0 0 14px;color:var(--sa-muted);font-size:13px;line-height:1.55}
+.sa-danger-actions{display:grid;gap:10px}
+.sa-danger-actions .sa-btn{justify-content:flex-start}
 .sa-counts{display:block;font-size:11px;color:var(--sa-muted);margin-top:4px;line-height:1.35}
 .sa-cal2{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}
 .sa-cal2-day{min-height:86px;border-radius:14px;padding:8px;min-width:0;background:var(--sa-soft);border:1px solid var(--sa-border-soft);cursor:pointer;text-align:left;font-family:inherit;color:var(--sa-text);transition:transform .15s ease,border-color .15s ease}
@@ -1350,7 +1501,9 @@ export default function SuperAdminPage() {
     setTimeout(() => setToasts((prev) => prev.filter((x) => x.id !== id)), 4500);
   }, []);
   const [section, setSectionState] = useState<Section>('overview');
+  const [unknownSection, setUnknownSection] = useState('');
   const setSection = useCallback((next: Section) => {
+    setUnknownSection('');
     setSectionState(next);
     try {
       const url = new URL(window.location.href);
@@ -1361,8 +1514,24 @@ export default function SuperAdminPage() {
   useEffect(() => {
     try {
       const fromUrl = new URL(window.location.href).searchParams.get('section');
+      if (!fromUrl) return;
       const valid: Section[] = ['overview', 'users', 'approvals', 'reports', 'revenue', 'payments', 'audit', 'marketing', 'notices', 'site', 'performance', 'audience', 'calendar', 'activity'];
-      if (fromUrl && valid.includes(fromUrl as Section)) setSectionState(fromUrl as Section);
+      // Friendly aliases people actually type/share.
+      const aliases: Record<string, Section> = {
+        'ai-audit': 'audit', ai_audit: 'audit', support: 'approvals',
+        'site-view': 'site', siteview: 'site', 'activity-log': 'activity',
+      };
+      const key = fromUrl.trim().toLowerCase();
+      if (valid.includes(key as Section)) {
+        setSectionState(key as Section);
+      } else if (aliases[key]) {
+        setSectionState(aliases[key]);
+        if (key === 'support') setApprovalFilter('support');
+      } else {
+        // Never silently pretend: say the section was not found.
+        setUnknownSection(fromUrl);
+        setSectionState('overview');
+      }
     } catch {}
   }, []);
   const [approvalFilter, setApprovalFilter] = useState<'all' | 'plan' | 'custom' | 'changes' | 'support'>('all');
@@ -1401,8 +1570,12 @@ export default function SuperAdminPage() {
   const [emailUser, setEmailUser] = useState<{ id: string; email: string; name: string } | null>(null);
   const [confirm, setConfirm] = useState<null | {
     title: string; body: string; confirmLabel: string; danger?: boolean;
+    // Broadcast gate: the exact recipient/device count must be typed
+    // before the confirm button enables (no one-tap mass send).
+    typeCount?: number; typeLabel?: string;
     run: () => Promise<unknown> | unknown;
   }>(null);
+  const [confirmTyped, setConfirmTyped] = useState('');
   const [selectedTickets, setSelectedTickets] = useState<Set<string>>(new Set());
   const [calCursor, setCalCursor] = useState(() => {
     const n = new Date();
@@ -1430,6 +1603,21 @@ export default function SuperAdminPage() {
   const [replyDraft, setReplyDraft] = useState('');
   const [alertsExpanded, setAlertsExpanded] = useState(false);
   const [auditChecks, setAuditChecks] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('sa-audit-checks') || '[]') as unknown;
+      if (Array.isArray(saved)) setAuditChecks(new Set(saved.filter((x) => typeof x === 'string')));
+    } catch { /* first visit / private mode */ }
+  }, []);
+  const toggleAuditCheck = useCallback((action: string) => {
+    setAuditChecks((prev) => {
+      const next = new Set(prev);
+      if (next.has(action)) next.delete(action);
+      else next.add(action);
+      try { localStorage.setItem('sa-audit-checks', JSON.stringify([...next])); } catch { /* private mode */ }
+      return next;
+    });
+  }, []);
   const [showDismissed, setShowDismissed] = useState(false);
   // Small screens: sidebar becomes a slide-in drawer (see STYLES ≤900px).
   const [navOpen, setNavOpen] = useState(false);
@@ -1740,8 +1928,10 @@ export default function SuperAdminPage() {
   }
 
   function askConfirm(title: string, body: string, confirmLabel: string, danger: boolean,
-    run: () => Promise<unknown> | unknown) {
-    setConfirm({ title, body, confirmLabel, danger, run });
+    run: () => Promise<unknown> | unknown,
+    opts?: { typeCount: number; typeLabel: string }) {
+    setConfirmTyped('');
+    setConfirm({ title, body, confirmLabel, danger, run, ...opts });
   }
   function askDelete(table: string, id: unknown, label: string, extra = '') {
     askConfirm(
@@ -1849,8 +2039,9 @@ export default function SuperAdminPage() {
         people: data.databases.filter((c) => c.user_id === u.id)
           .reduce((a, c) => a + Number(c.row_count || 0), 0),
         emails: myEmails.length,
-        sent: myEmails.filter((e) => e.status === 'sent').length,
-        failed: myEmails.filter((e) => e.status !== 'sent').length,
+        sent: emailDeliveryStats(myEmails).sent,
+        failed: emailDeliveryStats(myEmails).failed,
+        emailOther: emailDeliveryStats(myEmails).other,
         templates: data.templates.filter((c) => c.owner_id === u.id).length,
         tickets: data.tickets.filter((t) => t.user_id === u.id).length,
         logins: data.logins.filter((l) => l.user_id === u.id && l.event === 'login').length,
@@ -1862,15 +2053,22 @@ export default function SuperAdminPage() {
 
   const stats = useMemo(() => {
     if (!data) return null;
-    const sent = data.emails.filter((e) => e.status === 'sent').length;
-    const failed = data.emails.filter((e) => e.status !== 'sent').length;
+    // Shared definitions (client.ts): sent/failed/other/total +
+    // delivery rate over finished attempts. Scope here = ALL
+    // accounts, newest 1,000 email rows loaded — labelled in UI.
+    const email = emailDeliveryStats(data.emails);
+    const { sent, failed } = email;
     const openTickets = data.tickets.filter((t) => t.status === 'open' || t.status === 'answered');
+    const approvals = approvalCounts(data.tickets, data.changeRequests);
+    const audience = audienceCounts(data.newsletter);
+    // Letters = printed + PDF-downloaded usage events, all time
+    // (loaded rows). Emailed letters are counted in `sent`, so
+    // printed/PDF + emailed = total letter outputs, no double count
+    // of the same output event.
     const letters = data.usage
-      .filter((u) => /letter|pdf|print/i.test(String(u.event_type)))
+      .filter((u) => u.event_type === 'letters_printed' || u.event_type === 'letters_downloaded')
       .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
-    const health = data.emails.length
-      ? Math.round((sent / data.emails.length) * 100)
-      : 100;
+    const health = email.rate ?? 100;
     // last 12 months activity (emails + campaigns)
     const months: { label: string; emails: number; campaigns: number }[] = [];
     const now = new Date();
@@ -1887,7 +2085,7 @@ export default function SuperAdminPage() {
         campaigns: data.campaigns.filter((c) => inMonth(c.created_at)).length,
       });
     }
-    return { sent, failed, openTickets, letters, health, months };
+    return { sent, failed, emailOther: email.other, emailTotal: email.total, openTickets, approvals, audience, letters, health, months };
   }, [data]);
 
   /* ── Unified activity log ───────────────────────────────────────────
@@ -1928,7 +2126,7 @@ export default function SuperAdminPage() {
         push({
           key: `login:${String(l.id)}`, kind: 'login', at: String(l.created_at),
           title: `Super Admin action by ${u.email || u.name}`,
-          sub: event.replace('superadmin:', ''),
+          sub: humanAdminEvent(event),
           meta, userEmail: u.email, ip,
           pill: { label: 'admin', cls: 'info' },
         });
@@ -1960,7 +2158,10 @@ export default function SuperAdminPage() {
         key: `email:${String(e.id)}`, kind: 'email', at: String(e.created_at),
         title: `Email to ${String(e.to_name || e.to_email || 'recipient')}`,
         sub: [e.subject ? String(e.subject) : '', `from ${u.name}`].filter(Boolean).join(' · '),
-        pill: { label: sent ? 'sent' : String(e.status || 'failed'), cls: sent ? 'ok' : 'bad' },
+        pill: {
+          label: sent ? 'sent' : String(e.status || 'failed'),
+          cls: sent ? 'ok' : e.status === 'failed' ? 'bad' : 'info',
+        },
         userEmail: u.email, ip: '',
       });
     }
@@ -2038,10 +2239,10 @@ export default function SuperAdminPage() {
     }
     // Failed-email spike
     const failed24 = data.emails.filter(
-      (e) => e.status !== 'sent' && now - new Date(String(e.created_at)).getTime() < 86400000
+      (e) => e.status === 'failed' && now - new Date(String(e.created_at)).getTime() < 86400000
     ).length;
     const week = data.emails.filter((e) => now - new Date(String(e.created_at)).getTime() < 7 * 86400000);
-    const weekFailed = week.filter((e) => e.status !== 'sent').length;
+    const weekFailed = week.filter((e) => e.status === 'failed').length;
     if (failed24 >= 5) {
       out.push({
         key: 'failed-spike-24h', count: failed24, severity: 'critical',
@@ -2187,7 +2388,6 @@ export default function SuperAdminPage() {
       .filter((u) => u.user_id === uid && isLetter(u))
       .filter((u) => { const t = new Date(String(u.created_at)).getTime(); return t >= from && t < to; })
       .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
-    const included = INCLUDED_LETTERS;
     type Finding = {
       key: string; severity: 'high' | 'medium' | 'low'; title: string;
       detail: string; action: string; userId?: string;
@@ -2197,19 +2397,25 @@ export default function SuperAdminPage() {
     for (const u of users) {
       const used = lettersFor(u.id, monthStart);
       const prev = lettersFor(u.id, prevStart, monthStart);
-      const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
-      if (cap !== null && cap > 0 && used > cap + u.letterCredits) {
+      const cap = includedLettersFor(u.plan, u.customLettersPerMonth);
+      // Enforcement counts print + PDF + emailed letters this month
+      // (lettersUsedThisMonth, server.ts) — the audit uses the same.
+      const usedAll = used + data.usage
+        .filter((x) => x.user_id === u.id && x.event_type === 'emails_sent' &&
+          new Date(String(x.created_at)).getTime() >= monthStart)
+        .reduce((a, x) => a + Math.max(0, Number(x.count) || 0), 0);
+      if (cap !== null && cap > 0 && usedAll > cap + u.letterCredits) {
         findings.push({
           key: `letters-over:${u.id}`, severity: 'high', userId: u.id,
-          title: `${u.email} printed beyond plan letters`,
-          detail: `${used.toLocaleString('en-IN')} letters this month vs ${cap.toLocaleString('en-IN')} included + ${u.letterCredits.toLocaleString('en-IN')} top-up on ${planLabel(u.plan)} plan.`,
+          title: `${u.email} used beyond plan letters`,
+          detail: `${usedAll.toLocaleString('en-IN')} letters this month (print/PDF/email) vs ${cap.toLocaleString('en-IN')} included + ${u.letterCredits.toLocaleString('en-IN')} top-up on ${planLabel(u.plan)} plan — ${(usedAll - cap - u.letterCredits).toLocaleString('en-IN')} over the limit.`,
           action: 'Check usage, then grant/sell a letter pack or move them to a bigger plan.',
         });
       } else if (used >= 50 && prev > 0 && used >= prev * 3) {
         findings.push({
           key: `letters-spike:${u.id}`, severity: 'medium', userId: u.id,
           title: `Letter usage spike: ${u.email}`,
-          detail: `${used.toLocaleString('en-IN')} letters this month vs ${prev.toLocaleString('en-IN')} last month (3x+).`,
+          detail: `${used.toLocaleString('en-IN')} printed/PDF letters this month vs ${prev.toLocaleString('en-IN')} last month (3x+).`,
           action: 'Normal in notice season — verify it matches their work, watch credit balance.',
         });
       }
@@ -2378,7 +2584,7 @@ export default function SuperAdminPage() {
     } else if (lettersMonth > 0) {
       insights.push({
         tone: 'good', title: 'First letter volume on record',
-        detail: `${lettersMonth.toLocaleString('en-IN')} letters this month and none last month — usage is starting.`,
+        detail: `${lettersMonth.toLocaleString('en-IN')} printed/PDF letters this month and none last month — usage is starting.`,
       });
     }
     if (newUsersMonth > 0 || newUsersPrev > 0) {
@@ -2501,7 +2707,6 @@ export default function SuperAdminPage() {
   const marketingUsers = useMemo<MarketingUser[]>(() => {
     if (!data) return [];
     const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
-    const included = INCLUDED_LETTERS;
     return users.map((u) => {
       const rows = data.usage.filter((x) => x.user_id === u.id &&
         (x.event_type === 'letters_printed' || x.event_type === 'letters_downloaded'));
@@ -2510,10 +2715,15 @@ export default function SuperAdminPage() {
         .reduce((a, x) => a + Math.max(0, Number(x.count) || 0), 0);
       const lettersMonth = sum(monthStart);
       const lettersAllTime = sum(0);
-      const cap = u.plan === 'custom' ? u.customLettersPerMonth : (included[u.plan] ?? 25);
-      const used = u.plan === 'free' ? lettersAllTime : lettersMonth;
+      const cap = includedLettersFor(u.plan, u.customLettersPerMonth);
+      const emailedMonth = data.usage
+        .filter((x) => x.user_id === u.id && x.event_type === 'emails_sent' &&
+          new Date(String(x.created_at)).getTime() >= monthStart)
+        .reduce((a, x) => a + Math.max(0, Number(x.count) || 0), 0);
       // Unlimited-print plans: large balance so "low balance" segments skip them.
-      const letterBalance = cap === null ? 999999 : cap + u.letterCredits - used;
+      // Capped balance never goes below 0 — over-limit shows as 0 left.
+      const letterBalance = cap === null ? 999999
+        : Math.max(0, cap + u.letterCredits - lettersMonth - emailedMonth);
       return {
         id: u.id, email: u.email, name: u.name, organisation: u.organisation,
         plan: u.plan, suspended: u.suspended, created: u.created, lastLogin: u.lastLogin,
@@ -2564,7 +2774,7 @@ export default function SuperAdminPage() {
         desc: `Estimate from plan prices and letter rates for ${monthLabel} — confirm against payments actually received. Not receipts.`,
         kpis: kpis([
           [inr(phase4.mrr), 'Estimated MRR'],
-          [num(phase4.lettersMonth), `Letters printed in ${monthLabel}`],
+          [num(phase4.lettersMonth), `Printed/PDF letters in ${monthLabel}`],
           [num(phase4.dues.length), 'Postpaid / contract customers'],
           [inr(phase4.dues.reduce((a, d) => a + d.amount, 0)), 'Estimated dues this month'],
         ]),
@@ -2658,8 +2868,8 @@ export default function SuperAdminPage() {
             title: 'Recent audit log (who changed what)',
             heads: ['When', 'Account', 'Actor', 'Action', 'Target'],
             rows: auditRows.map((a) => [fmtDateTime(a.created_at), emailOf(a.owner_id),
-              String(a.actor_email || '—'), String(a.action).replace(/_/g, ' '),
-              [a.target_type, a.target_id].filter(Boolean).join(' · ') || '—']),
+              String(a.actor_email || '—'), humanAuditAction(a),
+              String(a.target_type || '').replace(/_/g, ' ') || '—']),
             empty: 'No audit entries recorded yet.',
           },
         ],
@@ -2688,7 +2898,7 @@ export default function SuperAdminPage() {
         tables: [
           {
             title: `All users${users.length > shown.length ? ` (showing ${shown.length} of ${num(users.length)})` : ''}`,
-            heads: ['User', 'Plan', 'Databases / People', 'Campaigns', 'Letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
+            heads: ['User', 'Plan', 'Databases / People', 'Campaigns', 'Printed/PDF letters (month)', 'Emails sent / failed', 'Team', 'Last login'],
             rows: shown.map((u) => [
               `${u.email}${u.name || u.organisation ? ` (${[u.name, u.organisation].filter(Boolean).join(' · ')})` : ''}${u.suspended ? ' · suspended' : ''}`,
               planLabel(u.plan), `${num(u.databases)} / ${num(u.people)}`, num(u.campaigns),
@@ -2708,21 +2918,21 @@ export default function SuperAdminPage() {
     };
 
     const requestsSec = (): Sec => {
+      const counts = approvalCounts(data.tickets, data.changeRequests);
       const pending = data.tickets.filter((t) => t.status === 'open' || t.status === 'answered');
       const decided = data.tickets.filter((t) => t.status !== 'open' && t.status !== 'answered')
         .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
           new Date(String(a.updated_at || a.created_at)).getTime());
       const changes = data.changeRequests ?? [];
       const pendingChanges = changes.filter((r) => String(r.status) === 'pending');
-      const byStatus = (s: string) => data.tickets.filter((t) => t.status === s).length;
       return {
         title: 'Requests & Approvals',
         desc: 'Plan upgrades, custom plans, change requests and support — what is waiting and what was decided.',
         kpis: kpis([
-          [num(pending.length), 'Tickets waiting'],
-          [num(pendingChanges.length), 'Change requests waiting'],
-          [num(byStatus('approved')), 'Approved (loaded)'],
-          [num(byStatus('rejected')), 'Rejected (loaded)'],
+          [num(counts.waitingTotal), `Waiting in all (${num(counts.waitingTickets)} tickets + ${num(counts.waitingChanges)} changes)`],
+          [num(counts.decided), `Decided (${num(counts.approved)} approved + ${num(counts.rejected)} rejected)`],
+          [num(counts.closed), 'Closed without decision'],
+          [num(counts.finished), 'Finished in all'],
         ]),
         tables: [
           {
@@ -2766,8 +2976,8 @@ export default function SuperAdminPage() {
         kpis: kpis([
           [num(loginRows.length), 'Logins (loaded)'],
           [num(ips.size), 'Different IPs'],
-          [num(stats.letters), 'Letters generated (loaded)'],
-          [`${num(stats.health)}%`, 'Email delivery health'],
+          [num(stats.letters), 'Printed/PDF letters, all time (loaded)'],
+          [`${num(stats.health)}%`, `Email delivery, all accounts (${num(stats.sent)} sent / ${num(stats.failed)} failed)`],
         ]),
         barsTitle: 'Last 12 months — emails & campaigns',
         bars: stats.months.map((m) => ({
@@ -2805,8 +3015,7 @@ export default function SuperAdminPage() {
 
     const audienceSec = (): Sec => {
       const subs = data.newsletter;
-      const active = subs.filter((s) => String(s.status) === 'subscribed');
-      const unsub = subs.filter((s) => String(s.status) !== 'subscribed');
+      const aud = audienceCounts(subs);
       const bySource = new Map<string, number>();
       for (const s of subs) bySource.set(String(s.source || 'unknown'), (bySource.get(String(s.source || 'unknown')) || 0) + 1);
       const hosts = new Map<string, number>();
@@ -2819,9 +3028,10 @@ export default function SuperAdminPage() {
         title: 'Audience',
         desc: 'Newsletter subscribers and push devices. Sending readiness is shown honestly.',
         kpis: kpis([
-          [num(active.length), 'Active subscribers'],
-          [num(unsub.length), 'Unsubscribed / other'],
-          [num(data.pushSubscriptions.length), 'Push devices'],
+          [num(aud.total), 'Newsletter rows in total'],
+          [num(aud.subscribed), 'Subscribed (mailed)'],
+          [num(aud.unsubscribed), `Unsubscribed${aud.other ? ` (+${num(aud.other)} other status)` : ''}`],
+          [num(data.pushSubscriptions.length), 'Push devices (separate)'],
           [cfg?.smtpConfigured ? 'Ready' : 'Not set', 'Newsletter sending (SMTP)'],
         ]),
         barsTitle: 'Subscribers by source',
@@ -3052,7 +3262,7 @@ export default function SuperAdminPage() {
             {navItem('overview', 'Overview', I.home)}
             <div className="sa-group">PEOPLE</div>
             {navItem('users', 'Users', I.users)}
-            {navItem('approvals', 'Approvals', I.badge, stats.openTickets.length + (phase4?.pendingChanges ?? 0))}
+            {navItem('approvals', 'Approvals & Support', I.badge, stats.approvals.waitingTotal)}
             <div className="sa-group">INSIGHTS</div>
             {navItem('reports', 'Reports', I.fileText)}
             {navItem('revenue', 'Revenue', I.wallet, phase4?.overdueDues.length ?? 0)}
@@ -3102,7 +3312,7 @@ export default function SuperAdminPage() {
                         {I.search}
                         <input ref={globalSearchRef} value={globalQuery}
                           onChange={(e) => setGlobalQuery(e.target.value)}
-                          placeholder="Search users, campaigns, tickets…" aria-label="Global search" />
+                          placeholder="Search…" title="Search users, campaigns, tickets" aria-label="Global search — users, campaigns, tickets" />
                       </label>
                   {globalQuery.trim().length >= 2 && (() => {
                     const q = globalQuery.trim().toLowerCase();
@@ -3187,6 +3397,18 @@ export default function SuperAdminPage() {
               </div>
             )}
 
+            {unknownSection && (
+              <div className="sa-notice" role="alert" style={{ background: C.warningBg, color: C.warningInk, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+                <span style={{ flex: 1 }}>
+                  Section not found: “{unknownSection}”. Showing Overview instead — pick a section from the menu.
+                  (Support lives under Approvals &amp; Support; AI Audit is section=audit.)
+                </span>
+                <button type="button" className="sa-btn sa-btn-ghost" style={{ padding: '6px 12px' }}
+                  onClick={() => setUnknownSection('')}>
+                  Dismiss
+                </button>
+              </div>
+            )}
             <div key={section} className="sa-section">
             {section === 'overview' && (
               <>
@@ -3194,13 +3416,17 @@ export default function SuperAdminPage() {
                   <p style={{ margin: 0, color: MUTED, fontSize: 15 }}>
                     Good {today.getHours() < 12 ? 'morning' : today.getHours() < 17 ? 'afternoon' : 'evening'} ·{' '}
                     {today.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })} ·{' '}
-                    <span style={{ color: ORANGE, fontWeight: 750 }}>{stats.openTickets.length} approvals waiting</span>
+                    <span style={{ color: ORANGE, fontWeight: 750 }}>
+                      {stats.approvals.waitingTotal} waiting for you
+                      {' '}({stats.approvals.waitingTickets} ticket{stats.approvals.waitingTickets === 1 ? '' : 's'}
+                      {' + '}{stats.approvals.waitingChanges} change request{stats.approvals.waitingChanges === 1 ? '' : 's'})
+                    </span>
                   </p>
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 12 }}>
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src="/mascots/gajju-01-waving.webp" alt="Gajju, your Creative Director" style={{ height: 74, width: 'auto', objectFit: 'contain' }} />
                     <button className="sa-btn sa-btn-primary" onClick={() => setSection('approvals')}>
-                      Review approvals {I.chevron}
+                      Review approvals &amp; support {I.chevron}
                     </button>
                   </span>
                 </div>
@@ -3244,14 +3470,19 @@ export default function SuperAdminPage() {
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
                         <span className="sa-stat-ic" style={{ background: C.accentSoft, color: C.accentInk, width: 42, height: 42 }}>{I.send}</span>
-                        <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTERS SENT IN ALL</div>
+                        <div style={{ fontSize: 11.5, letterSpacing: '0.14em', color: MUTED, fontWeight: 800 }}>LETTER OUTPUTS IN ALL (LOADED)</div>
                       </div>
                       <div style={{ fontSize: 40, fontWeight: 850, letterSpacing: '-0.03em', fontFamily: FONT_HEAD }}>
                         <CountUp value={stats.sent + stats.letters} />
                       </div>
-                      <div style={{ color: MUTED, fontSize: 13.5 }}>
-                        <span style={{ background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% delivered</span>{' '}
-                        {stats.failed} failed · {data.campaigns.length} campaigns created
+                      <div style={{ color: MUTED, fontSize: 13.5, lineHeight: 1.7 }}>
+                        {stats.letters.toLocaleString('en-IN')} printed/PDF + {stats.sent.toLocaleString('en-IN')} emailed
+                        {' = '}{(stats.letters + stats.sent).toLocaleString('en-IN')} outputs, all accounts (loaded rows).
+                        <br />
+                        <span style={{ background: '#dcfce7', color: '#166534', borderRadius: 999, padding: '2px 8px', fontWeight: 800 }}>{stats.health}% email delivery</span>{' '}
+                        {stats.sent} sent · {stats.failed} failed
+                        {stats.emailOther > 0 ? ` · ${stats.emailOther} other status` : ''}
+                        {' '}({stats.emailTotal} email rows) · {data.campaigns.length} campaigns created
                       </div>
                     </div>
                     <span style={{ background: '#fdeadd', color: '#9a3412', borderRadius: 999, padding: '7px 14px', fontWeight: 750, fontSize: 13, height: 'fit-content' }}>12 months</span>
@@ -3284,15 +3515,15 @@ export default function SuperAdminPage() {
                     sub={`${data.templates.length} saved templates`}
                     onOpen={() => setSection('activity')} />
                   <StatCard ic={I.badge} bg={C.tealBg} color={C.tealInk} label="Waiting for your OK"
-                    value={<CountUp value={stats.openTickets.length} />}
-                    sub="Support + plan requests"
+                    value={<CountUp value={stats.approvals.waitingTotal} />}
+                    sub={`${stats.approvals.waitingTickets} support/plan ticket(s) + ${stats.approvals.waitingChanges} change request(s)`}
                     onOpen={() => setSection('approvals')} />
                 </section>
 
                 <section className="sa-card" style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(260px,100%),1fr))', gap: 24 }}>
                   <div>
                     <CardHead ic={I.pulse} bg={C.accentSoft} color={C.accentInk}
-                      title="Platform health" desc="Email delivery across all users" />
+                      title="Platform health" desc="Email delivery, all accounts (loaded rows). Rate = sent ÷ (sent + failed)." />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
                         <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
@@ -3303,15 +3534,16 @@ export default function SuperAdminPage() {
                         <text x="52" y="68" textAnchor="middle" fontSize="11" fill={MUTED}>of 100</text>
                       </svg>
                       <div style={{ fontSize: 14, lineHeight: 2 }}>
-                        Delivered <strong>{stats.sent}</strong><br />
+                        Sent <strong>{stats.sent}</strong><br />
                         Failed <strong>{stats.failed}</strong><br />
-                        Open tickets <strong>{stats.openTickets.length}</strong>
+                        {stats.emailOther > 0 && <>Other status <strong>{stats.emailOther}</strong><br /></>}
+                        Waiting for you <strong>{stats.approvals.waitingTotal}</strong>
                       </div>
                     </div>
                   </div>
                   <div>
                     <CardHead ic={I.inbox} bg={C.tealBg} color={C.tealInk}
-                      title="Next up" desc="Oldest requests waiting for your OK" />
+                      title="Next up" desc="Waiting tickets, oldest last in this list — change requests are in Approvals & Support" />
                     {stats.openTickets.slice(0, 3).map((t) => (
                       <button key={String(t.id)} onClick={() => setSection('approvals')}
                         style={{ display: 'flex', width: '100%', textAlign: 'left', gap: 12, padding: '12px 4px', border: 'none', borderBottom: '1px solid #f6f1e7', background: 'none', cursor: 'pointer', alignItems: 'center', fontFamily: 'inherit', color: INK }}>
@@ -3326,7 +3558,7 @@ export default function SuperAdminPage() {
                     {stats.openTickets.length === 0 && (
                       <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
                         <BrandLogo size={64} />
-                        <p style={{ color: MUTED, margin: 0 }}>All clear. No approvals waiting.</p>
+                        <p style={{ color: MUTED, margin: 0 }}>No tickets waiting.{stats.approvals.waitingChanges > 0 ? ` ${stats.approvals.waitingChanges} change request(s) still waiting in Approvals & Support.` : ' All clear.'}</p>
                       </div>
                     )}
                   </div>
@@ -3338,7 +3570,7 @@ export default function SuperAdminPage() {
                     <div className="sa-card sa-lift">
                       <CardHead ic={I.fileText} bg={C.accentSoft} color={C.accentInk}
                         title="Reports"
-                        desc="Full MDR + 6 focused PDF reports, real data only." />
+                        desc="Full MDR (Monthly Data Report) + 6 focused PDF reports, real data only." />
                       <div className="sa-stat-value" style={{ fontSize: 27 }}>7 reports</div>
                       <p className="sa-stat-sub" style={{ margin: '4px 0 14px' }}>
                         Revenue, AI Audit, Users, Requests, Activity and Audience — estimates labelled.
@@ -3363,7 +3595,7 @@ export default function SuperAdminPage() {
                         <span style={{ fontSize: 14, color: MUTED, fontWeight: 700 }}> est. MRR</span>
                       </div>
                       <p className="sa-stat-sub" style={{ margin: '4px 0 14px' }}>
-                        {phase4.lettersMonth.toLocaleString('en-IN')} letters this month ·{' '}
+                        {phase4.lettersMonth.toLocaleString('en-IN')} printed/PDF letters this month ·{' '}
                         {phase4.overdueDues.length > 0
                           ? <span style={{ color: C.dangerInk, fontWeight: 750 }}>{phase4.overdueDues.length} overdue due{phase4.overdueDues.length === 1 ? '' : 's'}</span>
                           : 'no overdue dues'}
@@ -3409,8 +3641,8 @@ export default function SuperAdminPage() {
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(250px,100%),1fr))' }}>
                   {([
                     ['users', I.users, '#f26a36', 'Manage users', 'Search accounts, change plans'],
-                    ['approvals', I.badge, '#0f766e', 'Review approvals', `${stats.openTickets.length} waiting for your OK`],
-                    ['reports', I.fileText, '#9a3412', 'Reports', 'Full MDR + 6 PDF reports'],
+                    ['approvals', I.badge, '#0f766e', 'Approvals & Support', `${stats.approvals.waitingTotal} waiting (${stats.approvals.waitingTickets} tickets + ${stats.approvals.waitingChanges} changes)`],
+                    ['reports', I.fileText, '#9a3412', 'Reports', 'Full MDR (Monthly Data Report) + 6 PDF reports'],
                     ['revenue', I.wallet, '#15803d', 'Revenue', 'MRR estimate, plan mix, dues'],
                     ['payments', I.crown, '#2563eb', 'Payments', 'Plans, Razorpay payments, subscriptions'],
                     ['audit', I.shieldStar, '#b45309', 'AI Audit', 'Risk findings and actions'],
@@ -3482,12 +3714,16 @@ export default function SuperAdminPage() {
                       )} />
                     <div style={{ display: 'grid', gap: 8, fontSize: 14.5 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Newsletter subscribers</span>
-                        <strong>{data.newsletter.filter((n) => n.status === 'subscribed').length}
-                          <span style={{ color: MUTED, fontWeight: 600 }}> / {data.newsletter.length} total</span></strong>
+                        <span>Newsletter — subscribed (mailed)</span>
+                        <strong>{stats.audience.subscribed}
+                          <span style={{ color: MUTED, fontWeight: 600 }}> / {stats.audience.total} total rows</span></strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Push subscriptions</span><strong>{data.pushSubscriptions.length}</strong>
+                        <span>Newsletter — unsubscribed{stats.audience.other > 0 ? ` · ${stats.audience.other} other status` : ''}</span>
+                        <strong>{stats.audience.unsubscribed}</strong>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+                        <span>Push devices (separate channel)</span><strong>{data.pushSubscriptions.length}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Relationship notes</span><strong>{data.peopleNotes.length}</strong>
@@ -3523,10 +3759,10 @@ export default function SuperAdminPage() {
                         <strong style={{ color: alerts.length ? C.dangerInk : C.successInk }}>{alerts.length}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Email delivery</span><strong>{stats.health}%</strong>
+                        <span>Email delivery (all accounts)</span><strong>{stats.health}%</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span>Open approvals</span><strong>{stats.openTickets.length}</strong>
+                        <span>Waiting for your OK</span><strong>{stats.approvals.waitingTotal}</strong>
                       </div>
                       <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                         <span>Suspended accounts</span><strong>{users.filter((u) => u.suspended).length}</strong>
@@ -3558,12 +3794,13 @@ export default function SuperAdminPage() {
                       <h2>Report Centre — PDF reports</h2>
                       <p>
                         Neatly designed reports from the real data loaded in Super Admin.
+                        MDR means Monthly Data Report — the full monthly record in one PDF.
                         Each opens a print window — save as PDF from there. Revenue and dues
                         are labelled estimates, never receipts.
                       </p>
                     </div>
                     <button className="sa-btn sa-btn-primary" onClick={() => printReport('full')}>
-                      {I.download} Full MDR PDF
+                      {I.download} Full MDR (Monthly Data Report) PDF
                     </button>
                   </div>
                   <div className="sa-meta-chips">
@@ -3663,11 +3900,12 @@ export default function SuperAdminPage() {
                     <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Estimated MRR"
                       value={`₹${Math.round(phase4.mrr).toLocaleString('en-IN')}`}
                       sub="Plan prices + add-ons + letter rates. Estimate, not receipts." />
-                    <StatCard ic={I.send} bg={C.accentSoft} color={C.accentInk} label="Letters this month"
+                    <StatCard ic={I.send} bg={C.accentSoft} color={C.accentInk} label="Printed/PDF letters this month"
                       value={<CountUp value={phase4.lettersMonth} />}
-                      sub={lettersDelta === null
+                      sub={(lettersDelta === null
                         ? `${phase4.lettersPrevMonth.toLocaleString('en-IN')} last month`
-                        : `${lettersDelta >= 0 ? 'Up' : 'Down'} ${Math.abs(lettersDelta)}% vs last month (${phase4.lettersPrevMonth.toLocaleString('en-IN')})`} />
+                        : `${lettersDelta >= 0 ? 'Up' : 'Down'} ${Math.abs(lettersDelta)}% vs last month (${phase4.lettersPrevMonth.toLocaleString('en-IN')})`)
+                        + ' · printed/PDF only, emailed letters counted in email stats'} />
                     <StatCard ic={I.clock} bg={phase4.overdueDues.length ? C.dangerBg : C.tealBg}
                       color={phase4.overdueDues.length ? C.dangerInk : C.tealInk} label="Dues this month (estimate)"
                       value={`₹${Math.round(phase4.duesTotal).toLocaleString('en-IN')}`}
@@ -3900,7 +4138,31 @@ export default function SuperAdminPage() {
               };
               const isCollected = (r: Row) =>
                 ['paid', 'captured', 'success', 'successful'].includes(String(r.status || '').toLowerCase());
-              const collected = payments.filter(isCollected)
+              /* Test-payment detection. cd_payments has NO test-mode
+                 column (phase15 schema), so: (1) honour an explicit
+                 marker if a row ever carries one (is_test / test_mode
+                 / mode / environment, incl. inside notes); else
+                 (2) heuristic — amount below the cheapest real item
+                 (extra user ₹49) cannot be a real purchase, e.g. the
+                 ₹1 test payment. A test payment at a real price
+                 (e.g. ₹499) with no marker is indistinguishable from
+                 a real one and is NOT guessed at — the UI says so. */
+              const testMark = (r: Row): 'marked' | 'likely' | null => {
+                const notes = (r.notes && typeof r.notes === 'object')
+                  ? (r.notes as Record<string, unknown>) : {};
+                const flag = r.is_test ?? r.test_mode ?? notes.is_test ?? notes.test_mode;
+                const mode = String(r.mode ?? r.environment ?? notes.mode ?? notes.environment ?? '').toLowerCase();
+                if (flag === true || flag === 'true' || mode === 'test' || mode === 'test_mode') return 'marked';
+                const amt = amountInr(r);
+                if (amt !== null && amt > 0 && amt < ADDON_USER_INR) return 'likely';
+                return null;
+              };
+              const isTestPayment = (r: Row) => testMark(r) !== null;
+              const collectedRows = payments.filter((r) => isCollected(r) && !isTestPayment(r));
+              const testRows = payments.filter(isTestPayment);
+              const testCollected = testRows.filter(isCollected)
+                .reduce((a, r) => a + (amountInr(r) || 0), 0);
+              const collected = collectedRows
                 .reduce((a, r) => a + (amountInr(r) || 0), 0);
               const activeSubs = subscriptions.filter((r) =>
                 ['active', 'authenticated'].includes(String(r.status || '').toLowerCase()));
@@ -3919,10 +4181,10 @@ export default function SuperAdminPage() {
                   )}
 
                   <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(230px,100%),1fr))', marginBottom: 16 }}>
-                    <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Collected (loaded payments)"
+                    <StatCard ic={I.wallet} bg={C.successBg} color={C.successInk} label="Collected — real payments only"
                       value={`₹${Math.round(collected).toLocaleString('en-IN')}`}
                       sub={paymentsReady
-                        ? `${payments.filter(isCollected).length} successful of ${payments.length} loaded`
+                        ? `${collectedRows.length} successful real payment(s) of ${payments.length} loaded${testRows.length ? ` · ${testRows.length} test payment(s) excluded (₹${Math.round(testCollected).toLocaleString('en-IN')})` : ''}`
                         : 'Payments table not set up yet'} />
                     <StatCard ic={I.refresh} bg={C.tealBg} color={C.tealInk} label="Active subscriptions"
                       value={<CountUp value={activeSubs.length} />}
@@ -4060,7 +4322,7 @@ export default function SuperAdminPage() {
                   <section className="sa-card" style={{ marginBottom: 16 }}>
                     <CardHead ic={I.wallet} bg={C.successBg} color={C.successInk}
                       title={`Payments${payments.length ? ` · ${payments.length}` : ''}`}
-                      desc="Razorpay payments recorded for Swalekhani accounts, newest first." />
+                      desc="Razorpay payments recorded for Swalekhani accounts, newest first. Test payments are labelled and excluded from Collected above. Detection: explicit test marker if present, else amount below ₹49 (cheapest real item, e.g. ₹1 test) — a test payment at a real price with no marker cannot be told apart from a real payment, so it is never guessed." />
                     {!paymentsReady ? (
                       <p style={{ color: MUTED, fontSize: 14, margin: 0 }}>
                         Not set up yet — the cd_payments table does not exist. Run the payments
@@ -4083,7 +4345,14 @@ export default function SuperAdminPage() {
                                   <td style={{ whiteSpace: 'nowrap' }}>{fmtDateTime(r.paid_at ?? r.created_at)}</td>
                                   <td style={{ overflowWrap: 'anywhere' }}>{rowEmail(r)}</td>
                                   <td>{rowPlan(r)}</td>
-                                  <td><strong>{inrText(r)}</strong></td>
+                                  <td><strong>{inrText(r)}</strong>
+                                    {testMark(r) && (
+                                      <span className="sa-pill info" style={{ marginLeft: 6 }}
+                                        title={testMark(r) === 'marked' ? 'Marked as a test payment in the record' : 'Likely test: amount is below the cheapest real item (₹49)'}>
+                                        {testMark(r) === 'marked' ? 'Test' : 'Likely test'}
+                                      </span>
+                                    )}
+                                  </td>
                                   <td><span className={`sa-pill ${statusPill(String(r.status || ''))}`}>{String(r.status || '—').replace(/_/g, ' ')}</span></td>
                                   <td>{String(r.method || r.payment_method || '—')}</td>
                                   <td style={{ overflowWrap: 'anywhere', color: MUTED, fontSize: 12.5 }}>
@@ -4274,7 +4543,7 @@ export default function SuperAdminPage() {
                       <CardHead ic={I.checkCircle} bg={C.tealBg} color={C.tealInk}
                         title="Recommended actions"
                         desc={phase4.recommendedActions.length
-                          ? `${doneCount} of ${phase4.recommendedActions.length} ticked this session. Ticks are not saved.`
+                          ? `${doneCount} of ${phase4.recommendedActions.length} ticked. Ticks are saved on this device/browser only — there is no server record of them.`
                           : 'Nothing to do right now.'} />
                       {phase4.recommendedActions.length === 0 ? (
                         <div className="sa-allclear" style={{ marginTop: 0 }}>
@@ -4285,12 +4554,7 @@ export default function SuperAdminPage() {
                         <label key={a.action}
                           className={`sa-check-row${auditChecks.has(a.action) ? ' done' : ''}`}>
                           <input type="checkbox" checked={auditChecks.has(a.action)}
-                            onChange={() => setAuditChecks((prev) => {
-                              const next = new Set(prev);
-                              if (next.has(a.action)) next.delete(a.action);
-                              else next.add(a.action);
-                              return next;
-                            })} />
+                            onChange={() => toggleAuditCheck(a.action)} />
                           <span style={{ flex: 1, minWidth: 0, overflowWrap: 'anywhere' }}>
                             {a.action}
                             {a.count > 1 && (
@@ -4429,9 +4693,7 @@ export default function SuperAdminPage() {
                           </span>
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <strong style={{ display: 'block', overflowWrap: 'anywhere', fontSize: 13.5 }}>
-                              {String(a.action || 'change').replace(/_/g, ' ')}
-                              {[a.target_type, a.target_id].filter(Boolean).length
-                                ? ` · ${[a.target_type, a.target_id].filter(Boolean).join(' · ')}` : ''}
+                              {humanAuditAction(a)}
                             </strong>
                             <span style={{ color: MUTED, fontSize: 12.5, overflowWrap: 'anywhere' }}>
                               {users.find((u) => u.id === a.owner_id)?.email || 'unknown account'}
@@ -4458,9 +4720,9 @@ export default function SuperAdminPage() {
                   <StatCard ic={I.crown} bg={C.warningBg} color={C.warningInk} label="On paid plans"
                     value={<CountUp value={users.filter((u) => u.plan !== 'free').length} />}
                     sub={`${users.filter((u) => u.plan === 'pro').length} Pro · ${users.filter((u) => u.plan === 'business').length} Business · ${users.filter((u) => u.plan === 'multi_branch').length} Multi-Branch`} />
-                  <StatCard ic={I.send} bg={C.tealBg} color={C.tealInk} label="Emails sent by all users"
+                  <StatCard ic={I.send} bg={C.tealBg} color={C.tealInk} label="Emails sent — all accounts (loaded)"
                     value={<CountUp value={stats.sent} />}
-                    sub={`${stats.health}% delivered · ${stats.failed} failed`} />
+                    sub={`${stats.health}% delivery (sent ÷ sent+failed) · ${stats.failed} failed${stats.emailOther ? ` · ${stats.emailOther} other` : ''} · ${stats.emailTotal} rows`} />
                   <StatCard ic={I.ban} bg={C.dangerBg} color={C.dangerInk} label="Suspended accounts"
                     value={<CountUp value={users.filter((u) => u.suspended).length} />}
                     sub="Cannot sign in until reactivated" />
@@ -4469,7 +4731,7 @@ export default function SuperAdminPage() {
                   <label className="sa-search">
                     {I.search}
                     <input value={search} onChange={(e) => { setSearch(e.target.value); setUsersShown(PAGE_SIZE); }}
-                      placeholder="Search email, name, organisation, sender profile…" aria-label="Search users" />
+                      placeholder="Search users…" title="Search email, name, organisation, sender profile" aria-label="Search users by email, name, organisation or sender profile" />
                   </label>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                     {(['all', 'free', 'pro', 'business', 'multi_branch', 'custom'] as const).map((p) => (
@@ -4551,6 +4813,9 @@ export default function SuperAdminPage() {
               const pending = data.tickets
                 .filter((t) => t.status === 'open' || t.status === 'answered')
                 .sort((a, b) => new Date(String(b.created_at)).getTime() - new Date(String(a.created_at)).getTime());
+              // Definitions (approvalCounts): decided = approved +
+              // rejected; finished = decided + closed (+ legacy).
+              const counts = approvalCounts(data.tickets, data.changeRequests);
               const decided = data.tickets
                 .filter((t) => t.status !== 'open' && t.status !== 'answered')
                 .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
@@ -4700,16 +4965,20 @@ export default function SuperAdminPage() {
                 const lettersMonth = lettersBetween(monthStart);
                 const lettersPrev = lettersBetween(prevStart, monthStart);
                 const lettersAll = lettersBetween(0);
-                const includedRaw = user.plan === 'custom'
-                  ? user.customLettersPerMonth : (INCLUDED_LETTERS[user.plan] ?? plan.lettersPerMonth);
+                const includedRaw = includedLettersFor(user.plan, user.customLettersPerMonth);
                 const unlimitedPrint = includedRaw === null;
                 const included = unlimitedPrint ? 0 : includedRaw;
+                const emailedMonth = data.usage
+                  .filter((u) => u.user_id === user.id && u.event_type === 'emails_sent' &&
+                    new Date(String(u.created_at)).getTime() >= monthStart)
+                  .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
+                const usedThisMonth = lettersMonth + emailedMonth;
                 const balance = unlimitedPrint ? 0
-                  : included + user.letterCredits - (user.plan === 'free' ? lettersAll : lettersMonth);
+                  : Math.max(0, included + user.letterCredits - usedThisMonth);
                 const remainingValue = unlimitedPrint ? 0 : Math.max(0, balance) * rate;
                 const usedValue = lettersMonth * rate;
                 const overLetters = unlimitedPrint ? 0
-                  : Math.max(0, (user.plan === 'free' ? lettersAll : lettersMonth) - included - user.letterCredits);
+                  : Math.max(0, usedThisMonth - included - user.letterCredits);
                 const overLetterValue = overLetters * rate;
                 const monthlyPrice = user.plan === 'custom'
                   ? Math.round(rate * (user.customLettersPerMonth || lettersMonth))
@@ -4783,7 +5052,7 @@ export default function SuperAdminPage() {
                 if (overdue) add(30, 'bad', `Payment overdue — about ₹${Math.round(dues).toLocaleString('en-IN')} dues this month (${user.billingType}). Collect first.`);
                 if (expired) add(20, 'bad', `Plan expired ${fmtDate(user.planExpiresAt)} but limits still active.`);
                 if (overLetters > 0) add(25, 'bad', `${overLetters.toLocaleString('en-IN')} letters beyond plan + top-up — ₹${Math.round(overLetterValue).toLocaleString('en-IN')} of unpaid usage.`);
-                if (spike) add(15, 'warn', `Usage spike: ${lettersMonth.toLocaleString('en-IN')} letters this month vs ${lettersPrev.toLocaleString('en-IN')} last month (3x+).`);
+                if (spike) add(15, 'warn', `Usage spike: ${lettersMonth.toLocaleString('en-IN')} printed/PDF letters this month vs ${lettersPrev.toLocaleString('en-IN')} last month (3x+).`);
                 if (profileEdits >= 5) add(20, 'warn', `${profileEdits} profile/address edits in 30 days — identity keeps changing.`);
                 else if (profileEdits >= 3) add(8, 'warn', `${profileEdits} profile edits in 30 days.`);
                 if (pastChanges >= 3) add(15, 'warn', `${pastChanges} earlier change requests from this account.`);
@@ -4797,7 +5066,7 @@ export default function SuperAdminPage() {
                 if (monthlyPrice > 0 && !overdue && !expired) add(-10, 'good',
                   `Paying customer — ${planLabel(user.plan)} ₹${monthlyPrice.toLocaleString('en-IN')}/mo${isPostpaid ? ` (${user.billingType})` : ''}, ${daysOnPlan} days on plan.`);
                 if (lettersMonth > 0 && overLetters === 0 && !spike) add(-8, 'good',
-                  `Healthy usage — ${lettersMonth.toLocaleString('en-IN')} letters this month (₹${Math.round(usedValue).toLocaleString('en-IN')} value) inside plan.`);
+                  `Healthy usage — ${lettersMonth.toLocaleString('en-IN')} printed/PDF letters this month (₹${Math.round(usedValue).toLocaleString('en-IN')} value) inside plan.`);
                 if (accountAge >= 90 && profileEdits < 3 && pastChanges === 0) add(-8, 'good',
                   `Stable account — ${accountAge} days old, no earlier change requests.`);
                 if (kind === 'plan' && heavyFree) add(-10, 'good', 'Free usage already heavy — genuine upgrade need, not a trial jump.');
@@ -4819,11 +5088,11 @@ export default function SuperAdminPage() {
                 const inr = (n: number) => `₹${Math.round(n).toLocaleString('en-IN')}`;
                 const numbers: [string, string][] = [
                   ['Plan', `${planLabel(user.plan)}${monthlyPrice ? ` · ${inr(monthlyPrice)}/mo` : ' · ₹0'}${isPostpaid ? ` · ${user.billingType}` : ''} · ${daysOnPlan} days on plan`],
-                  ['Letters this month', `${lettersMonth.toLocaleString('en-IN')} used (${inr(usedValue)} value at ${ratePaise}p) · last month ${lettersPrev.toLocaleString('en-IN')}`],
+                  ['Printed/PDF letters this month', `${lettersMonth.toLocaleString('en-IN')} used (${inr(usedValue)} value at ${ratePaise}p) · last month ${lettersPrev.toLocaleString('en-IN')}`],
                   ['Letter balance', unlimitedPrint
                     ? 'Unlimited print on this plan'
-                    : `${balance.toLocaleString('en-IN')} left of ${included.toLocaleString('en-IN')} included + ${user.letterCredits.toLocaleString('en-IN')} top-up · worth ${inr(remainingValue)}`],
-                  ['Databases / people', `${user.databases} / ${dbLimit} databases · ${user.people.toLocaleString('en-IN')} / ${peopleLimit.toLocaleString('en-IN')} people`],
+                    : `${balance.toLocaleString('en-IN')} left${overLetters > 0 ? ` · ${overLetters.toLocaleString('en-IN')} over limit this month` : ''} of ${included.toLocaleString('en-IN')} included + ${user.letterCredits.toLocaleString('en-IN')} top-up · worth ${inr(remainingValue)}`],
+                  ['Databases / people', `${user.databases} / ${dbLimit} databases · ${user.people.toLocaleString('en-IN')} / ${peopleLimit.toLocaleString('en-IN')} people in total (${peopleCapacityText(dbLimit, dbLimit > 0 ? Math.round(peopleLimit / dbLimit) : 0, peopleLimit)})`],
                   ['Sender profiles / team', `${profilesUsed} / ${profileLimit || 'unlimited'} profiles · ${user.teamCount} / ${teamLimit} team seats`],
                   ['Profile edits (30d)', `${profileEdits} · earlier change requests ${pastChanges}`],
                   ...(isPostpaid ? [['Dues this month (est.)', `${inr(dues)}${overdue ? ' · OVERDUE' : ''}`] as [string, string]] : []),
@@ -4952,10 +5221,15 @@ export default function SuperAdminPage() {
                   .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
                 const lettersAll = myUsage.filter(isLetterEv)
                   .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
-                const included = user.plan === 'custom'
-                  ? user.customLettersPerMonth : (INCLUDED_LETTERS[user.plan] ?? 25);
-                const balance = included === null ? null : included + user.letterCredits -
-                  (user.plan === 'free' ? lettersAll : lettersMonth);
+                const included = includedLettersFor(user.plan, user.customLettersPerMonth);
+                const emailedMonth = myUsage
+                  .filter((u) => u.event_type === 'emails_sent' &&
+                    new Date(String(u.created_at)).getTime() >= monthStart)
+                  .reduce((a, u) => a + Math.max(0, Number(u.count) || 0), 0);
+                const rawBalance = included === null ? null
+                  : included + user.letterCredits - lettersMonth - emailedMonth;
+                const balance = rawBalance === null ? null : Math.max(0, rawBalance);
+                const overLimit = rawBalance === null ? 0 : Math.max(0, -rawBalance);
                 const myDbs = data.databases.filter((d) => d.user_id === user.id);
                 const myCampaigns = data.campaigns.filter((c) => c.user_id === user.id)
                   .sort((a, b) => new Date(String(b.updated_at || b.created_at)).getTime() -
@@ -4978,13 +5252,14 @@ export default function SuperAdminPage() {
                     new Date(String(a.created_at)).getTime()).slice(0, 6);
                 const kv: [string, string][] = [
                   ['Plan', `${planLabel(user.plan)}${user.billingType !== 'prepaid' ? ` · ${user.billingType}` : ''}`],
-                  ['Letter balance (est.)', balance === null ? 'Unlimited print' : `${balance.toLocaleString('en-IN')} left`],
-                  ['Letters this month', lettersMonth.toLocaleString('en-IN')],
-                  ['Letters all time (loaded)', lettersAll.toLocaleString('en-IN')],
+                  ['Letter balance (est.)', balance === null ? 'Unlimited print'
+                    : `${balance.toLocaleString('en-IN')} left${overLimit > 0 ? ` · ${overLimit.toLocaleString('en-IN')} over limit this month` : ''}`],
+                  ['Letters this month (print/PDF)', lettersMonth.toLocaleString('en-IN')],
+                  ['Letters all time, print/PDF (loaded)', lettersAll.toLocaleString('en-IN')],
                   ['Top-up credits', user.letterCredits.toLocaleString('en-IN')],
-                  ['Databases / people', `${user.databases} / ${user.people.toLocaleString('en-IN')}`],
+                  ['Databases / people', `${user.databases} database(s) · ${user.people.toLocaleString('en-IN')} people in total`],
                   ['Campaigns', String(user.campaigns)],
-                  ['Emails sent / failed', `${user.sent} / ${user.failed}`],
+                  ['Emails sent / failed', `${user.sent} / ${user.failed}${user.emailOther ? ` · ${user.emailOther} other status` : ''}`],
                   ['Tickets (all)', String(myTickets.length)],
                   ['Team members', String(myTeam.length)],
                   ['Last login', user.lastLogin ? `${fmtDate(user.lastLogin)} · ${relTime(user.lastLogin)}` : 'never'],
@@ -5011,12 +5286,12 @@ export default function SuperAdminPage() {
                         <h4>Databases{myDbs.length ? ` (${myDbs.length})` : ''}</h4>
                         {myDbs.length ? myDbs.slice(0, 8).map((d) => row(
                           `${String(d.name || 'Untitled')}${d.department ? ` · ${String(d.department)}` : ''}`,
-                          `${Number(d.row_count || 0).toLocaleString('en-IN')} people`))
+                          peopleLabel(Number(d.row_count || 0))))
                           : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No databases yet.</p>}
                         <h4>Recent campaigns</h4>
                         {myCampaigns.length ? myCampaigns.slice(0, 5).map((c) => row(
                           `${String(c.name || 'Untitled')} · ${fmtDate(c.updated_at || c.created_at)}`,
-                          `${String(c.status || 'draft')} · ${Number(c.recipient_count || 0).toLocaleString('en-IN')} people`))
+                          `${String(c.status || 'draft')} · ${peopleLabel(Number(c.recipient_count || 0))}`))
                           : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No campaigns yet.</p>}
                         <h4>Ticket history</h4>
                         {myTickets.length ? myTickets.slice(0, 6).map((t) => row(
@@ -5035,7 +5310,7 @@ export default function SuperAdminPage() {
                           : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No usage events recorded.</p>}
                         <h4>Recent audit log</h4>
                         {myAudit.length ? myAudit.slice(0, 6).map((a) => row(
-                          `${String(a.action).replace(/_/g, ' ')} · ${fmtDateTime(a.created_at)}`,
+                          `${humanAuditAction(a)} · ${fmtDateTime(a.created_at)}`,
                           String(a.actor_email || '—')))
                           : <p style={{ margin: 0, color: MUTED, fontSize: 13 }}>No audit entries recorded.</p>}
                         <p style={{ margin: '12px 0 0', color: MUTED, fontSize: 12 }}>
@@ -5087,7 +5362,7 @@ export default function SuperAdminPage() {
                             )}
                           </div>
                         </div>
-                        <button type="button" className="sa-icon-btn safe" onClick={close} aria-label="Close conversation">
+                        <button type="button" className="sa-icon-btn safe" onClick={close} aria-label="Close conversation" title="Close conversation">
                           {I.x}
                         </button>
                       </div>
@@ -5172,14 +5447,12 @@ export default function SuperAdminPage() {
               return (
               <>
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(220px,100%),1fr))', marginBottom: 16 }}>
-                  <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you"
-                    value={<CountUp value={pending.length} />}
-                    sub={pending.filter((t) => ageDays(t) > 2).length
-                      ? `${pending.filter((t) => ageDays(t) > 2).length} waiting over 2 days — newest first below`
-                      : 'Nothing is overdue'} />
-                  <StatCard ic={I.checkCircle} bg={C.tealBg} color={C.tealInk} label="Decided"
-                    value={<CountUp value={decided.length} />}
-                    sub={`${decided.filter((t) => t.status === 'approved').length} approved · ${decided.filter((t) => t.status === 'rejected').length} rejected`} />
+                  <StatCard ic={I.inbox} bg="#ffedd5" color={C.accentInk} label="Waiting on you (all)"
+                    value={<CountUp value={counts.waitingTotal} />}
+                    sub={`${counts.waitingTickets} ticket(s) (${counts.open} open + ${counts.answered} answered) + ${counts.waitingChanges} change request(s)`} />
+                  <StatCard ic={I.checkCircle} bg={C.tealBg} color={C.tealInk} label="Decided (approved + rejected)"
+                    value={<CountUp value={counts.decided} />}
+                    sub={`${counts.approved} approved · ${counts.rejected} rejected · ${counts.closed} closed without decision${counts.otherFinished ? ` · ${counts.otherFinished} other` : ''} = ${counts.finished} finished`} />
                   <StatCard ic={I.clock} bg={C.warningBg} color={C.warningInk} label="Oldest waiting"
                     value={pending.length
                       ? <span style={{ fontSize: 24 }}>{ageDays(pending[pending.length - 1])} day{ageDays(pending[pending.length - 1]) === 1 ? '' : 's'} old</span>
@@ -5191,11 +5464,11 @@ export default function SuperAdminPage() {
                   role="group" aria-label="Approval status filter">
                   {(
                     [
-                      ['waiting', `Waiting (${pending.length})`],
-                      ['open', `Open (${pending.filter((t) => t.status === 'open').length})`],
-                      ['answered', `Answered (${pending.filter((t) => t.status === 'answered').length})`],
-                      ['decided', `Closed / decided (${decided.length})`],
-                      ['all', `All (${pending.length + decided.length})`],
+                      ['waiting', `Waiting tickets (${counts.waitingTickets})`],
+                      ['open', `Open (${counts.open})`],
+                      ['answered', `Answered (${counts.answered})`],
+                      ['decided', `Finished (${counts.finished} = ${counts.decided} decided + ${counts.closed + counts.otherFinished} closed/other)`],
+                      ['all', `All tickets (${counts.allTickets})`],
                     ] as const
                   ).map(([value, label]) => (
                     <button key={value} type="button"
@@ -5212,7 +5485,7 @@ export default function SuperAdminPage() {
                 <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 14 }}>
                   {(
                     [
-                      ['all', `All waiting (${pending.length + pendingChanges.length})`],
+                      ['all', `All waiting (${counts.waitingTotal} = ${counts.waitingTickets} tickets + ${counts.waitingChanges} changes)`],
                       ['plan', `Plan upgrades (${pending.filter((t) => parsePlanRequest(t)).length})`],
                       ['custom', `Custom plans (${pending.filter((t) => isCustomTicket(t)).length})`],
                       ['changes', `Change requests (${pendingChanges.length})`],
@@ -5260,8 +5533,7 @@ export default function SuperAdminPage() {
                     className="sa-input"
                     style={{ flex: '1 1 200px', minHeight: 44 }}
                     type="search"
-                    placeholder="Search subject, message or user email…"
-                    aria-label="Search approvals"
+                    placeholder="Search tickets…" title="Search subject, message or user email" aria-label="Search approvals by subject, message or user email"
                     value={approvalQuery}
                     onChange={(e) => { setApprovalQuery(e.target.value); setTicketsShown(10); setDecidedShown(10); setChangesShown(10); }}
                   />
@@ -5296,7 +5568,7 @@ export default function SuperAdminPage() {
                   <section className="sa-card sa-empty" style={{ marginBottom: 16 }}>
                     <BrandLogo />
                     <h3 style={{ margin: '12px 0 4px', fontFamily: FONT_HEAD }}>All clear</h3>
-                    <p style={{ color: MUTED, margin: 0 }}>Nothing is waiting for your OK right now. New plan and support requests will land here.</p>
+                    <p style={{ color: MUTED, margin: 0 }}>No tickets are waiting right now.{counts.waitingChanges > 0 ? ` ${counts.waitingChanges} change request(s) below still need your OK.` : ' New plan and support requests will land here.'}</p>
                   </section>
                 )}
 
@@ -5568,8 +5840,8 @@ export default function SuperAdminPage() {
                   <>
                     <div style={{ margin: '28px 0 12px' }}>
                       <CardHead ic={I.history} bg={C.infoBg} color={C.infoInk}
-                        title={`Decision history · ${decided.length}`}
-                        desc="Approved and rejected requests, newest first. Conversations stay open for follow-ups." />
+                        title={`Decision history · ${counts.finished} finished`}
+                        desc={`${counts.approved} approved + ${counts.rejected} rejected = ${counts.decided} decided, plus ${counts.closed} closed without a decision${counts.otherFinished ? ` and ${counts.otherFinished} other` : ''}. Newest first; conversations stay open for follow-ups.`} />
                     </div>
                     <section className="sa-card" style={{ padding: '8px 18px' }}>
                       {decided.slice(0, decidedShown).map((t) => {
@@ -5598,16 +5870,16 @@ export default function SuperAdminPage() {
                               {t.status === 'approved' ? I.checkCircle : t.status === 'rejected' ? I.xCircle : I.clock}
                               {String(t.status)}
                             </span>
-                            <button className="sa-icon-btn safe" aria-label="Open conversation"
+                            <button className="sa-btn sa-btn-ghost" style={{ minHeight: 40, padding: '8px 14px' }} aria-label="Open conversation" title="Open conversation"
                               onClick={() => {
                                 setOpenThreadId(id);
                                 setReplyDraft('');
                               }}>
-                              {I.chat}
+                              {I.chat} Open
                             </button>
-                            <button className="sa-icon-btn" aria-label="Delete ticket"
+                            <button className="sa-danger-btn" aria-label="Delete ticket"
                               onClick={() => askDelete('cd_support_tickets', t.id, `ticket “${String(t.subject)}”`)}>
-                              {I.trash}
+                              {I.trash} Delete
                             </button>
                           </div>
                           </div>
@@ -5731,7 +6003,7 @@ export default function SuperAdminPage() {
             {section === 'marketing' && (
               <MarketingSection
                 users={marketingUsers}
-                pushDevices={data.pushSubscriptions.length}
+                pushDevices={data.totals?.pushSubscriptions ?? data.pushSubscriptions.length}
                 smtpReady={Boolean(data.audienceConfig?.smtpConfigured)}
                 smtpFrom={data.audienceConfig?.smtpFrom ?? ''}
                 onAi={aiEmailDraftFor}
@@ -5866,7 +6138,7 @@ export default function SuperAdminPage() {
                 <section className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(280px,100%),1fr))' }}>
                   <div className="sa-card">
                     <CardHead ic={I.mail} bg={C.accentSoft} color={C.accentInk}
-                      title="Email delivery" desc="Sent vs failed, all users" />
+                      title="Email delivery" desc="All accounts, loaded rows. Rate = sent ÷ (sent + failed); other statuses shown separately." />
                     <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
                       <svg width="104" height="104" viewBox="0 0 104 104">
                         <circle cx="52" cy="52" r="44" fill="none" stroke="#f6f1e7" strokeWidth="11" />
@@ -5879,7 +6151,9 @@ export default function SuperAdminPage() {
                       <div style={{ fontSize: 14, lineHeight: 2 }}>
                         Sent <strong>{stats.sent}</strong><br />
                         Failed <strong>{stats.failed}</strong><br />
-                        Letters in all <strong>{(stats.sent + stats.letters).toLocaleString('en-IN')}</strong>
+                        {stats.emailOther > 0 && <>Other status <strong>{stats.emailOther}</strong><br /></>}
+                        Letter outputs in all <strong>{(stats.sent + stats.letters).toLocaleString('en-IN')}</strong>
+                        <span style={{ color: MUTED }}> ({stats.letters.toLocaleString('en-IN')} printed/PDF + {stats.sent} emailed)</span>
                       </div>
                     </div>
                   </div>
@@ -5934,7 +6208,7 @@ export default function SuperAdminPage() {
               const cfg = data.audienceConfig;
               const subs = data.newsletter;
               const active = subs.filter((n) => n.status === 'subscribed');
-              const unsub = subs.filter((n) => n.status !== 'subscribed');
+              const aud = audienceCounts(subs);
               const shownSubs = subs.filter((n) =>
                 !nlSearch || `${String(n.email)} ${String(n.status)} ${String(n.source)}`
                   .toLowerCase().includes(nlSearch.toLowerCase()));
@@ -6038,7 +6312,7 @@ export default function SuperAdminPage() {
                       <span className="sa-tab-ic">{I.mail}</span>
                       <span>
                         <b>Newsletter</b>
-                        <span>{active.length} subscribed · {unsub.length} unsubscribed</span>
+                        <span>{aud.subscribed} subscribed · {aud.unsubscribed} unsubscribed{aud.other ? ` · ${aud.other} other` : ''} · {aud.total} total</span>
                       </span>
                     </button>
                     <button role="tab" aria-selected={audienceTab === 'push'}
@@ -6047,7 +6321,7 @@ export default function SuperAdminPage() {
                       <span className="sa-tab-ic">{I.bell}</span>
                       <span>
                         <b>Push notifications</b>
-                        <span>{push.length} subscribed device{push.length === 1 ? '' : 's'}</span>
+                        <span>{push.length} device{push.length === 1 ? '' : 's'} (separate from newsletter)</span>
                       </span>
                     </button>
                   </div>
@@ -6063,12 +6337,12 @@ export default function SuperAdminPage() {
                         </div>
                       </div>
                       <div className="sa-grid" style={{ gridTemplateColumns: 'repeat(auto-fit,minmax(min(190px,100%),1fr))' }}>
-                        <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Total subscribers"
-                          value={<CountUp value={subs.length} />} sub="Everyone who ever signed up" />
-                        <StatCard ic={I.checkCircle} bg={C.successBg} color={C.successInk} label="Subscribed"
-                          value={<CountUp value={active.length} />} sub="Will receive the next newsletter" />
+                        <StatCard ic={I.users} bg="#ffedd5" color={C.accentInk} label="Newsletter rows in total"
+                          value={<CountUp value={aud.total} />} sub={`${aud.subscribed} subscribed + ${aud.unsubscribed} unsubscribed${aud.other ? ` + ${aud.other} other status` : ''} = ${aud.total}`} />
+                        <StatCard ic={I.checkCircle} bg={C.successBg} color={C.successInk} label="Subscribed (mailed)"
+                          value={<CountUp value={aud.subscribed} />} sub="Only these receive the next newsletter" />
                         <StatCard ic={I.xCircle} bg="#f6f1e7" color={MUTED} label="Unsubscribed"
-                          value={<CountUp value={unsub.length} />} sub="Never mailed — kept as a do-not-email record" />
+                          value={<CountUp value={aud.unsubscribed} />} sub={`Never mailed — do-not-email record${aud.other ? ` · ${aud.other} row(s) have another status and are not mailed either` : ''}`} />
                         <StatCard ic={I.send} bg={cfg?.smtpConfigured ? C.tealBg : C.warningBg}
                           color={cfg?.smtpConfigured ? C.tealInk : C.warningInk} label="Email sender"
                           value={<span style={{ fontSize: 23 }}>{cfg?.smtpConfigured ? 'Ready' : 'Not set up'}</span>}
@@ -6158,11 +6432,16 @@ export default function SuperAdminPage() {
                                 nlOnly.trim() ? 'Send test newsletter?' : 'Send newsletter to all subscribers?',
                                 nlOnly.trim()
                                   ? `“${nlSubject}” will be emailed to ${nlOnly.trim()} only.`
-                                  : `“${nlSubject}” will be emailed to ${active.length} subscribed reader(s). This cannot be unsent.`,
+                                  : `“${nlSubject}” will be emailed to every subscribed reader — ${active.length} loaded here` +
+                                    (data.totals?.newsletter != null && data.totals.newsletter > subs.length
+                                      ? ` (the server list is capped, so the real subscribed total may be higher)`
+                                      : '') +
+                                    `. This cannot be unsent. Type the loaded subscribed count to confirm.`,
                                 'Send now', false,
                                 () => act(
                                   { action: 'newsletter-send', subject: nlSubject, text: nlBody, format: 'markdown', only: nlOnly.trim() || undefined },
-                                  'nl-send'))}>
+                                  'nl-send'),
+                                nlOnly.trim() ? undefined : { typeCount: active.length, typeLabel: 'subscribed readers loaded' })}>
                               {I.send} {nlOnly.trim() ? 'Send test' : `Send to ${active.length} readers`}
                             </button>
                           </div>
@@ -6249,7 +6528,13 @@ export default function SuperAdminPage() {
                               <article key={String(n.email)} className="sa-sub-card">
                                 <Avatar label={String(n.email)} size={44} round={22} />
                                 <div className="sa-sub-main">
-                                  <strong>{String(n.email)}</strong>
+                                  <strong style={{ overflowWrap: 'anywhere' }}>{String(n.email)}</strong>
+                                  {(looksSuspicious(n.email) || looksSuspicious(n.source) || looksSuspicious((n as Row).name)) && (
+                                    <span className="sa-pill bad" style={{ textTransform: 'none', whiteSpace: 'normal' }}
+                                      title="This row contains code-like text. It is shown as plain text and cannot run. Check it before mailing; delete it manually only if you decide to.">
+                                      {I.alert} Suspicious / invalid entry — shown as plain text, check before mailing
+                                    </span>
+                                  )}
                                   <span className="sa-sub-meta">
                                     {String(n.source || 'website')} · joined {fmtDate(n.consent_at || n.created_at)}
                                     {n.status !== 'subscribed' && n.unsubscribed_at
@@ -6259,7 +6544,7 @@ export default function SuperAdminPage() {
                                     <span className={`sa-pill ${n.status === 'subscribed' ? 'ok' : 'neutral'}`}>
                                       {String(n.status)}
                                     </span>
-                                    <button className="sa-icon-btn" style={{ marginLeft: 'auto' }}
+                                    <button className="sa-danger-btn" style={{ marginLeft: 'auto' }}
                                       aria-label={`Delete subscriber ${String(n.email)}`}
                                       disabled={busy === `nl-del-${String(n.email)}`}
                                       onClick={() => askConfirm(
@@ -6270,7 +6555,7 @@ export default function SuperAdminPage() {
                                         () => act(
                                           { action: 'newsletter-delete', email: String(n.email) },
                                           `nl-del-${String(n.email)}`))}>
-                                      {I.trash}
+                                      {I.trash} Delete
                                     </button>
                                   </div>
                                 </div>
@@ -6345,20 +6630,24 @@ export default function SuperAdminPage() {
                             <span>
                               Preview: <strong>{pushTitle.trim() || 'Notification title'}</strong>
                               {pushBody.trim() ? <> — {pushBody.trim()}</> : null}
-                              {' '}· goes to <strong>{push.length} device{push.length === 1 ? '' : 's'}</strong>, opens {pushUrl || '/'}.
+                              {' '}· goes to <strong>all {data.totals?.pushSubscriptions ?? push.length} device{(data.totals?.pushSubscriptions ?? push.length) === 1 ? '' : 's'}</strong>, opens {pushUrl || '/'}.
                               Use a row&apos;s Test button first to check one device.
                             </span>
                           </div>
                           <div>
                             <button className="sa-btn sa-btn-primary" disabled={busy === 'push-send' || !push.length}
-                              onClick={() => askConfirm(
-                                'Send push to all subscribers?',
-                                `“${pushTitle}” will be pushed to ${push.length} subscribed browser(s), opening ${pushUrl || '/'}. This cannot be unsent.`,
-                                'Send broadcast', false,
-                                () => act(
-                                  { action: 'push-broadcast', title: pushTitle, text: pushBody, url: pushUrl },
-                                  'push-send'))}>
-                              {I.bell} Send to {push.length} devices
+                              onClick={() => {
+                                const totalDevices = data.totals?.pushSubscriptions ?? push.length;
+                                askConfirm(
+                                  'Send push to ALL subscribed devices?',
+                                  `“${pushTitle}” will be pushed to all ${totalDevices} subscribed browser(s) — every device, no segment — opening ${pushUrl || '/'}. This cannot be unsent. Type the device count to confirm.`,
+                                  'Send broadcast', true,
+                                  () => act(
+                                    { action: 'push-broadcast', title: pushTitle, text: pushBody, url: pushUrl },
+                                    'push-send'),
+                                  { typeCount: totalDevices, typeLabel: 'subscribed devices' });
+                              }}>
+                              {I.bell} Send to {data.totals?.pushSubscriptions ?? push.length} devices
                             </button>
                           </div>
                         </div>
@@ -6430,7 +6719,7 @@ export default function SuperAdminPage() {
                                         `push-test-${String(p.id)}`)}>
                                       {I.send} Test this device
                                     </button>
-                                    <button className="sa-icon-btn" style={{ marginLeft: 'auto' }}
+                                    <button className="sa-danger-btn" style={{ marginLeft: 'auto' }}
                                       aria-label={`Delete push subscription ${String(p.id)}`}
                                       disabled={busy === `push-del-${String(p.id)}`}
                                       onClick={() => askConfirm(
@@ -6440,7 +6729,7 @@ export default function SuperAdminPage() {
                                         () => act(
                                           { action: 'push-delete', id: String(p.id) },
                                           `push-del-${String(p.id)}`))}>
-                                      {I.trash}
+                                      {I.trash} Delete
                                     </button>
                                   </div>
                                 </div>
@@ -6611,9 +6900,9 @@ export default function SuperAdminPage() {
                         <span style={{ color: ORANGE }}>{I.send}</span>
                         <span style={{ flex: 1 }}>
                           <strong>{selItems.emails.filter((e) => e.status === 'sent').length} emails sent</strong>
-                          {selItems.emails.some((e) => e.status !== 'sent') &&
+                          {selItems.emails.some((e) => e.status === 'failed') &&
                             <span style={{ color: C.dangerInk }}>
-                              {' '}· {selItems.emails.filter((e) => e.status !== 'sent').length} failed
+                              {' '}· {selItems.emails.filter((e) => e.status === 'failed').length} failed
                             </span>}
                           <span style={{ color: MUTED }}>
                             {' '}by {[...new Set(selItems.emails.map((e) => emailOf(e.user_id)))].join(', ')}
@@ -6910,7 +7199,7 @@ export default function SuperAdminPage() {
                           {I.search}
                           <input value={logQuery}
                             onChange={(e) => { setLogQuery(e.target.value); setLogShown(PAGE_SIZE); }}
-                            placeholder="Search user email, IP, city, device…" aria-label="Search activity log" />
+                            placeholder="Search activity…" title="Search user email, IP, city, device" aria-label="Search activity log by user email, IP, city or device" />
                         </label>
                         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                           {kinds.map(([key, label, count]) => (
@@ -7021,13 +7310,32 @@ export default function SuperAdminPage() {
               }}>{confirm.danger ? I.alert : I.shield}</div>
               <h3 style={{ margin: '0 0 8px', fontFamily: FONT_HEAD, fontSize: 19 }}>{confirm.title}</h3>
               <p style={{ color: MUTED, margin: '0 0 22px', lineHeight: 1.6 }}>{confirm.body}</p>
+              {confirm.typeCount != null && (
+                <label className="sa-field" style={{ marginBottom: 18 }}>
+                  Type {confirm.typeCount} ({confirm.typeLabel || 'recipients'}) to confirm this broadcast
+                  <input
+                    className="sa-input" inputMode="numeric" autoComplete="off"
+                    value={confirmTyped} autoFocus
+                    placeholder={String(confirm.typeCount)}
+                    aria-label={`Type ${confirm.typeCount} to confirm`}
+                    onChange={(e) => setConfirmTyped(e.target.value.replace(/[^0-9]/g, ''))}
+                    onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); }}
+                  />
+                  <span className="sa-field-hint">
+                    {confirmTyped === String(confirm.typeCount)
+                      ? 'Count matches — you can send now.'
+                      : 'The send button stays off until the exact count is typed.'}
+                  </span>
+                </label>
+              )}
               <div style={{ display: 'flex', gap: 10 }}>
                 <button className="sa-btn sa-btn-ghost" style={{ flex: 1, justifyContent: 'center' }}
                   onClick={() => setConfirm(null)}>Cancel</button>
-                <button className="sa-btn" style={{
+                <button className="sa-btn" disabled={confirm.typeCount != null && confirmTyped !== String(confirm.typeCount)} style={{
                   flex: 1.3, justifyContent: 'center', color: '#fff',
+                  opacity: confirm.typeCount != null && confirmTyped !== String(confirm.typeCount) ? 0.5 : 1,
                   background: confirm.danger ? 'linear-gradient(135deg,#dc2626,#b91c1c)' : 'linear-gradient(135deg,#f26a36,#ea7c28)',
-                }} onClick={async () => { const run = confirm.run; setConfirm(null); await run(); }}>
+                }} onClick={async () => { const run = confirm.run; setConfirm(null); setConfirmTyped(''); await run(); }}>
                   {confirm.confirmLabel}
                 </button>
               </div>
@@ -7180,7 +7488,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
               )}
             </div>
           </div>
-          <button className="sa-icon-btn safe" onClick={onClose} aria-label="Close user details">{I.x}</button>
+          <button className="sa-icon-btn safe" onClick={onClose} aria-label="Close user details" title="Close user details">{I.x}</button>
         </div>
 
         <section className="sa-drawer-sec">
@@ -7206,13 +7514,13 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
             <span style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ display: 'block', overflowWrap: 'anywhere' }}>{String(d.name)}</strong>
               <span style={{ color: MUTED, fontSize: 12.5 }}>
-                {Number(d.row_count || 0).toLocaleString('en-IN')} people · {String(d.source || 'import')} · {fmtDate(d.created_at)}
+                {peopleLabel(Number(d.row_count || 0))} · {String(d.source || 'import')} · {fmtDate(d.created_at)}
               </span>
             </span>
-            <button className="sa-icon-btn" aria-label="Delete database"
+            <button className="sa-danger-btn" aria-label="Delete database"
               onClick={() => askDelete('cd_databases', d.id, `database “${String(d.name)}”`,
-                ` All ${Number(d.row_count || 0).toLocaleString('en-IN')} people rows and their notes will be deleted.`)}>
-              {I.trash}
+                ` All ${peopleLabel(Number(d.row_count || 0))} rows and their notes will be deleted.`)}>
+              {I.trash} Delete
             </button>
           </div>
         ))}
@@ -7231,10 +7539,10 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
             <span className={`sa-pill ${c.status === 'sent' ? 'ok' : c.status === 'failed' ? 'bad' : 'info'}`}>
               {String(c.status || 'draft')}
             </span>
-            <button className="sa-icon-btn" aria-label="Delete campaign"
+            <button className="sa-danger-btn" aria-label="Delete campaign"
               onClick={() => askDelete('cd_campaigns', c.id, `campaign “${String(c.name || 'Untitled')}”`,
                 ' Email send history is kept, unlinked from the campaign.')}>
-              {I.trash}
+              {I.trash} Delete
             </button>
           </div>
         ))}
@@ -7249,9 +7557,9 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
                 {String(t.category || 'General')} · {String(t.lang || 'en')} · {fmtDate(t.created_at)}
               </span>
             </span>
-            <button className="sa-icon-btn" aria-label="Delete template"
+            <button className="sa-danger-btn" aria-label="Delete template"
               onClick={() => askDelete('cd_templates', t.id, `template “${String(t.name)}”`)}>
-              {I.trash}
+              {I.trash} Delete
             </button>
           </div>
         ))}
@@ -7269,9 +7577,9 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
             <span className={`sa-pill ${t.status === 'approved' ? 'ok' : t.status === 'rejected' ? 'bad' : t.status === 'open' ? 'wait' : 'neutral'}`}>
               {String(t.status)}
             </span>
-            <button className="sa-icon-btn" aria-label="Delete ticket"
+            <button className="sa-danger-btn" aria-label="Delete ticket"
               onClick={() => askDelete('cd_support_tickets', t.id, `ticket “${String(t.subject)}”`)}>
-              {I.trash}
+              {I.trash} Delete
             </button>
           </div>
         ))}
@@ -7284,7 +7592,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
             <span style={{ flex: 1, minWidth: 0 }}>
               <strong style={{ display: 'block', fontSize: 13.5 }}>
                 {String(l.event || 'login').startsWith('superadmin:')
-                  ? `Super Admin: ${String(l.event).replace('superadmin:', '')}`
+                  ? `Super Admin: ${humanAdminEvent(l.event)}`
                   : 'Signed in'}
               </strong>
               <span style={{ color: MUTED, fontSize: 12.5 }}>
@@ -7307,10 +7615,10 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
               </strong>
               <span style={{ color: MUTED, fontSize: 12.5 }}>
                 {String(e.subject || 'No subject')} · {fmtDateTime(e.created_at)}
-                {e.error ? ` · ${String(e.error).slice(0, 90)}` : ''}
+                {e.error ? ` · ${humanSendError(e.error)}` : ''}
               </span>
             </span>
-            <span className={`sa-pill ${e.status === 'sent' ? 'ok' : 'bad'}`}>{String(e.status)}</span>
+            <span className={`sa-pill ${e.status === 'sent' ? 'ok' : e.status === 'failed' ? 'bad' : 'info'}`}>{String(e.status)}</span>
           </div>
         ))}
         </section>
@@ -7348,19 +7656,19 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
                   {[c.name, c.designation, c.email, c.phone].filter(Boolean).join(' · ') || 'No details'}
                 </span>
               </span>
-              <button className="sa-icon-btn safe" aria-label="Edit sender profile"
+              <button className="sa-btn sa-btn-ghost" style={{ minHeight: 40, padding: '8px 14px' }} aria-label="Edit sender profile"
                 onClick={() => {
                   setEditingProfile(editingProfile === String(c.id) ? null : String(c.id));
                   setProfileForm({
                     name: String(c.name || ''), organisation: String(c.organisation || ''),
                     email: String(c.email || ''), phone: String(c.phone || ''),
                   });
-                }}>{I.pencil}</button>
-              <button className="sa-icon-btn" aria-label="Delete sender profile"
+                }}>{I.pencil} Edit</button>
+              <button className="sa-danger-btn" aria-label="Delete sender profile"
                 onClick={() => askDelete('cd_communication_profiles', c.id,
                   `sender profile “${String(c.organisation || c.name || 'Unnamed')}”`,
                   ' Campaigns using it will keep their content but lose the letterhead link.')}>
-                {I.trash}
+                {I.trash} Delete
               </button>
             </div>
             {editingProfile === String(c.id) && (
@@ -7577,7 +7885,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
 
         <section className="sa-drawer-sec">
           <div className="sa-sec-label">Actions</div>
-        {sectionTitle('Contact, plan & suspension', undefined, I.shieldStar)}
+        {sectionTitle('Contact & plan', undefined, I.shieldStar)}
         <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
           <button type="button" className="sa-btn sa-btn-ghost" onClick={onEmail}>
             {I.mail} Email user
@@ -7615,7 +7923,7 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
               <option value="custom">Custom</option>
             </select>
           </label>
-          {u.suspended ? (
+          {u.suspended && (
             <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
               onClick={() => askConfirm('Reactivate this account?',
                 `${u.email} will be able to sign in again immediately.`,
@@ -7623,25 +7931,35 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
                 () => act({ action: 'reactivate-user', userId: u.id }, `susp-${u.id}`))}>
               {I.check} Reactivate account
             </button>
-          ) : (
+          )}
+        </div>
+
+        {/* Danger zone: destructive account actions live apart from
+            everyday contact/plan controls, each with a text label. */}
+        <div className="sa-danger-zone" role="group" aria-label="Danger zone">
+          <h3>Danger zone</h3>
+          <p>
+            These actions affect this user&apos;s sign-in or delete the account.
+            Each one asks for confirmation first — nothing here happens on one tap.
+          </p>
+          <div className="sa-danger-actions">
+          {!u.suspended && (
             <button className="sa-btn sa-btn-ghost" disabled={busy === `susp-${u.id}`}
               style={{ color: C.dangerInk, borderColor: '#fecaca' }}
               onClick={() => askConfirm('Suspend this account?',
                 `${u.email} will no longer be able to sign in. Their data stays untouched and you can reactivate any time.`,
                 'Suspend account', true,
                 () => act({ action: 'suspend-user', userId: u.id }, `susp-${u.id}`))}>
-              {I.ban} Suspend account
+              {I.ban} Suspend account — block sign-in (data kept)
             </button>
           )}
-        </div>
-        <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
           <button className="sa-btn sa-btn-ghost" disabled={busy === `reset-${u.id}`}
             onClick={() => askConfirm('Send password reset email?',
               `A one-time password reset link will be emailed to ${u.email} from Swalekhani. ` +
               'Their current password keeps working until they set a new one. The link is never shown here.',
               'Send reset email', false,
               () => act({ action: 'reset-password', userId: u.id }, `reset-${u.id}`))}>
-            {I.mail} Send password reset
+            {I.mail} Send password reset email
           </button>
           <button className="sa-btn sa-btn-ghost" disabled={busy === `del-user-${u.id}`}
             style={{ color: C.dangerInk, borderColor: '#fecaca' }}
@@ -7654,8 +7972,9 @@ function UserDrawer({ user: u, data, busy, act, askConfirm, askDelete, onClose, 
               async () => {
                 if (await act({ action: 'delete-user', userId: u.id }, `del-user-${u.id}`)) onClose();
               })}>
-            {I.trash} Delete user
+            {I.trash} Delete user permanently — all data, cannot be undone
           </button>
+          </div>
         </div>
 
         </section>

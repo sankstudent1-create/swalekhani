@@ -210,7 +210,7 @@ export async function letterPdfBuffer(
         )}
         {!!subject && (
           <Text style={s.subject}>
-            {L.subject}: {subject}
+            {`${L.subject}: ${subject}`}
           </Text>
         )}
         {paragraphs.map((p, i) => (

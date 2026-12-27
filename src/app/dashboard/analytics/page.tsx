@@ -7,7 +7,7 @@
  *  updated", never as "most used". */
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
+import { emailStatsFromCounts, getDashboardClient, resolveWorkspace, deptAllowed } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { SectionScene, Mascot } from '../mascot';
 import {
@@ -16,7 +16,7 @@ import {
 } from '../icons';
 import { BrandLogo } from '../logo';
 import { humanError, useMessageToasts } from '../ui';
-import { fmtDate, fmtDateTime, relTime, statusPill } from '../format';
+import { fmtDate, fmtDateTime, relTime, statusPill, peopleLabel, humanSendError } from '../format';
 
 interface SendRow {
   campaign_id: string | null;
@@ -56,6 +56,8 @@ interface Stats {
   downloaded: number;
   emailsSent: number;
   emailsFailed: number;
+  emailsOther: number;
+  emailsTotal: number;
   campaigns: CampaignRow[];
   databases: DbRowLite[];
   people: number;
@@ -84,10 +86,11 @@ export default function AnalyticsPage() {
 
   useEffect(() => {
     (async () => {
+     try {
       const supabase = getDashboardClient();
       const ws = await resolveWorkspace();
       const ownerId = ws?.ownerId ?? '';
-      const [eventsRes, sendsRes, sentCount, failedCount, campsRes, dbsRes, tplRes] =
+      const [eventsRes, sendsRes, sentCount, failedCount, totalCount, campsRes, dbsRes, tplRes] =
         await Promise.all([
           supabase
             .from('cd_usage_events')
@@ -112,6 +115,10 @@ export default function AnalyticsPage() {
             .eq('user_id', ownerId)
             .eq('status', 'failed'),
           supabase
+            .from('cd_email_sends')
+            .select('id', { count: 'exact', head: true })
+            .eq('user_id', ownerId),
+          supabase
             .from('cd_campaigns')
             .select('id,name,status,recipient_count,department,created_at,updated_at')
             .eq('user_id', ownerId)
@@ -128,7 +135,7 @@ export default function AnalyticsPage() {
             .order('updated_at', { ascending: false })
             .limit(6),
         ]);
-      const firstError = [eventsRes, sendsRes, sentCount, failedCount, campsRes, dbsRes, tplRes].find((r) => r.error)?.error;
+      const firstError = [eventsRes, sendsRes, sentCount, failedCount, totalCount, campsRes, dbsRes, tplRes].find((r) => r.error)?.error;
       if (firstError) setLoadError(humanError(firstError, 'Could not load analytics. Numbers below may be incomplete — please retry.'));
       const ev = (eventsRes.data as Stats['events']) ?? [];
       const sends = (sendsRes.data as SendRow[]) ?? [];
@@ -138,8 +145,18 @@ export default function AnalyticsPage() {
       setStats({
         printed: sum('letters_printed'),
         downloaded: sum('letters_downloaded'),
-        emailsSent: sentCount.count ?? sends.filter((s) => s.status === 'sent').length,
-        emailsFailed: failedCount.count ?? sends.filter((s) => s.status === 'failed').length,
+        // Shared definitions (client.ts): sent / failed / other /
+        // total. Scope here = YOUR account, all time, exact counts.
+        // Super Admin shows the same definitions for ALL accounts,
+        // so its totals are bigger — that is scope, not a mismatch.
+        ...(() => {
+          const e = emailStatsFromCounts(
+            sentCount.count ?? sends.filter((x) => x.status === 'sent').length,
+            failedCount.count ?? sends.filter((x) => x.status === 'failed').length,
+            totalCount.count ?? sends.length
+          );
+          return { emailsSent: e.sent, emailsFailed: e.failed, emailsOther: e.other, emailsTotal: e.total };
+        })(),
         campaigns: ((campsRes.data as (CampaignRow & { department?: string })[]) ?? []).filter((x) => deptAllowed(ws, x.department)),
         databases: dbRows,
         people: dbRows.reduce((n, d) => n + (d.row_count || 0), 0),
@@ -164,6 +181,14 @@ export default function AnalyticsPage() {
           };
         }),
       });
+     } catch (err) {
+      setLoadError(humanError(err, 'Could not load analytics. Please retry.'));
+      setStats({
+        printed: 0, downloaded: 0, emailsSent: 0, emailsFailed: 0, emailsOther: 0, emailsTotal: 0,
+        campaigns: [], databases: [], people: 0, imports: 0,
+        templates: [], recent: [], emailLog: [], sends: [], events: [], last14: [],
+      });
+     }
     })();
   }, []);
 
@@ -176,27 +201,30 @@ export default function AnalyticsPage() {
       </>
     );
 
-  const totalEmails = stats.emailsSent + stats.emailsFailed;
-  const successRate = totalEmails ? Math.round((stats.emailsSent / totalEmails) * 100) : null;
+  const emailStats = emailStatsFromCounts(stats.emailsSent, stats.emailsFailed, stats.emailsTotal);
+  const totalEmails = emailStats.total;
+  const finishedEmails = emailStats.sent + emailStats.failed;
+  const successRate = emailStats.rate;
   const lettersOut = stats.printed + stats.downloaded;
   const nothingYet =
     lettersOut === 0 && totalEmails === 0 && stats.campaigns.length === 0 && stats.databases.length === 0;
 
   // Per-campaign email bars (real sends grouped by campaign).
-  const byCampaign = new Map<string, { sent: number; failed: number }>();
+  const byCampaign = new Map<string, { sent: number; failed: number; other: number }>();
   for (const s of stats.sends) {
     if (!s.campaign_id) continue;
-    const cur = byCampaign.get(s.campaign_id) ?? { sent: 0, failed: 0 };
+    const cur = byCampaign.get(s.campaign_id) ?? { sent: 0, failed: 0, other: 0 };
     if (s.status === 'sent') cur.sent++;
-    else cur.failed++;
+    else if (s.status === 'failed') cur.failed++;
+    else cur.other++;
     byCampaign.set(s.campaign_id, cur);
   }
   const campaignBars = stats.campaigns
-    .map((c) => ({ campaign: c, ...(byCampaign.get(c.id) ?? { sent: 0, failed: 0 }) }))
-    .filter((c) => c.sent + c.failed > 0)
-    .sort((a, b) => b.sent + b.failed - (a.sent + a.failed))
+    .map((c) => ({ campaign: c, ...(byCampaign.get(c.id) ?? { sent: 0, failed: 0, other: 0 }) }))
+    .filter((c) => c.sent + c.failed + c.other > 0)
+    .sort((a, b) => b.sent + b.failed + b.other - (a.sent + a.failed + a.other))
     .slice(0, 8);
-  const campaignPeak = Math.max(1, ...campaignBars.map((c) => c.sent + c.failed));
+  const campaignPeak = Math.max(1, ...campaignBars.map((c) => c.sent + c.failed + c.other));
   const dayPeak = Math.max(1, ...stats.last14.map((d) => d.sent + d.failed));
 
   // Insights — only statements the data actually supports.
@@ -206,8 +234,8 @@ export default function AnalyticsPage() {
       icon: successRate >= 95 ? IconCheck : IconAlert,
       text:
         successRate >= 95
-          ? `Delivery is healthy: ${successRate}% of ${totalEmails.toLocaleString('en-IN')} emails reached SMTP successfully.`
-          : `Delivery needs a look: ${stats.emailsFailed} of ${totalEmails.toLocaleString('en-IN')} emails failed (${successRate}% success). Check the email log below for the errors.`,
+          ? `Delivery is healthy: ${successRate}% of ${finishedEmails.toLocaleString('en-IN')} finished emails (your account, all time) were sent successfully.`
+          : `Delivery needs a look: ${stats.emailsFailed} of ${finishedEmails.toLocaleString('en-IN')} finished emails failed (${successRate}% sent, your account, all time). Check the email log below for the errors.`,
     });
   const bestDay = [...stats.last14].sort((a, b) => b.sent - a.sent)[0];
   if (bestDay && bestDay.sent > 0)
@@ -218,12 +246,12 @@ export default function AnalyticsPage() {
   if (campaignBars.length)
     insights.push({
       icon: IconPaperPlane,
-      text: `Most-emailed campaign: “${campaignBars[0].campaign.name}” (${campaignBars[0].sent} sent${campaignBars[0].failed ? `, ${campaignBars[0].failed} failed` : ''}).`,
+      text: `Most-emailed campaign: “${campaignBars[0].campaign.name}” (${campaignBars[0].sent} sent${campaignBars[0].failed ? `, ${campaignBars[0].failed} failed` : ''}${campaignBars[0].other ? `, ${campaignBars[0].other} other status` : ''}).`,
     });
   if (stats.databases.length)
     insights.push({
       icon: IconDatabase,
-      text: `Largest database: “${stats.databases[0].name}” with ${stats.databases[0].row_count.toLocaleString('en-IN')} people. ${stats.people.toLocaleString('en-IN')} people across ${stats.databases.length} database${stats.databases.length === 1 ? '' : 's'} in total.`,
+      text: `Largest database: “${stats.databases[0].name}” with ${peopleLabel(stats.databases[0].row_count)}. ${peopleLabel(stats.people)} across ${stats.databases.length} database${stats.databases.length === 1 ? '' : 's'} in total.`,
     });
   const thisMonth = stats.campaigns.filter((c) => {
     const d = new Date(c.created_at);
@@ -240,7 +268,7 @@ export default function AnalyticsPage() {
     whole > 0 ? Math.max(0, Math.min(100, Math.round((part / whole) * 100))) : 0;
   const statCards = [
     {
-      label: 'Letters output', value: lettersOut,
+      label: 'Letters output (print/PDF)', value: lettersOut,
       sub: `${stats.printed.toLocaleString('en-IN')} printed · ${stats.downloaded.toLocaleString('en-IN')} PDF`,
       Icon: IconPrinter, tile: styles.iconOrange,
       a: '#f26a36', b: '#ea580c',
@@ -249,13 +277,13 @@ export default function AnalyticsPage() {
       barRight: lettersOut ? `${pct(stats.downloaded, lettersOut)}% PDF` : 'Print or download',
     },
     {
-      label: 'Emails sent', value: stats.emailsSent,
-      sub: successRate === null ? 'No emails yet' : `${successRate}% delivery success`,
+      label: 'Emails sent (your account)', value: stats.emailsSent,
+      sub: successRate === null ? 'No finished emails yet' : `${successRate}% of finished emails sent · all time`,
       Icon: IconSend, tile: styles.iconTeal,
       a: '#0f766e', b: '#14b8a6',
       bar: successRate ?? 0,
       barLeft: totalEmails ? `${stats.emailsSent.toLocaleString('en-IN')} sent` : 'Send first campaign',
-      barRight: totalEmails ? `${stats.emailsFailed.toLocaleString('en-IN')} failed` : 'Own SMTP',
+      barRight: totalEmails ? `${stats.emailsFailed.toLocaleString('en-IN')} failed${stats.emailsOther ? ` · ${stats.emailsOther} other` : ''}` : 'Own SMTP',
     },
     {
       label: 'Campaigns', value: stats.campaigns.length,
@@ -267,7 +295,7 @@ export default function AnalyticsPage() {
       barRight: `${stats.campaigns.length} total`,
     },
     {
-      label: `People · ${stats.databases.length} databases`, value: stats.people,
+      label: `People · ${stats.databases.length} database${stats.databases.length === 1 ? '' : 's'}`, value: stats.people,
       sub: `${stats.imports} import${stats.imports === 1 ? '' : 's'} recorded`,
       Icon: IconUsers, tile: styles.iconRose,
       a: '#e11d63', b: '#f43f5e',
@@ -278,7 +306,7 @@ export default function AnalyticsPage() {
         ? `Largest: ${stats.databases[0].name}`
         : 'Import a database',
       barRight: stats.databases.length
-        ? `${(stats.databases[0]?.row_count ?? 0).toLocaleString('en-IN')} people`
+        ? peopleLabel(stats.databases[0]?.row_count ?? 0)
         : 'CSV · Excel · Sheet',
     },
   ];
@@ -293,10 +321,16 @@ export default function AnalyticsPage() {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
         <div style={{ flex: 1, minWidth: 'min(280px, 100%)' }}>
         <h1 className={styles.h1}>Analytics</h1>
-        <p className={styles.sub}>Your Creative Director usage at a glance — real numbers from your own account.</p>
+        <p className={styles.sub}>Your Creative Director usage at a glance — real numbers from your own account only, all time. (Super Admin shows all accounts together, so its totals are larger.)</p>
         </div>
         <SectionScene scene="analytics" />
       </div>
+      {loadError && (
+        <div className={styles.error} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+          <span style={{ flex: 1 }}>{loadError}</span>
+          <button type="button" className={styles.btnGhost} onClick={() => window.location.reload()}>Retry</button>
+        </div>
+      )}
 
       <div className={styles.analyticsRow}>
         {statCards.map((c) => (
@@ -333,7 +367,7 @@ export default function AnalyticsPage() {
         ))}
       </div>
 
-      {nothingYet && (
+      {nothingYet && !loadError && (
         <div className={`${styles.card} ${styles.emptyState}`} style={{ marginTop: 16 }}>
           <Mascot pose="thinking" height={120} />
           <p style={{ margin: '10px 0 14px' }}>
@@ -422,7 +456,7 @@ export default function AnalyticsPage() {
                       {successRate}%
                     </text>
                     <text x="66" y="84" textAnchor="middle" fontSize="11" fill="currentColor" opacity="0.6">
-                      delivered to SMTP
+                      of finished sent
                     </text>
                   </svg>
                   <div style={{ display: 'grid', gap: 10, fontSize: 14 }}>
@@ -434,8 +468,15 @@ export default function AnalyticsPage() {
                       <span className={styles.legendDot} style={{ background: '#dc2626' }} />{' '}
                       <strong>{stats.emailsFailed.toLocaleString('en-IN')}</strong> failed
                     </span>
+                    {stats.emailsOther > 0 && (
+                      <span>
+                        <span className={styles.legendDot} style={{ background: '#94a3b8' }} />{' '}
+                        <strong>{stats.emailsOther.toLocaleString('en-IN')}</strong> other status
+                      </span>
+                    )}
                     <span className={styles.muted}>
-                      {totalEmails.toLocaleString('en-IN')} emails in total, through your own SMTP.
+                      {totalEmails.toLocaleString('en-IN')} email rows in total — your account, all time.
+                      Delivery % = sent ÷ (sent + failed); other-status rows are not in the %.
                     </span>
                   </div>
                 </div>
@@ -454,12 +495,12 @@ export default function AnalyticsPage() {
                   <p style={{ margin: '8px 0 0' }}>No campaign emails yet.</p>
                 </div>
               ) : (
-                campaignBars.map(({ campaign, sent, failed }) => (
+                campaignBars.map(({ campaign, sent, failed, other }) => (
                   <div key={campaign.id} className={styles.barRow}>
                     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, fontSize: 13.5, marginBottom: 5 }}>
                       <span style={{ overflowWrap: 'anywhere' }}>{campaign.name}</span>
                       <strong style={{ whiteSpace: 'nowrap' }}>
-                        {sent} sent{failed ? ` · ${failed} failed` : ''}
+                        {sent} sent{failed ? ` · ${failed} failed` : ''}{other ? ` · ${other} other` : ''}
                       </strong>
                     </div>
                     <div className={styles.barTrack} style={{ display: 'flex' }}>
@@ -523,7 +564,7 @@ export default function AnalyticsPage() {
                         {d.name}{' '}
                         <span className={`${styles.pill} ${styles.pillNeutral}`}>{d.source.toUpperCase()}</span>
                       </span>
-                      <strong style={{ whiteSpace: 'nowrap' }}>{d.row_count.toLocaleString('en-IN')} people</strong>
+                      <strong style={{ whiteSpace: 'nowrap' }}>{peopleLabel(d.row_count)}</strong>
                     </div>
                     <div className={styles.barTrack}>
                       <div
@@ -555,12 +596,6 @@ export default function AnalyticsPage() {
                 </div>
               ) : (
                 <>
-      {loadError && (
-        <div className={styles.error} style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-          <span style={{ flex: 1 }}>{loadError}</span>
-          <button type="button" className={styles.btnGhost} onClick={() => window.location.reload()}>Retry</button>
-        </div>
-      )}
                   {stats.templates.map((t) => (
                     <div key={t.id} className={styles.insightRow}>
                       <div style={{ flex: 1, minWidth: 0 }}>
@@ -640,12 +675,12 @@ export default function AnalyticsPage() {
                         <td>
                           <span
                             className={`${styles.pill} ${styles[statusPill(log.status)]}`}
-                            title={log.error || ''}
+                            title={log.error ? humanSendError(log.error) : ''}
                           >
                             {log.status === 'sent' ? 'Sent' : 'Failed'}
                           </span>
                           {log.status !== 'sent' && log.error ? (
-                            <div className={styles.muted} style={{ fontSize: 11.5, whiteSpace: 'normal' }}>{log.error}</div>
+                            <div className={styles.muted} style={{ fontSize: 11.5, whiteSpace: 'normal' }}>{humanSendError(log.error)}</div>
                           ) : null}
                         </td>
                       </tr>

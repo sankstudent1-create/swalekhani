@@ -891,13 +891,16 @@
 .mobileBar, .navBackdrop, .drawerClose, .drawerSignOut { display: none; }
 .grid { grid-template-columns: repeat(auto-fill, minmax(min(248px, 100%), 1fr)); }
 .statRow { grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr)); }
+.statGrid { grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); }
+.bigStat, .statCard { min-width: 0; overflow-wrap: anywhere; }
 .row > * { min-width: min(180px, 100%); }
 .tableWrap, .sheetWrap {
   max-width: 100%;
   -webkit-overflow-scrolling: touch;
   overscroll-behavior-x: contain;
 }
-.sheetRowNum { position: sticky; left: 0; z-index: 1; }
+.sheetRowNum { position: sticky; left: 0; z-index: 2; box-shadow: 6px 0 8px -6px rgba(41, 25, 10, 0.25); }
+.sheetScrollHint { display: none; }
 .searchRow .searchBox { min-width: min(200px, 100%); }
 
 @media (max-width: 1080px) {
@@ -1156,9 +1159,12 @@
     padding: 0 5px; border-radius: 999px; background: #dc2626; color: #fff;
     font-size: 10.5px; font-weight: 800; display: grid; place-items: center;
   }
-  /* keep page content + sticky bars clear of the bottom nav */
-  .mainInner { padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
-  .outputBar, .sendPill { bottom: calc(84px + env(safe-area-inset-bottom)); }
+  /* keep page content + sticky bars clear of the bottom nav:
+     nav height (64px + safe-area) + protruding Create button +
+     breathing room, so the last card/stat is never covered */
+  .shell { --cd-bottom-nav-h: calc(64px + env(safe-area-inset-bottom)); scroll-padding-bottom: calc(var(--cd-bottom-nav-h) + 32px); }
+  .mainInner { padding-bottom: calc(var(--cd-bottom-nav-h) + 48px); }
+  .outputBar, .sendPill { bottom: calc(var(--cd-bottom-nav-h) + 20px); }
 }
 .btnDanger {
   display: inline-flex; align-items: center; justify-content: center; gap: 8px;
@@ -1170,7 +1176,7 @@
 .btnDanger:disabled { opacity: .55; cursor: default; }
 .toastWrap {
   position: fixed; left: 50%; transform: translateX(-50%);
-  bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 90;
+  bottom: calc(112px + env(safe-area-inset-bottom)); z-index: 90;
   display: flex; flex-direction: column; align-items: center; gap: 8px;
   width: min(440px, calc(100vw - 24px)); pointer-events: none;
 }
@@ -1592,3 +1598,26 @@
 :global(.dark[data-color-scheme="maroon"]) .shell { --cd-accent: #d98a6a; --cd-accent-2: #c9a24d; --cd-accent-deep: #8c3b2e; --cd-accent-soft: rgba(217,138,106,.16); --cd-accent-ink: #f0c4a8; }
 :global(.dark[data-color-scheme="slate"]) .shell { --cd-accent: #2dd4bf; --cd-accent-2: #14919b; --cd-accent-deep: #0f766e; --cd-accent-soft: rgba(45,212,191,.15); --cd-accent-ink: #99e8dc; }
 :global(.dark[data-color-scheme="rose"]) .shell { --cd-accent: #f06a8a; --cd-accent-2: #c44a72; --cd-accent-deep: #be3455; --cd-accent-soft: rgba(240,106,138,.16); --cd-accent-ink: #f8b8c9; }
+
+/* People-table scroll hint (phones): the sheet scrolls sideways,
+   row numbers stay pinned — say so instead of hiding columns. */
+@media (max-width: 900px) {
+  .sheetScrollHint {
+    display: block; margin: 0 0 8px; font-size: 12.5px; font-weight: 650;
+    color: var(--cd-muted);
+  }
+  .sheetWrap { scrollbar-width: thin; }
+}
+
+/* Batch C: instant busy spinner for email/send buttons */
+.spinner {
+  width: 16px; height: 16px; flex-shrink: 0; border-radius: 50%;
+  border: 2.5px solid currentColor; border-top-color: transparent;
+  animation: cdSpin .7s linear infinite; display: inline-block;
+}
+@keyframes cdSpin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation-duration: 1.6s; } }
+/* Search placeholder must not truncate against top-bar icons:
+   give the pill a real basis and drop the user name first. */
+.searchPill { flex: 1 1 280px; min-width: 200px; }
+@media (max-width: 1180px) { .userEmail { display: none; } }

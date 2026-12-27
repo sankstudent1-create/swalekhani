@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import {
-  getDashboardClient, resolveWorkspace, planById, dashboardApi,
+  getDashboardClient, resolveWorkspace, planById, dashboardApi, pickSenderProfile, rememberSenderProfile,
   type CommProfile, type LetterTemplate,
 } from '@/lib/dashboard/client';
 import {
@@ -34,7 +34,7 @@ import {
   IconGlobe, IconCheck, IconX, IconSparkles, IconPrinter, IconLayers,
   IconAlert, IconShieldStar, IconMail, IconRocket,
 } from '../icons';
-import { ConfirmDialog, toast, humanError, type ConfirmRequest } from '../ui';
+import { ConfirmDialog, toast, humanError, PageSkeleton, type ConfirmRequest } from '../ui';
 
 const FREE_PUBLISHED_LIMIT = 2;
 
@@ -463,7 +463,7 @@ export default function NoticesPage() {
       }
     } catch { /* ignore */ }
     const d = emptyDraft(tab);
-    const def = profiles.find((p) => p.is_default) ?? profiles[0];
+    const def = pickSenderProfile(profiles, ownerRef.current, items.map((n) => n.profile_id));
     if (def) { d.profileId = def.id; d.organisation = def.organisation || def.name || ''; }
     setDraft(d);
     setActiveLang(d.lang);
@@ -881,7 +881,7 @@ export default function NoticesPage() {
       TYPES.find((m) => m.templateCategory === t.category)?.id ?? 'notice';
     setTab(type);
     const d = emptyDraft(type);
-    const def = profiles.find((p) => p.is_default) ?? profiles[0];
+    const def = pickSenderProfile(profiles, ownerRef.current, items.map((n) => n.profile_id));
     if (def) { d.profileId = def.id; d.organisation = def.organisation || def.name || ''; }
     d.title = t.subject || t.name;
     d.body = t.body || '';
@@ -1088,7 +1088,7 @@ export default function NoticesPage() {
         className={tab === meta.id ? styles.btn : styles.btnGhost}
         style={{ flex: '1 1 150px', minHeight: 48 }}
       >
-        <Icon size={17} /> {meta.plural} ({counts[meta.id]})
+        <Icon size={17} /> {meta.plural}{loading ? '' : ` (${counts[meta.id]})`}
       </button>
     );
   };
@@ -1101,7 +1101,7 @@ export default function NoticesPage() {
         circulars and announcements on your own shareable page — pick a
         bank-style design and colour, send the link on WhatsApp or print
         it. No letter credits are charged.
-        {isFree && <> Free plan: {publishedCount}/{FREE_PUBLISHED_LIMIT} published.</>}
+        {!loading && isFree && <> Free plan: {publishedCount}/{FREE_PUBLISHED_LIMIT} published.</>}
       </p>
 
       {notReady && (
@@ -1156,7 +1156,7 @@ export default function NoticesPage() {
                 <option value="draft">Draft</option>
               </select>
             </div>
-            <button type="button" className={styles.btn} onClick={startNew}
+            <button type="button" className={styles.btn} onClick={startNew} disabled={loading}
               style={{ alignSelf: 'end', minHeight: 48, flex: '1 1 180px' }}>
               {(() => { const Icon = TYPE_ICONS[tab]; return <Icon size={16} />; })()}
               New {typeMeta(tab).label.toLowerCase()}
@@ -1180,7 +1180,12 @@ export default function NoticesPage() {
           )}
 
           {loading ? (
-            <div className={styles.card} aria-busy="true">Loading…</div>
+            <PageSkeleton label="Loading your notices…" cards={3} />
+          ) : loadError && items.length === 0 ? (
+            <div className={`${styles.card} ${styles.emptyState}`}>
+              <p style={{ margin: '0 0 12px' }}>Your notices could not be loaded — this does not mean they are gone.</p>
+              <button type="button" className={styles.btn} onClick={load}>Try again</button>
+            </div>
           ) : visible.length === 0 ? (
             <div className={`${styles.card} ${styles.emptyState}`}>
               <Mascot pose="notice" height={130} />
@@ -1667,6 +1672,7 @@ export default function NoticesPage() {
               <label className={styles.label} htmlFor="n-profile">Organisation (from sender profile)</label>
               <select id="n-profile" className={styles.select} value={draft.profileId}
                 onChange={(e) => {
+                  rememberSenderProfile(ownerRef.current, e.target.value);
                   const p = profiles.find((x) => x.id === e.target.value);
                   setDraft({
                     ...draft, profileId: e.target.value,

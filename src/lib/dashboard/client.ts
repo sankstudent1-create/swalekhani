@@ -344,6 +344,42 @@ export function parseCsv(text: string): string[][] {
   return rows.filter((r) => r.some((c) => c.trim() !== ''));
 }
 
+/* ── Default sender profile ──────────────────────────────────────
+ * Picking profiles[0] made the default depend on query order
+ * (newest/alphabetical), so a test profile could win over the
+ * organisation's own. Order now: last profile this browser used
+ * for this workspace → profile on the most recent campaign →
+ * the profile marked Default → the oldest profile (the own
+ * organisation created first at setup). Data spellings are never
+ * touched; this only chooses which existing profile is preselected. */
+const LAST_PROFILE_KEY = 'sw-last-sender-profile';
+export function rememberSenderProfile(ownerId: string, profileId: string): void {
+  try {
+    if (ownerId && profileId)
+      localStorage.setItem(`${LAST_PROFILE_KEY}:${ownerId}`, profileId);
+  } catch { /* storage blocked: defaulting still works without it */ }
+}
+export function pickSenderProfile<T extends { id: string; is_default?: boolean; created_at?: string }>(
+  profiles: T[],
+  ownerId = '',
+  recentCampaignProfileIds: (string | null | undefined)[] = [],
+): T | null {
+  if (!profiles.length) return null;
+  try {
+    const last = ownerId ? localStorage.getItem(`${LAST_PROFILE_KEY}:${ownerId}`) : null;
+    const hit = last ? profiles.find((x) => x.id === last) : undefined;
+    if (hit) return hit;
+  } catch { /* ignore */ }
+  for (const id of recentCampaignProfileIds) {
+    const hit = id ? profiles.find((x) => x.id === id) : undefined;
+    if (hit) return hit;
+  }
+  return profiles.find((x) => x.is_default)
+    ?? [...profiles].sort((a, b) =>
+      String(a.created_at || '').localeCompare(String(b.created_at || '')))[0]
+    ?? profiles[0];
+}
+
 export async function logUsage(kind: string, count = 1): Promise<void> {
   try {
     const safeCount = Math.max(0, Math.trunc(Number(count) || 0));
@@ -550,6 +586,54 @@ export function isUnlimited(limit: number | null | undefined): boolean {
 }
 export function formatLimit(limit: number | null | undefined): string {
   return isUnlimited(limit) ? 'Unlimited' : Math.max(0, Math.trunc(Number(limit) || 0)).toLocaleString('en-IN');
+}
+
+/** ── Shared number definitions (Batch B, 2026-12-27) ─────────────
+ * One definition, used by the dashboard AND Super Admin, so the
+ * same word never means two different counts:
+ *  - email "sent"   = cd_email_sends row with status 'sent'
+ *  - email "failed" = status 'failed' ONLY (never "not sent")
+ *  - email "other"  = any other status (queued/unknown/legacy)
+ *  - email "total"  = sent + failed + other (every row in scope)
+ *  - delivery rate  = sent / (sent + failed) — finished attempts
+ *    only; "other" rows are shown separately, never in the rate.
+ * Scope (own account vs all accounts, loaded cap) is labelled in
+ * the UI next to the number; the definitions above never change. */
+export interface EmailDeliveryStats {
+  sent: number; failed: number; other: number; total: number;
+  /** % of finished attempts delivered; null when none finished. */
+  rate: number | null;
+}
+export function emailStatsFromCounts(sent: number, failed: number, total: number): EmailDeliveryStats {
+  const s = Math.max(0, Math.trunc(sent) || 0);
+  const f = Math.max(0, Math.trunc(failed) || 0);
+  const t = Math.max(s + f, Math.trunc(total) || 0);
+  return {
+    sent: s, failed: f, other: t - s - f, total: t,
+    rate: s + f > 0 ? Math.round((s / (s + f)) * 100) : null,
+  };
+}
+export function emailDeliveryStats(
+  rows: readonly { status?: unknown }[] | null | undefined
+): EmailDeliveryStats {
+  const list = rows ?? [];
+  return emailStatsFromCounts(
+    list.filter((r) => r.status === 'sent').length,
+    list.filter((r) => r.status === 'failed').length,
+    list.length
+  );
+}
+
+/** People capacity in one sentence, same wording everywhere:
+ *  per-database cap × databases = total people. */
+export function peopleCapacityText(databases: number, peoplePerDb: number, totalPeople: number): string {
+  const dbs = Math.max(0, Math.trunc(databases) || 0);
+  const each = Math.max(0, Math.trunc(peoplePerDb) || 0);
+  const total = Math.max(0, Math.trunc(totalPeople) || 0);
+  const base = `${dbs.toLocaleString('en-IN')} database${dbs === 1 ? '' : 's'} × ${each.toLocaleString('en-IN')} people each`;
+  return dbs * each === total
+    ? `${base} = ${total.toLocaleString('en-IN')} people in total`
+    : `${base} · ${total.toLocaleString('en-IN')} people in total`;
 }
 
 /** Add-on prices (per month unless noted). */
@@ -780,6 +864,7 @@ export interface LetterBalance {
   topUp: number; // letter_credits pack balance
   used: number; // letters output this month (print + PDF + email)
   balance: number; // included + topUp - used, never below 0; UNLIMITED if uncapped
+  overLimit: number; // letters used beyond included + topUp (0 when inside / uncapped)
   unlimited: boolean; // true when lettersPerMonth is UNLIMITED
   postpaid: boolean; // postpaid/contract: letters billed, never blocked
   billingType: string;
@@ -820,6 +905,7 @@ export function letterBalance(
     topUp,
     used,
     balance: unlimited ? UNLIMITED : Math.max(0, included + topUp - used),
+    overLimit: unlimited ? 0 : Math.max(0, used - included - topUp),
     unlimited,
     postpaid: billingType === 'postpaid' || billingType === 'contract',
     billingType,

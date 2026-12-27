@@ -17,6 +17,8 @@ import {
   logUsage,
   mergeFields,
   resolveWorkspace,
+  pickSenderProfile,
+  rememberSenderProfile,
   type CommProfile,
   type LetterTemplate,
   type PeopleDatabase,
@@ -34,7 +36,7 @@ import { resolveClosing } from '@/lib/dashboard/closing';
 import styles from '../dashboard.module.css';
 import { SectionScene } from '../mascot';
 import { useMessageToasts, humanError, toast } from '../ui';
-import { fmtDateTime } from '../format';
+import { fmtDateTime, humanSendError } from '../format';
 import { BrandLogo } from '../logo';
 import {
   IconCake, IconPrinter, IconDownload, IconSend, IconChat,
@@ -142,7 +144,7 @@ function BirthdaysInner() {
       setDatabases((d.data as PeopleDatabase[]) ?? []);
       const ps = (p.data as CommProfile[]) ?? [];
       setProfiles(ps);
-      const def = ps.find((x) => x.is_default) ?? ps[0];
+      const def = pickSenderProfile(ps, oid);
       if (def) setProfileId(def.id);
       setTemplates((t.data as LetterTemplate[]) ?? []);
       // Auto-send settings (tolerant until phase-8 migration runs).
@@ -390,6 +392,9 @@ function BirthdaysInner() {
   }
 
   async function openEmailPopup() {
+    if (busy) return;
+    setBusy('email-open'); // instant spinner while balance/SMTP load
+    try {
     const emailable = chosen.filter((s) =>
       /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s.entry.email.trim())
     );
@@ -449,6 +454,9 @@ function BirthdaysInner() {
       sent: 0, failed: 0, failures: [], failedLetters: [], from,
       minimised: false, stopped: false, remaining: letters.length,
     });
+    } finally {
+      setBusy((cur) => (cur === 'email-open' ? '' : cur));
+    }
   }
 
   async function runEmailChunks(job: EmailJob) {
@@ -477,7 +485,7 @@ function BirthdaysInner() {
             body: JSON.stringify({ letters: chunk, attachPdf: false, profile: profile ?? null }),
           });
           sent += result.sent;
-          failed += result.failed;
+          failed += Math.max(result.failed, chunk.length - result.sent);
           const cf = result.failures ?? [];
           failures.push(...cf);
           const failedEmails = new Set(cf.map((f) => f.email.toLowerCase()));
@@ -818,7 +826,7 @@ function BirthdaysInner() {
             </div>
             <div className={styles.field}>
               <label className={styles.label}>Sender profile</label>
-              <select className={styles.select} value={profileId} onChange={(e) => setProfileId(e.target.value)}>
+              <select className={styles.select} value={profileId} onChange={(e) => { setProfileId(e.target.value); rememberSenderProfile(ownerId, e.target.value); }}>
                 {profiles.length === 0 && <option value="">No profile yet</option>}
                 {profiles.map((p) => (
                   <option key={p.id} value={p.id}>{p.name}{p.organisation ? ` — ${p.organisation}` : ''}</option>
@@ -874,8 +882,12 @@ function BirthdaysInner() {
           )}
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
-            <button type="button" className={styles.btn} disabled={!chosen.length || !!busy} onClick={openEmailPopup}>
-              <IconSend size={15} /> Email {chosen.length} selected
+            <button type="button" className={styles.btn} disabled={!chosen.length || !!busy} aria-busy={busy === 'email-open' || busy === 'email'} onClick={openEmailPopup}>
+              {busy === 'email-open'
+                ? <><span className={styles.spinner} aria-hidden="true" /> Preparing email…</>
+                : busy === 'email'
+                  ? <><span className={styles.spinner} aria-hidden="true" /> Emailing…</>
+                  : <><IconSend size={15} /> Email {chosen.length} selected</>}
             </button>
             <button type="button" className={styles.btnGhost} disabled={!chosen.length || !!busy} onClick={() => outputPdf('print')}>
               <IconPrinter size={15} /> {busy === 'print' ? 'Preparing…' : `Print ${chosen.length} letters`}
@@ -936,7 +948,7 @@ function BirthdaysInner() {
                 {emailJob.failures.length > 0 && (
                   <div style={{ marginTop: 12, fontSize: 13, maxHeight: 140, overflowY: 'auto' }}>
                     {emailJob.failures.slice(0, 10).map((f, i) => (
-                      <div key={i} className={styles.muted}>{f.email}: {f.error}</div>
+                      <div key={i} className={styles.muted}>{f.email}: {humanSendError(f.error)}</div>
                     ))}
                   </div>
                 )}

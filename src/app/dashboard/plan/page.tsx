@@ -17,6 +17,7 @@ import {
   getDashboardClient,
   CD_PLANS,
   effectiveLimits,
+  peopleCapacityText,
   letterBalance,
   formatLimit,
   isUnlimited,
@@ -193,6 +194,7 @@ export default function PlanPage() {
   });
 
   const load = useCallback(async () => {
+   try {
     const supabase = getDashboardClient();
     const { data: auth } = await supabase.auth.getUser();
     if (!auth.user) return;
@@ -246,6 +248,10 @@ export default function PlanPage() {
       all.filter((t) => t.category.startsWith('plan-'))
     );
     setLoaded(true);
+   } catch {
+    setLoadError('Could not load your plan. Check your connection and retry.');
+    setLoaded(true);
+   }
   }, []);
 
   useEffect(() => {
@@ -316,7 +322,23 @@ export default function PlanPage() {
   async function printReport() {
     /* Direct-rendered A4 PDF (same renderer as Super Admin reports)
        — compact, muted, print-ready. No print-webpage popup. */
-    const limits = effectiveLimits(profile);
+    if (loadError && !profile) {
+    return (
+      <>
+        <h1 className={styles.h1}>User Plan</h1>
+        <div className={styles.error}>
+          {loadError}{' '}
+          <button type="button" className={`${styles.btnGhost} ${styles.btnSmall}`}
+            onClick={() => { setLoaded(false); load(); }}>
+            Retry
+          </button>
+        </div>
+        <p className={styles.muted}>Your plan and usage could not be loaded — nothing above is shown until they load, so no wrong plan is displayed.</p>
+      </>
+    );
+  }
+
+  const limits = effectiveLimits(profile);
     const current = limits.plan;
     const rows: [string, string][] = [
       ['Account', profile?.full_name || 'Creative Director account'],
@@ -328,7 +350,7 @@ export default function PlanPage() {
       ['Top-up credits', (balance?.topUp ?? 0).toLocaleString('en-IN')],
       ['Letters used', `${(balance?.used ?? 0).toLocaleString('en-IN')} this month`],
       ['Databases', `${usage.databases} / ${limits.databases}`],
-      ['People stored', `${usage.people.toLocaleString('en-IN')} / ${limits.people.toLocaleString('en-IN')}`],
+      ['People stored', `${usage.people.toLocaleString('en-IN')} / ${limits.people.toLocaleString('en-IN')} total (${peopleCapacityText(limits.databases, limits.peoplePerDb, limits.people)})`],
       ['Branches / sender profiles', `${usage.profiles} / ${formatLimit(limits.branches)}`],
       ['Users', `${usage.team + 1} / ${limits.users} (you + ${usage.team} team)`],
       ...(limits.extraBranches || limits.extraUsers
@@ -468,16 +490,21 @@ export default function PlanPage() {
             <p className={styles.muted} style={{ margin: 0, fontSize: 13.5 }}>
               {balance
                 ? (balance.unlimited
-                    ? 'Unlimited letters included'
+                    ? 'Unlimited print / PDF letters included'
                     : `${balance.included.toLocaleString('en-IN')} included/month`) +
                   (balance.topUp ? ` + ${balance.topUp.toLocaleString('en-IN')} top-up` : '') +
                   ` · ${balance.used.toLocaleString('en-IN')} used this month (print + PDF + email)` +
+                  (balance.overLimit > 0
+                    ? ` · ${balance.overLimit.toLocaleString('en-IN')} over this month's limit — balance shows 0, new letters are blocked until next month, a letter pack, or an upgrade. Your data is safe.`
+                    : '') +
                   (balance.postpaid ? ' · Postpaid/contract: letters are billed, printing is not blocked.' : '')
                 : 'Balance unavailable right now.'}
             </p>
             {lowBalance && (
               <p style={{ margin: '8px 0 0', fontSize: 13.5, fontWeight: 700, color: 'var(--cd-danger, #b91c1c)' }}>
-                Balance is low — add a letter pack or upgrade so printing does not stop.
+                {balance && balance.overLimit > 0
+                  ? 'This month\'s letter limit is used up — add a letter pack or upgrade, or wait for next month.'
+                  : 'Balance is low — add a letter pack or upgrade so printing does not stop.'}
               </p>
             )}
           </div>
@@ -500,7 +527,12 @@ export default function PlanPage() {
         </div>
         <div style={{ marginTop: 18 }}>
           <UsageBar label="Databases" used={usage.databases} limit={limits.databases} />
-          <UsageBar label="People stored" used={usage.people} limit={limits.people} />
+          <UsageBar label="People stored (total)" used={usage.people} limit={limits.people} />
+          <p className={styles.muted} style={{ fontSize: 13, margin: '-6px 0 14px' }}>
+            People capacity: {peopleCapacityText(limits.databases, limits.peoplePerDb, limits.people)}.
+            The {limits.people.toLocaleString('en-IN')} above is the total across all databases —
+            each single database holds up to {limits.peoplePerDb.toLocaleString('en-IN')} people.
+          </p>
           <UsageBar label="Branches / sender profiles" used={usage.profiles} limit={limits.branches} help="branch" />
           <UsageBar label="Users (including you)" used={usage.team + 1} limit={limits.users} help="user" />
           {limits.emailWhatsapp ? (
@@ -603,6 +635,7 @@ export default function PlanPage() {
                   : 'Email + WhatsApp locked'}
                 <br />
                 {p.databases} database{p.databases === 1 ? '' : 's'} · {p.peoplePerDb.toLocaleString('en-IN')} people each
+                {' '}(= {p.people.toLocaleString('en-IN')} people in total)
               </p>
               <ul style={{ margin: '0 0 16px', paddingLeft: 18, fontSize: 13.5, lineHeight: 1.85 }}>
                 {p.features.map((f) => (
@@ -620,11 +653,20 @@ export default function PlanPage() {
                   />
                 </div>
               )}
+              {isCurrent && !p.priceInr && (
+                <button type="button" className={styles.btnGhost} disabled style={{ width: '100%' }}>
+                  Current plan
+                </button>
+              )}
               {!isCurrent && !isUpgrade && (
-                <p className={styles.muted} style={{ fontSize: 13, margin: 0 }}>
-                  Included in your {current.name} plan. To move down,{' '}
-                  <Link href="/dashboard/support">ask Data Support</Link>.
-                </p>
+                <>
+                  <button type="button" className={styles.btnGhost} disabled style={{ width: '100%', marginBottom: 8 }}>
+                    Included in your {current.name} plan
+                  </button>
+                  <p className={styles.muted} style={{ fontSize: 13, margin: 0 }}>
+                    To move down, <Link href="/dashboard/support">ask Data Support</Link>.
+                  </p>
+                </>
               )}
             </div>
           );
@@ -669,7 +711,7 @@ export default function PlanPage() {
                   oneTimeLabel={
                     addBranches > 0
                       ? `Pay once — ₹${(addBranches * EXTRA_BRANCH_PRICE_INR * months).toLocaleString('en-IN')}${months > 1 ? ` for ${months} months` : ''}`
-                      : 'Pay once'
+                      : 'Select branches first'
                   }
                   onSuccess={() => { void load(); setAddBranches(0); }}
                 />
@@ -699,7 +741,7 @@ export default function PlanPage() {
                   oneTimeLabel={
                     addUsers > 0
                       ? `Pay once — ₹${(addUsers * EXTRA_USER_PRICE_INR * months).toLocaleString('en-IN')}${months > 1 ? ` for ${months} months` : ''}`
-                      : 'Pay once'
+                      : 'Select users first'
                   }
                   onSuccess={() => { void load(); setAddUsers(0); }}
                 />

@@ -43,3 +43,32 @@ export function statusPill(status: string | null | undefined): string {
   if (['scheduled', 'ready', 'ready_to_print'].includes(s)) return 'pillInfo';
   return 'pillNeutral';
 }
+
+/** "1 person" / "2 people" — never "1 people". */
+export function peopleLabel(n: number): string {
+  const v = Number(n) || 0;
+  return `${v.toLocaleString('en-IN')} ${v === 1 ? 'person' : 'people'}`;
+}
+
+const UUID_RE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/i;
+
+/** Humanise a stored email-send error for display: no stack traces,
+ *  module names or raw IDs ever reach the user. */
+export function humanSendError(raw: unknown): string {
+  const text = String(raw ?? '').trim();
+  if (!text) return 'Sending failed. Please try again.';
+  const m = text.toLowerCase();
+  if (m.includes('pdfkit') || m.includes('cannot find module') || m.includes('module not found') || m.includes('enoent'))
+    return 'The letter PDF could not be prepared on the server, so this email was not sent. Try again; if it repeats, contact Data Support.';
+  if (m.includes('invalid login') || m.includes('authentication') || m.includes('535') || m.includes('app password'))
+    return 'Email login failed. Check the SMTP email and app password in Manage Credentials, then try again.';
+  if (m.includes('mailbox') && (m.includes('full') || m.includes('quota')))
+    return "The recipient's mailbox is full, so the email bounced.";
+  if (m.includes('invalid') && (m.includes('recipient') || m.includes('address') || m.includes('email')))
+    return 'The recipient email address does not look valid. Check it in the database and try again.';
+  if (m.includes('timeout') || m.includes('timed out') || m.includes('econn') || m.includes('network') || m.includes('socket'))
+    return 'The mail server did not respond in time. Try sending again.';
+  if (UUID_RE.test(text) || text.includes('\n    at ') || m.includes('stack') || text.length > 160)
+    return 'Sending failed on the server. Try again; if it repeats, contact Data Support.';
+  return text.split('\n')[0];
+}

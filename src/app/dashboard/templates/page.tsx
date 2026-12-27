@@ -161,7 +161,7 @@ export default function TemplatesPage() {
             className={styles.input}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, category or subject…"
+            placeholder="Search templates…" aria-label="Search templates by name, category or subject"
           />
         </div>
         {templates.length > 0 && (

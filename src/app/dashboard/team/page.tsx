@@ -233,6 +233,21 @@ export default function TeamPage() {
     );
   }
 
+  if (loadError) {
+    return (
+      <div>
+        <h1 className={styles.h1}>User Management</h1>
+        <div className={styles.card}>
+          <p style={{ margin: '0 0 10px' }}>{loadError}</p>
+          <p className={styles.muted} style={{ margin: '0 0 14px' }}>
+            Your team and plan seats could not be loaded, so nothing is shown until they load.
+          </p>
+          <button type="button" className={styles.btn} onClick={load}>Try again</button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div>
       <h1 className={styles.h1}>User Management</h1>

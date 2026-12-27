@@ -217,7 +217,7 @@ function LetterPage({
       )}
       {!!mergedSubject && (
         <Text style={s.subject}>
-          {L.subject}: {mergedSubject}
+          {`${L.subject}: ${mergedSubject}`}
         </Text>
       )}
       {paragraphs.map((p, i) => (

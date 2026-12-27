@@ -284,7 +284,7 @@ const SEGMENT_DEFS: SegmentDef[] = [
       angle:
         s.count === 0
           ? 'Everyone who joined over a month ago has been back recently. Nothing to win back.'
-          : `${s.count} accounts have gone quiet. A honest "we miss you — here is what is new, and reply if something did not work" earns more returns than a discount you do not normally give.`,
+          : `${s.count} accounts have gone quiet. An honest "we miss you — here is what is new, and reply if something did not work" earns more returns than a discount you do not normally give.`,
       timing: 'One win-back, then rest them for at least a month before trying again.',
     }),
   },
@@ -500,6 +500,8 @@ const MK_CSS = `
   background:var(--sa-accent-soft,#fff7ed);border:1.5px dashed var(--sa-accent-ring,#fdba74);
   border-radius:14px;padding:13px 15px;font-size:13.5px;line-height:1.55}
 .mk-confirm .mk-confirm-btns{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.mk-typecount{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-weight:700}
+.mk-typecount input{width:110px;min-height:42px}
 .mk-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:14px}
 .mk-history{min-width:620px}
 .mk-history .mk-subject{max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -532,10 +534,15 @@ export function MarketingSection({
   history: HistoryItem[];
   showToast: (text: string, error?: boolean) => void;
 }) {
-  const [segmentId, setSegmentId] = useState<SegmentId>('heavy-free');
+  // No segment pre-selected: sending must start from an explicit
+  // choice, never a default audience.
+  const [segmentId, setSegmentId] = useState<SegmentId | null>(null);
   const [subject, setSubjectState] = useState('');
   const [body, setBodyState] = useState('');
   const [confirmSend, setConfirmSend] = useState(false);
+  // Broadcast gate: exact recipient/device count must be typed.
+  const [typedSendCount, setTypedSendCount] = useState('');
+  const [typedPushCount, setTypedPushCount] = useState('');
   const [sending, setSending] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
   const [pendingTemplate, setPendingTemplate] = useState<Template | null>(null);
@@ -574,10 +581,10 @@ export function MarketingSection({
     });
   }, [users]);
 
-  const selected = segments.find((s) => s.id === segmentId) ?? segments[0];
+  const selected = segments.find((s) => s.id === segmentId) ?? null;
   const suspendedTotal = users.filter((u) => u.suspended).length;
   const draftReady = subject.trim().length > 0 && body.trim().length > 0;
-  const canSend = smtpReady && selected.stats.count > 0 && draftReady && !sending;
+  const canSend = smtpReady && Boolean(selected) && (selected?.stats.count ?? 0) > 0 && draftReady && !sending;
 
   const setSubject = (v: string) => {
     setSubjectState(v);
@@ -591,6 +598,7 @@ export function MarketingSection({
   const pickSegment = (id: SegmentId) => {
     setSegmentId(id);
     setConfirmSend(false);
+    setTypedSendCount('');
   };
 
   const loadTemplate = (t: Template) => {
@@ -598,7 +606,7 @@ export function MarketingSection({
     setBodyState(t.body);
     setConfirmSend(false);
     setPendingTemplate(null);
-    showToast(`Template loaded: ${t.name}. Edit it, then send to ${selected.label}.`);
+    showToast(`Template loaded: ${t.name}. Edit it${selected ? `, then send to ${selected.label}` : ', then choose a segment to send to'}.`);
   };
 
   const clickTemplate = (t: Template) => {
@@ -609,8 +617,8 @@ export function MarketingSection({
     }
   };
 
-  const segmentContext =
-    `You are writing a marketing email for Swalekhani (letter-writing platform, ` +
+  const segmentContext = selected
+    ? `You are writing a marketing email for Swalekhani (letter-writing platform, ` +
     `https://swalekhani.swinfosystems.tech). Audience segment: "${selected.label}" ` +
     `(${selected.desc}) — ${selected.stats.count} recipients, averaging ` +
     `${round1(selected.stats.avgLettersMonth)} letters/month, ${Math.round(selected.stats.avgPeople)} ` +
@@ -620,10 +628,11 @@ export function MarketingSection({
     `(**bold**, ## headings, and one call-to-action button written as [[Button text]](URL) ` +
     `using ${PLAN_URL} for plan/upgrade mails or ${DASHBOARD_URL} otherwise). ` +
     `Known prices only — Pro ₹499/month, Business ₹999/month, Multi-Branch ₹1,999/month, extra branch ₹199/month, extra user ₹49/month, 500-letter pack ₹199. ` +
-    `Never invent discounts, deadlines, features, or merge-tag placeholders like {{name}}.`;
+    `Never invent discounts, deadlines, features, or merge-tag placeholders like {{name}}.`
+    : 'You are writing a marketing email for Swalekhani (letter-writing platform). No audience segment is chosen yet — write generally, with known prices only, and never invent discounts or deadlines.';
 
   const runAiPersonalize = async () => {
-    if (aiBusy) return;
+    if (aiBusy || !selected) return;
     setAiBusy(true);
     try {
       const prompt =
@@ -636,7 +645,7 @@ export function MarketingSection({
         if (result.subject.trim()) setSubjectState(result.subject);
         if (result.body.trim()) setBodyState(result.body);
         setConfirmSend(false);
-        showToast(`AI draft ready for ${selected.label} — read it before sending.`);
+        showToast(`AI draft ready for ${selected?.label} — read it before sending.`);
       } else {
         showToast('AI could not draft this time. Your current text is unchanged.', true);
       }
@@ -648,7 +657,7 @@ export function MarketingSection({
   };
 
   const doSend = async () => {
-    if (!canSend) return;
+    if (!canSend || !selected) return;
     setSending(true);
     try {
       const ok = await onSendSegment(
@@ -659,6 +668,7 @@ export function MarketingSection({
       );
       if (ok) {
         setConfirmSend(false);
+        setTypedSendCount('');
         showToast(`Sent to ${selected.stats.count} ${selected.stats.count === 1 ? 'user' : 'users'} in ${selected.label}.`);
       } else {
         showToast('Sending failed — nothing was marked as sent. Check SMTP and try again.', true);
@@ -684,7 +694,7 @@ export function MarketingSection({
     try {
       const ok = await onPushBroadcast(pushTitle.trim(), pushText.trim(), url);
       if (ok) {
-        setConfirmPush(false);
+        setConfirmPush(false); setTypedPushCount('');
         showToast(`Push sent to ${pushDevices} ${pushDevices === 1 ? 'device' : 'devices'}.`);
       } else {
         showToast('Push failed — no broadcast was sent.', true);
@@ -732,8 +742,8 @@ export function MarketingSection({
             <button
               key={seg.id}
               type="button"
-              className={`mk-seg${seg.id === selected.id ? ' on' : ''}`}
-              aria-pressed={seg.id === selected.id}
+              className={`mk-seg${seg.id === segmentId ? ' on' : ''}`}
+              aria-pressed={seg.id === segmentId}
               onClick={() => pickSegment(seg.id)}
             >
               <span className="mk-seg-top">
@@ -766,9 +776,16 @@ export function MarketingSection({
             </button>
           ))}
         </div>
+        {!selected ? (
+          <div className="mk-note info" style={{ marginTop: 14 }}>
+            <span><strong>Choose a segment…</strong> Nothing is selected yet, so nothing can be sent until you pick who this mail is for.</span>
+          </div>
+        ) : null}
       </section>
 
       {/* ---------- Selected segment detail ---------- */}
+      {selected ? (
+      <>
       <section className="sa-card">
         <div className="mk-head">
           <div>
@@ -844,6 +861,9 @@ export function MarketingSection({
         </div>
       </section>
 
+      </>
+      ) : null}
+
       {/* ---------- Templates ---------- */}
       <section className="sa-card">
         <div className="mk-head">
@@ -894,9 +914,13 @@ export function MarketingSection({
           <div>
             <h2>Compose email</h2>
             <p>
-              This will go to <strong>{selected.label}</strong> — {selected.stats.count}{' '}
-              {selected.stats.count === 1 ? 'recipient' : 'recipients'}, suspended accounts
-              excluded.
+              {selected ? (
+                <>This will go to <strong>{selected.label}</strong> — {selected.stats.count}{' '}
+                {selected.stats.count === 1 ? 'recipient' : 'recipients'}, suspended accounts
+                excluded.</>
+              ) : (
+                <>Choose a segment above first — you can draft now, but nothing can be sent until a segment is picked.</>
+              )}
             </p>
           </div>
           <div className="mk-head-side">
@@ -904,10 +928,10 @@ export function MarketingSection({
               type="button"
               className="sa-btn sa-btn-outline"
               onClick={runAiPersonalize}
-              disabled={aiBusy}
+              disabled={aiBusy || !selected}
             >
               <Icon d={ICONS.spark} size={15} />
-              {aiBusy ? 'AI is writing…' : `AI personalize for ${selected.label}`}
+              {aiBusy ? 'AI is writing…' : selected ? `AI personalize for ${selected.label}` : 'Choose a segment for AI personalize'}
             </button>
           </div>
         </div>
@@ -919,17 +943,24 @@ export function MarketingSection({
             body={body}
             setBody={setBody}
             onAi={(prompt, s, b) => onAi(`${segmentContext}\n\nOwner's request: ${prompt}`, s, b)}
-            aiPlaceholder={`e.g. Make this warmer for ${selected.label}, one clear button, no discount promises`}
+            aiPlaceholder={selected ? `e.g. Make this warmer for ${selected.label}, one clear button, no discount promises` : 'Choose a segment above, then ask AI to personalise for them'}
             showPreview
             footerNote={
-              smtpReady
-                ? `Sends from ${smtpFrom || 'the configured SMTP sender'} to ${selected.stats.count} ${selected.stats.count === 1 ? 'recipient' : 'recipients'} in ${selected.label}. Suspended accounts are excluded.`
-                : 'SMTP is not configured yet, so sending is disabled. You can still draft and preview.'
+              !selected
+                ? 'No segment chosen yet — sending stays disabled until you pick one above.'
+                : smtpReady
+                  ? `Sends from ${smtpFrom || 'the configured SMTP sender'} to ${selected.stats.count} ${selected.stats.count === 1 ? 'recipient' : 'recipients'} in ${selected.label}. Suspended accounts are excluded.`
+                  : 'SMTP is not configured yet, so sending is disabled. You can still draft and preview.'
             }
           />
         </div>
 
-        {!smtpReady ? (
+        {!selected ? (
+          <div className="mk-note info">
+            <Icon d={ICONS.mail} size={15} />
+            <span><strong>Choose a segment…</strong> Pick who this mail is for above to enable sending.</span>
+          </div>
+        ) : !smtpReady ? (
           <div className="mk-note warn">
             <Icon d={ICONS.alert} size={15} />
             <span>
@@ -952,7 +983,7 @@ export function MarketingSection({
           </div>
         ) : null}
 
-        {!confirmSend ? (
+        {!confirmSend || !selected ? (
           <div className="mk-actions">
             <button
               type="button"
@@ -961,7 +992,7 @@ export function MarketingSection({
               onClick={() => setConfirmSend(true)}
             >
               <Icon d={ICONS.send} size={15} />
-              Send to {selected.label} ({selected.stats.count})
+              {selected ? `Send to ${selected.label} (${selected.stats.count})` : 'Choose a segment first'}
             </button>
             <span className="sa-field-hint">
               You will confirm the exact recipient count before anything is sent.
@@ -980,19 +1011,28 @@ export function MarketingSection({
                 : ''}
               ? This cannot be unsent.
             </span>
+            <label className="mk-typecount">
+              Type {selected.stats.count} to confirm
+              <input
+                className="sa-input" inputMode="numeric" autoComplete="off" autoFocus
+                value={typedSendCount} placeholder={String(selected.stats.count)}
+                aria-label={`Type ${selected.stats.count} recipients to confirm`}
+                onChange={(e) => setTypedSendCount(e.target.value.replace(/[^0-9]/g, ''))}
+              />
+            </label>
             <span className="mk-confirm-btns">
               <button
                 type="button"
                 className="sa-btn sa-btn-ghost"
                 disabled={sending}
-                onClick={() => setConfirmSend(false)}
+                onClick={() => { setConfirmSend(false); setTypedSendCount(''); }}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="sa-btn sa-btn-primary"
-                disabled={!canSend}
+                disabled={!canSend || typedSendCount !== String(selected.stats.count)}
                 onClick={doSend}
               >
                 <Icon d={ICONS.send} size={15} />
@@ -1033,7 +1073,7 @@ export function MarketingSection({
               placeholder="e.g. New letter templates are live"
               onChange={(e) => {
                 setPushTitle(e.target.value);
-                setConfirmPush(false);
+                setConfirmPush(false); setTypedPushCount('');
               }}
             />
           </label>
@@ -1046,7 +1086,7 @@ export function MarketingSection({
               placeholder={DASHBOARD_URL}
               onChange={(e) => {
                 setPushUrl(e.target.value);
-                setConfirmPush(false);
+                setConfirmPush(false); setTypedPushCount('');
               }}
             />
           </label>
@@ -1061,7 +1101,7 @@ export function MarketingSection({
             placeholder="One short line people will read on their lock screen."
             onChange={(e) => {
               setPushText(e.target.value);
-              setConfirmPush(false);
+              setConfirmPush(false); setTypedPushCount('');
             }}
           />
           <span className="sa-field-hint">{pushText.length}/240 characters. Keep it short and useful — push is easy to switch off.</span>
@@ -1091,21 +1131,30 @@ export function MarketingSection({
             <span>
               Send this push to <strong>all {pushDevices}{' '}
               {pushDevices === 1 ? 'device' : 'devices'}</strong>? It is not limited to{' '}
-              {selected.label} or any segment.
+              {selected ? `${selected.label} or any` : 'any'} segment. This cannot be unsent.
             </span>
+            <label className="mk-typecount">
+              Type {pushDevices} to confirm
+              <input
+                className="sa-input" inputMode="numeric" autoComplete="off" autoFocus
+                value={typedPushCount} placeholder={String(pushDevices)}
+                aria-label={`Type ${pushDevices} devices to confirm`}
+                onChange={(e) => setTypedPushCount(e.target.value.replace(/[^0-9]/g, ''))}
+              />
+            </label>
             <span className="mk-confirm-btns">
               <button
                 type="button"
                 className="sa-btn sa-btn-ghost"
                 disabled={pushing}
-                onClick={() => setConfirmPush(false)}
+                onClick={() => { setConfirmPush(false); setTypedPushCount(''); }}
               >
                 Cancel
               </button>
               <button
                 type="button"
                 className="sa-btn sa-btn-primary"
-                disabled={!pushReady}
+                disabled={!pushReady || typedPushCount !== String(pushDevices)}
                 onClick={doPush}
               >
                 <Icon d={ICONS.bell} size={15} />

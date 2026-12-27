@@ -18,9 +18,9 @@ import {
 } from '@/lib/dashboard/client';
 import { BrandLogo } from './logo';
 import { Mascot } from './mascot';
-import { humanError, useMessageToasts } from './ui';
+import { humanError, useMessageToasts, PageSkeleton } from './ui';
 import { collectBirthdays } from '@/lib/dashboard/birthdays';
-import { statusPill } from './format';
+import { statusPill, peopleLabel } from './format';
 import styles from './dashboard.module.css';
 import {
   IconPaperPlane, IconDatabase, IconMail, IconChart, IconCake,
@@ -33,20 +33,8 @@ interface LoginLog {
 }
 
 function CountUp({ value }: { value: number }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { setN(value); return; }
-    const start = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - start) / 700);
-      setN(Math.round(value * (1 - Math.pow(1 - k, 3))));
-      if (k < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [value]);
-  return <>{n.toLocaleString('en-IN')}</>;
+  // Final number immediately — a count-up from 0 reads as wrong data.
+  return <>{value.toLocaleString('en-IN')}</>;
 }
 
 export default function DashboardHomePage() {
@@ -220,7 +208,7 @@ export default function DashboardHomePage() {
               </h1>
               <p className={styles.muted} style={{ margin: '4px 0 0' }}>
                 {email} · Plan: <strong>{profile?.plan ?? 'free'}</strong> ·{' '}
-                {totalPeople.toLocaleString('en-IN')} people in {databases.length} database
+                {peopleLabel(totalPeople)} in {databases.length} database
                 {databases.length === 1 ? '' : 's'}
               </p>
               {logs.length > 0 && (
@@ -229,7 +217,7 @@ export default function DashboardHomePage() {
                   {logs
                     .map(
                       (l) =>
-                        `${l.event} ${new Date(l.created_at).toLocaleString('en-IN', {
+                        `${String(l.event).replace(/^superadmin:/, 'Super Admin: ').replace(/\s+(id|user)=\S+/g, '').replace(/-/g, ' ')} ${new Date(l.created_at).toLocaleString('en-IN', {
                           day: 'numeric',
                           month: 'short',
                           hour: 'numeric',
@@ -266,7 +254,7 @@ export default function DashboardHomePage() {
           <IconPaperPlane size={16} /> New Campaign
         </Link>
         <Link href="/dashboard/databases" className={styles.btnGhost} style={{ borderRadius: 999 }}>
-          <IconDatabase size={16} /> Import Data
+          <IconDatabase size={16} /> Import data
         </Link>
       </div>
 
@@ -280,7 +268,7 @@ export default function DashboardHomePage() {
           </button>
         </div>
       ) : !loaded ? (
-        <p className={styles.muted} style={{ padding: '18px 2px' }}>Loading your dashboard…</p>
+        <PageSkeleton label="Loading your dashboard…" cards={4} />
       ) : (
         <>
       <div className={styles.statGrid}>

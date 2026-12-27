@@ -1,7 +1,6 @@
 "use client";
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Layers } from 'lucide-react';
 import NewsletterSignup from '@/components/NewsletterSignup';
 import { useSiteLang } from '@/lib/site-i18n/context';
 
@@ -16,8 +15,9 @@ export default function Footer() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col md:flex-row justify-between items-center gap-6">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-brand-orange/10 border border-brand-orange/20 flex items-center justify-center">
-              <Layers className="w-4 h-4 text-brand-orange" />
+            <div className="w-9 h-9 rounded-xl bg-[#fff8ee] border border-orange-100 flex items-center justify-center overflow-hidden">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src="/logo4-icon.png" alt="Swalekhani logo" className="w-8 h-8 object-contain" />
             </div>
             <div>
               <p className="font-heading font-bold text-[15px] text-slate-900 dark:text-white leading-tight">Swalekhani</p>

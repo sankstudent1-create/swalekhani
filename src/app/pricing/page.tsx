@@ -9,14 +9,14 @@ export const metadata: Metadata = {
  title: 'Pricing — Swalekhani',
  description: 'Free, Pro ₹499, Business ₹999 and Multi-Branch ₹1,999 per month. All features in every paid plan.',
  url: 'https://swalekhani.swinfosystems.tech/pricing',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'website',
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Pricing | Swalekhani',
  description: 'Free, Pro ₹499, Business ₹999 and Multi-Branch ₹1,999 per month.',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
 };
 

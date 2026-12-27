@@ -20,14 +20,14 @@ export const metadata: Metadata = {
  title: 'Professional AI Letterpad Studio & Generator',
  description: 'AI-powered letterpad and document generator. Draft perfectly formatted corporate, business, and bilingual letters instantly.',
  url: 'https://swalekhani.swinfosystems.tech/tools/letterpad-generator',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'website'
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Professional AI Letterpad Studio & Generator',
  description: 'AI-powered letterpad and document generator with print-ready PDF export.',
- images: ['/icon-512.png']
+ images: ['/logo4-og.png']
  }
 };
 

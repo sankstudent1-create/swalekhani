@@ -16,14 +16,14 @@ export const metadata: Metadata = {
  title: 'Complaint Letter Format for Consumers',
  description: 'Draft a firm, professional complaint letter for products, services and billing disputes.',
  url: 'https://swalekhani.swinfosystems.tech/formats/complaint-letter',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'article',
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Complaint Letter Format for Consumers',
  description: 'Complaint letter format for defective products and deficient services.',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
 };
 

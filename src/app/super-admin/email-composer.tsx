@@ -169,7 +169,7 @@ export function BrandedEmailPreview({ subject, body, footerNote }: BrandedEmailP
       <div className="sa-email-sheet" style={{ background: '#fffdf8', border: '1px solid #e7d9bf', borderRadius: 18, padding: '34px 36px', color: '#3f362c', fontSize: 15.5, lineHeight: 1.68 }}>
         <div className="sa-email-brand" style={{ textAlign: 'center' }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={58} height={58} style={{ border: 'none', background: 'transparent', objectFit: 'contain' }} />
+          <img src="/logo4-icon.png" alt="Swalekhani" width={58} height={58} style={{ border: 'none', background: 'transparent', objectFit: 'contain' }} />
           <b style={{ display: 'block', fontFamily: "Georgia, 'Times New Roman', serif", fontSize: 27, color: '#2b2118', marginTop: 10 }}>Swalekhani</b>
           <span style={{ display: 'block', color: '#7c6f60', fontSize: 10.5, letterSpacing: '.32em', textTransform: 'uppercase', marginTop: 5 }}>Letters that get answers</span>
         </div>

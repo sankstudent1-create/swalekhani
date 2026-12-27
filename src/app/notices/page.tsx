@@ -25,7 +25,7 @@ export default async function NoticesPage() {
       <div className={styles.inner}>
         <Link href="/" className={styles.brand}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" />
+          <img src="/logo4-icon.png" alt="Swalekhani" />
           <span>
             <span className={styles.brandName}>Swalekhani</span>
             <br />

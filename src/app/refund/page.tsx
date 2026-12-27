@@ -12,14 +12,14 @@ export const metadata: Metadata = {
  title: 'Refund & Cancellation Policy',
  description: 'Refund and cancellation policy for Swalekhani paid plans by Swinfosystems LLP.',
  url: 'https://swalekhani.swinfosystems.tech/refund',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'website',
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Refund & Cancellation Policy | Swalekhani',
  description: 'Refund and cancellation policy for Swalekhani paid plans by Swinfosystems LLP.',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
 };
 

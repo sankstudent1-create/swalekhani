@@ -30,7 +30,7 @@ export async function generateMetadata({
       title: c.headline,
       description: c.subhead,
       url: `https://swalekhani.swinfosystems.tech/international/${c.slug}`,
-      images: ['/icon-512.png'],
+      images: ['/logo4-og.png'],
       type: 'website',
     },
   };

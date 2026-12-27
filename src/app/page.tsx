@@ -199,7 +199,7 @@ export default function HomePage() {
     "@type": "Organization",
     name: "Swalekhani",
     url: "https://swalekhani.swinfosystems.tech/",
-    logo: "https://swalekhani.swinfosystems.tech/icon-512.png",
+    logo: "https://swalekhani.swinfosystems.tech/logo4-og.png",
     description:
       "Swalekhani by Swinfosystems LLP is a letter platform in 25 languages: a free AI letterpad generator, a dashboard for cooperative banks, credit societies and businesses to send bulk printed letters and email campaigns, and public notices, press releases, advisories and circulars.",
     email: "hq@swinfosystems.tech",

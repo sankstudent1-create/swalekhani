@@ -16,7 +16,7 @@ export const metadata: Metadata = {
     description:
       "Turn Swalekhani notifications on or off, delete your push subscription, or unsubscribe from the newsletter — no account needed.",
     url: "https://swalekhani.swinfosystems.tech/settings",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
     type: "website",
   },
   twitter: {
@@ -24,7 +24,7 @@ export const metadata: Metadata = {
     title: "Notification & Email Settings | Swalekhani",
     description:
       "Manage Swalekhani notifications and newsletter preferences — no account needed.",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
   },
 };
 

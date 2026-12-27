@@ -17,7 +17,7 @@ export const metadata: Metadata = {
     description:
       "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more.",
     url: "https://swalekhani.swinfosystems.tech/formats",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
     type: "website",
   },
   twitter: {
@@ -25,7 +25,7 @@ export const metadata: Metadata = {
     title: "Letter Formats | Swalekhani",
     description:
       "Ready-made letter formats — office order, RTI application, complaint letter, leave application and more.",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
   },
 };
 

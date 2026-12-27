@@ -280,12 +280,12 @@ function BrandLogo({ size = 92 }: { size?: number }) {
   return (
     // eslint-disable-next-line @next/next/no-img-element
     <img
-      src="/dashboard-logo.png"
+      src="/logo4-icon.png"
       alt="Swalekhani"
       width={size}
       height={size}
       className="sa-brand-logo"
-      style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '50%', border: '2px solid #fdba74', boxShadow: '0 8px 20px rgba(242,106,54,.25)', background: '#fffaf2' }}
+      style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', boxShadow: '0 8px 20px rgba(242,106,54,.25)', background: '#fffaf2' }}
     />
   );
 }
@@ -2923,7 +2923,7 @@ export default function SuperAdminPage() {
         <style>{STYLES}</style>
         <div className="sa-card sa-section" style={{ maxWidth: 560, margin: '60px auto', textAlign: 'center', padding: 36 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" width={72} height={72} style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '50%', border: '2px solid #fdba9b', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
+          <img src="/logo4-icon.png" alt="Swalekhani" width={72} height={72} style={{ display: 'block', margin: '0 auto', objectFit: 'contain', borderRadius: '22%', border: '1px solid #fde3c8', background: '#fffaf2', boxShadow: '0 8px 20px rgba(242,106,54,.25)' }} />
           <h1 style={{ fontSize: 22, fontFamily: FONT_HEAD }}>Super Admin</h1>
           <p style={{ color: MUTED }}>{error}</p>
           <p style={{ color: MUTED, fontSize: 14 }}>
@@ -3019,7 +3019,7 @@ export default function SuperAdminPage() {
             {I.menu}
           </button>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="" width={36} height={36} />
+          <img src="/logo4-icon.png" alt="" width={36} height={36} />
           <div className="sa-mobilebar-title">
             <b className="sa-wordmark">Swalekhani</b>
             <span className="sa-wordmark-pill">SUPER ADMIN</span>
@@ -3036,7 +3036,7 @@ export default function SuperAdminPage() {
         <aside className={`sa-side${navOpen ? ' open' : ''}`} aria-label="Super Admin navigation">
           <div className="sa-brand">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src="/dashboard-logo.png" alt="Swalekhani" width={44} height={44} />
+            <img src="/logo4-icon.png" alt="Swalekhani" width={44} height={44} />
             <div>
               <b className="sa-wordmark">Swalekhani</b>
               <span className="sa-wordmark-pill">
@@ -3553,7 +3553,7 @@ export default function SuperAdminPage() {
                 <section className="sa-hero">
                   <div className="sa-hero-row">
                     {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img src="/dashboard-logo.png" alt="Swalekhani" width={68} height={68} />
+                    <img src="/logo4-icon.png" alt="Swalekhani" width={68} height={68} />
                     <div style={{ flex: '1 1 280px', minWidth: 0 }}>
                       <h2>Report Centre — PDF reports</h2>
                       <p>
@@ -6173,7 +6173,7 @@ export default function SuperAdminPage() {
                             <div className="sa-email-sheet">
                               <div className="sa-email-brand">
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src="/dashboard-logo.png" alt="Swalekhani" width={56} height={56} />
+                                <img src="/logo4-icon.png" alt="Swalekhani" width={56} height={56} />
                                 <b>Swalekhani</b>
                                 <span>Letters that get answers</span>
                               </div>

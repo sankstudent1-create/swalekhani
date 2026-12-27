@@ -11,14 +11,14 @@ export const metadata: Metadata = {
  title: 'Terms of Service',
  description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP.',
  url: 'https://swalekhani.swinfosystems.tech/terms',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'website',
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Terms of Service | Swalekhani',
  description: 'Terms of Service for Swalekhani, the AI letterpad platform by Swinfosystems LLP.',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
 };
 

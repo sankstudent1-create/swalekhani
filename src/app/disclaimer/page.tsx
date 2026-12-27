@@ -11,14 +11,14 @@ export const metadata: Metadata = {
  title: 'Disclaimer',
  description: 'Disclaimer for Swalekhani by Swinfosystems LLP — AI drafts must be reviewed before official or legal use.',
  url: 'https://swalekhani.swinfosystems.tech/disclaimer',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'website',
  },
  twitter: {
  card: 'summary_large_image',
  title: 'Disclaimer | Swalekhani',
  description: 'Disclaimer for Swalekhani by Swinfosystems LLP — review AI drafts before official or legal use.',
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
 };
 

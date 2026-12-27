@@ -51,9 +51,9 @@ export default function Navigation() {
  {/* Glow effect matching brand colors */}
  <div className="absolute inset-0 bg-gradient-to-br from-brand-sky/20 to-brand-pink/20 opacity-0 group-hover:opacity-100 transition-opacity duration-500"></div>
  <img 
- src="/icon-192.png" 
+ src="/logo4-icon.png"
  alt="Swalekhani Logo" 
- className="w-6 h-6 object-contain relative z-10 transition-transform duration-300 group-hover:scale-105"
+ className="w-8 h-8 object-contain relative z-10 transition-transform duration-300 group-hover:scale-105"
  />
  </div>
  <span className="font-heading font-semibold text-2xl tracking-tight text-slate-900 dark:text-white flex items-center">

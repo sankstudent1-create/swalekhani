@@ -57,14 +57,14 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
  title: shortTitle,
  description: template.shortDesc,
  url: `https://swalekhani.swinfosystems.tech/templates/${slug}`,
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  type: 'article',
  },
  twitter: {
  card: 'summary_large_image',
  title: shortTitle,
  description: template.shortDesc,
- images: ['/icon-512.png'],
+ images: ['/logo4-og.png'],
  },
  };
 }

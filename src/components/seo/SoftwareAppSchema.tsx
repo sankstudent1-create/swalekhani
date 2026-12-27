@@ -11,7 +11,7 @@ export default function SoftwareAppSchema() {
  "operatingSystem": "All (Web Browser, Windows, macOS, Android, iOS)",
  "description": "India's professional AI-powered letterpad generator and document drafting platform. Generate corporate, legal, bilingual Hindi-English, and personal letterpads with instant PDF export.",
  "url": "https://swalekhani.swinfosystems.tech/tools/letterpad-generator",
- "image": "https://swalekhani.swinfosystems.tech/icon-512.png",
+ "image": "https://swalekhani.swinfosystems.tech/logo4-og.png",
  "author": {
  "@type": "Organization",
  "name": "SW InfoSystems",

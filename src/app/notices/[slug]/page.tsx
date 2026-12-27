@@ -32,7 +32,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
       publishedTime: notice.published_at ?? undefined,
       images: notice.image_url && !notice.image_url.startsWith('data:')
         ? [notice.image_url]
-        : ['/dashboard-logo.png'],
+        : ['/logo4-icon.png'],
     },
   };
 }
@@ -47,7 +47,7 @@ export default async function NoticeDetailPage({ params }: Props) {
       <div className={styles.inner}>
         <Link href="/" className={styles.brand}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/dashboard-logo.png" alt="Swalekhani" />
+          <img src="/logo4-icon.png" alt="Swalekhani" />
           <span>
             <span className={styles.brandName}>Swalekhani</span>
             <br />

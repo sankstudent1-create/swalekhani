@@ -18,14 +18,14 @@ export const metadata: Metadata = {
  title: "Free Letterpad Generator | Swalekhani",
  description: "Create professional letterheads in 25 languages, draft with AI, export print-ready A4 PDFs.",
  url: "https://swalekhani.swinfosystems.tech/tools/letterpad-generator",
- images: ["/icon-512.png"],
+ images: ["/logo4-og.png"],
  type: "website",
  },
  twitter: {
  card: "summary_large_image",
  title: "Free Letterpad Generator | Swalekhani",
  description: "Create professional letterheads in 25 languages and export print-ready A4 PDFs.",
- images: ["/icon-512.png"],
+ images: ["/logo4-og.png"],
  },
 };
 

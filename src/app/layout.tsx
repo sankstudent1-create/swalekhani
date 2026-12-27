@@ -82,13 +82,13 @@ export const metadata: Metadata = {
  icons: {
  icon: [
  { url: "/favicon.ico" },
- { url: "/favicon-16x16.png", sizes: "16x16", type: "image/png" },
- { url: "/favicon-32x32.png", sizes: "32x32", type: "image/png" },
- { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
- { url: "/icon-512.png", sizes: "512x512", type: "image/png" },
+ { url: "/logo4-favicon-16x16.png", sizes: "16x16", type: "image/png" },
+ { url: "/logo4-favicon-32x32.png", sizes: "32x32", type: "image/png" },
+ { url: "/logo4-icon-192.png", sizes: "192x192", type: "image/png" },
+ { url: "/logo4-og.png", sizes: "512x512", type: "image/png" },
  ],
  shortcut: "/favicon.ico",
- apple: "/apple-touch-icon.png",
+ apple: "/logo4-apple-touch-icon.png",
  },
  manifest: "/manifest.webmanifest",
  appleWebApp: {
@@ -99,14 +99,14 @@ export const metadata: Metadata = {
  openGraph: {
  title: "Swalekhani — Letters That Get Answers",
  description: "Free letterpad generator in 25 languages, bulk letter campaigns for cooperative banks and businesses, and public notices, press releases and circulars.",
- images: ["/icon-512.png"],
+ images: ["/logo4-og.png"],
  type: "website",
  },
  twitter: {
  card: "summary_large_image",
  title: "Swalekhani — Letters That Get Answers",
  description: "Letterpad generator, bulk printed letters, email campaigns and public notices for cooperative banks, credit societies and businesses.",
- images: ["/icon-512.png"],
+ images: ["/logo4-og.png"],
  },
  other: {
  "google-adsense-account": "ca-pub-4364061213343174",

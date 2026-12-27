@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     title: 'Swalekhani International',
     description: 'Write once. Reach everyone. Letters and notices for businesses and cooperatives outside India.',
     url: 'https://swalekhani.swinfosystems.tech/international',
-    images: ['/icon-512.png'],
+    images: ['/logo4-og.png'],
     type: 'website',
   },
 };

@@ -11,7 +11,7 @@ export const metadata: Metadata = {
     title: 'Security & Trust',
     description: 'How Swalekhani protects organisation and member data.',
     url: 'https://swalekhani.swinfosystems.tech/security',
-    images: ['/icon-512.png'],
+    images: ['/logo4-og.png'],
     type: 'website',
   },
 };

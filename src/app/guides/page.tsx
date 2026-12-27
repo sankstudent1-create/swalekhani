@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     description:
       "Practical letter-writing guides with formats, sample outlines, and common mistakes — in English, Hindi, and Marathi.",
     url: "https://swalekhani.swinfosystems.tech/guides",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
     type: "website",
   },
   twitter: {
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
     title: "Letter Writing Guides & Formats | Swalekhani",
     description:
       "Practical letter-writing guides with formats and samples — in English, Hindi, and Marathi.",
-    images: ["/icon-512.png"],
+    images: ["/logo4-og.png"],
   },
 };
 

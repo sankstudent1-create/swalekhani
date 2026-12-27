@@ -41,7 +41,7 @@ export function GuideArticle({
     publisher: {
       "@type": "Organization",
       name: "Swalekhani",
-      logo: { "@type": "ImageObject", url: `${SITE_URL}/icon-512.png` },
+      logo: { "@type": "ImageObject", url: `${SITE_URL}/logo4-og.png` },
     },
     datePublished: "2026-12-04",
     dateModified: "2026-12-04",

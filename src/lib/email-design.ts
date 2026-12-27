@@ -36,7 +36,7 @@ export const EMAIL = {
   accentSoft: '#fdf0e3',
   hairline: '#e7d9bf',
   gold: '#b98a2f',
-  logoUrl: 'https://swalekhani.swinfosystems.tech/dashboard-logo.png',
+  logoUrl: 'https://swalekhani.swinfosystems.tech/logo4-icon.png',
   siteUrl: 'https://swalekhani.swinfosystems.tech',
   contactEmail: 'advsanket01@gmail.com',
   fontBody:

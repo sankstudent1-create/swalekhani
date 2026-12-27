@@ -192,7 +192,7 @@ body {
 }
 
 .ui-label {
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   font-weight: 620;
   opacity: 0.92;
   text-transform: capitalize;
@@ -898,3 +898,11 @@ html[data-site-lang="ja"] body,
 html[data-site-lang="ja"] h1, html[data-site-lang="ja"] h2, html[data-site-lang="ja"] h3, html[data-site-lang="ja"] h4, html[data-site-lang="ja"] h5, html[data-site-lang="ja"] h6, html[data-site-lang="ja"] .font-heading { font-family: 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif; }
 html[data-site-lang="ko"] body,
 html[data-site-lang="ko"] h1, html[data-site-lang="ko"] h2, html[data-site-lang="ko"] h3, html[data-site-lang="ko"] h4, html[data-site-lang="ko"] h5, html[data-site-lang="ko"] h6, html[data-site-lang="ko"] .font-heading { font-family: 'Apple SD Gothic Neo', 'Malgun Gothic', 'Noto Sans KR', sans-serif; }
+
+/* Batch 1 text floor (2026-12-27): readable small text on phones.
+   Body copy never below 14px; grey subtext one contrast step up
+   is handled in page classes. */
+@media (max-width: 640px) {
+  body { font-size: 16px; }
+  main p, main li { line-height: 1.6; }
+}

@@ -63,6 +63,7 @@ export default function HomePage() {
   const [activePromptIdx, setActivePromptIdx] = useState(0);
   const [copied, setCopied] = useState(false);
   const [customPrompt, setCustomPrompt] = useState('');
+  const [showAllPrompts, setShowAllPrompts] = useState(false);
 
   const SAMPLE_PROMPTS: SamplePrompt[] = [
     {
@@ -200,7 +201,7 @@ export default function HomePage() {
     url: "https://swalekhani.swinfosystems.tech/",
     logo: "https://swalekhani.swinfosystems.tech/icon-512.png",
     description:
-      "Swalekhani by Swinfosystems LLP is a letter platform in 25 languages: a free AI letterpad generator, a Creative Director dashboard for cooperative banks, credit societies and businesses to send bulk printed letters and email campaigns, and public notices, press releases, advisories and circulars.",
+      "Swalekhani by Swinfosystems LLP is a letter platform in 25 languages: a free AI letterpad generator, a dashboard for cooperative banks, credit societies and businesses to send bulk printed letters and email campaigns, and public notices, press releases, advisories and circulars.",
     email: "hq@swinfosystems.tech",
     parentOrganization: { "@type": "Organization", name: "Swinfosystems LLP" },
     sameAs: [],
@@ -265,11 +266,12 @@ export default function HomePage() {
                   <ArrowRight className="w-4 h-4" />
                 </Link>
                 <Link
-                  href="/templates"
-                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-white dark:bg-white/5 border border-slate-200 dark:border-white/10 font-semibold text-[15px] hover:border-slate-300 dark:hover:border-white/20 hover:-translate-y-0.5 transition-all"
+                  href="/pricing"
+                  className="inline-flex items-center gap-2 px-7 py-3.5 rounded-xl bg-teal-700 text-white font-semibold text-[15px] shadow-[0_10px_30px_-8px_rgba(15,118,110,0.55)] hover:-translate-y-0.5 transition-all"
                 >
-                  <Layers className="w-4 h-4 text-brand-orange" />
-                  {t.home.ctaBrowseTemplates}
+                  <Layers className="w-4 h-4" />
+                  Bulk letters for banks &amp; businesses
+                  <ArrowRight className="w-4 h-4" />
                 </Link>
               </div>
               <div className="mt-8 flex items-center gap-4">
@@ -285,7 +287,7 @@ export default function HomePage() {
               </div>
               <div className="flex flex-wrap gap-x-6 gap-y-2 mt-6">
                 {t.home.heroTrust.split('·').map((s) => s.trim()).map((t) => (
-                  <span key={t} className="inline-flex items-center gap-1.5 text-[13px] font-medium text-slate-600 dark:text-white/50">
+                  <span key={t} className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 dark:text-white/50">
                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                     {t}
                   </span>
@@ -302,7 +304,7 @@ export default function HomePage() {
       {adsEnabled && <AdSlot slotKey="home-top" label="Sponsored Content" />}
 
       {/* ── DASHBOARD STRIP (institutions) ── */}
-      <section className="pb-4">
+      <section id="bulk-letters" className="pb-4 scroll-mt-24">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col sm:flex-row items-center gap-5 rounded-3xl border-2 border-teal-700/25 bg-teal-50/70 dark:bg-white/5 dark:border-white/10 px-6 py-6">
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -317,8 +319,9 @@ export default function HomePage() {
               </h2>
               <p className="mt-1 text-sm sm:text-base text-slate-600 dark:text-white/60 leading-relaxed">
                 Bulk member letters with outward numbers, branch sender profiles,
-                notices and team logins — the Creative Director dashboard.
+                notices and team logins — the Swalekhani Dashboard.
               </p>
+              <p className="mt-2 text-sm font-bold text-teal-800 dark:text-teal-200">Free to start · Pro ₹499/month · No card needed</p>
             </div>
             <div className="flex flex-wrap justify-center gap-3 shrink-0">
               <Link
@@ -362,8 +365,8 @@ export default function HomePage() {
                 </div>
                 <h3 className="font-heading font-bold text-lg mb-1.5">{t.name}</h3>
                 <p className="text-sm text-slate-600 dark:text-white/50 leading-relaxed mb-4">{t.desc}</p>
-                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-orange">
-                  Use template <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
+                <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-orange">
+                  Write this letter <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </span>
               </Link>
             ))}
@@ -410,7 +413,7 @@ export default function HomePage() {
                 <button
                   key={sample.id}
                   onClick={() => setActivePromptIdx(idx)}
-                  className={`w-full text-left p-4 rounded-2xl border transition-all ${
+                  className={`${idx >= 2 && !showAllPrompts ? 'hidden sm:block ' : ''}w-full text-left p-4 rounded-2xl border transition-all ${
                     activePromptIdx === idx
                       ? 'bg-white dark:bg-[#11161f] border-brand-orange/60 shadow-[0_8px_30px_-12px_rgba(232,118,43,0.4)]'
                       : 'bg-white/60 dark:bg-white/[0.02] border-slate-200 dark:border-white/10 hover:border-slate-300 dark:hover:border-white/20'
@@ -424,6 +427,11 @@ export default function HomePage() {
                   <p className="text-xs text-slate-600 dark:text-white/50 line-clamp-2">&ldquo;{sample.prompt}&rdquo;</p>
                 </button>
               ))}
+              {!showAllPrompts && (
+                <button type="button" onClick={() => setShowAllPrompts(true)} className="sm:hidden w-full py-3 rounded-2xl border border-slate-200 dark:border-white/10 bg-white dark:bg-white/5 text-sm font-semibold">
+                  See more letter examples
+                </button>
+              )}
               <div className="p-4 rounded-2xl bg-white dark:bg-[#11161f] border border-slate-200 dark:border-white/10">
                 <label className="text-xs font-bold text-slate-600 dark:text-white/70 block mb-2">{t.playground.describeOwn}</label>
                 <div className="flex gap-2">
@@ -503,7 +511,7 @@ export default function HomePage() {
               >
                 <f.Icon className="w-6 h-6 text-brand-orange mb-4" />
                 <h3 className="font-heading font-bold mb-1.5">{f.name}</h3>
-                <p className="text-[13px] text-slate-600 dark:text-white/50 leading-relaxed">{f.desc}</p>
+                <p className="text-sm text-slate-600 dark:text-white/50 leading-relaxed">{f.desc}</p>
               </Link>
             ))}
           </div>
@@ -514,7 +522,7 @@ export default function HomePage() {
       <section className="py-16 sm:py-20 border-t border-slate-200/70 dark:border-white/5">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center max-w-3xl mx-auto mb-12">
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Creative Director dashboard</p>
+            <p className="text-xs font-bold uppercase tracking-[0.18em] text-brand-orange mb-2">Swalekhani Dashboard</p>
             <h2 className="font-heading font-bold text-3xl sm:text-4xl tracking-tight mb-3">
               Built for cooperative banks, credit societies and businesses
             </h2>
@@ -532,8 +540,8 @@ export default function HomePage() {
                 href: '/dashboard/signup', cta: 'Start free dashboard',
               },
               {
-                title: 'Databases & people',
-                desc: 'Import customers from CSV, Excel, SQL or Google Sheets. Relationship manager, departments, team logins and sender profiles with your letterhead.',
+                title: 'Member / customer lists',
+                desc: 'Import customers from CSV, Excel, SQL or Google Sheets. Departments, team logins and sender profiles with your letterhead.',
                 href: '/dashboard/signup', cta: 'Import your people',
               },
               {
@@ -554,7 +562,7 @@ export default function HomePage() {
               >
                 <h3 className="font-heading font-bold text-lg mb-2">{c.title}</h3>
                 <p className="text-sm text-slate-600 dark:text-white/50 leading-relaxed mb-4">{c.desc}</p>
-                <span className="inline-flex items-center gap-1 text-[13px] font-semibold text-brand-orange">
+                <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-orange">
                   {c.cta} <ArrowRight className="w-3.5 h-3.5 group-hover:translate-x-1 transition-transform" />
                 </span>
               </Link>
@@ -610,6 +618,7 @@ export default function HomePage() {
                 {t.home.finalBtn}
                 <ArrowRight className="w-4 h-4" />
               </Link>
+              <p className="mt-5 text-sm font-medium text-white/70 dark:text-slate-600">No card · Cancel anytime · Your data stays yours · Export anytime</p>
             </div>
           </div>
         </div>

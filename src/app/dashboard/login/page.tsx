@@ -167,7 +167,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
       <h2>{mode === 'signup' ? 'Create account' : 'Sign in'}</h2>
       <p className={styles.sub} style={{ marginBottom: 24 }}>
         {mode === 'signup'
-          ? 'It takes a minute. No card needed.'
+          ? 'It takes a minute. No card · Cancel anytime · Your data stays yours · Export anytime.'
           : 'Use your email to get back to your dashboard.'}
       </p>
       {error && <div className={styles.error}>{error}</div>}

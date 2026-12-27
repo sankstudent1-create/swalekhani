@@ -189,7 +189,7 @@ export default async function InternationalCountryPage({
             </a>
           </div>
           <p className="mt-3 text-sm text-slate-500 dark:text-white/50">
-            Free plan · No card needed · 25 letters/month · Upgrade or cancel
+            No card · Cancel anytime · Your data stays yours · Export anytime · 25 letters/month free
             anytime. Self-serve setup — no call needed. Questions by email: we reply within 2 business days.
           </p>
         </div>

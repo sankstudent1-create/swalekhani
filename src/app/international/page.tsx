@@ -64,7 +64,7 @@ export default function InternationalPage() {
           <ul className="mt-3 space-y-2 text-sm sm:text-base">
             <li>• Prices are in USD. Annual billing is 10× monthly — 2 months free.</li>
             <li>• Checkout is handled by our Merchant of Record, who is the legal seller for foreign orders and handles customer-side tax. Taxes are calculated at checkout — no surprise charges after.</li>
-            <li>• Start on the free plan, no card needed. Cancel anytime; your data is never deleted.</li>
+            <li>• No card · Cancel anytime · Your data stays yours · Export anytime. Start on the free plan; your data is never deleted.</li>
             <li>• Your plan activates online after successful payment. No physical goods, no shipping.</li>
             <li>• India customers keep INR pricing on the <Link href="/pricing" className="underline underline-offset-2 font-semibold">India pricing page</Link>.</li>
           </ul>

@@ -79,11 +79,11 @@ const DURATIONS = [
 const HELP: Record<string, { title: string; body: string }> = {
   branch: {
     title: 'What is a branch?',
-    body: '1 branch = 1 office / sender profile, with its own letterhead, logo, address and outward number. Example: Majalgaon office and Beed office = 2 branches. Pro includes 1, Business 5, Multi-Branch 10. Need more? Add a branch from the Add-ons section below.',
+    body: '1 branch = 1 office / sender profile, with its own letterhead, logo, address and outward number. Example: Majalgaon office and Beed office = 2 branches. Pro includes 1, Business 5, Multi-Branch 10. Need more? Add a branch for ₹199/month from the Add-ons section below (outside India, see your USD add-on price).',
   },
   user: {
     title: 'What is a user?',
-    body: '1 user = 1 login person, like manager, clerk or accountant. Users work inside your branches. Pro includes 3 users, Business 15, Multi-Branch 30. Need more? Add a user from the Add-ons section below.',
+    body: '1 user = 1 login person, like manager, clerk or accountant. Users work inside your branches. Pro includes 3 users, Business 15, Multi-Branch 30. Need more? Add a user for ₹49/month from the Add-ons section below (outside India, see your USD add-on price).',
   },
   autopay: {
     title: 'What is autopay?',
@@ -99,7 +99,7 @@ const HELP: Record<string, { title: string; body: string }> = {
   },
   limits: {
     title: 'Letters and email limits',
-    body: 'Letters = print / PDF / email letters you can send in a month. Pro: 5,000 letters and 2,000 emails a month. Business and Multi-Branch: unlimited print/PDF letters, email up to 20,000 / 50,000 a month. Need more letters on Pro? Upgrade or add a letter pack where available.',
+    body: 'Letters = print / PDF / email letters you can send in a month. Pro: 5,000 letters and 2,000 emails a month. Business and Multi-Branch: unlimited print/PDF letters, email up to 20,000 / 50,000 a month. Need more letters on Pro? Upgrade, or add a letter pack — ₹199 one-time for 500 letters (India).',
   },
 };
 

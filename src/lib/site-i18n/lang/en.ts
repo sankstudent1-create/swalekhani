@@ -6,8 +6,8 @@ import type { SiteStrings } from "../types";
 
 export const EN: SiteStrings = {
   chrome: {
-    navStudio: "Studio",
-    navTemplates: "Templates",
+    navStudio: "Write a letter",
+    navTemplates: "Letter templates",
     navFormats: "Formats",
     navAbout: "About",
     navContact: "Contact",
@@ -23,14 +23,14 @@ export const EN: SiteStrings = {
     langWorld: "World languages",
   },
   home: {
-    heroBadge: "AI letterpad studio · Write in your language",
+    heroBadge: "Free letters + bulk letters for banks & businesses",
     heroTitleA: "Letters that get",
     heroTitleB: "answers.",
     heroSubtitle:
-      "Swalekhani drafts, formats, and prints professional letters — corporate, legal, personal, complaints, RTI — in seconds. Free forever, no sign-up. Drafts stay in your browser; AI drafts are processed by Groq (see Privacy Policy).",
-    ctaStart: "Open the Studio",
+      "Write one professional letter free — or send personalised letters to all your members/customers with outward numbers. Print, PDF or email.",
+    ctaStart: "Write a letter free",
     ctaBrowseTemplates: "Browse templates",
-    heroTrust: "Free forever · No sign-up needed · Drafts stay in your browser",
+    heroTrust: "No card · Cancel anytime · Your data stays yours · Export anytime",
     professionsTitle: "Letterheads for every profession",
     professionsSub: "Templates",
     stepsTitle: "Blank page to signed PDF in three steps",
@@ -43,14 +43,14 @@ export const EN: SiteStrings = {
     step3Title: "Export and print",
     step3Text: "Preview on a live A4 canvas. Export a crisp, unwatermarked vector PDF.",
     studioTitle: "Watch AI draft a real letter",
-    studioSub: "Pick a scenario — this is exactly how the Studio structures your draft.",
+    studioSub: "AI drafting (optional). Your letter stays yours.",
     formatsTitle: "Official Indian Letter Formats & Drafting Guides",
     formatsSub: "Standardized formats for Corporate applications, RTI, Leave letters, Office Orders, and Complaint letters with instant AI drafting.",
     faqTitle: "Questions, answered",
     faqSub: "FAQ",
     finalTitle: "Your next letter is two minutes away.",
     finalSub: "Pick a letterhead, describe your letter, export the PDF. No account, no watermark, no fuss.",
-    finalCta: "Open the Studio",
+    finalCta: "Write a letter free",
     finalBtn: "Start drafting — it's free",
   },
   about: {
@@ -156,8 +156,8 @@ export const EN: SiteStrings = {
     copyText: "Copy text",
     copied: "Copied",
     subjectLabel: "Subject",
-    openInStudio: "Open in Studio",
-    privateNote: "Drafts stay in your browser — AI drafts are sent to Groq to generate",
+    openInStudio: "Write this letter free",
+    privateNote: "AI drafting (optional). Your letter stays yours.",
   },
   templatesPage: {
     eyebrow: "Template library",

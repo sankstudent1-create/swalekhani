@@ -550,7 +550,7 @@ function LetterpadGeneratorInner() {
  <div data-preview-top className={`${styles.previewTop} ${isMobile ? styles.previewTopMobile : ''}`}>
  {!isMobile && (
  <span className={styles.previewLabel}>
- 📄 A4 · Live Inline Editor · Real-time Sidebar Binding · Groq AI
+ 📄 A4 · Live Inline Editor · Real-time Sidebar Binding · AI drafting (optional)
  {lastModel && <> · <span style={{ color: 'var(--st-accent)' }}>⚡ {lastModel}</span></>}
  {draftStatus === 'restored' && <> · <span style={{ color: 'var(--st-accent)' }}>✓ Draft restored</span></>}
  {draftStatus === 'saved' && <> · <span style={{ opacity: 0.7 }}>✓ Autosaved</span></>}

@@ -13,7 +13,7 @@ export const EN: SiteStrings = {
     navContact: "Contact",
     navLogin: "Login",
     navDashboard: "Dashboard",
-    footerTagline: "AI letterpad studio",
+    footerTagline: "Letters that get answers.",
     footerRights: "All rights reserved.",
     footerMadeWith: "Made with care in India",
     menuOpen: "Open menu",

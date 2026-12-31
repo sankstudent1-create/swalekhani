@@ -70,20 +70,29 @@ export function AuthShell({
   );
 }
 
-/** Friendly wording for common Supabase auth errors. */
+/**
+ * Friendly wording for common Supabase auth errors.
+ * Never returns the raw server message: unknown errors get a generic
+ * fallback so internals (and account-existence hints) never leak.
+ */
 export function friendlyAuthError(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err ?? '');
-  if (/invalid login credentials/i.test(msg))
+  if (/invalid login credentials|user not found|invalid grant/i.test(msg))
     return 'Email or password is incorrect. Check both and try again — or use Forgot password.';
   if (/email not confirmed/i.test(msg))
     return 'Your email is not confirmed yet. Open the confirmation link we sent, or resend it below.';
-  if (/already registered|already exists/i.test(msg))
-    return 'An account with this email already exists. Sign in, or use Forgot password.';
+  if (/already registered|already exists|user already/i.test(msg))
+    // Enumeration-safe: do not confirm the account exists.
+    return 'We could not create an account with this email. If you already have an account, sign in or use Forgot password.';
+  if (/invalid.*email|email.*invalid|unable to validate email/i.test(msg))
+    return 'That email address does not look right. Check it and try again — for example name@example.com.';
   if (/password.*(at least|too short|weak)/i.test(msg))
     return 'Password is too short. Use at least 8 characters.';
-  if (/rate limit|too many/i.test(msg))
+  if (/rate limit|too many|over.*limit/i.test(msg))
     return 'Too many attempts. Wait a few minutes and try again.';
-  if (/expired|invalid.*(token|link)/i.test(msg))
+  if (/expired|invalid.*(token|link)|otp.*expired/i.test(msg))
     return 'This link has expired or was already used. Request a fresh one below.';
-  return msg || 'Something went wrong. Please try again.';
+  if (/network|fetch|timeout|connection/i.test(msg))
+    return 'Connection problem. Check your internet and try again.';
+  return 'Something went wrong. Please try again.';
 }

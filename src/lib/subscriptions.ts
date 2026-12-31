@@ -341,7 +341,12 @@ export async function findPushSubscription(
   if (by.id) query = query.eq('id', by.id);
   if (by.endpoint) query = query.eq('endpoint', by.endpoint);
   const { data, error } = await query.maybeSingle();
-  if (error) throw new Error(`Supabase push lookup failed: ${error.message}`);
+  if (error) {
+    // Log the code server-side only; thrown message stays generic so
+    // no DB detail can reach a response body.
+    console.error('push lookup failed', error.code ?? 'unknown');
+    throw new Error('Push lookup failed.');
+  }
   return data ? toPushRecord(data as PushRow) : undefined;
 }
 

@@ -14,6 +14,7 @@ import { CdLogo } from '../logo';
 import { Mascot } from '../mascot';
 import { friendlyAuthError } from '../auth-shell';
 import { SIGNUP_COUNTRIES, normalizeBillingCountry, type BillingCountry } from '@/lib/international';
+import { validateEmailAddress, INVALID_EMAIL_MESSAGE } from '@/lib/security/email';
 
 export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 'signup' }) {
   const router = useRouter();
@@ -49,8 +50,10 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
   }, []);
 
   async function resendConfirmation() {
-    const target = (pendingEmail || email).trim();
-    if (!target) { setError('Type your email first, then resend.'); return; }
+    const rawTarget = (pendingEmail || email).trim();
+    if (!rawTarget) { setError('Type your email first, then resend.'); return; }
+    const target = validateEmailAddress(rawTarget);
+    if (!target) { setError(INVALID_EMAIL_MESSAGE); return; }
     setResending(true); setError('');
     try {
       const { error: err } = await getDashboardClient().auth.resend({
@@ -68,6 +71,8 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanEmail = validateEmailAddress(email);
+    if (!cleanEmail) { setError(INVALID_EMAIL_MESSAGE); setNotice(''); return; }
     setBusy(true);
     setError('');
     setNotice('');
@@ -75,7 +80,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
       const supabase = getDashboardClient();
       if (mode === 'signup') {
         const { data, error: err } = await supabase.auth.signUp({
-          email: email.trim(),
+          email: cleanEmail,
           password,
           options: {
             data: { full_name: name.trim(), billing_country: country, intended_plan: intendedPlan || undefined },
@@ -85,12 +90,12 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
         if (err) throw err;
         if (!data.session) {
           // Email confirmation required: show check-your-email screen.
-          setPendingEmail(email.trim());
+          setPendingEmail(cleanEmail);
           return;
         }
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({
-          email: email.trim(),
+          email: cleanEmail,
           password,
         });
         if (err) throw err;
@@ -98,7 +103,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
       router.replace('/dashboard');
     } catch (err) {
       const msg = err instanceof Error ? err.message : '';
-      if (/email not confirmed/i.test(msg)) setPendingEmail(email.trim());
+      if (/email not confirmed/i.test(msg)) setPendingEmail(cleanEmail);
       setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
@@ -195,7 +200,7 @@ export function AuthForm({ initialMode = 'login' }: { initialMode?: 'login' | 's
           </p>
         </div>
       ) : (
-      <form onSubmit={submit}>
+      <form onSubmit={submit} noValidate>
         {mode === 'signup' && (
           <div className={styles.floatField}>
             <IconUser size={17} />

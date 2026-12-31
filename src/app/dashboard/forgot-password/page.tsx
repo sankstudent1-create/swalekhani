@@ -9,6 +9,7 @@ import { getDashboardClient } from '@/lib/dashboard/client';
 import styles from '../dashboard.module.css';
 import { AuthShell, friendlyAuthError } from '../auth-shell';
 import { IconMail, IconCheck } from '../icons';
+import { validateEmailAddress, INVALID_EMAIL_MESSAGE } from '@/lib/security/email';
 
 function ForgotForm() {
   const params = useSearchParams();
@@ -19,15 +20,17 @@ function ForgotForm() {
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    const cleanEmail = validateEmailAddress(email);
+    if (!cleanEmail) { setError(INVALID_EMAIL_MESSAGE); return; }
     setBusy(true);
     setError('');
     try {
       const { error: err } = await getDashboardClient().auth.resetPasswordForEmail(
-        email.trim(),
+        cleanEmail,
         { redirectTo: `${window.location.origin}/dashboard/reset-password` }
       );
       if (err) throw err;
-      setSentTo(email.trim());
+      setSentTo(cleanEmail);
     } catch (err) {
       setError(friendlyAuthError(err));
     } finally {
@@ -67,7 +70,7 @@ function ForgotForm() {
           </p>
         </div>
       ) : (
-        <form onSubmit={submit}>
+        <form onSubmit={submit} noValidate>
           <div className={styles.floatField}>
             <IconMail size={17} />
             <input

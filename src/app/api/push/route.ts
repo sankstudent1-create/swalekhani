@@ -59,9 +59,17 @@ export async function GET(req: NextRequest) {
   if (!endpoint) {
     return NextResponse.json({ ok: false, error: 'Give an endpoint to look up.' }, { status: 400 });
   }
-  const record = await findPushSubscription({ endpoint });
-  if (!record) return NextResponse.json({ ok: true, subscribed: false });
-  return NextResponse.json({ ok: true, subscribed: true, id: record.id });
+  try {
+    const record = await findPushSubscription({ endpoint });
+    if (!record) return NextResponse.json({ ok: true, subscribed: false });
+    return NextResponse.json({ ok: true, subscribed: true, id: record.id });
+  } catch {
+    // Clean JSON only — never surface DB/internal error text.
+    return NextResponse.json(
+      { ok: false, error: 'Could not check notification status. Please try again.' },
+      { status: 500 },
+    );
+  }
 }
 
 export async function POST(req: NextRequest) {

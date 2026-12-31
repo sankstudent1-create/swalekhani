@@ -1,7 +1,11 @@
-// v3 (security hardening): private areas are network-only and the
-// version bump purges every older cache on activate, including any
-// dashboard/admin/API responses an older worker may have stored.
-const CACHE_NAME = "swalekhani-shell-v4-logo4";
+// v5 (2026-12-31): intermittent "Application error: a client-side
+// exception" after deploys. Root causes fixed here: (1) error
+// responses (404 for a deleted old JS chunk) were cached and then
+// served forever; (2) a failed JS/CSS fetch fell back to a PNG,
+// which the browser tried to parse as script; (3) the cache name
+// had not changed across several deploys, so stale HTML/chunks
+// survived. Version bump purges every older cache on activate.
+const CACHE_NAME = "swalekhani-shell-v5-chunkfix";
 const OFFLINE_URL = "/offline";
 const APP_SHELL = [
   "/",
@@ -61,8 +65,12 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
-          const cloned = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
+          // Only cache successful pages; caching an error page would
+          // serve it again on the next offline/flaky load.
+          if (response.ok) {
+            const cloned = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
+          }
           return response;
         })
         .catch(async () => {
@@ -73,16 +81,53 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Next.js build assets: hashed filenames change every deploy and
+  // old chunks are deleted. Network-first so a stale cached chunk
+  // (or a cached 404) can never break a fresh page; cache is only
+  // an offline fallback, and only successful responses are stored.
+  if (url.pathname.startsWith("/_next/")) {
+    event.respondWith(
+      fetch(event.request)
+        .then((response) => {
+          if (response.ok) {
+            const cloned = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
+          } else {
+            // Deleted chunk: purge any stale copy so it is not
+            // served again; the error boundary reloads the page
+            // once to pick up the new build.
+            caches.open(CACHE_NAME).then((cache) => cache.delete(event.request));
+          }
+          return response;
+        })
+        .catch(async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          throw new Error("offline and not cached");
+        })
+    );
+    return;
+  }
+
   event.respondWith(
     caches.match(event.request).then((cached) => {
       if (cached) return cached;
       return fetch(event.request)
         .then((response) => {
-          const cloned = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
+          if (response.ok) {
+            const cloned = response.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, cloned));
+          }
           return response;
         })
-        .catch(() => caches.match("/logo4-icon-192.png"));
+        .catch(() => {
+          // Image fallback only for images. Returning a PNG for a
+          // script/style request causes a client-side exception.
+          if (event.request.destination === "image") {
+            return caches.match("/logo4-icon-192.png");
+          }
+          throw new Error("offline and not cached");
+        });
     })
   );
 });
